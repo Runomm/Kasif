@@ -1,0 +1,16 @@
+# Kâşif 2.0: depoya girmeyenler
+.venv/
+models/
+kurulum.log
+kasif.local.toml
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Oda görüntüsü içeren her şey depo dışında kalır: kayıtlar, kareler, harita çıktıları
+data/
+cikti/

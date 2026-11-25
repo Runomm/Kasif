@@ -1,0 +1,49 @@
+# Kalite hedefleri (ISO/IEC 25010:2023)
+
+25010, "kalite nedir" sorusunu 9 özellik ve bunların alt özellikleriyle tanımlar. Kodun nasıl yazılacağını ya da
+nasıl test edileceğini söylemez. Ölçüler ISO/IEC 25023'e, değerlendirme süreci ISO/IEC 25040'a, test süreci
+ISO/IEC/IEEE 29119'a dayanır.
+
+Bu proje 25010'a uygun olmayı hedefler. Sertifika için yetkili bir kurumun değerlendirmesi gerekir.
+
+Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağlanır ve hangi fazda bağlandığı yazılır.
+
+## Özellikler, istekler ve ölçüler
+
+| Özellik | Alt özellikler | Bizdeki istek | Ölçü | Eşik | Test | Faz |
+|---|---|---|---|---|---|---|
+| İşlevsel uygunluk | tamlık, doğruluk, uygunluk | Konum ve harita doğru | Başa dönüş hatası (tahtayla); veri setlerinde konum hatası (ATE); harita mesafe hatası; hayalet küp sayısı | Taban çizgisi | Entegrasyon, sistem | 3–6 |
+| Performans verimliliği | zaman davranışı, kaynak kullanımı, kapasite | Sistem yetişir | 3 karelik pencere süresi (p95); en yüksek VRAM; harita belleği | ≤ 0,7 s; ≤ 7 GB; taban çizgisi | Entegrasyon | 2, 4 |
+| Uyumluluk | birlikte var olma, birlikte çalışabilirlik | 1.0 köprüsü ve kayıtlarıyla çalışır | İletişim sözleşmesi testleri; kayıt okuma testleri | Hepsi geçer | Birim, entegrasyon | 1 |
+| Etkileşim yeteneği | tanınabilirlik, öğrenilebilirlik, işletilebilirlik, kullanıcı hatasından koruma, kullanıcı yardımı, kendini açıklama, kapsayıcılık | Operatör olanı anlar; yanlış komuttan korunur | Uyarı ve durum testleri; tehlikeli komut için onay | Hepsi geçer | Sistem | 6 |
+| Güvenilirlik | hatasızlık, erişilebilirlik, hata toleransı, kurtarılabilirlik | Çökmeden sürer, toparlanır | 2 saatlik kayıt oynatmada çökme sayısı; GPU süreci çökünce yeniden başlama süresi; bağlantı kopmasında veri kaybı | 0 çökme; ≤ 10 s; veri kaybı yok | Sistem, hata enjeksiyonu | 2, 6 |
+| Bilgi güvenliği | gizlilik, bütünlük, inkâr edilemezlik, hesap verebilirlik, kimlik doğruluğu, direnç | İzinsiz komut ve sızıntı yok | Köprüde kimlik doğrulama; DJI anahtarı ve oda görüntüsü depoda yok; model ağırlığı SHA-256 ile doğru | Açık bulgu yok | İnceleme, birim | 1 |
+| Bakım yapılabilirlik | modülerlik, yeniden kullanılabilirlik, analiz edilebilirlik, değiştirilebilirlik, test edilebilirlik | Anlaşılır ve değişebilir | `ruff` ve `mypy --strict` uyarı sayısı; satır ve dal kapsamı; belgeli bileşen oranı | 0 uyarı; ≥ %90; %100 | Kalite kapısı | Her faz |
+| Esneklik | uyarlanabilirlik, ölçeklenebilirlik, kurulabilirlik, değiştirilebilirlik | Parçalar değişebilir; kurulum tekrarlanabilir | Derinlik motoru arayüzü (Nested yerine başka model); kilit dosyasıyla sıfırdan kurulum; dış mekânda harita boyutu | Arayüz testleri geçer; README ile kurulum çalışır | Entegrasyon | 0, 2, 4 |
+| Emniyet | işletim kısıtı, risk tanımlama, güvenli durma, tehlike uyarısı, güvenli entegrasyon | Tehlikede durur ve uyarır | Düşük güvende, gecikmede, bağlantı kaybında ve IMU şüphesinde dur ve uyar; hız ve irtifa sınırı | Her tetik hata enjeksiyonuyla denenmiş | Sistem | 6 |
+
+## Uygulanmayan alt özellikler
+
+- **İnkâr edilemezlik:** sistemin tek operatörü var ve imzalı işlem yok. Olay günlüğü, hesap verebilirliği karşılar.
+- **Kullanıcı ilgisi:** bu bir geliştirme ve araştırma aracı; arayüzün çekiciliği hedef değil.
+
+## Test düzeyleri
+
+- **Birim:** her parça tek başına, saniyeler içinde test edilir. Gerçek Nested yerine "sahte Nested" kullanılır:
+  bilinen bir sanal sahneden kusursuz derinlik ve poz üretir. Doğru cevap kesin bilindiği için sonuç kesin denetlenir.
+- **Entegrasyon:** gerçek Nested, kısa gerçek kayıt parçalarıyla çalıştırılır; sonuçlar eşiklerle denetlenir. İşaret:
+  `integration`; ekran kartı gerekiyorsa ayrıca `gpu`.
+- **Sistem:** bütün kayıtlar baştan sona, sonra canlı köprü, en son gerçek uçuş. İşaret: `system`.
+- **Ek olarak:**
+  - hata enjeksiyonu: kare kaybı, bağlantı kopması, GPU sürecinin çökmesi;
+  - uzun süreli oynatma;
+  - gerileme koruması: bir ölçü kötüleşirse test kırmızı yanar.
+- **Gizlilik:** kayıtlar oda görüntüsü içerir. Test verisi depoya girmez; testler git dışındaki
+  `2.0/data/kayitlar` klasöründen okur.
+
+## Bir bileşen ne zaman "bitti" sayılır
+
+1. Belgesi [sablon/BILESEN.md](sablon/BILESEN.md)'ye göre yazılmıştır.
+2. Birim testleri vardır; gerekiyorsa entegrasyon testi de vardır.
+3. Kalite kapısı (`scripts/kalite.py`) geçer.
+4. İlgili 25010 ölçüleri ölçülmüş ve faz raporuna yazılmıştır.

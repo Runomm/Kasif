@@ -1,0 +1,173 @@
+# Kâşif 2.0: plan
+
+Bu belge, sahibiyle 2026-11-24 ve 25'te kararlaştırılan planı anlatır. Gerekçeler [karar/](karar/) altında,
+kalite hedefleri [KALITE.md](KALITE.md)'de, terimler [SOZLUK.md](SOZLUK.md)'de.
+
+## Amaç
+
+Drone'un kamerasından derinlik, konum ve harita çıkaran yeni bir yer istasyonu. Her parçası belgelenmiş ve
+ISO/IEC 25010:2023 kalite modeline göre test edilmiş olacak. 1.0'a dokunulmaz.
+
+## İlkeler
+
+1. **Önce çekirdek:** derinlik, konum, harita ve döngü kapama. Keşif, devriye ve yardımcı algılayıcılar sonra gelir.
+2. **Belge ve test:** belgesi ve testi olmayan bileşen bitmiş sayılmaz.
+3. **Gereksiz kod yok:** her satır bir ihtiyaca bağlıdır; kodda yalnız önemli yerler açıklanır.
+4. **1.0 yalnız arşiv:**
+   - 2.0'ın bütün parçaları 2.0 klasöründe durur; 2.0 hiçbir şeyi 1.0'dan okumaz.
+   - 1.0'ın kayıtları `2.0/data/kayitlar`'a kopyalandı; köprü kodu Faz 1'de 2.0'a kopyalanacak.
+   - 1.0'ın testlerine ve ölçümlerine güvenilmez; gereken her şey yeniden ölçülür. Yeniden ölçüm 1.0'daki bir değeri
+     doğrularsa o değer kullanılır.
+   - 1.0'ın bilinen hataları 2.0'ın test senaryolarıdır: düz duvar arkası hayaletler, desensiz zeminde VO körlüğü,
+     yanlış ölçek.
+5. **Tartışma:** sahibinin söylediği her şey tartışılır ve değerlendirilir.
+6. **Faz raporu:** her faz iki belgeyle biter:
+   - Markdown rapor: kaynak belge; ajanlar ve sürüm takibi için.
+   - Kapsamlı bir PDF sunum: görseller, basit konu anlatımı ve örneklerle her araç ve önemli işlevin açıklaması
+     ([karar 0010](karar/0010-rapor-bicimi.md)).
+
+## Mimari
+
+```mermaid
+flowchart TD
+    drone["DJI Mini 3 + RC-N1"] --> kopru["Android köprü (2.0'a kopyalanıp baştan sona incelenecek)"]
+    kopru -->|"9000 telemetri ve komut · 9001 video"| kaynak
+    subgraph istasyon["Kâşif 2.0 yer istasyonu"]
+        kaynak["Kaynak: canlı köprü ya da kayıt"] --> kayit["Kayıt cihazı: her kare diske"]
+        kaynak --> secici["Kare seçici: netlik + yeni bakış"]
+        secici --> nested["Nested motoru (GPU süreci): pencere 3–6 kare"]
+        nested --> konum["Konum: pencere zinciri + poz grafiği"]
+        konum <--> dongu["Döngü kapama: tanı, doğrula, düzelt"]
+        dongu -.->|"doğrulama isteği"| nested
+        konum --> harita["Harita: alt haritalı TSDF + ESDF"]
+        dongu --> harita
+        harita --> denetci["Emniyet denetçisi: sağlık, uyarı, dur komutu"]
+        harita --> arayuz["Arayüz: durum, harita, uyarı"]
+    end
+```
+
+- **Ana süreç:** kaynak, kayıt cihazı, kare seçici, emniyet denetçisi ve arayüz.
+- **GPU süreci:** Nested motoru. Ayrı süreçte çalışır; bellek taşması ya da çökme arayüzü ve kaydı düşürmesin.
+- **Arka uç:** konum, döngü kapama ve harita.
+- **Ortak taban:** yapılandırma (`kasif.toml`), günlük ve ölçüm, test ve kalite kapısı.
+
+## Ana akış
+
+```mermaid
+flowchart TD
+    A["Kare + telemetri: kayda yazılır, zaman hizalanır"] --> B{"Kare net mi?"}
+    B -- hayır --> X1["At"]
+    B -- evet --> C{"Anahtar kare mi?"}
+    C -- hayır --> X2["Yalnız kayıt"]
+    C -- evet --> D["Pencereye ekle, Nested çalıştır"]
+    D --> E{"Sonuç sağlam mı?"}
+    E -- hayır --> X3["Reddet, uyar"]
+    E -- evet --> F["Zincire bağla, poz grafiğine ekle"]
+    F --> G{"Döngü adayı var mı?"}
+    G -- evet --> H["Döngü kapama"]
+    G -- hayır --> I["Noktaları süz: güven, gökyüzü, kenar, menzil"]
+    H -.->|"alt haritaları kaydırır"| J
+    I --> J["Alt haritaya işle (TSDF), boş alanı işaretle"]
+    J --> K["Engel mesafesini (ESDF) güncelle"]
+    K --> L["Emniyet denetçisi ve arayüz"]
+```
+
+## Döngü kapama
+
+Kalkış tahtası sisteme girdi olarak kullanılmadığı sürece, kaymayı düzelten tek parça budur. Bu yüzden en çok emek ve
+test bu parçaya gider. Döngü kapama yalnız tanıdığı yeri düzeltebilir; testlerde bilerek döngülü rotalar uçulur.
+
+```mermaid
+flowchart TD
+    A["Yeni anahtar kare: Nested'in iç katmanlarından iz"] --> B["Benzer eski kareleri bul: en iyi 3"]
+    B --> C{"Aday uygun mu?"}
+    C -- hayır --> X1["Bırak"]
+    C -- evet --> D["Nested ile doğrula: yeni + aday + komşular"]
+    D --> E{"Geometri tutuyor mu?"}
+    E -- hayır --> X2["Reddet"]
+    E -- evet --> F["Döngü kenarı ekle: etkisi sınırlı ağırlık"]
+    F --> G["Poz grafiğini iyileştir: bütün pozlar birlikte"]
+    G --> H["Alt haritaları yeni yerlerine kaydır"]
+    H --> I["Olayı kaydet: öncesi ve sonrası hata"]
+```
+
+Yanlış döngü (birbirine benzeyen iki farklı yer) haritayı bozar. Önlemler: iki kapılı doğrulama, etkisi sınırlı
+ağırlık, gerekirse geri alma. Test: bilerek yanlış döngü verilir, haritanın bozulmadığı gösterilir.
+
+## Harita: alt haritalı TSDF + ESDF
+
+- **Yapboz:** harita tek parça değildir, alt haritalardan oluşur. Her parça birkaç metrelik yolda çekilen
+  karelerden yapılır ve başındaki anahtar kareye bağlıdır.
+- **TSDF:** parçanın her küpü, en yakın yüzeye uzaklığını tutar. Birçok bakışın ortalaması derinlik gürültüsünü
+  süzer.
+- **Boş ve bilinmiyor:** kameradan çıkan ışının geçtiği yer "boş", hiç görülmeyen yer "bilinmiyor" sayılır.
+- **Döngü kapama:** parçaları kaydırır; parçaların içi bozulmaz.
+- **ESDF:** uçuş için drone'un çevresindeki parçalardan "en yakın engel ne kadar uzak" bilgisi çıkarılır.
+  Güvenlik küreleri buradan gelir.
+- **Kaynak:** aynı yaklaşım ETH Zürich'in dronlar için yayımladığı Voxgraph'ta (2020) kullanılıyor.
+
+Temkinli sıra; her adım kendi raporu ve kapısıyla:
+
+| Adım | İçerik |
+|---|---|
+| 4a | Tek parça TSDF, kayıtlarla |
+| 4b | Boş ve bilinmeyen alan |
+| 4c | Engel mesafesi (ESDF) ve güvenlik sorgusu |
+| 5a | Alt haritalar |
+| 5b | Döngü kapamayla parçaları kaydırma |
+
+## Fazlar
+
+| Faz | İçerik | Çıkış ölçütü |
+|---|---|---|
+| 0. Temel | İskelet, sanal ortam, kalite çerçevesi, belgeler | Kalite kapısı ve ortam testi geçer |
+| 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyonunun yeniden yapılması | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon raporu |
+| 2. Nested motoru | GPU süreci, pencere, ısınma, sağlık izleme; ön ve son işleme GPU'da; testler için sahte motor | Hız ve bellek bütçesi tutar; bellek taşmasında toparlanır |
+| 3. Konum | Pencere zinciri, IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
+| 4. Harita | 4a–4c | Her alt adımın raporu; harita doğruluğu ölçülmüş |
+| 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
+| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; test uçuşları | 25010 değerlendirme raporu |
+| Sonra | Planlama, keşif, devriye, VO, kalkış tahtası (girdi olarak), uydu GRNS | Ayrı planlanır |
+
+Her fazın kapısı:
+1. Birim, entegrasyon ve sistem testleri geçer.
+2. Bileşen belgeleri yazılmıştır.
+3. [KALITE.md](KALITE.md) hedefleri ölçülmüştür.
+4. Gerileme yoktur.
+5. Faz raporu (Markdown) ve PDF sunumu hazırdır.
+
+Kapı geçilmeden sonraki faza geçilmez.
+
+## Ölçüm ve gerçek değer
+
+- **Kalkış tahtası ölçü aleti olarak:** sisteme girdi değildir; yalnız biz ölçeriz. Drone, rotadan önce ve sonra
+  tahtanın üstünde birkaç saniye havada durur. Tahtanın ölçtüğü iki konum arasındaki fark gerçek değerdir.
+  Kullanmadan önce dört testle doğrulanır:
+  - baskı ölçeği;
+  - tekrarlanabilirlik (en çok 3 mm);
+  - 10 cm'lik bilinen kaydırmalar (±5 mm);
+  - menzil.
+  Ön koşul: kamera kalibrasyonu.
+- **Veri setleri:** TUM RGB-D (gerçek iç mekân; poz ve derinlik ölçülmüş), EuRoC MAV (gerçek dron uçuşları;
+  görüntüler gri tonlu) ve TartanAir V2 (benzetim; IMU gürültü modeli, doluluk haritası). İndirmeden önce boyutlarıyla
+  onay alınır.
+- **Kendi uçuşlarımız:** başa dönüşlü rotalar.
+- **ToF yüksekliği:** yalnız ölçüm referansıdır, haritaya girmez.
+
+## Yardımcılar ve sonraya kalanlar
+
+- **IMU:** gerektiğinde, koşulsuz güvenmeden kullanılır.
+  - Eğim (yerçekimi) güvenilir, pusula zayıftır.
+  - Her uçuşta Nested'in dönüşüyle karşılaştırılır; fark büyürse "IMU şüpheli" uyarısı verilir.
+  - Uçuş öncesinde pusula kalibrasyonu, uçuş sonunda tutarlılık raporu.
+- **VO (hızlı yardımcı):** desenli zemin göründüğünde. Nested'in 0,6 saniyelik aralarını doldurur.
+- **GRNS (uydu görüntüsü):** açık havada ve yeterli irtifada; IMU kullanımı oturduktan sonra eklenir.
+- **Kalkış tahtası sisteme girdi olarak:** son üründe.
+- **Street View / Mapillary ile yer tanıma:** fikir aşamasında. Google'ın kullanım koşulları kısıtlayıcı.
+- **TensorRT:** geliştirme boyunca PyTorch kullanılır, sürüm TensorRT'ye çevrilir.
+- **İnce engel testi (sopa, kablo):** test aşamasının ölçütlerine eklenecek.
+
+## Hatırlatmalar
+
+- Tahta basılırken bir karenin kenarı cetvelle ölçülecek. 1.0'da 30 mm tasarlanmış, yazıcı 28 mm basmıştı.
+- Faz 3'te ölçüm için cetvel ya da mezura gerekecek.

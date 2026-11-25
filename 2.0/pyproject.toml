@@ -1,0 +1,46 @@
+# Kâşif 2.0 proje tanımı ve araç ayarları.
+# Kurulum README'deki adımlarla yapılır: PyTorch'un CUDA dizini ve DA3'ün bağımlılıksız kurulumu
+# pyproject bağımlılıklarıyla ifade edilemiyor. Kesin sürümler requirements-lock.txt'de.
+[project]
+name = "kasif"
+version = "2.0.0.dev0"
+description = "Kâşif 2.0: drone kamerasından derinlik, konum ve harita çıkaran yer istasyonu"
+requires-python = ">=3.12,<3.13"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PT", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Türkçe metin: ı, ş gibi harfler "karışabilir karakter" sayılmasın
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["kasif"]
+
+[[tool.mypy.overrides]]
+module = ["depth_anything_3.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+markers = [
+    "integration: gerçek bileşenler birlikte; GPU, model ağırlığı ya da kayıt isteyebilir",
+    "system: uçtan uca; kayıtlarla ya da canlı köprüyle",
+    "gpu: CUDA'lı ekran kartı ister",
+    "slow: bir dakikaya yaklaşan test",
+]
+
+[tool.coverage.run]
+source = ["kasif"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

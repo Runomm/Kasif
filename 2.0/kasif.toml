@@ -1,0 +1,5 @@
+# Kâşif 2.0 ayarları (varsayılanlar). Göreli yollar bu dosyanın klasörüne göredir.
+# Makineye özgü değerler aynı biçimde kasif.local.toml'a yazılır (git dışı) ve buradakileri ezer.
+
+[paths]
+models = "models"  # model ağırlıkları (git dışı); ayrıntı: README

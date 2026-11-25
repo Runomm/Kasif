@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 0: Temel</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .basit b, .ornek b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; line-height: 1.4; background: #2c2c2a; color: #f1efe8; padding: 10px 12px; border-radius: 8px; white-space: pre; overflow: hidden; }
+  pre .y { color: #888780; }
+  pre .k { color: #f0997b; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs><marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+</svg>
+
+<h1>Kâşif 2.0 · Faz 0: Temel</h1>
+<div class="alt">Faz sonu sunumu · 25 Kasım 2026 · Markdown kaynağı: <code>2.0/docs/raporlar/FAZ0.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Faz 0, sistemin kendisini değil, üzerinde çalışılacak zemini kurdu: temiz bir yazılım ortamı,
+  doğrulanmış yapay zekâ modeli, otomatik kalite kapısı, belgeler ve başka bir modelin de devam edebileceği bir devir
+  düzeni. <span class="gecti">Sonuç: kalite kapısı geçti; 11 testin 11'i başarılı, kapsam %100.</span>
+</div>
+
+<h2>1. Kâşif 2.0 ne yapacak?</h2>
+<p>Drone'un kamerası görüntü gönderir. Sistem bu görüntülerden üç şey çıkarır: her şeyin ne kadar uzakta olduğu
+(<b>derinlik</b>), drone'un nerede olduğu (<b>konum</b>) ve çevrenin bir <b>haritası</b>. Harita da drone'un güvenle
+uçmasına yarar. Aşağıdaki şema bitmiş sistemi gösteriyor; bu kutuların hiçbiri Faz 0'da yazılmadı. Faz 0 onların
+üzerine kurulacağı zemini hazırladı.</p>
+
+<svg viewBox="0 0 680 300" role="img" aria-label="Kâşif 2.0 mimarisi">
+  <rect x="20" y="20" width="150" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="95" y="41" text-anchor="middle" class="t" fill="#444441">DJI Mini 3</text>
+  <text x="95" y="58" text-anchor="middle" class="s" fill="#5f5e5a">kamera, gimbal, IMU</text>
+  <line x1="170" y1="45" x2="203" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="205" y="20" width="150" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="280" y="41" text-anchor="middle" class="t" fill="#444441">Android köprü</text>
+  <text x="280" y="58" text-anchor="middle" class="s" fill="#5f5e5a">görüntü + telemetri</text>
+  <line x1="355" y1="45" x2="388" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="20" width="270" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="525" y="41" text-anchor="middle" class="t" fill="#444441">Kaynak + kayıt + kare seçici</text>
+  <text x="525" y="58" text-anchor="middle" class="s" fill="#5f5e5a">işlenmeye değer kareler</text>
+  <line x1="525" y1="70" x2="525" y2="103" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="105" width="270" height="50" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="525" y="126" text-anchor="middle" class="t" fill="#3c3489">Nested modeli (ekran kartı)</text>
+  <text x="525" y="143" text-anchor="middle" class="s" fill="#534ab7">3–6 kareden derinlik ve konum</text>
+  <path d="M390 130 L330 130 L330 183" fill="none" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="525" y1="155" x2="525" y2="183" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="205" y="185" width="250" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="330" y="206" text-anchor="middle" class="t" fill="#085041">Konum + döngü kapama</text>
+  <text x="330" y="223" text-anchor="middle" class="s" fill="#0f6e56">kaymayı tanıyıp düzeltir</text>
+  <rect x="470" y="185" width="190" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="565" y="206" text-anchor="middle" class="t" fill="#085041">Harita</text>
+  <text x="565" y="223" text-anchor="middle" class="s" fill="#0f6e56">alt haritalı TSDF + ESDF</text>
+  <line x1="455" y1="210" x2="468" y2="210" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="565" y1="235" x2="565" y2="253" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="255" width="270" height="36" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="525" y="278" text-anchor="middle" class="t" fill="#444441">Emniyet denetçisi + arayüz</text>
+  <rect x="20" y="105" width="175" height="130" rx="10" fill="none" stroke="#b4b2a9" stroke-dasharray="5 4"/>
+  <text x="107" y="128" text-anchor="middle" class="t" fill="#444441">Faz 0'ın kurduğu zemin</text>
+  <text x="107" y="150" text-anchor="middle" class="s" fill="#5f5e5a">temiz sanal ortam</text>
+  <text x="107" y="168" text-anchor="middle" class="s" fill="#5f5e5a">doğrulanmış model</text>
+  <text x="107" y="186" text-anchor="middle" class="s" fill="#5f5e5a">ayarlar + testler</text>
+  <text x="107" y="204" text-anchor="middle" class="s" fill="#5f5e5a">kalite kapısı</text>
+  <text x="107" y="222" text-anchor="middle" class="s" fill="#5f5e5a">belgeler + devir düzeni</text>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> bir bina yapılmadan önce zemin etüdü yapılır, temel atılır, iskele kurulur.
+Faz 0 bu temeldir. Görünmez ama üstündeki her kat ona dayanır.</div>
+
+<h2>2. Klasör düzeni: her şey 2.0'da</h2>
+<p>Eski sistem <code>1.0</code> klasörüne taşındı ve <b>yalnız arşiv</b> olarak duruyor; 2.0 oradan hiçbir şey okumuyor.
+Yeni sistemin her parçası <code>2.0</code> klasöründe. Bazı klasörler git'e (sürüm takibine) girmez: büyük oldukları,
+makineye özgü oldukları ya da oda görüntüsü içerdikleri için.</p>
+
+<svg viewBox="0 0 680 250" role="img" aria-label="Klasör düzeni">
+  <rect x="230" y="12" width="220" height="40" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="340" y="37" text-anchor="middle" class="t" fill="#444441">C:\Projects\DroneHaritalama</text>
+  <path d="M300 52 L300 70 L120 70 L120 86" fill="none" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <path d="M380 52 L380 70 L470 70 L470 86" fill="none" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="30" y="88" width="180" height="70" rx="8" fill="#f1efe8" stroke="#b4b2a9" stroke-dasharray="5 4"/>
+  <text x="120" y="114" text-anchor="middle" class="t" fill="#5f5e5a">1.0 (arşiv)</text>
+  <text x="120" y="134" text-anchor="middle" class="s" fill="#888780">eski sistem; dokunulmaz,</text>
+  <text x="120" y="149" text-anchor="middle" class="s" fill="#888780">2.0 buradan okumaz</text>
+  <rect x="250" y="88" width="420" height="150" rx="10" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="270" y="110" class="t" fill="#3c3489">2.0 (yeni sistem)</text>
+  <text x="270" y="134" class="s" fill="#3c3489">git içinde:</text>
+  <text x="285" y="152" class="s" fill="#26215c">src/kasif  ·  tests  ·  scripts  ·  docs  ·  pyproject.toml</text>
+  <text x="285" y="168" class="s" fill="#26215c">kasif.toml  ·  requirements-lock.txt  ·  README.md</text>
+  <text x="270" y="192" class="s" fill="#3c3489">git dışında:</text>
+  <text x="285" y="210" class="s" fill="#26215c">.venv (4,82 GB)  ·  models (6,76 GB)  ·  data/kayitlar (2,24 GB)</text>
+  <text x="285" y="226" class="s" fill="#26215c">kasif.local.toml (bu bilgisayara özgü yollar)</text>
+</svg>
+
+<div class="kutu ornek"><b>Neden git dışında?</b> <code>models</code> içindeki tek dosya 6,76 GB; depoya girse her
+kopyalamada taşınırdı. <code>data/kayitlar</code> oda görüntüsü içerir; gizlilik kuralı gereği depoya giremez.
+<code>.venv</code> her bilgisayarda kilit dosyasından yeniden kurulabilir.</div>
+
+<h2 class="sayfa">3. Kullandığımız araçlar</h2>
+
+<table>
+  <tr><th style="width:22%">Araç</th><th>Ne işe yarar</th><th style="width:34%">Basit benzetme</th></tr>
+  <tr><td>Python 3.12</td><td>Sistemin yazıldığı dil. Okunması en kolay dillerden biri; sunumda kod açıklamayı kolaylaştırır.</td><td>Ortak konuşma dili</td></tr>
+  <tr><td>Sanal ortam (<code>.venv</code>)</td><td>Projenin kendi paket klasörü. Başka projelerin paketleriyle karışmaz.</td><td>Yalnız bu işe ait alet çantası</td></tr>
+  <tr><td>Kilit dosyası (<code>requirements-lock.txt</code>)</td><td>Kurulu 32 paketin kesin sürümleri. Aynı dosyayla her bilgisayarda aynı ortam kurulur.</td><td>Marka ve modeliyle yazılmış alışveriş listesi</td></tr>
+  <tr><td>PyTorch + CUDA</td><td>Yapay zekâ modelini ekran kartında çalıştıran motor.</td><td>Hesap makinesi yerine bin hesap makinesi</td></tr>
+  <tr><td>DA3 (Nested)</td><td>Birkaç kareden metre cinsinden derinlik ve kamera konumu çıkaran model.</td><td>Sistemin gözü</td></tr>
+  <tr><td>SHA-256</td><td>Dosyanın bozulmadığını kanıtlar.</td><td>Dosyanın parmak izi</td></tr>
+  <tr><td>ruff</td><td>Kodda yazım hatası ve biçim düzensizliği arar.</td><td>Yazım ve imla denetçisi</td></tr>
+  <tr><td>mypy</td><td>Her değerin doğru türde kullanıldığını denetler.</td><td>"Metin beklenen yere sayı mı verdin?" sorusu</td></tr>
+  <tr><td>pytest + kapsam</td><td>Testleri çalıştırır ve kodun ne kadarının denendiğini ölçer.</td><td>Otomatik sınav ve sınavın kapsadığı konular</td></tr>
+</table>
+
+<h3>Örneklerle</h3>
+<div class="kutu ornek"><b>SHA-256 parmak izi:</b> 6,76 GB'lık model dosyasının parmak izi
+<code>8ebe871a…7c6020c</code>. İndirme sırasında tek bir bayt bozulsa parmak izi tamamen değişir. Ortam testi her
+çalışmada parmak izini yeniden hesaplar ve Hugging Face'in resmî değeriyle karşılaştırır.</div>
+<div class="kutu ornek"><b>Kilit dosyası:</b> içinde <code>torch==2.11.0+cu128</code> ve
+<code>numpy==2.5.4</code> gibi satırlar var. Kilit dosyasıyla sıfırdan bir ortam kurduk; ortam 234 saniyede kuruldu ve
+paket listesi birebir aynı çıktı.</div>
+<div class="kutu ornek"><b>Neden DA3'ü "bağımlılıksız" kurduk?</b> DA3'ün paket tanımı, modelin hiç kullanmadığı ağır
+paketler istiyor. Örneğin <code>xformers</code>, kurduğumuz PyTorch sürümünü değiştirebilirdi. Bu yüzden DA3'ü tek
+başına kurduk ve modelin gerçekten kullandığı altı paketi ayrıca ekledik: torch, einops, addict, omegaconf,
+safetensors, OpenCV.</div>
+
+<h2>4. Kod: ayar okuyucu (<code>kasif.config</code>)</h2>
+<p>Faz 0'ın tek kod bileşeni. Görevi, bilgisayara özgü yolları (şimdilik model klasörü) depoya sokmadan okumak.
+Program iki ayar dosyasını sırayla okur: depodaki varsayılanlar (<code>kasif.toml</code>) ve bu bilgisayara özgü
+değerler (<code>kasif.local.toml</code>). İkincisi birinciyi ezer.</p>
+
+<svg viewBox="0 0 680 120" role="img" aria-label="Ayar okuma akışı">
+  <rect x="10" y="30" width="130" height="56" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="75" y="54" text-anchor="middle" class="t" fill="#444441">kasif.toml</text>
+  <text x="75" y="72" text-anchor="middle" class="s" fill="#5f5e5a">varsayılanlar</text>
+  <line x1="140" y1="58" x2="163" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="165" y="30" width="130" height="56" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="230" y="54" text-anchor="middle" class="t" fill="#444441">kasif.local.toml</text>
+  <text x="230" y="72" text-anchor="middle" class="s" fill="#5f5e5a">varsa, ezer</text>
+  <line x1="295" y1="58" x2="318" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="320" y="30" width="170" height="56" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="405" y="54" text-anchor="middle" class="t" fill="#085041">Denetle ve çöz</text>
+  <text x="405" y="72" text-anchor="middle" class="s" fill="#0f6e56">bilinmeyen, eksik, tür</text>
+  <line x1="490" y1="58" x2="513" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="515" y="30" width="155" height="56" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="592" y="54" text-anchor="middle" class="t" fill="#3c3489">Paths</text>
+  <text x="592" y="72" text-anchor="middle" class="s" fill="#534ab7">models = …\2.0\models</text>
+  <text x="405" y="108" text-anchor="middle" class="s" fill="#993c1d">yanlışsa: ValueError ve açık bir mesaj</text>
+</svg>
+
+<pre><span class="k">def</span> load(root: Path = ROOT) -&gt; Paths:
+    known = {f.name <span class="k">for</span> f <span class="k">in</span> fields(Paths)}          <span class="y"># ① tanınan anahtarlar: şimdilik yalnız "models"</span>
+    values: dict[str, Path] = {}
+    <span class="k">for</span> name <span class="k">in</span> FILES:                                   <span class="y"># ② önce kasif.toml, sonra kasif.local.toml</span>
+        path = root / name
+        <span class="k">if not</span> path.exists():
+            <span class="k">continue</span>
+        <span class="k">try</span>:
+            <span class="k">with</span> path.open("rb") <span class="k">as</span> f:
+                section = tomllib.load(f).get("paths", {})
+        <span class="k">except</span> tomllib.TOMLDecodeError <span class="k">as</span> error:  <span class="y"># ③ bozuk dosya: hatada dosyanın adı geçer</span>
+            <span class="k">raise</span> ValueError(f"{name}: {error}") <span class="k">from</span> error
+        <span class="k">if not</span> isinstance(section, dict):
+            <span class="k">raise</span> ValueError(f"{name}: [paths] bir tablo olmalı")
+        <span class="k">for</span> key, value <span class="k">in</span> section.items():
+            <span class="k">if</span> key <span class="k">not in</span> known:                          <span class="y"># ④ yazım yanlışı sessizce geçmesin</span>
+                <span class="k">raise</span> ValueError(f"{name}: bilinmeyen ayar paths.{key}")
+            <span class="k">if not</span> isinstance(value, str):
+                <span class="k">raise</span> ValueError(f"{name}: paths.{key} metin olmalı")
+            values[key] = (path.parent / value).resolve()     <span class="y"># ⑤ göreli yol, dosyanın yanına göre</span>
+    missing = sorted(known - values.keys())
+    <span class="k">if</span> missing:                                          <span class="y"># ⑥ eksik ayar da hata</span>
+        <span class="k">raise</span> ValueError("eksik ayar: " + ", ".join(f"paths.{key}" <span class="k">for</span> key <span class="k">in</span> missing))
+    <span class="k">return</span> Paths(**values)</pre>
+
+<ol>
+  <li><b>Tanınan anahtarlar</b> <code>Paths</code> sınıfının alanlarından çıkarılır. Yeni bir ayar eklemek için tek yapılacak şey, sınıfa bir alan eklemektir.</li>
+  <li><b>Sıra önemli:</b> yerel dosya sonra okunduğu için varsayılanı ezer.</li>
+  <li><b>Bozuk dosya ya da yanlış biçim hatadır;</b> mesaj, sorunun hangi dosyada olduğunu söyler. Örnek: <code>[paths</code> gibi kapanmamış bir köşeli parantez.</li>
+  <li><b>Bilinmeyen anahtar hatadır.</b> Hata vermeseydi bir yazım yanlışı sessizce görmezden gelinir, program yanlış klasöre bakardı.</li>
+  <li><b>Göreli yol, yazıldığı dosyanın klasörüne göre çözülür.</b> Program hangi klasörden çalıştırılırsa çalıştırılsın aynı yeri gösterir.</li>
+  <li><b>Eksik ayar da hatadır;</b> mesaj hangi anahtarın eksik olduğunu söyler.</li>
+</ol>
+
+<div class="kutu ornek"><b>Örnek:</b> <code>kasif.toml</code> dosyasına yanlışlıkla <code>modles = "models"</code>
+yazılırsa program açılırken <code>kasif.toml: bilinmeyen ayar paths.modles</code> hatası verir ve hatalı satırı tam
+gösterir.</div>
+
+<h2 class="sayfa">5. Testler</h2>
+<p>Üç test düzeyi var. Faz 0'da ilk ikisi kullanıldı; sistem testleri sistemin kendisi yazıldıkça gelecek.</p>
+
+<svg viewBox="0 0 680 160" role="img" aria-label="Test düzeyleri">
+  <rect x="250" y="10" width="180" height="40" rx="8" fill="#faece7" stroke="#993c1d"/>
+  <text x="340" y="35" text-anchor="middle" class="t" fill="#712b13">Sistem testi</text>
+  <rect x="190" y="58" width="300" height="40" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="340" y="83" text-anchor="middle" class="t" fill="#3c3489">Entegrasyon testi</text>
+  <rect x="120" y="106" width="440" height="40" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="340" y="131" text-anchor="middle" class="t" fill="#085041">Birim testi</text>
+  <text x="575" y="35" class="s" fill="#5f5e5a">az, yavaş, bütün sistem</text>
+  <text x="505" y="83" class="s" fill="#5f5e5a">gerçek parçalar birlikte</text>
+  <text x="575" y="131" class="s" fill="#5f5e5a">çok, hızlı</text>
+  <text x="10" y="83" class="s" fill="#5f5e5a">Faz 0: 3 test</text>
+  <text x="10" y="131" class="s" fill="#5f5e5a">Faz 0: 8 test</text>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> birim testi bir arabanın frenini tek başına dener; entegrasyon testi frenle
+tekerleği birlikte; sistem testi arabayı yola çıkarır.</div>
+
+<h3>Birim testleri: ayar okuyucu (8 test)</h3>
+<ul>
+  <li>Göreli yol, ayar dosyasının yanında çözülüyor.</li>
+  <li>Yerel dosya varsayılanı eziyor.</li>
+  <li>Bilinmeyen anahtar (<code>modles</code>) hata veriyor.</li>
+  <li>Eksik anahtar hata veriyor.</li>
+  <li>Metin olmayan değer (<code>models = 5</code>) hata veriyor.</li>
+  <li>Bozuk dosya hata veriyor ve mesajda dosyanın adı geçiyor.</li>
+  <li><code>[paths]</code> tablo değilse (<code>paths = "models"</code>) hata veriyor.</li>
+  <li>Depodaki gerçek ayar dosyası okunabiliyor.</li>
+</ul>
+
+<h3>Entegrasyon testleri: ortam hazır mı? (3 test)</h3>
+<ul>
+  <li><b>Ekran kartı:</b> CUDA görünüyor, sürümü 12.8, bellek en az 7,5 GB. Yanlışlıkla PyTorch'un işlemci sürümü kurulsaydı bu test kırmızı yanardı.</li>
+  <li><b>DA3 hafif yükleniyor:</b> model kodu yüklenirken <code>evo</code>, <code>gsplat</code>, <code>open3d</code> gibi ağır paketlerin hiçbiri yüklenmiyor (karar 0009).</li>
+  <li><b>Model dosyası sağlam:</b> 6 759 558 100 bayt ve parmak izi resmî değerle aynı.</li>
+</ul>
+
+<h2>6. Kalite kapısı</h2>
+<p>Tek komut dört denetimi sırayla çalıştırır. Biri kalırsa kapı kalır ve faz bitmiş sayılmaz.</p>
+
+<svg viewBox="0 0 680 100" role="img" aria-label="Kalite kapısı">
+  <rect x="5" y="25" width="120" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="65" y="47" text-anchor="middle" class="t" fill="#444441">Stil</text>
+  <text x="65" y="64" text-anchor="middle" class="s" fill="#5f5e5a">ruff check</text>
+  <line x1="125" y1="50" x2="143" y2="50" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="145" y="25" width="120" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="205" y="47" text-anchor="middle" class="t" fill="#444441">Biçim</text>
+  <text x="205" y="64" text-anchor="middle" class="s" fill="#5f5e5a">ruff format</text>
+  <line x1="265" y1="50" x2="283" y2="50" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="285" y="25" width="120" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="345" y="47" text-anchor="middle" class="t" fill="#444441">Tip</text>
+  <text x="345" y="64" text-anchor="middle" class="s" fill="#5f5e5a">mypy --strict</text>
+  <line x1="405" y1="50" x2="423" y2="50" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="425" y="25" width="120" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="485" y="47" text-anchor="middle" class="t" fill="#444441">Test</text>
+  <text x="485" y="64" text-anchor="middle" class="s" fill="#5f5e5a">pytest + kapsam</text>
+  <line x1="545" y1="50" x2="563" y2="50" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="565" y="25" width="110" height="50" rx="8" fill="#eaf3de" stroke="#3b6d11"/>
+  <text x="620" y="55" text-anchor="middle" class="t" fill="#27500a">KAPI GEÇTİ</text>
+</svg>
+
+<pre>2.0&gt; .venv\Scripts\python scripts\kalite.py</pre>
+
+<table>
+  <tr><th>Adım</th><th>Sonuç</th></tr>
+  <tr><td>Stil (<code>ruff check</code>)</td><td class="gecti">Temiz</td></tr>
+  <tr><td>Biçim (<code>ruff format --check</code>)</td><td class="gecti">Bütün dosyalar biçimli</td></tr>
+  <tr><td>Tip (<code>mypy --strict</code>)</td><td class="gecti">Sorun yok</td></tr>
+  <tr><td>Testler</td><td class="gecti">11/11 geçti (8 birim, 3 entegrasyon)</td></tr>
+  <tr><td>Kapsam</td><td class="gecti">Satır ve dal %100</td></tr>
+  <tr><td>README ile sıfırdan kurulum</td><td class="gecti">234 saniyede kuruldu; ortam kilit dosyasıyla birebir aynı</td></tr>
+</table>
+
+<div class="kutu ornek"><b>Kapı gerçekten iş görüyor mu?</b> İlk çalıştırmada kapı stil adımında kaldı: testlerdeki
+<code>"paths.models"</code> gibi aranan metinlerde nokta işareti "her karakter" anlamına geliyordu. Metin
+<code>re.escape</code> ile tam karşılaştırılacak hale getirildi ve kapı geçti.</div>
+
+<h2 class="sayfa">7. Kalite standardı (ISO/IEC 25010:2023)</h2>
+<p>25010, yazılım kalitesini dokuz özellikle tanımlar. Her fazda ilgili özellikler ölçülür; Faz 0'da ölçülebilenler
+şunlardı:</p>
+<table>
+  <tr><th>Özellik</th><th>Ne ölçüldü</th><th>Sonuç</th></tr>
+  <tr><td>Esneklik (kurulabilirlik)</td><td>README ve kilit dosyasıyla sıfırdan kurulum</td><td class="gecti">Çalışıyor</td></tr>
+  <tr><td>Bilgi güvenliği (bütünlük)</td><td>Model dosyasının parmak izi</td><td class="gecti">Resmî değerle aynı</td></tr>
+  <tr><td>Bakım yapılabilirlik</td><td>Stil ve tip uyarıları, test kapsamı</td><td class="gecti">0 uyarı, %100</td></tr>
+</table>
+<p>Diğer altı özellik (işlevsel uygunluk, performans, uyumluluk, etkileşim, güvenilirlik, emniyet) ilgili fazlarda
+ölçülecek. Hedeflerin tamamı <code>2.0/docs/KALITE.md</code> dosyasında.</p>
+
+<h2>8. Alınan kararlar</h2>
+<table>
+  <tr><th style="width:8%">No</th><th>Karar</th></tr>
+  <tr><td>0001</td><td>2.0 sıfırdan yazılır; 1.0 yalnız arşiv, 2.0 ondan hiçbir şey okumaz.</td></tr>
+  <tr><td>0002</td><td>Kalite modeli ISO/IEC 25010:2023; her bileşen birim, entegrasyon ve sistem testinden geçer.</td></tr>
+  <tr><td>0003</td><td>Derinlik ve konum için yalnız DA3 Nested; geliştirmede PyTorch, sürümde TensorRT.</td></tr>
+  <tr><td>0004</td><td>Yardımcılar (VO, uydu görüntüsü, kalkış tahtası girdisi) çekirdekten sonra; IMU koşullu kullanılır.</td></tr>
+  <tr><td>0005</td><td>Harita: alt haritalı TSDF + ESDF, adım adım (4a–5b).</td></tr>
+  <tr><td>0006</td><td>Dil: Python 3.12; ölçülmüş bir darboğaz olursa yalnız o parça hızlandırılır.</td></tr>
+  <tr><td>0007</td><td>Android köprü 2.0'a kopyalanıp baştan sona incelenir; bilinen iki güvenlik bulgusu var.</td></tr>
+  <tr><td>0008</td><td>Kalkış tahtası geliştirmede yalnız ölçü aleti; doğrulandıktan sonra kullanılır.</td></tr>
+  <tr><td>0009</td><td>DA3: resmî kod, sabit sürüm, yalnız model parçası; taklit paket yok.</td></tr>
+  <tr><td>0010</td><td>Rapor biçimi: Markdown rapor ve faz sonu PDF sunumu.</td></tr>
+</table>
+
+<h2>9. Devir düzeni: başka bir model nasıl devam eder?</h2>
+<p>Projede başka yapay zekâ modelleri de çalışabilir; hesap değişebilir, bir modelin bağlamı sıfırlanabilir. Bu yüzden
+gereken her bilgi depoda yazılı. Yeni gelen her oturum aynı yoldan geçer:</p>
+
+<svg viewBox="0 0 680 90" role="img" aria-label="Devir düzeni">
+  <rect x="5" y="20" width="120" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="65" y="50" text-anchor="middle" class="t" fill="#444441">Yeni oturum</text>
+  <line x1="125" y1="45" x2="143" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="145" y="20" width="120" height="50" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="205" y="42" text-anchor="middle" class="t" fill="#3c3489">AGENTS.md</text>
+  <text x="205" y="59" text-anchor="middle" class="s" fill="#534ab7">kurallar, düzen</text>
+  <line x1="265" y1="45" x2="283" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="285" y="20" width="120" height="50" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="345" y="42" text-anchor="middle" class="t" fill="#3c3489">DURUM.md</text>
+  <text x="345" y="59" text-anchor="middle" class="s" fill="#534ab7">nerede kalındı</text>
+  <line x1="405" y1="45" x2="423" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="425" y="20" width="120" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="485" y="42" text-anchor="middle" class="t" fill="#085041">Çalış</text>
+  <text x="485" y="59" text-anchor="middle" class="s" fill="#0f6e56">kapıdan geçir</text>
+  <line x1="545" y1="45" x2="563" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="565" y="20" width="110" height="50" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="620" y="42" text-anchor="middle" class="t" fill="#3c3489">DURUM.md</text>
+  <text x="620" y="59" text-anchor="middle" class="s" fill="#534ab7">güncelle</text>
+</svg>
+
+<ul>
+  <li><b>AGENTS.md</b> (depo kökünde): her modelin ilk okuyacağı dosya. Proje, okuma sırası, sahibinin kalıcı kuralları ve çalışma düzeni.</li>
+  <li><b>CLAUDE.md</b>: Claude Code'un kendiliğinden okuduğu dosya; AGENTS.md'yi içine alır.</li>
+  <li><b>DURUM.md</b>: canlı takip. Faz durumu, sıradaki işler, sahibinin kararını bekleyenler ve oturum günlüğü.</li>
+</ul>
+
+<h2>10. Bilinen sınırlar ve sonraki faz</h2>
+<ul>
+  <li><b>DA3'ün iki "kullanımdan kalkıyor" uyarısı:</b> DA3, kütüphanelerin biraz eski sürümleri için yazılmış. Kilit dosyası sürümleri sabitlediği için kendiliğinden bozulmaz. Öngörülen tek etki Faz 6'da: TensorRT dönüşümünde küçük bir işlevin değiştirilmesi gerekebilir.</li>
+  <li><b>Python 3.12.0</b> eski bir yama sürümü; son yamaya geçmek kilit dosyası sayesinde kolay.</li>
+</ul>
+<p><b>Faz 1, kaynak ve kayıt:</b></p>
+<ul>
+  <li>Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi.</li>
+  <li>Kayıt oynatma ve canlı köprünün aynı arayüzle sunulması.</li>
+  <li>Zaman hizalama; gecikme, titreşim ve paket kaybı ölçümü.</li>
+  <li>Kamera kalibrasyonunun yeniden yapılması.</li>
+</ul>
+
+</body>
+</html>

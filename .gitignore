@@ -1,0 +1,3 @@
+# Claude Code oturum çalışma klasörleri: her oturum kendi git çalışma ağacında çalışır, depoya girmez
+.claude/worktrees/
+1.0/.claude/worktrees/
