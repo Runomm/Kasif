@@ -202,7 +202,11 @@ def gimbal_series(rec: recording.Recording) -> tuple[Floats, dict[str, Floats], 
     Yaw sarılmadan açılır (179 → 181, −179 değil). Aynı ya da geri giden damgalı örnekler atlanır; türev onlarla
     bozulurdu."""
     samples = [sample for sample in rec.telemetry if sample.gimbal is not None]
-    t = np.array([sample.t for sample in samples], dtype=float)
+    moments, arrived = [], None  # açının yeri: kaynaktakiyle aynı kural (protocol.placed, K1)
+    for sample in samples:
+        moments.append(protocol.placed(sample.gimbal_t, sample.t, arrived))
+        arrived = sample.gimbal_t
+    t = np.array(moments, dtype=float)
     keep = t > np.concatenate([[-math.inf], np.maximum.accumulate(t)[:-1]]) if len(t) else np.zeros(0, dtype=bool)
     gimbal = np.array([sample.gimbal for sample in samples], dtype=float).reshape(-1, 3)[keep]
     pitch, yaw = gimbal[:, 1], np.degrees(np.unwrap(np.radians(gimbal[:, 2])))

@@ -28,7 +28,7 @@ def telem(t: float, yaw: float) -> protocol.Telemetry:
 
 
 def test_every_frame_comes_with_its_angles(tmp_path: Path, encode_h264, recording_maker, frame_value) -> None:
-    """Gövde 10 °/s döner. Her kare çözülmüş gelir; açısı, karenin çekildiği ana (damgası − 140 ms) ara
+    """Gövde 10 °/s döner. Her kare çözülmüş gelir; açısı, karenin çekildiği ana (damgası − ilk fark) ara
     değerlenmiştir."""
     folder = recording_maker(tmp_path, encode_h264(40), yaw=lambda t: t / 100)
     frames, source = frames_of(folder)
@@ -84,7 +84,7 @@ def test_frames_without_telemetry_have_no_angles(tmp_path: Path, encode_h264, re
 def test_angles_are_taken_from_when_the_frame_was_shot(encode_h264) -> None:
     """Kare telemetriden 140 ms geç damgalanır. 290. ms'de damgalanan kare 150. ms'de çekilmiştir: açısı 100 ile 200
     arasından alınır. O anın sonraki telemetrisi zaten geldiği için kare beklemez."""
-    assembler = Assembler()
+    assembler = Assembler(LagEstimator(140.0, learn=False))
     for t, yaw in ((0.0, 0.0), (100.0, 10.0), (200.0, 20.0)):
         assembler.telemetry(telem(t, yaw))
     [frame] = assembler.packet(0, 290.0, encode_h264(1)[0])
@@ -113,7 +113,7 @@ def test_angles_wait_for_the_next_telemetry(encode_h264) -> None:
 
 def test_angle_unknown_to_the_bridge(encode_h264) -> None:
     """Köprü bir açıyı bilemezse null yollar; o açı karede de bilinmiyor, öteki yine ara değerlenir."""
-    assembler = Assembler()
+    assembler = Assembler(LagEstimator(140.0, learn=False))
     assembler.telemetry(protocol.telemetry({"type": "telem", "t": 0.0, "gimbal": [0.0, -30.0, 0.0]}))
     assembler.packet(0, 150.0, encode_h264(1)[0])  # 10. ms'de çekilmiş
     [frame] = assembler.telemetry(telem(100.0, 0.0))
@@ -166,3 +166,39 @@ def test_source_needs_h264_video(tmp_path: Path, encode_h264, recording_maker) -
     (folder / "frames.csv").unlink()
     with pytest.raises(ValueError, match="video yok"):
         RecordingSource(recording.load(folder))
+
+
+def test_angle_is_taken_where_the_value_arrived(tmp_path: Path, encode_h264, recording_maker) -> None:
+    """K1: değer mesajdan 60 ms önce gelmiş, köprü bunu yolluyor (att_t). Açı o ana yerleşir: karenin açısı, çekildiği
+    andaki gerçek açı. Damgasız eski köprüde bu 60 ms'lik bayatlık açıya hata olarak girerdi (10 °/s'de 0,6°)."""
+
+    def turn(t: float) -> float:
+        return t / 100  # 10 °/s
+
+    for stamped, error in ((True, 0.0), (False, 0.6)):
+        folder = recording_maker(tmp_path / str(stamped), encode_h264(60), yaw=turn, stale_ms=60.0, stamped=stamped)
+        frames = list(RecordingSource(recording.load(folder), LagEstimator(0.0, learn=False)))
+        known = [f for f in frames if f.attitude is not None]
+        assert len(known) > 50
+        assert all(f.attitude[2] == pytest.approx((f.t - T0) / 100 - error, abs=0.01) for f in known)
+
+
+def test_unchanged_value_holds_until_the_message(encode_h264) -> None:
+    """Gimbal kımıldamıyor: DJI yeni değer yollamıyor, köprü aynı anı (gimbal_t) yineliyor. Değerin mesajın anına kadar
+    değişmediği biliniyor; kareler açısız kalmaz ve fazladan beklemez."""
+    packets = encode_h264(30)
+    assembler = Assembler(LagEstimator(100.0, learn=False))
+    events = [(T0 + 100.0 * step, "telem", step) for step in range(16)]
+    events += [(T0 + round(index * 1000 / 30), "kare", index) for index in range(30)]
+    frames = []
+    for t, kind, number in sorted(events):
+        if kind == "kare":
+            frames += assembler.packet(number, t, packets[number])
+            continue
+        still = {"type": "telem", "t": t, "att": [0.0, 0.0, 0.0], "gimbal": [0.0, -30.0, 0.0], "gimbal_t": T0}
+        frames += assembler.telemetry(protocol.telemetry(still))
+        assert len(assembler._pending) <= 4  # kare, kendi anından sonraki mesajı beklemekle kalır
+    frames += assembler.finish()
+    covered = [f for f in frames if f.t - 100.0 >= T0]
+    assert len(covered) == 27
+    assert all(f.gimbal == (0.0, -30.0, 0.0) for f in covered)

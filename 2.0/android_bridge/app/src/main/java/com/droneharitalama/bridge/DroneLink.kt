@@ -88,7 +88,12 @@ object DroneLink {
     @Volatile var productId: Int = -1; private set
     @Volatile var lastCommand: String = "—"; private set
 
-    @Volatile private var attitude: Attitude? = null
+    /** DJI'dan gelen bir değer ve köprüye vardığı an (ms, telefon saati); ikisi tek parça, yarışta karışmasın.
+     *  K1: tutum ve gimbal açısı bu anla yollanır. Telemetri saniyede 10 kez, o anki son değerle kurulur; değer
+     *  mesajın anından 0–100 ms eski olabilir ve bu bayatlık seanstan seansa değişiyordu (2026-11-27 masa testleri). */
+    private class Stamped<T>(val value: T, val at: Long)
+
+    @Volatile private var attitude: Stamped<Attitude>? = null
     @Volatile private var velocity: Velocity3D? = null
     @Volatile private var altitude: Double? = null
     @Volatile private var ultrasonicDm: Int? = null
@@ -99,7 +104,7 @@ object DroneLink {
     @Volatile private var motorsOn: Boolean? = null
     @Volatile private var flightMode: String? = null
     @Volatile private var battery: Int? = null
-    @Volatile private var gimbal: Attitude? = null
+    @Volatile private var gimbal: Stamped<Attitude>? = null
     @Volatile private var landConfirmNeeded: Boolean? = null  // DJI iniş koruması: ~0,5 m'de onay bekler
     @Volatile private var gpsLevel: GPSSignalLevel? = null
     @Volatile private var cameraMode: CameraMode? = null
@@ -175,7 +180,7 @@ object DroneLink {
 
     private fun startListening() {
         FlightControllerKey.KeyConnection.create().listen(this) { productConnected = it == true }
-        FlightControllerKey.KeyAircraftAttitude.create().listen(this) { attitude = it }
+        FlightControllerKey.KeyAircraftAttitude.create().listen(this) { attitude = it?.let { v -> Stamped(v, System.currentTimeMillis()) } }
         FlightControllerKey.KeyAircraftVelocity.create().listen(this) { velocity = it }
         FlightControllerKey.KeyAltitude.create().listen(this) { altitude = it }
         FlightControllerKey.KeyUltrasonicHeight.create().listen(this) { ultrasonicDm = it }
@@ -186,7 +191,7 @@ object DroneLink {
         FlightControllerKey.KeyAreMotorsOn.create().listen(this) { motorsOn = it }
         FlightControllerKey.KeyFlightModeString.create().listen(this) { flightMode = it }
         BatteryKey.KeyChargeRemainingInPercent.create().listen(this) { battery = it }
-        GimbalKey.KeyGimbalAttitude.create().listen(this) { gimbal = it }
+        GimbalKey.KeyGimbalAttitude.create().listen(this) { gimbal = it?.let { v -> Stamped(v, System.currentTimeMillis()) } }
         FlightControllerKey.KeyIsLandingConfirmationNeeded.create().listen(this) {
             if (it == true && landConfirmNeeded != true) event("land_confirm", JSONObject())
             landConfirmNeeded = it
@@ -330,7 +335,7 @@ object DroneLink {
         put("type", "telem")
         put("t", System.currentTimeMillis())
         put("connected", productConnected)
-        attitude?.let { put("att", arr(it.roll, it.pitch, it.yaw)) }
+        attitude?.let { put("att", arr(it.value.roll, it.value.pitch, it.value.yaw)).put("att_t", it.at) }
         velocity?.let { put("vel", arr(it.x, it.y, it.z)) }
         put("alt", num(altitude))
         put("tof", ultrasonicDm?.takeIf { ultrasonicUsed == true }?.let { it / 10.0 } ?: JSONObject.NULL)
@@ -344,7 +349,7 @@ object DroneLink {
         put("flying", flying ?: JSONObject.NULL)
         put("motors", motorsOn ?: JSONObject.NULL)
         put("mode", flightMode ?: JSONObject.NULL)
-        gimbal?.let { put("gimbal", arr(it.roll, it.pitch, it.yaw)) }
+        gimbal?.let { put("gimbal", arr(it.value.roll, it.value.pitch, it.value.yaw)).put("gimbal_t", it.at) }
         put("vs", vsJson())
         put("status", currentStatus()?.let { statusJson(it) } ?: JSONObject.NULL)
         put("land_confirm", landConfirmNeeded == true)
@@ -421,7 +426,7 @@ object DroneLink {
     }
 
     fun statusText(): String {
-        val a = attitude
+        val a = attitude?.value
         val v = velocity
         return buildString {
             appendLine("SDK init: $sdkInitDone  kayıt: $registered")
@@ -600,7 +605,7 @@ object DroneLink {
 
     private fun rotateGimbal(targetPitch: Double, done: Done) {
         // Mutlak modda yaw/roll da hedeflenir; yalnızca pitch'i değiştirmek için göreli açı kullanılıyor.
-        val current = gimbal?.pitch ?: 0.0
+        val current = gimbal?.value?.pitch ?: 0.0
         val rotation = GimbalAngleRotation().apply {
             mode = GimbalAngleRotationMode.RELATIVE_ANGLE
             pitch = targetPitch.coerceIn(-90.0, 20.0) - current

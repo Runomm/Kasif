@@ -98,7 +98,8 @@ Video–telemetri farkının yanındaki not sahibinin kurallarını izler ([FARK
 - uçarken son ölçüm 60 s'den eskiyse: "… s önce ölçüldü: dönüş gerekli";
 - yerde, ilk uçuştan önce: "henüz ölçülmedi".
 
-`--masa`: masa testi ([MASA](MASA.md)). Önce 60 s ekran işareti, sonra kayıt gimbal taraması için sürer.
+`--masa`: otomatik masa testi ([MASA](MASA.md)). Gimbal komutla düzlenir, 60 s ekran işareti, sonra gimbal 4 kez
+taranır; kayıt test bitince durur. Köprünün yanıtları (`ack`) `events.jsonl`'a girer.
 
 ### Okuyucu
 
@@ -174,12 +175,14 @@ Video–telemetri farkının yanındaki not sahibinin kurallarını izler ([FARK
   - Kapandıktan sonra gelen veri; aynı ms'de başlayan ikinci kayıt; durum satırı ve farkın notu (sahibinin
     kuralları); anahtarsız komut (kısa mesajla çıkar, kayıt klasörü açılmaz).
   - Masa testi: ekran işaretinin değişimleri `screen.jsonl`'a yazılır ve geri okunur; açılamayan dosya kaydı durdurur.
-- **`tests/integration/test_live_recording.py` (5 test):** sahte köprü, canlı kaynak ve kayıt cihazı birlikte
+    Uyarıya drone'un o anki durum mesajı eklenir.
+- **`tests/integration/test_live_recording.py` (6 test):** sahte köprü, canlı kaynak ve kayıt cihazı birlikte
   ([SAHTE_KOPRU](SAHTE_KOPRU.md)).
   - Okuyan taraf yayın bitene kadar hiç okumuyor; kayıt yine eksiksiz: kareler birebir, telemetri, saat farkı.
     Kayıttan oynatılan kareler canlıda görülenlerle aynı (yaz-oku testi).
   - Wi-Fi kopması: kayıt aynı klasörde sürer; kopmadan sonraki ilk kare I-kare; oynatılan kareler bozuk değil.
-  - Komut satırı: süreli ve Ctrl+C ile; `--masa` ile (ekran işareti sahte).
+  - Komut satırı: süreli ve Ctrl+C ile. Otomatik masa testi (ekran işareti sahte): gimbal komutları sırayla gider,
+    yanıtlar kayda girer; köprü komutu yapamazsa uyarı; Ctrl+C; köprü yoksa test başlamaz.
 - **`tests/unit/test_recording.py` (28 test):** geçici klasörde kurulan sahte kayıtlarla.
   - Eksiksiz kayıt: paketlerin yeri, sırası ve baytları; bir aralıktaki paketler. 2.0 kaydında köprünün sıra numarası.
   - Masa testi kaydında ekran işaretinin değişimleri; bozuk satır atlanır.

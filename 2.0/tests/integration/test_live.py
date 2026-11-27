@@ -18,6 +18,7 @@ from kasif import fake_bridge, live, protocol, recording
 from kasif.fake_bridge import FakeBridge
 from kasif.lag import INITIAL_MS
 from kasif.live import MAX_LINE_BYTES, LiveSource
+from kasif.recorder import Recorder
 from kasif.source import Frame
 
 pytestmark = pytest.mark.integration
@@ -291,3 +292,50 @@ def test_pc_clock_is_fine_grained() -> None:
             last = current
     assert float(np.median(steps)) < 0.1
     assert live.now_ms() == pytest.approx(time.time() * 1000.0, abs=50)
+
+
+def test_commands_go_only_over_an_authenticated_connection(tmp_path, encode_h264, recording_maker, caplog) -> None:
+    """Komut, kimliği doğrulanmış bağlantıdan gider; köprünün yanıtı (ack) numarasıyla saklanır. Bilinmeyen komutu köprü
+    reddeder, bu günlüğe yazılır. Kaynak kapanınca komut yollanmaz."""
+    rec = recording.load(recording_maker(tmp_path, encode_h264(300)))
+    with FakeBridge(rec) as bridge, LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+        assert source.wait_connected(5.0)
+        tilt = source.command("gimbal", {"pitch": -30.0})
+        unknown = source.command("uc", {})
+        wait_for(lambda: len(source.acks) == 2)
+    assert tilt is not None
+    assert unknown is not None
+    assert (source.acks[tilt]["ok"], source.acks[unknown]["ok"]) == (True, False)
+    assert bridge.commands == [
+        {"type": "cmd", "id": tilt, "name": "gimbal", "args": {"pitch": -30.0}},
+        {"type": "cmd", "id": unknown, "name": "uc", "args": {}},
+    ]
+    assert "köprü komutu yapmadı: bilinmeyen komut: uc" in caplog.text
+    assert source.command("gimbal", {"pitch": 0.0}) is None
+
+
+def test_commands_left_from_an_old_connection_are_dropped() -> None:
+    """Köprü yokken komut yollanmaz. Kuyrukta kalmış eski bir komut, yeni bir bağlantı denenmeden önce atılır: sonradan
+    beklenmedik bir anda gitmesin."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]  # kapalı: bağlantı kurulamaz
+    with LiveSource("127.0.0.1", port, key=bytes(protocol.KEY_BYTES), retry_s=0.05) as source:
+        assert source.command("gimbal", {"pitch": 0.0}) is None
+        source._outgoing.put(protocol.command(99, "gimbal", {"pitch": 0.0}))  # eski bağlantıdan kalmış gibi
+        wait_for(source._outgoing.empty)
+
+
+def test_value_moments_move_with_the_bridge_clock(tmp_path, encode_h264, recording_maker) -> None:
+    """Sahte köprü kaydın zamanını kendi saatine kaydırırken değerlerin geldiği anları (att_t, gimbal_t) da aynı kadar
+    kaydırır: değer mesajdan yine 60 ms önce gelmiş görünür."""
+    rec = recording.load(recording_maker(tmp_path / "asil", encode_h264(30), stale_ms=60.0, stamped=True))
+    with (
+        FakeBridge(rec) as bridge,
+        Recorder(tmp_path / "kayit", {}) as recorder,
+        LiveSource("127.0.0.1", bridge.control_port, key=bridge.key, recorder=recorder) as source,
+    ):
+        run(bridge, source)
+    copy = recording.load(recorder.path)
+    assert len(copy.telemetry) > 5
+    assert all(s.t - s.gimbal_t == pytest.approx(60.0, abs=1) for s in copy.telemetry)
+    assert all(s.t - s.attitude_t == pytest.approx(60.0, abs=1) for s in copy.telemetry)

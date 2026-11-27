@@ -59,6 +59,12 @@ def ping(seq: int, t_pc: float) -> bytes:
     return encode({"type": "ping", "seq": seq, "t_pc": t_pc})
 
 
+def command(number: int, name: str, args: dict[str, Any]) -> bytes:
+    """Köprüye bir komut (KOPRU.md, `cmd`); köprü aynı numarayla `ack` yollar. Şimdilik yalnız masa testinin gimbal
+    komutu kullanılıyor."""
+    return encode({"type": "cmd", "id": number, "name": name, "args": args})
+
+
 def nonce() -> str:
     """Yeni, rastgele bir soru (onaltılık)."""
     return secrets.token_hex(NONCE_BYTES)
@@ -156,11 +162,15 @@ def number(value: object, name: str) -> float:
 class Telemetry:
     """Bir telem mesajının 2.0'ın şimdi kullandığı alanları; mesajın tamamı raw'da durur."""
 
-    t: float  # köprü saati, ms: mesajın kurulduğu an; değerin ölçüldüğü an değil (KOPRU.md, K1)
+    t: float  # köprü saati, ms: mesajın kurulduğu an
     attitude: tuple[float, float, float] | None  # gövde roll, pitch, yaw; derece
     gimbal: tuple[float, float, float] | None  # gimbal roll, pitch, yaw; derece
     flying: bool | None  # drone havada mı (DJI'ın söylediği); bilinmiyorsa None
     raw: dict[str, Any]
+    # Değerin DJI'dan köprüye vardığı an (att_t, gimbal_t; KOPRU.md, K1). Değer mesajın anından 0–100 ms eski olabilir.
+    # Eski köprü bu alanları yollamaz; o zaman mesajın anı.
+    attitude_t: float
+    gimbal_t: float
 
 
 def telemetry(message: dict[str, Any]) -> Telemetry:
@@ -171,7 +181,23 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
     if flying is not None and not isinstance(flying, bool):
         raise ProtocolError(f"telem.flying mantıksal olmalı, gelen: {flying!r}")
     t = number(message.get("t"), "telem.t")
-    return Telemetry(t, _angles(message, "att"), _angles(message, "gimbal"), flying, message)
+    attitude, gimbal = _angles(message, "att"), _angles(message, "gimbal")
+    return Telemetry(
+        t, attitude, gimbal, flying, message, _arrived(message, "att_t", t), _arrived(message, "gimbal_t", t)
+    )
+
+
+def placed(value_t: float, t: float, previous_value_t: float | None) -> float:
+    """Bir açının zamandaki yeri (K1). Değer yenilendiyse köprüye vardığı an. Yenilenmediyse (önceki mesajdakiyle aynı
+    an; ör. gimbal kımıldamıyor) mesajın anı: değerin o ana kadar değişmediği biliniyor. Eski köprüde ikisi aynı."""
+    return t if value_t == previous_value_t else value_t
+
+
+def _arrived(message: dict[str, Any], key: str, t: float) -> float:
+    """Değerin köprüye vardığı an; alan yoksa mesajın anı. Mesajdan sonra olamaz: telefonun saati geri ayarlanırsa
+    mesajın anına çekilir."""
+    value = message.get(key)
+    return t if value is None else min(number(value, f"telem.{key}"), t)
 
 
 def _angles(message: dict[str, Any], key: str) -> tuple[float, float, float] | None:

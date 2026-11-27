@@ -48,8 +48,13 @@ Paketleri ve telemetriyi geliş sırasıyla alır.
 - **Bekleme:** kare, çekildiği andan sonraki telemetri gelene kadar bekletilir. Çekildiği an damgasından ~100–185 ms
   önce olduğu için o telemetri çoğu zaman çoktan gelmiştir; kare beklemeden çıkar. Telemetri hiç gelmezse 500 ms (akış
   zamanı) sonra açısız verilir.
-- **Ara değerleme:** önceki ve sonraki telemetri arasında doğrusal. Yaw kuzeyden geçerken 179°'den −179°'ye atlar; ara
-  değer 0° değil 180° olmalı. Açı farkı bu yüzden −180 ile 180 arasına getirilerek hesaplanır.
+- **Ara değerleme:** önceki ve sonraki açı değeri arasında doğrusal. Yaw kuzeyden geçerken 179°'den −179°'ye atlar;
+  ara değer 0° değil 180° olmalı. Açı farkı bu yüzden −180 ile 180 arasına getirilerek hesaplanır.
+- **Açının zamandaki yeri (K1):** köprü 2.0.1'den beri açının DJI'dan köprüye vardığı anı da yolluyor; tutum ve
+  gimbal ayrı ayrı o anlara yerleşir (`protocol.placed`). Eski köprüde mesajın anı; o zaman değer 0–100 ms bayat
+  olabiliyordu ve bu bayatlık seanstan seansa değişiyordu. Kare, çekildiği andan sonraki açı değeri gelene kadar
+  bekler; gimbal kımıldamıyorsa (aynı an yineleniyor) mesajın anı yeterli, fazladan beklemez. DJI değeri yalnız
+  değişince yolluyor: masa testlerinde gimbal dururken mesajların neredeyse hepsinde aynı an yinelendi.
 - **Açı bilinmiyor (None):** iki telemetri arası 250 ms'den uzunsa ya da köprü bir açıyı bilemeyip `null` yollamışsa.
 - **Seçilmeyenler:**
   - Açıyı en yakın telemetriden almak: 100 ms'ye kadar eski olurdu.
@@ -66,7 +71,8 @@ taramalarından ve gövde dönüşlerinden ölçtü ([OLCUM](OLCUM.md)):
 Bu yüzden fark sabit değil, uçarken öğrenilir ([FARK](FARK.md)). Assembler her kareyi ve telemetriyi tahminciye de
 verir. Drone uçarken kamera her döndüğünde tahminci o dönüşün farkını ölçer: gimbal taraması, kamera önüne bakarken
 gövde dönüşü (görüntü kayar) ya da aşağı bakarken gövde dönüşü (görüntü döner). Fark, son 5 kabul edilen ölçümün
-medyanıdır. Her kalkışta yeniden öğrenilir; o zamana kadar son bilinen değer, ilk uçuşta 140 ms kullanılır.
+medyanıdır. Her kalkışta yeniden öğrenilir; o zamana kadar son bilinen değer, ilk uçuşta 185 ms kullanılır (köprü
+2.0.1 ile fark seanstan bağımsız: masa testlerinde 180–188 ms).
 Düzeltmesiz kalsaydı kamera 30°/s dönerken 185 ms'lik fark 5,6° açı hatası demekti.
 
 ### Kayıt kaynağı
@@ -82,7 +88,10 @@ Paketleri ve telemetriyi köprü zamanı sırasıyla Assembler'a verir. Kayıt b
   - `hello` doğrulanınca video bağlantı noktasını alır ve videoya bağlanır;
   - `telem` Assembler'a gider;
   - `pong` saat farkına eklenir;
-  - `log` günlüğe yazılır.
+  - `log` günlüğe yazılır;
+  - `ack` (komutun yanıtı) `acks`'e yazılır; yapılmayan komut günlüğe.
+
+  Komutları da yalnız bu iş parçacığı yollar: ping'lerle karışmaz.
 - **Video (9001):** başlığı ve kareyi okur. Köprünün sıra numarasındaki boşlukları sayar (`bridge_dropped`): köprü o
   kareleri kuyruğu taştığı için attı. Köprü sonra I-kareden devam ettiği için bu kayıp bozuk kare doğurmaz; yalnız
   sayılır ve günlüğe yazılır ([KORUMA](KORUMA.md), kural 4).
@@ -130,6 +139,10 @@ Bedeli, zaten atılan pinge eklenen tek bir sayı.
 - **`RecordingSource(rec, lag)`:** kayıttaki kareler.
 - **`LiveSource(host, port, key=..., retry_s=..., recorder=...)`:** canlı kareler; `recorder` verilirse gelen her
   şey kayda yazılır.
+  - `wait_connected(timeout_s)`: köprüyle kimliği doğrulanmış bağlantıyı bekler.
+  - `last_telemetry`: en son gelen telemetri (ör. gimbal komutla hedefine vardı mı).
+  - `command(name, args)`: köprüye komut yollar; yanıtı `acks`'e düşer. Kimliği doğrulanmış bağlantı yoksa
+    yollanmaz. Bağlantı koparsa yollanmamış komutlar atılır: eski bir komut sonradan gitmesin.
 - İki kaynakta da:
   - `lag.lag_ms`: o anki video–telemetri farkı; `lag.windows`: ölçülen dönüşler.
   - `guard`: kayıplar.
@@ -146,7 +159,7 @@ Yok. Süreler kodda, gerekçeleriyle:
 | Sabit | Değer | Anlamı |
 |---|---|---|
 | `protocol.PING_PERIOD_MS` | 500 | Bekçinin süresinin üçte biri; iki ping kaybolsa da bağlantı düşmez |
-| `lag.INITIAL_MS` | 140 | İlk dönüş ölçülene kadarki video–telemetri farkı ([FARK](FARK.md)) |
+| `lag.INITIAL_MS` | 185 | İlk dönüş ölçülene kadarki video–telemetri farkı ([FARK](FARK.md)) |
 | `source.WAIT_MS` | 500 | Karenin telemetrisini en çok bekleyeceği süre (akış zamanı) |
 | `source.TELEMETRY_GAP_MS` | 250 | Bundan uzun telemetri boşluğunda açı bilinmiyor |
 | `live.VIDEO_SILENCE_S` | 5 | Bu kadar kare gelmezse video yeniden bağlanır |
@@ -178,10 +191,12 @@ Yok. Süreler kodda, gerekçeleriyle:
     renk verir (sessiz bozulma).
   - Telemetrisiz kayıt; bekleme ve 500 ms sınırı; köprünün bilmediği açı.
   - Okunamayan, çözülemeyen, başka kodekte ya da B-kareli paket.
-- **`tests/integration/test_live.py` (17 test):** canlı kaynak, sahte köprüye bağlanır ([SAHTE_KOPRU](SAHTE_KOPRU.md)).
+- **`tests/integration/test_live.py` (19 test):** canlı kaynak, sahte köprüye bağlanır ([SAHTE_KOPRU](SAHTE_KOPRU.md)).
   - 60 kare: her kare kayıttaki sırayla ve açısıyla gelir. Ping, bağlantıyı 2 s boyunca tek bağlantıda tutar. Saat farkı
     5 ms içinde bulunur.
   - PC saati milisaniyenin altında adımla ilerler ve duvar saatine bağlı.
+  - Komut yalnız kimliği doğrulanmış bağlantıdan gider, yanıtı saklanır; bilinmeyen komutun reddi günlüğe yazılır.
+    Köprü yokken komut yollanmaz; eski bağlantıdan kalan komut atılır.
   - Radyoda kaybolan kare (köprünün numarası atlamaz); köprüde atılan kareler (numara atlar, bozuk kare yok); Wi-Fi
     kopması ve yeniden bağlanma.
   - Kimlik: yanlış anahtarlı istasyon reddedilir ve yer tutamaz; anahtarı bilmeyen köprü bırakılır; kimliği
@@ -210,8 +225,9 @@ Yok. Süreler kodda, gerekçeleriyle:
 ## Bilinen sınırlar
 
 - **Video ile telemetri arasındaki fark yalnız kamera dönerken öğrenilir.** Her kalkıştan sonra ilk dönüşe kadar son
-  bilinen değer, ilk uçuşta 140 ms kullanılır; durum satırı o zaman gimbal taraması ister ([FARK](FARK.md)).
-- Kimlik doğrulama ve köprünün sıra numarası yalnız sahte köprüyle denendi; köprünün 2. sürümü henüz telefonda yok.
+  bilinen değer, ilk uçuşta 185 ms kullanılır; durum satırı o zaman gimbal taraması ister ([FARK](FARK.md)).
+- Kimlik doğrulama ve köprünün sıra numarası gerçek köprüde 2026-11-27'de masada denendi (iki kayıt, 130 s; kayıp ve
+  sıra boşluğu yok). Uçuşta, kopma ve yeniden bağlanmayla yalnız sahte köprüyle denendi.
 - Okuyan taraf yavaşlarsa kareler bellekte birikir. Ağır iş (Nested) ayrı süreçte çalışacağı için okuyan taraf hızlı
   kalmalı.
 - H.265 desteklenmiyor (kayıp kare denetimi yok).

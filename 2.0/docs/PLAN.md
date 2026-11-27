@@ -126,7 +126,7 @@ Temkinli sıra; her adım kendi raporu ve kapısıyla:
 | 3. Konum | Pencere zinciri, IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
 | 4. Harita | 4a–4c | Her alt adımın raporu; harita doğruluğu ölçülmüş |
 | 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
-| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; test uçuşları | 25010 değerlendirme raporu |
+| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); test uçuşları | 25010 değerlendirme raporu |
 | Sonra | Planlama, keşif, devriye, VO, kalkış tahtası (girdi olarak), uydu GRNS | Ayrı planlanır |
 
 Her fazın kapısı:
@@ -170,9 +170,10 @@ Kapı geçilmeden sonraki faza geçilmez.
   bu yana geçen süre. Bu süre kamera → PC yolu, Nested ve planlamanın toplamı; yaklaşık 1 s. Drone'un o arada aldığı
   yol telemetrideki hızla tahmin edilir ve mesafeler "şimdi"ye taşınır. Komutun drone'a varma süresi de eklenir. Veri
   belli bir yaştan eskiyse emniyet denetçisi yavaşlatır ya da durdurur. Saat eşitlemesine ve masa testindeki gecikme
-  ölçümüne dayanır. Karenin yaşı = telemetrinin kendi gecikmesi (masa testi, [MASA](bilesenler/MASA.md)) + o uçuşun
-  video–telemetri farkı (uçarken öğrenilir, [FARK](bilesenler/FARK.md)); telemetri gecikmesinin seanslar arasında
-  sabit olduğu iki masa testiyle denenecek.
+  ölçümüne dayanır. İki masa testinde (2026-11-27) karenin yaşı sabit çıktı (PC'ye varışta ~0,23–0,25 s),
+  telemetrininki seansa göre değişti ([MASA](bilesenler/MASA.md)): telemetrinin yaşı = karenin yaşı − o uçuşun
+  video–telemetri farkı ([FARK](bilesenler/FARK.md)). Köprü 2.0.1 her değerin geldiği anı yolluyor (K1, doğrulandı):
+  telemetrinin yaşı ~50 ms (üst sınır), karenin PC'ye varışta ~0,23–0,25 s.
 - **Fark kalibrasyonu (sahibinin kararı, 2026-11-27):** her kalkıştan sonra gimbal bir kez aşağı yukarı oynatılır;
   uçarken video–telemetri farkı en geç 60 s'de bir yeniden ölçülür, mümkünse gimbal kullanılmadan. Faz 1'de: tahminci
   her kalkışta yeniden öğrenir, gövde dönüşlerinden gimbalsiz de ölçer; durum satırı taramayı ve 60 s'yi hatırlatır,

@@ -73,8 +73,8 @@ flowchart LR
 - **Tahmin:** bu uçuşta son 5 kabul edilen pencerenin medyanı. Tek bir yanlış ölçüm tahmini kaydırmaz; fark gerçekten
   değişirse tahmin birkaç dönüşte onu izler.
 - **Her kalkışta yeniden:** drone havalanınca eski ölçümler bırakılır; fark o uçuş için yeniden öğrenilir. İlk ölçüme
-  kadar son bilinen değer, ilk uçuşta 140 ms kullanılır (kayıtlardaki seansların medyanına yakın). O arada durum
-  satırı "ölçülmedi: gimbali bir kez aşağı yukarı oynatın" der.
+  kadar son bilinen değer, ilk uçuşta 185 ms kullanılır: köprü 2.0.1'in (K1) masa testlerinde fark 180–188 ms,
+  köprü yeniden başlatılsa da aynı. O arada durum satırı "ölçülmedi: gimbali bir kez aşağı yukarı oynatın" der.
 - **60 s kuralı:** uçarken son ölçüm 60 s'den eskiyse `stale` olur; durum satırı "dönüş gerekli" der. Tahminci
   dönüşü kendisi yaptıramaz; komutlar Faz 6'da gelince otonom uçuş o zaman kısa bir gövde dönüşü ekleyebilir
   ([PLAN](../PLAN.md)). Kayıtlarda fark uçuş içinde kaymıyor (12 ve 13 dakikalık iki uçuşta dakikada ±2 ms); kural
@@ -85,8 +85,8 @@ flowchart LR
 
 ## Gerçek kayıtlarda (2026-11-27)
 
-Uçuşlu kayıtlar kaynaktan baştan sona oynatıldı; tahminci her seferinde 140 ms'den başladı. Karşılaştırma için ölçüm
-aracının aynı kayıttan bulduğu: bütün kabul edilen pencerelerin medyanı.
+Uçuşlu kayıtlar kaynaktan baştan sona oynatıldı; tahminci her seferinde 140 ms'den (o zamanki ilk değer)
+başladı. Karşılaştırma için ölçüm aracının aynı kayıttan bulduğu: bütün kabul edilen pencerelerin medyanı.
 
 | Seans | Tahmincinin vardığı fark | Ölçüm aracı | Kabul: gimbal + önüne dönüş + aşağı dönüş | İlk öğrenme | Uçarken 60 s'den eski |
 |---|---|---|---|---|---|
@@ -136,7 +136,7 @@ Yok. Sabitler kodda, gerekçeleriyle:
 
 | Sabit | Değer | Anlamı |
 |---|---|---|
-| `INITIAL_MS` | 140 | İlk uçuşta ilk dönüşe kadarki fark |
+| `INITIAL_MS` | 185 | İlk uçuşta ilk dönüşe kadarki fark (köprü 2.0.1'in masa testleri) |
 | `PLAUSIBLE_MS` | 0–400 | Akla yatkın fark |
 | `STRONG_R` | 0,8 | Kabul için en düşük ilişki |
 | `RECENT` | 5 | Tahminin medyanını aldığı son pencere sayısı |
@@ -158,12 +158,14 @@ Yok. Sabitler kodda, gerekçeleriyle:
 
 ## Testler
 
-- **`tests/unit/test_lag.py` (17 test):** değerleri bilinen sentetik kayıtlar; dokulu sahne, kamera dönüşü telemetriden
+- **`tests/unit/test_lag.py` (18 test):** değerleri bilinen sentetik kayıtlar; dokulu sahne, kamera dönüşü telemetriden
   bilerek geç gösterir.
-  - Gimbal taraması: gerçek fark 250 ms, tahminci 140'tan başlar. İlk tarama bitince öğrenir. Öğrenmeden önceki
-    karelerin açısı ~2,2° yanlış, sonrakilerinki 0,3°'den az. İlk I-kare bozuk: kullanılamayan kareler atlanır.
+  - Gimbal taraması: gerçek fark 250 ms, tahminci 185'ten başlar. İlk tarama bitince öğrenir. Öğrenmeden önceki
+    karelerin açısı ~1,3° yanlış, sonrakilerinki 0,3°'den az. İlk I-kare bozuk: kullanılamayan kareler atlanır.
   - Gövde dönüşü, kamera önüne bakarken; yaw kuzeyden geçer (180 → −180): fark 160 ms bulunur.
   - Gövde dönüşü, kamera tam aşağı bakarken: görüntü yalnız döner; fark 180 ms bulunur (gimbalsiz).
+  - K1: telemetrideki değer mesajdan 100 ms önce gelmiş. Köprü değerin anını yollarsa fark 250 ms (doğrusu);
+    yollamazsa 150 ms (bayatlık farka karışır). Kaynak ve ölçüm aracı aynı sonucu bulur.
   - Her kalkışta yeniden: ilk uçuşta 250, ikincisinde 100 ms. İkinci kalkıştan sonra ilk ölçüme kadar 250 kullanılır
     ve "ölçülmedi" denir; sonra fark 100 olur. Eski ölçümler kalsaydı 250'de kalırdı.
   - 60 s kuralı: son ölçümden 59 s sonra eski değil, 61 s sonra eski; yerdeyken değil.
@@ -187,10 +189,15 @@ Yok. Sabitler kodda, gerekçeleriyle:
 
 - Yalnız kamera dönerken öğrenir; düz uçuşta fark olduğu gibi kalır. 60 s kuralı bunu görünür kılar ama dönüşü
   kendisi yaptıramaz (Faz 6'ya kadar pilot yapar).
-- Telemetri değerlerinin kendi zaman damgası yok (köprü bulgusu K1). Öğrenilen fark bu belirsizliği de içerir;
-  hizalama için doğru olan da budur.
+- Köprü 2.0.0 ve öncesinde telemetri değerinin kendi anı yok (köprü bulgusu K1); öğrenilen fark bu bayatlığı da
+  içerir. Köprü 2.0.1 değerin geldiği anı (`gimbal_t`) yolluyor; tahminci ve ölçüm aracı açıyı o ana yerleştirir,
+  fark artık yalnız görüntünün gecikmesine bağlı. Telefonda doğrulandı (2026-11-27, üç masa testi, köprü iki kez
+  yeniden başlatıldı): fark 188, 182, 180 ms; aynı kayıtlar eski yöntemle 80, 155, 158 ms ([MASA](MASA.md)).
 - Drone yerdeyken öğrenmez: kalkıştan önceki gimbal denemeleri kullanılmaz. Masa testi ölçüm aracında yerdeki
   taramaları ayrıca sayar ([MASA](MASA.md)).
 - Telemetrinin `flying` alanına güvenir. Bu alan yoksa (çok eski kayıtlar) hiç öğrenmez.
 - Fark, karenin yaşı değildir: yalnız görüntünün telemetriden ne kadar geç geldiğini söyler. Karenin yaşı için
   telemetrinin kendi gecikmesi de gerekir; masa testi onu ölçer.
+- Fark seanstan seansa telemetri yüzünden değişiyor: iki masa testinde görüntünün gecikmesi aynı, değişen
+  telemetrinin bayatlığı (köprü bulgusu K1, [MASA](MASA.md)). Köprü her değerin kendi anını yollarsa fark
+  sabitlenebilir; tahminci o zaman bir denetim olarak kalır.

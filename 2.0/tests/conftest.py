@@ -132,10 +132,14 @@ def make_recording(
     pitch: Callable[[float], float] = lambda t: -30.0,
     flying: bool | Callable[[float], bool] = True,
     size: tuple[int, int] = (64, 48),
+    stale_ms: float = 0.0,
+    stamped: bool = False,
 ) -> Path:
     """Paketleri bir kayıt klasörüne yazar: kareler t0'dan başlayarak 30 kare/s; telemetri 0,5 s önce başlar ve
     telemetry_ms'de bir gelir. Gövde ve gimbal yaw açısı yaw(t), gimbal pitch açısı pitch(t); t kayıt başından ms.
     flying: drone havada mı (telemetrinin flying alanı); sabit ya da flying(t).
+    stale_ms: telemetrideki değer mesajdan bu kadar önce gelmiş (bayat). stamped: köprü değerin geldiği anı da yollar
+    (att_t, gimbal_t; KOPRU.md, K1).
     Pakette IDR birimi varsa I-kare işaretlenir."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "meta.json").write_text(json.dumps({"host": "127.0.0.1"}), encoding="utf-8")
@@ -144,7 +148,10 @@ def make_recording(
     for step in range(int((duration + LEAD_MS) // telemetry_ms) + 2):
         t = step * telemetry_ms - LEAD_MS
         up = flying(t) if callable(flying) else flying
-        angles = {"att": [0.0, 0.0, yaw(t)], "gimbal": [0.0, pitch(t), yaw(t)], "flying": up}
+        arrived = t - stale_ms
+        angles = {"att": [0.0, 0.0, yaw(arrived)], "gimbal": [0.0, pitch(arrived), yaw(arrived)], "flying": up}
+        if stamped:
+            angles |= {"att_t": t0 + arrived, "gimbal_t": t0 + arrived}
         message = {"type": "telem", "t": t0 + t, **angles}
         lines.append(json.dumps({**message, "t_pc": t0 + t + 5}) + "\n")
     (folder / "telemetry.jsonl").write_text("".join(lines), encoding="utf-8")

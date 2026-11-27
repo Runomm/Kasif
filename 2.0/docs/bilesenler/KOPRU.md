@@ -45,7 +45,10 @@ flowchart LR
 
 - **Telemetri:** DJI her değeri kendi hızında bildirir; köprü her değerin yalnız son hâlini saklar. 100 ms'de bir bütün
   son değerleri tek bir `telem` mesajında yollar. Benzetme: postacı 100 ms'de bir kutudaki son mektupları toplar ve
-  zarfa yazıldıkları anı değil, topladığı anı damgalar. Bu yüzden `t`, değerin ölçüldüğü an değildir (bulgu K1).
+  zarfa yazıldıkları anı değil, topladığı anı damgalar. Bu yüzden `t`, değerin geldiği an değildir (bulgu K1).
+  Köprü 2.0.1'den beri tutum ve gimbal açısı, DJI'dan köprüye vardıkları anla birlikte saklanır ve `att_t`,
+  `gimbal_t` alanlarıyla yollanır: mektubun kutuya düştüğü an da zarfa yazılır. DJI bu değerleri yalnız
+  değişince yolluyor: drone ya da gimbal kımıldamazken aynı an saniyelerce yinelenir.
 - **Video:** DJI her kare için bir kez çağırır; bir çağrı tam bir kareyi (erişim birimi) taşır. Köprü kareye bir sıra
   numarası verir ve kareyi kuyruğa koyar; ayrı bir iş parçacığı PC'ye yazar.
   - Her video istemcisinin kendi kuyruğu var (15 kare, ~0,5 s).
@@ -138,7 +141,9 @@ geçemez. Denetim arayüz adlarına (wlan0, rmnet…) bakmaz, çünkü adlar ür
 
 - **`auth`:** köprünün sorusuna yanıt; PC'nin ilk satırı. Ondan önce köprüye hiçbir şey yollanmaz.
 
-2.0 Faz 1'de yalnız `auth` ve `ping` yollar. Komutlar ve çubuk Faz 6'da kullanılacak; bu bölüm o zaman her komutun
+2.0 Faz 1'de `auth`, `ping` ve masa testinde `cmd gimbal` yollar: `{"pitch": derece}`; köprü açıyı −90…+20'ye
+sınırlar ve gimbali 1 s'de, yumuşakça döndürür. Komutlar köprüde 1.0'dan beri var; 2.0'da yalnız kimliğini
+kanıtlamış bağlantıdan kabul edilir. Öteki komutlar ve çubuk Faz 6'da kullanılacak; bu bölüm o zaman her komutun
 argümanlarıyla genişletilir.
 
 ### Köprü → PC
@@ -149,7 +154,7 @@ argümanlarıyla genişletilir.
 {"type":"pong","seq":12,"t_pc":1729790000123.4,"t_bridge":1729790000180}
 {"type":"ack","id":7,"ok":true,"err":null}
 {"type":"event","name":"vs_state","t":1729790000200,"data":{"on":true,"adv":true,"auth":"MSDK"}}
-{"type":"telem","t":1729790000250,"att":[0.4,-1.2,92.3],"gimbal":[0.0,-30.1,92.0]}
+{"type":"telem","t":1729790000250,"att":[0.4,-1.2,92.3],"att_t":1729790000231,"gimbal":[0.0,-30.1,92.0],"gimbal_t":1729790000212}
 {"type":"log","msg":"meşgul: başka bir yer istasyonu bağlı"}
 {"type":"log","msg":"kimlik doğrulanamadı"}
 ```
@@ -256,7 +261,7 @@ Köprü `kasif.toml` okumaz; ayarları derleme anında belirlenir.
 | G1 | Y | 9000 bütün ağ arayüzlerini dinliyor; kimlik doğrulaması yok (`BridgeServer.kt:46`). | Aynı ağdaki herkes kalkış, iniş, kalibrasyon ya da GPS kilidini kaldırma gibi komutlar yollayabilir. İlk bağlanan kontrolü tutar; gerçek yer istasyonu "meşgul" yanıtı alır. | Ortak gizli anahtarla sorgu-yanıt (HMAC) doğrulaması; doğrulanmamış bağlantının hiçbir mesajı işlenmez. Sahibi onayladı (2026-11-26). Doğrulanmamış bağlantı tek yer istasyonu yerini tutamamalı. Köprü yalnız Wi-Fi arayüzünü dinlemeli: telefon hotspot ise mobil veri arayüzü de dinleniyor olabilir. |
 | G2 | Y | 9001'de kimlik doğrulaması yok ve yeni istemci eskisinin yerini alıyor (`VideoForwarder.kt:69`). | Ağdaki biri kamera görüntüsünü izleyebilir ya da yer istasyonunun videosunu koparabilir. | Video yalnız 9000'de doğrulanmış PC'ye verilir. |
 | G3 | Y | RTSP kullanıcı ve şifresi sabit: `admin`/`admin` (`MainActivity.kt:102`). | Açıldığında görüntü sızabilir. | 2.0 RTSP kullanmıyor. Sahibinin kararı (2026-11-26): kaldırılacak. |
-| K1 | O | Telemetri değerlerinin kendi zaman damgası yok; `t` mesajın kurulduğu an. | Bir değer, damgasından 0–100 ms daha eski olabilir. Video ile telemetriyi hizalarken bu belirsizlik kalır. | Tutum ve gimbal için son güncellemenin anı eklenir ya da bu ikisi daha sık yollanır. Karar zaman hizalama ölçümünden sonra. |
+| K1 | O | Telemetri değerlerinin kendi zaman damgası yok; `t` mesajın kurulduğu an. | Bir değer, damgasından 0–100 ms daha eski olabilir. Video ile telemetriyi hizalarken bu belirsizlik kalır. | Tutum ve gimbal için son güncellemenin anı eklenir ya da bu ikisi daha sık yollanır. Karar zaman hizalama ölçümünden sonra. Ölçüm (2026-11-27, iki masa testi): görüntünün gecikmesi aynı (p5 231 ms), fark 105 → 142 ms; seanstan seansa değişen telemetrinin bayatlığı ([MASA](MASA.md)). Düzeltildi (köprü 2.0.1, sahibinin onayıyla): `att_t`, `gimbal_t`; PC açıları bu anlara yerleştirir. Telefonda doğrulandı (üç masa testi, köprü iki kez yeniden başlatıldı): fark 180–188 ms; aynı kayıtlar eski yöntemle 80–158 ms. |
 | K2 | O | Bozuk bir JSON satırı bağlantıyı koparıyor (`BridgeServer.kt:93`). | Tek hatalı satır, kopma ve 1 s sonra kontrolün bırakılması demek. Güvenli yönde ama gereksiz. | Satır atlanır, sayılır ve `log` ile bildirilir. |
 | K3 | O | Video kuyruğu 90 kare, yani 3 s. | Ağ yavaşlarsa kareler 3 s'ye kadar bayatlayabilir. Kayıtlarda en kötü köprü → PC gecikmesi 1,9 s. | Kuyruk ~0,5 s'ye indirilir; atılan kare sayısı olay olarak bildirilir. |
 | K4 | O | `pts` güvenilmez. Çoğunlukla `t_bridge`'den oturuma göre sabit 0–64 ms ileride; bazı karelerde `t_bridge`'e tam eşit. Bir kayıtta karelerin %10'unda geri gidiyor. | Kare zamanı olarak kullanılamaz. Köprüye varıştan "sonra" gösterdiği için yakalama anı da olamaz. | PC kare zamanı olarak `t_bridge` kullanır; `pts` yalnız kaydedilir. |
@@ -266,8 +271,9 @@ Köprü `kasif.toml` okumaz; ayarları derleme anında belirlenir.
 | K8 | D | Satır uzunluğu sınırsız (`readLine`). | Kötü niyetli bir istemci telefonun belleğini doldurabilir. | Satır sınırı (ör. 64 KB). G1 çözülünce önemi azalır. |
 | K9 | D | Yorumlar 1.0 dosyalarını gösteriyor (`docs/PROTOKOL.md`, `ground_station/gs/protocol.py`). | Yanıltıcı. | Köprü değişiklikleriyle birlikte düzeltilir. |
 
-**Düzeltmeler (madde 9, 2026-11-26).** Kod yazıldı, derlendi (APK dahil) ve birim testleri geçti; köprü henüz
-telefonda denenmedi.
+**Düzeltmeler (madde 9, 2026-11-26).** Kod yazıldı, derlendi ve birim testleri geçti. 2026-11-27'de telefona kuruldu
+(POCO X3 Pro, Android 13; köprü 2.0.0) ve drone'la masada denendi: el sıkışma geçti; 30 s'de 893 kare ve 300
+telemetri, kayıp ve sıra boşluğu yok; köprüden PC'ye gecikme medyan 5 ms, p95 10 ms ([OLCUM](OLCUM.md)).
 
 | No | Ne yapıldı |
 |---|---|
@@ -281,8 +287,8 @@ telefonda denenmedi.
 | K8 | Satır 64 KB ile sınırlı; aşan bağlantı kapanır. |
 | K9 | Yorumlar 2.0 belgelerini gösteriyor. |
 
-K1, K4 ve K5 açık. K4'ü PC zaten hesaba katıyor (kare zamanı `t_bridge`). K1 ve K5 için karar ölçüm aracından (madde
-8) sonra verilecek.
+K4 ve K5 açık; K1 köprü 2.0.1'de düzeltildi (2026-11-27). K4'ü PC zaten hesaba katıyor (kare zamanı `t_bridge`).
+K5 için karar ölçüm aracından (madde 8) sonra verilecek.
 
 **Doğru bulunanlar:**
 - Bekçi kararı saf bir işlev; birim testi var.

@@ -157,6 +157,7 @@ gerekirse ayara taşınır.
 - Fiş yalnız referans karelerin kaybını gösterir. Referans olmayan bir kare kaybolursa görünmez ama ona hiçbir kare
   dayanmadığı için bozulma da olmaz. Drone'da her kare referans.
 - H.265 akışında fiş okunmuyor. H.265 gelirse kareler kullanılmaz (Mini 3 H.264 yolluyor).
-- Kural 4 yalnız sahte köprüyle denendi; köprünün 2. sürümü henüz telefonda yok.
+- Kural 4 gerçek köprüde yalnız kayıpsız akışla görüldü (2026-11-27, masada: sıra boşluğu 0). Köprünün kare attığı
+  bir durum henüz yalnız sahte köprüyle denendi.
 - Kaybolmayıp bozuk gelen kare (bit hatası) bu korumanın dışında. Radyo ve TCP kendi denetim toplamlarıyla bu tür
   hataları ayıklıyor.

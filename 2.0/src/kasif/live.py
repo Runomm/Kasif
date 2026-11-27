@@ -13,6 +13,7 @@ eksik kalmaz."""
 
 from __future__ import annotations
 
+import itertools
 import logging
 import queue
 import socket
@@ -21,7 +22,7 @@ import time
 from collections import deque
 from collections.abc import Iterator
 from types import TracebackType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kasif import protocol
 from kasif.source import Assembler, Frame
@@ -87,7 +88,12 @@ class LiveSource:
         self.connections = 0  # kurulan kontrol bağlantısı sayısı
         self.bad_lines = 0  # sözleşmeye uymadığı için atlanan satır
         self.bridge_dropped = 0  # köprünün attığı kare (sıra numarasındaki boşluklar; kuyruğu taşmış)
+        self.acks: dict[int, dict[str, Any]] = {}  # komut numarası → köprünün yanıtı (ack)
+        self.last_telemetry: protocol.Telemetry | None = None  # en son gelen telemetri (ör. gimbal hedefine vardı mı)
         self._events: queue.Queue[protocol.Telemetry | Packet] = queue.Queue()
+        self._outgoing: queue.SimpleQueue[bytes] = queue.SimpleQueue()  # yollanacak komutlar
+        self._numbers = itertools.count(1)  # komut numaraları
+        self._authenticated = threading.Event()  # şu anki bağlantıda iki taraf da kimliğini kanıtladı
         self._closed = threading.Event()
         self._index = 0  # paket numarası; bağlantılar boyunca artar
         self._frames = self._read()
@@ -101,6 +107,21 @@ class LiveSource:
         """Bağlantıları kapatır. Okuyan taraf, gelmiş olanları verdikten sonra durur."""
         self._closed.set()
         self._thread.join()
+
+    def wait_connected(self, timeout_s: float) -> bool:
+        """Köprüyle kimliği doğrulanmış bir bağlantı kurulana kadar bekler; kurulamazsa False."""
+        return self._authenticated.wait(timeout_s)
+
+    def command(self, name: str, args: dict[str, Any]) -> int | None:
+        """Köprüye bir komut yollar (KOPRU.md, `cmd`); numarasını döndürür, yanıtı `acks`'e düşer. Kimliği doğrulanmış
+        bağlantı yoksa yollanmaz (None). Bağlantı koparsa yollanmamış komutlar atılır: eski bir komut sonradan, yeni bir
+        bağlantıda gitmesin."""
+        if not self._authenticated.is_set():
+            log.warning("komut yollanmadı, köprü bağlı değil: %s", name)
+            return None
+        number = next(self._numbers)
+        self._outgoing.put(protocol.command(number, name, args))
+        return number
 
     def __enter__(self) -> LiveSource:
         return self
@@ -138,6 +159,8 @@ class LiveSource:
         stop = threading.Event()  # bu bağlantının video iş parçacığı için
         video: threading.Thread | None = None
         handshake = protocol.Handshake(self._key)
+        while not self._outgoing.empty():  # önceki bağlantıdan kalan, yollanmamış komutlar atılır
+            self._outgoing.get_nowait()
         with socket.create_connection(self._address, timeout=CONNECT_TIMEOUT_S) as sock:
             self.connections += 1
             sock.settimeout(0.05)
@@ -147,6 +170,8 @@ class LiveSource:
                     if video is not None and time.monotonic() >= next_ping:  # bekçi için "buradayım" ve saat sorusu
                         sock.sendall(protocol.ping(seq, now_ms()))
                         seq, next_ping = seq + 1, time.monotonic() + protocol.PING_PERIOD_MS / 1000
+                    while video is not None and not self._outgoing.empty():  # komutlar: yalnız bu iş parçacığı yazar
+                        sock.sendall(self._outgoing.get_nowait())
                     try:
                         data = sock.recv(65536)
                     except TimeoutError:
@@ -168,7 +193,9 @@ class LiveSource:
                         elif (port := self._greet(sock, handshake, line, received)) is not None:
                             video = threading.Thread(target=self._video, args=(port, stop), daemon=True)
                             video.start()
+                            self._authenticated.set()
             finally:
+                self._authenticated.clear()
                 stop.set()
                 if video is not None:
                     video.join()
@@ -201,13 +228,18 @@ class LiveSource:
                 if self._recorder is not None:  # sözleşmeye uymayan telemetri de yazılır; okuyucu onu atlar
                     self._recorder.message(message, received)
                 if message["type"] == "telem":
-                    self._events.put(protocol.telemetry(message))
+                    self.last_telemetry = protocol.telemetry(message)
+                    self._events.put(self.last_telemetry)
+                elif message["type"] == "ack" and isinstance(number := message.get("id"), int):
+                    self.acks[number] = message
         except protocol.ProtocolError as error:
             self.bad_lines += 1  # bağlantı koparılmaz
             log.warning("köprüden gelen satır atlandı: %s", error)
             return
         if message["type"] == "log":
             log.info("köprü: %s", message.get("msg"))
+        elif message["type"] == "ack" and message.get("ok") is not True:
+            log.warning("köprü komutu yapmadı: %s", message.get("err"))
 
     def _video(self, port: int, stop: threading.Event) -> None:
         """Video bağlantısı; kontrol bağlantısı sürdükçe kopunca yeniden kurulur. Köprü videoyu yalnız kimliğini

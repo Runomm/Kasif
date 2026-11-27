@@ -65,7 +65,7 @@ Projede geçen terimler, basit anlatımla.
 | Titreşim (jitter) | Art arda gelen mesajların arasındaki sürenin düzensizliği. |
 | ToF | Drone'un altındaki, yere uzaklığı ölçen algılayıcı. 2.0'da yalnız ölçüm referansıdır. |
 | TSDF | Her küpün "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" bilgisini tuttuğu harita. Birçok bakışın ortalaması gürültüyü süzer. |
-| Video–telemetri farkı | Bir karenin, aynı anın telemetrisinden ne kadar geç damgalandığı. Görüntü daha uzun yoldan geldiği için gerçek uçuşlarda 95–190 ms; seansa göre değişir. Kaynak farkı uçarken, kamera her döndüğünde öğrenir; her kalkışta yeniden, uçarken en geç 60 s'de bir ([FARK](bilesenler/FARK.md)). Karenin yaşı değildir: telemetrinin kendi gecikmesi de eklenmeli ([MASA](bilesenler/MASA.md)). |
+| Video–telemetri farkı | Bir karenin, aynı anın telemetrisinden ne kadar geç damgalandığı. Görüntü daha uzun yoldan geldiği için köprü 2.0.0 kayıtlarında 95–190 ms ve seansa göre değişiyordu; köprü 2.0.1 değerlerin geldiği anı yolladığından beri (K1) ~180–188 ms, seanstan bağımsız. Kaynak farkı uçarken, kamera her döndüğünde öğrenir; her kalkışta yeniden, uçarken en geç 60 s'de bir ([FARK](bilesenler/FARK.md)). Karenin yaşı değildir: telemetrinin kendi gecikmesi de eklenmeli ([MASA](bilesenler/MASA.md)). |
 | VO | Görsel odometri: art arda gelen karelerden kameranın ne kadar kaydığını bulmak. 2.0'da hızlı yardımcı olacak, ana konum kaynağı değil. |
 | VRAM | Ekran kartının belleği (bu bilgisayarda 8 GB). |
 | Voksel | Haritanın küpü; 3B piksel. |

@@ -125,8 +125,8 @@ flowchart LR
   geçmiyor. Yöntem sıfıra yakın farkı da buluyor.
 - Fark telemetrideki kamera durumuyla (karta kayıt, mod, uçuş) ya da DJI'ın `pts` farkıyla ilişkili görünmüyor; nedeni
   bilinmiyor.
-- Bu yüzden kaynak farkı uçarken öğreniyor ([FARK](FARK.md)); her kalkışta yeniden, ilk uçuşta ilk dönüşe kadar 140
-  ms kullanarak.
+- Bu yüzden kaynak farkı uçarken öğreniyor ([FARK](FARK.md)); her kalkışta yeniden. Seanstan seansa değişen,
+  telemetrinin bayatlığıydı (K1): köprü 2.0.1 ile fark masa testlerinde 180–188 ms, sabit ([MASA](MASA.md)).
 
 **Kayıt kayıt:**
 
@@ -260,11 +260,12 @@ Yok. Eşikler kodda, gerekçeleriyle:
 
 ## Bilinen sınırlar
 
-- **Kameradan köprüye gecikme eski kayıtlardan ölçülemez;** masa testi gerekir ([MASA](MASA.md)); araç hazır, gerçek
-  bir masa testi henüz yapılmadı. Video–telemetri farkı onun alt sınırını verir: gecikme en az bu fark kadardır.
+- **Kameradan köprüye gecikme eski kayıtlardan ölçülemez;** masa testi gerekir ([MASA](MASA.md)). İlk masa testi
+  (2026-11-27): p5 231, medyan 255 ms. Video–telemetri farkı onun alt sınırını verir: gecikme en az bu fark kadardır.
 - Video–telemetri farkı seanstan seansa değişiyor; nedeni bilinmiyor (aşağıda, sonuçlar).
 - Fark yalnız kamera dönerken ölçülebilir; düz uçuşta ölçülemez.
-- Telemetri değerlerinin kendi zaman damgası yok (köprü bulgusu K1); ölçülen fark bu belirsizliği de içerir.
+- Köprü 2.0.0 ve öncesinin kayıtlarında telemetri değerinin kendi anı yok (köprü bulgusu K1); ölçülen fark bu
+  bayatlığı da içerir. Köprü 2.0.1'in kayıtlarında araç açıyı değerin geldiği ana yerleştirir (`protocol.placed`).
 - Odak uzaklığı yalnız denetim içindir; kesin değer kalibrasyondan gelecek.
 - Kayıp sayımı yeniden bağlanmayı yalnız hello'dan tanır; yalnız videonun yeniden bağlandığı anlar (5 s sessizlik)
   köprünün attığı kare gibi sayılır.

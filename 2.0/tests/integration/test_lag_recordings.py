@@ -1,5 +1,6 @@
 """Uçarken öğrenen tahminci gerçek bir kayıtta: kayıt baştan sona kaynaktan geçer. Tahmincinin vardığı fark, ölçüm
-aracının bütün kayıttan bulduğuna yakın ve başlangıç değerinden (140 ms) uzak. Görüntüler yalnız bellekte işlenir."""
+aracının bütün kayıttan bulduğuna yakın ve başlangıç değerinden (INITIAL_MS) uzak. Görüntüler yalnız bellekte
+işlenir."""
 
 import pytest
 

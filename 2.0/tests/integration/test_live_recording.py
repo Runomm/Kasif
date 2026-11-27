@@ -1,13 +1,14 @@
 """kasif.recorder canlı kaynakla: sahte köprüden gelen her şey kayda yazılır. Kareleri okuyan taraf hiç okumasa da kayıt
 eksiksizdir; kayıttan oynatılan kareler canlıda görülenlerle aynıdır. Komut satırı da sahte köprüyle denenir."""
 
+import socket
 import time
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from kasif import config, live, recorder, recording, screen
+from kasif import config, fake_bridge, live, recorder, recording, screen
 from kasif.fake_bridge import FakeBridge
 from kasif.live import LiveSource
 from kasif.recorder import Recorder
@@ -123,10 +124,14 @@ def test_command_line_stops_on_ctrl_c(tmp_path: Path, encode_h264, recording_mak
 
 
 def test_desk_test_command_line(tmp_path: Path, encode_h264, recording_maker, monkeypatch, capsys) -> None:
-    """--masa: önce ekran işareti (burada sahte: iki değişim); değişimler kayda girer, sonra kayıt sürer. Ekran
-    işaretinde Ctrl+C'ye basılırsa kayıt da biter."""
-    original = recording.load(recording_maker(tmp_path / "asil", encode_h264(60)))
+    """--masa otomatik: gimbal düzlenir, ekran işareti (burada sahte: iki değişim) kayda girer, sonra gimbal 4 kez aşağı
+    yukarı taranır ve kayıt kendiliğinden biter. Gimbalin her harekette hedefine varıp varmadığına telemetriden bakılır.
+    Köprü komutları reddederse ya da kabul edip gimbali kımıldatamazsa (takılı gimbal) uyarı yazılır. Ekran işaretinde
+    Ctrl+C'ye basılırsa kayıt da biter."""
+    original = recording.load(recording_maker(tmp_path / "asil", encode_h264(600), pitch=lambda t: -10.0))
     monkeypatch.setattr(config, "load", lambda: config.Paths(tmp_path / "modeller", tmp_path / "kayitlar"))
+    monkeypatch.setattr(recorder, "SETTLE_S", 0.3)  # telemetri 100 ms'de bir: yeni açı bu sürede görünür
+    monkeypatch.setattr(recorder, "HOLD_S", 0.3)
 
     def two_changes(record, status) -> bool:
         record(live.now_ms(), True)
@@ -134,22 +139,45 @@ def test_desk_test_command_line(tmp_path: Path, encode_h264, recording_maker, mo
         record(live.now_ms(), False)
         return False
 
+    def desk_test(gimbal_moves: bool = True) -> FakeBridge:
+        with FakeBridge(original, gimbal_moves=gimbal_moves) as bridge:
+            monkeypatch.setattr(config, "bridge_key", lambda: bridge.key)
+            assert recorder.main(["127.0.0.1", "--port", str(bridge.control_port), "--masa"]) == 0
+        return bridge
+
     monkeypatch.setattr(screen, "flash", two_changes)
-    with FakeBridge(original) as bridge:
-        monkeypatch.setattr(config, "bridge_key", lambda: bridge.key)
-        assert recorder.main(["127.0.0.1", "--port", str(bridge.control_port), "--seconds", "2", "--masa"]) == 0
-    (folder,) = (tmp_path / "kayitlar").iterdir()
+    bridge = desk_test()
+    assert [command["args"]["pitch"] for command in bridge.commands] == [0.0] + [-30.0, 0.0] * 4
     out = capsys.readouterr().out
-    assert "masa testi: kamera ekrana baksın" in out
-    assert "ekran işareti bitti: gimbali birkaç kez aşağı yukarı oynatın" in out
+    assert "masa testi: gimbal düzleniyor" in out
+    assert "masa testi bitti: 9 gimbal hareketi yapıldı, hepsi hedefine vardı" in out
+    (folder,) = (tmp_path / "kayitlar").iterdir()
     copy = recording.load(folder)
     assert copy.screen is not None
     assert copy.screen.bright.tolist() == [True, False]
+    assert sum(event["type"] == "ack" for event in copy.events) == 9  # köprünün yanıtları kayda girer
+
+    desk_test(gimbal_moves=False)  # komutlar kabul edilir ama gimbal kımıldamaz (takılı gimbal)
+    assert "UYARI: gimbal 9/9 harekette hedefine varmadı; fark bu kayıttan" in capsys.readouterr().out
+
+    monkeypatch.setattr(fake_bridge, "COMMANDS", frozenset())  # köprü gimbal komutunu reddediyor
+    desk_test()
+    assert "UYARI: 9/9 gimbal komutu yapılmadı; gimbal 9/9 harekette hedefine varmadı" in capsys.readouterr().out
 
     monkeypatch.setattr(screen, "flash", lambda record, status: True)  # Ctrl+C
-    with FakeBridge(original) as bridge:
-        monkeypatch.setattr(config, "bridge_key", lambda: bridge.key)
-        assert recorder.main(["127.0.0.1", "--port", str(bridge.control_port), "--masa"]) == 0
+    bridge = desk_test()
+    assert len(bridge.commands) == 1  # yalnız düzleme
     out = capsys.readouterr().out
     assert "ekran işareti bitti" not in out
     assert "kayıt bitti:" in out
+
+
+def test_desk_test_needs_the_bridge(tmp_path: Path, monkeypatch, capsys) -> None:
+    """Köprüye bağlanılamazsa masa testi hiç başlamaz: ekran yanıp sönmez, komut yollanmaz."""
+    monkeypatch.setattr(recorder, "CONNECT_WAIT_S", 0.3)
+    monkeypatch.setattr(screen, "flash", lambda record, status: pytest.fail("ekran işareti başlamamalıydı"))
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]  # kapalı: bağlantı kurulamaz
+    with Recorder(tmp_path, {}) as rec, LiveSource("127.0.0.1", port, key=bytes(32), retry_s=0.05) as source:
+        recorder._desk_test(source, rec, lambda: None)
+    assert "masa testi yapılmadı: köprüye" in capsys.readouterr().out

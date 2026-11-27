@@ -31,11 +31,15 @@ Gerçek köprünün davranışını taklit eder (`BridgeServer.kt`, `VideoForwar
 - Tek yer istasyonu kabul edilir; kimliğini kanıtlayan ikincisi "meşgul" mesajıyla geri çevrilir.
 - Kabul edilen istasyona `hello` yollanır; içinde video bağlantı noktası ve köprünün kanıtı var.
 - Ping'e pong; pong'da köprünün saati.
+- Komuta (`cmd`) `ack`: `gimbal` yapılır, öteki adlar "bilinmeyen komut" diye reddedilir (`COMMANDS`). Gimbal
+  komutundan sonra telemetrideki pitch verilen açıya döner; `gimbal_moves=False` ise komut kabul edilir ama gimbal
+  kımıldamaz (gerçek köprüdeki takılı gimbal, `GIMBAL_STUCK`).
 - 1,5 s mesaj yollamayan istasyon düşürülür (köprünün bekçisi). Video da onunla kapanır.
 - Video yalnız kimliğini kanıtlamış istasyonun adresinden kabul edilir. Yeni video istemcisine I-kareden başlanır;
   yenisi eskisinin yerini alır.
 - Köprüye ulaşan her kare bir sıra numarası alır (video başlığında).
 - Telemetri yalnız bağlı istasyona yollanır. Kayıt cihazının eklediği `t_pc` alanı çıkarılır; köprünün mesajında yok.
+  Mesajın anı köprünün saatine kaydırılırken değerlerin geldiği anlar (`att_t`, `gimbal_t`) da aynı kadar kaydırılır.
 
 `authenticate(sock, key)` modülde ayrı bir işlev: testlerdeki küçük köprüler de aynı el sıkışmayı kullanır.
 
@@ -47,6 +51,7 @@ telemetri, köprüye "vardığı" anda köprünün saatiyle, tam ms olarak damga
 - **`FakeBridge(rec, key=..., drop=..., overflow=..., cut=..., offset_ms=...)`:** sunucuları açar ve yayını hazırlar.
 - **`authenticate(sock, key)`:** köprü tarafının sorgu-yanıtı; PC kanıtlarsa köprünün kanıtını döndürür.
 - **`now()`:** köprünün saati: PC saati (`live.now_ms`) + `offset_ms`. Testler bu farkı geri bulur.
+- **`commands`:** yer istasyonundan gelen komutlar, geliş sırasıyla; testler bakar.
 - **`close()`:** yayını durdurur, bağlantıları ve sunucuları kapatır.
 
 ## Ayarlar

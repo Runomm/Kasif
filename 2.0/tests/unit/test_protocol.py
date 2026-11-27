@@ -172,6 +172,12 @@ def test_broken_telemetry_is_rejected(message: dict[str, object], error: str) ->
         protocol.telemetry(message)
 
 
+def test_command_from_the_station() -> None:
+    """Komut satırı KOPRU.md'deki biçimde: tür, numara, ad ve argümanlar."""
+    line = protocol.command(7, "gimbal", {"pitch": -30.0})
+    assert protocol.decode(line) == {"type": "cmd", "id": 7, "name": "gimbal", "args": {"pitch": -30.0}}
+
+
 def test_ping_from_the_station() -> None:
     """PC'nin pingi KOPRU.md'deki biçimde; köprü onu satır satır okur."""
     assert protocol.decode(protocol.ping(12, 1729790000123.4)) == {"type": "ping", "seq": 12, "t_pc": 1729790000123.4}
@@ -265,3 +271,23 @@ def test_clock_sample_from_a_pong() -> None:
     assert sample == protocol.ClockSample(t_pc=1020.0, offset_ms=500.0, rtt_ms=20.0)
     with pytest.raises(protocol.ProtocolError, match="pong bekleniyordu"):
         protocol.clock_sample({"type": "ping"}, 0.0)
+
+
+def test_moment_each_value_arrived() -> None:
+    """K1: değerin köprüye vardığı an (att_t, gimbal_t). Eski köprüde yok: mesajın anı. Mesajdan sonra olamaz: telefonun
+    saati geri ayarlanırsa mesajın anına çekilir."""
+    base = {"type": "telem", "t": 1000.0, "att": [0, 0, 1], "gimbal": [0, -10, 5]}
+    old = protocol.telemetry(base)
+    assert (old.attitude_t, old.gimbal_t) == (1000.0, 1000.0)
+    new = protocol.telemetry(base | {"att_t": 940, "gimbal_t": 960})
+    assert (new.attitude_t, new.gimbal_t) == (940.0, 960.0)
+    assert protocol.telemetry(base | {"gimbal_t": 1200}).gimbal_t == 1000.0
+    with pytest.raises(protocol.ProtocolError, match=r"telem\.gimbal_t"):
+        protocol.telemetry(base | {"gimbal_t": "dün"})
+
+
+def test_where_a_value_is_placed_in_time() -> None:
+    """Yenilenen değer geldiği ana, yenilenmeyen (aynı an yinelenmiş; gimbal kımıldamıyor) mesajın anına yerleşir."""
+    assert protocol.placed(960.0, 1000.0, 860.0) == 960.0
+    assert protocol.placed(960.0, 1100.0, 960.0) == 1100.0
+    assert protocol.placed(1000.0, 1000.0, None) == 1000.0

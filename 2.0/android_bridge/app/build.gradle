@@ -23,8 +23,8 @@ android {
         applicationId 'com.droneharitalama.bridge'
         minSdk 24
         targetSdk 35
-        versionCode 2
-        versionName '2.0.0' // sözleşme sürüm 2: kimlik doğrulama, sıra numarası
+        versionCode 3
+        versionName '2.0.1' // sözleşme sürüm 2: kimlik doğrulama, sıra numarası; 2.0.1: değerlerin geldiği an (K1)
         manifestPlaceholders['API_KEY'] = djiApiKey
         buildConfigField 'String', 'MSDK_VERSION', "\"${msdkVersion}\""
         buildConfigField 'String', 'DRONE_ID', '"mini3-01"'

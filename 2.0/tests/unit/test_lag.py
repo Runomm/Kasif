@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from kasif import lag, protocol, recording
+from kasif import lag, measure, protocol, recording
 from kasif.source import Frame, RecordingSource
 
 T0 = 1_700_000_000_000.0
@@ -107,7 +107,7 @@ def test_spin_angle() -> None:
 
 
 def test_learns_from_gimbal_sweeps(tmp_path: Path, recording_maker, encode_frames, texture_frames, sweep) -> None:
-    """Gerçek fark 250 ms; tahminci 140'tan başlar. İlk tarama bitince farkı öğrenir; sonraki karelerin açısı doğru.
+    """Gerçek fark 250 ms; tahminci 185'ten başlar. İlk tarama bitince farkı öğrenir; sonraki karelerin açısı doğru.
     İlk I-kare bozuk: ilk 30 kare kullanılamaz, tahminci onları atlar."""
     folder = sweeping(tmp_path, recording_maker, encode_frames, texture_frames, sweep, 250.0, broken_start=True)
     frames, source = replay(folder)
@@ -120,7 +120,7 @@ def test_learns_from_gimbal_sweeps(tmp_path: Path, recording_maker, encode_frame
 
     moving = [f for f in frames if f.gimbal is not None and 1300 < f.t - T0 < 2500]
     learned = [f for f in frames if f.gimbal is not None and 5800 < f.t - T0 < 7500]
-    assert min(error(f) for f in moving) > 1.5  # öğrenmeden önce: (250 − 140) ms × 20°/s ≈ 2,2°
+    assert min(error(f) for f in moving) > 1.0  # öğrenmeden önce: (250 − 185) ms × 20°/s ≈ 1,3°
     assert max(error(f) for f in learned) < 0.3  # öğrendikten sonra
 
 
@@ -230,13 +230,19 @@ def test_fixed_lag_does_not_learn(tmp_path: Path, recording_maker, encode_frames
 
 
 def test_telemetry_going_back_in_time_is_skipped() -> None:
-    """Aynı ya da geri giden damgalı telemetri türevi bozardı; atlanır, açısız telemetri de."""
+    """Aynı ya da geri giden damgalı telemetri türevi bozardı; atlanır, açısız telemetri de. Değerin geldiği an (K1)
+    geri giderse de açı geçmişine eklenmez."""
     estimator = lag.LagEstimator()
     for t, pitch in ((0.0, -40.0), (100.0, -38.0), (100.0, 0.0), (50.0, 0.0), (200.0, -36.0)):
         estimator.telemetry(protocol.telemetry({"type": "telem", "t": t, "gimbal": [0.0, pitch, 0.0]}))
     estimator.telemetry(protocol.telemetry({"type": "telem", "t": 300.0}))
     assert estimator.lag_ms == lag.INITIAL_MS
     assert estimator.windows == []
+    stamped = lag.LagEstimator()
+    for t, arrived in ((100.0, 100.0), (200.0, 50.0)):
+        message = {"type": "telem", "t": t, "gimbal": [0.0, -40.0, 0.0], "gimbal_t": arrived}
+        stamped.telemetry(protocol.telemetry(message))
+    assert len(stamped._telemetry) == 1
 
 
 def test_history_is_bounded(tmp_path: Path, recording_maker, encode_frames, texture_frames, sweep, monkeypatch) -> None:
@@ -268,3 +274,23 @@ def test_rotation_when_tracking_is_lost(texture_frames, monkeypatch) -> None:
 
     monkeypatch.setattr(lag.cv2, "calcOpticalFlowPyrLK", lost)
     assert lag.image_rotation(scene, scene) is None
+
+
+def test_lag_is_measured_from_the_moment_the_value_arrived(
+    tmp_path: Path, recording_maker, encode_frames, texture_frames, sweep
+) -> None:
+    """K1: görüntü 250 ms geç; telemetrideki değer de mesajdan 100 ms önce gelmiş (gerçekte 0–100 ms). Köprü değerin
+    anını yollarsa fark ona göre ölçülür: 250 ms, hep aynı. Damgasız eski köprüde 150 ms çıkardı: bayatlık farka karışır
+    ve seanstan seansa değişir (2026-11-27 masa testleri). Kaynak da ölçüm aracı da aynı sonucu bulur. (Bayatlık 100 ms:
+    değerler taramanın köşelerine denk gelsin; yoksa doğrusal ara değer köşeleri keser, testte birkaç ms sapma olur.)"""
+    times = [round(index * FRAME_MS) for index in range(300)]
+    packets = encode_frames(texture_frames([(0.0, SCALE * (sweep(t - 250.0) - sweep(0))) for t in times]), gop=30)
+    for stamped, expected in ((True, 250.0), (False, 150.0)):
+        folder = recording_maker(
+            tmp_path / str(stamped), packets, pitch=sweep, stale_ms=100.0, stamped=stamped, size=(320, 180)
+        )
+        _, source = replay(folder)
+        assert source.lag.lag_ms == pytest.approx(expected, abs=10)
+        offline = measure.measure_lag(recording.load(folder))
+        assert offline is not None
+        assert offline.lag_ms == pytest.approx(expected, abs=10)

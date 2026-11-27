@@ -51,6 +51,22 @@ def _wrap(angle: float) -> float:
     return (angle + 180.0) % 360.0 - 180.0
 
 
+def _at(moment: float, points: list[tuple[float, Angles | None]]) -> Angles | None:
+    """Bir açının moment'teki değeri: önceki ve sonraki değerin arasında doğrusal ara değer. points: (an, açı), zaman
+    sırasıyla. Biri yoksa ya da aralarında uzun boşluk varsa bilinmiyor (None)."""
+    before = after = None
+    for point in points:
+        if point[0] <= moment:
+            before = point
+        if point[0] >= moment:
+            after = point
+            break
+    if before is None or after is None or after[0] - before[0] > TELEMETRY_GAP_MS:
+        return None
+    weight = (moment - before[0]) / (after[0] - before[0]) if after[0] > before[0] else 0.0
+    return _between(before[1], after[1], weight)
+
+
 def _between(before: Angles | None, after: Angles | None, weight: float) -> Angles | None:
     """İki açı üçlüsü arasında doğrusal ara değer; weight 0'da before, 1'de after."""
     if before is None or after is None:
@@ -62,17 +78,18 @@ def _between(before: Angles | None, after: Angles | None, weight: float) -> Angl
 class Assembler:
     """Paketleri ve telemetriyi geliş sırasıyla alır; kareleri, o anki açılarıyla birlikte verir.
 
-    Telemetri saniyede 10, kare 30 kez gelir. Bir karenin açısı, çekildiği andan önceki ve sonraki telemetrinin
-    arasından hesaplanır. Çekildiği an: damgası − video ile telemetri arasındaki fark. Farkı lag (LagEstimator) uçarken
-    öğrenir. Kare, çekildiği andan sonraki telemetri gelene kadar bekletilir; fark yüzünden çoğu zaman o telemetri
-    çoktan gelmiştir."""
+    Telemetri saniyede 10, kare 30 kez gelir. Bir karenin açısı, çekildiği andan önceki ve sonraki açı değerinin
+    arasından hesaplanır. Açılar, değerin köprüye vardığı ana yerleşir (protocol.placed, K1). Çekildiği an: damgası −
+    video ile telemetri arasındaki fark. Farkı lag (LagEstimator) uçarken öğrenir. Kare, çekildiği andan sonraki değer
+    gelene kadar bekletilir; fark yüzünden çoğu zaman o değer çoktan gelmiştir."""
 
     def __init__(self, lag: LagEstimator | None = None) -> None:
         self.lag = LagEstimator() if lag is None else lag
         self.guard = Guard()
         self._parser = h264.Parser()
         self._decoder = Decoder("h264")
-        self._telemetry: deque[protocol.Telemetry] = deque()
+        self._telemetry: deque[protocol.Telemetry] = deque()  # açıların anları zamandaki yerleri (placed)
+        self._arrived: tuple[float | None, float | None] = (None, None)  # son tutum ve gimbal değerinin geldiği an
         self._pending: deque[Frame] = deque()
         self._now = -math.inf  # akışta görülen en yeni köprü zamanı, ms
 
@@ -94,7 +111,10 @@ class Assembler:
         return self._add(Frame(index, t, keyframe, image is not None, image, None, None))
 
     def telemetry(self, sample: protocol.Telemetry) -> list[Frame]:
-        self._telemetry.append(sample)
+        attitude_t = protocol.placed(sample.attitude_t, sample.t, self._arrived[0])
+        gimbal_t = protocol.placed(sample.gimbal_t, sample.t, self._arrived[1])
+        self._arrived = (sample.attitude_t, sample.gimbal_t)
+        self._telemetry.append(replace(sample, attitude_t=attitude_t, gimbal_t=gimbal_t))
         self.lag.telemetry(sample)
         self._now = max(self._now, sample.t)
         return self._ready()
@@ -123,8 +143,9 @@ class Assembler:
         return self._ready()
 
     def _ready(self) -> list[Frame]:
-        """Sonraki telemetrisi gelmiş ya da beklemesi dolmuş kareler, sırayla."""
-        latest = self._telemetry[-1].t if self._telemetry else -math.inf
+        """Sonraki açı değerleri gelmiş ya da beklemesi dolmuş kareler, sırayla."""
+        last = self._telemetry[-1] if self._telemetry else None
+        latest = -math.inf if last is None else min(last.attitude_t, last.gimbal_t)
         ready = []
         while self._pending and (
             self._pending[0].t - self.lag.lag_ms <= latest or self._pending[0].t < self._now - WAIT_MS
@@ -136,21 +157,11 @@ class Assembler:
         return ready
 
     def _complete(self, frame: Frame) -> Frame:
-        """Karenin çekildiği andaki açılar: önceki ve sonraki telemetri arasında doğrusal ara değer. Biri yoksa ya da
-        aralarında uzun boşluk varsa açılar bilinmiyor (None)."""
-        moment = frame.t - self.lag.lag_ms
-        before = after = None
-        for sample in self._telemetry:
-            if sample.t <= moment:
-                before = sample
-            if sample.t >= moment:
-                after = sample
-                break
-        if before is None or after is None or after.t - before.t > TELEMETRY_GAP_MS:
-            return frame
-        weight = (moment - before.t) / (after.t - before.t) if after.t > before.t else 0.0
-        attitude = _between(before.attitude, after.attitude, weight)
-        return replace(frame, attitude=attitude, gimbal=_between(before.gimbal, after.gimbal, weight))
+        """Karenin çekildiği andaki açılar; tutum ve gimbal ayrı ayrı, kendi anlarına göre (_at)."""
+        moment, samples = frame.t - self.lag.lag_ms, self._telemetry
+        attitude = _at(moment, [(s.attitude_t, s.attitude) for s in samples])
+        gimbal = _at(moment, [(s.gimbal_t, s.gimbal) for s in samples])
+        return replace(frame, attitude=attitude, gimbal=gimbal)
 
 
 class RecordingSource:

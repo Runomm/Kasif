@@ -30,6 +30,8 @@ Event = tuple[float, protocol.Telemetry | None, int, bytes]  # an, telemetri ya 
 
 AUTH_TIMEOUT_S = 2.0  # köprüdeki gibi: PC bu sürede kimliğini kanıtlamazsa bağlantı kapanır
 MAX_LINE_BYTES = 64 * 1024  # köprüdeki satır sınırı
+COMMANDS = frozenset({"gimbal"})  # sahte köprünün yaptığı komutlar; gerçek köprününkiler KOPRU.md'de
+VALUE_TIMES = ("att_t", "gimbal_t")  # değerlerin köprüye vardığı anlar (KOPRU.md, K1)
 
 
 def authenticate(sock: socket.socket, key: bytes) -> str | None:
@@ -77,16 +79,22 @@ class FakeBridge:
         cut: Collection[int] = (),
         offset_ms: float = -1234.5,
         host: str = "127.0.0.1",
+        gimbal_moves: bool = True,
     ) -> None:
         """key: ortak gizli anahtar; verilmezse rastgele. drop: yolda kaybolan paketler (drone ile kumanda arasındaki
         radyo; köprüye hiç ulaşmazlar). overflow: bu paketlerde köprünün kuyruğu taşar; kare atılır ve sonraki I-kare
-        beklenir. cut: bu paketten hemen önce bağlantılar kesilir (Wi-Fi kopması). offset_ms: köprü saati − PC saati."""
+        beklenir. cut: bu paketten hemen önce bağlantılar kesilir (Wi-Fi kopması). offset_ms: köprü saati − PC saati.
+        gimbal_moves: gimbal komutla verilen açıya döner (telemetride görünür); False: komut kabul edilir ama gimbal
+        kımıldamaz (takılı gimbal; gerçek köprüde GIMBAL_STUCK)."""
         if rec.packets is None:
             raise ValueError(f"{rec.path.name}: kayıtta video yok")
         self._rec, self._packets = rec, rec.packets
         self.key = secrets.token_bytes(protocol.KEY_BYTES) if key is None else key
         self._drop, self._overflow, self._cut = frozenset(drop), frozenset(overflow), frozenset(cut)
         self.offset_ms = offset_ms
+        self.commands: list[dict[str, Any]] = []  # yer istasyonundan gelen komutlar, geliş sırasıyla
+        self._gimbal_moves = gimbal_moves
+        self._gimbal_pitch: float | None = None  # komutla verilen gimbal açısı; telemetride kayıttakinin yerine geçer
         self.connections = 0  # kimliğini kanıtlayıp kabul edilen yer istasyonu bağlantısı
         self.finished = threading.Event()  # kaydın sonuna gelindi
         self._closed = threading.Event()
@@ -155,7 +163,8 @@ class FakeBridge:
         self._forget(sock)
 
     def _listen(self, sock: socket.socket) -> None:
-        """Yer istasyonunun satırları: ping'e pong. 1,5 s hiçbir şey gelmezse bağlantı kopmuş sayılır."""
+        """Yer istasyonunun satırları: ping'e pong; komuta ack (gimbal yapılır, öteki adlar bilinmez). 1,5 s hiçbir
+        şey gelmezse bağlantı kopmuş sayılır."""
         sock.settimeout(protocol.CLIENT_SILENCE_MS / 1000)
         buffer = b""
         with contextlib.suppress(OSError, ValueError):
@@ -166,6 +175,13 @@ class FakeBridge:
                     if message.get("type") == "ping":
                         pong = {"type": "pong", "seq": message.get("seq"), "t_pc": message.get("t_pc")}
                         self._send(sock, {**pong, "t_bridge": self.now()})
+                    elif message.get("type") == "cmd":
+                        self.commands.append(message)
+                        ok = message.get("name") in COMMANDS
+                        if ok and self._gimbal_moves and message.get("name") == "gimbal":
+                            self._gimbal_pitch = float(message["args"]["pitch"])
+                        error = None if ok else f"bilinmeyen komut: {message.get('name')}"
+                        self._send(sock, {"type": "ack", "id": message.get("id"), "ok": ok, "err": error})
 
     def _accept_video(self) -> None:
         while not self._closed.is_set():
@@ -199,6 +215,11 @@ class FakeBridge:
                 client = self._client
                 if client is not None:  # kayıt cihazının eklediği t_pc köprünün mesajında yok
                     message = {key: value for key, value in sample.raw.items() if key != "t_pc"}
+                    for key in VALUE_TIMES:  # değerlerin anları da köprünün saatine, mesajla aynı kadar
+                        if isinstance(value := message.get(key), int | float):
+                            message[key] = round(value + shift)
+                    if self._gimbal_pitch is not None and isinstance(gimbal := message.get("gimbal"), list):
+                        message["gimbal"] = [gimbal[0], self._gimbal_pitch, gimbal[2]]  # gimbal komutla döndü
                     self._send(client, message | {"t": round(when + shift)})  # köprü tam ms damgalar
                 continue
             if index in self._cut:

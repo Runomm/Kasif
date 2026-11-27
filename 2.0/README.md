@@ -50,7 +50,7 @@ Bir faz bu kapıyı geçmeden bitmiş sayılmaz.
 ```powershell
 .venv\Scripts\python scripts\anahtar.py              # bir kez: köprüyle ortak gizli anahtar
 .venv\Scripts\python scripts\kaydet.py 192.168.43.1  # telefonun IP adresi; Ctrl+C ile durur
-.venv\Scripts\python scripts\kaydet.py 192.168.43.1 --masa  # masa testi: önce 60 s ekran işareti
+.venv\Scripts\python scripts\kaydet.py 192.168.43.1 --masa  # otomatik masa testi (gimbal komutla)
 ```
 
 - `anahtar.py`, anahtarı `kasif.local.toml` ve `android_bridge/local.properties` dosyalarına yazar (ikisi de git dışı).

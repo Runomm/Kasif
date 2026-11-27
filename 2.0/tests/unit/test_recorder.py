@@ -248,3 +248,16 @@ def test_screen_file_cannot_be_opened(tmp_path: Path) -> None:
     desk.screen(T0, True)
     desk.close()
     assert desk.error is not None
+
+
+def test_drone_status_in_the_warning() -> None:
+    """Masa testinin uyarısına drone'un o anki durum mesajı eklenir (telemetrinin status alanı); yoksa hiçbir şey."""
+
+    def source_with(status: object) -> Any:
+        sample = protocol.telemetry({"type": "telem", "t": 1.0, "status": status})
+        return SimpleNamespace(last_telemetry=sample)
+
+    stuck = {"name": "GIMBAL_STUCK", "level": "WARNING", "text": "Gimbal Motor Overloaded"}
+    assert recorder._drone_status(source_with(stuck)) == ". Drone'un durumu: GIMBAL_STUCK (Gimbal Motor Overloaded)"
+    assert recorder._drone_status(source_with(None)) == ""
+    assert recorder._drone_status(SimpleNamespace(last_telemetry=None)) == ""

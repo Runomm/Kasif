@@ -12,17 +12,19 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
   köprüyle ortak gizli anahtar.
 - **Çıktı:**
   - `decode`: mesaj sözlüğü;
-  - `telemetry`: `Telemetry` (zaman ms; açılar derece; drone havada mı);
+  - `telemetry`: `Telemetry` (zaman ms; açılar derece; açıların köprüye vardığı an; drone havada mı);
   - `VideoHeader.unpack`: `VideoHeader` (köprünün sıra numarası dahil);
   - `Handshake`: el sıkışma; sonunda köprünün `hello`'sundaki video bağlantı noktası;
   - `clock_sample`: pong'dan saat farkı (`ClockSample`: varış anı, fark, gidiş-dönüş; ms).
-- **PC'nin yolladıkları:** `auth` (`Handshake.answer`) ve `ping(seq, t_pc)` satırları (`encode` ile).
+- **PC'nin yolladıkları:** `auth` (`Handshake.answer`), `ping(seq, t_pc)` ve `command(numara, ad, argümanlar)`
+  satırları (`encode` ile). Komut şimdilik yalnız masa testinin gimbal komutu.
 
 ## Nasıl çalışır
 
 - Bir satır, metin bir `type` alanı olan bir JSON nesnesi olmalı; değilse `ProtocolError`.
 - Telemetride yalnız `type` ve `t` zorunlu, çünkü öteki alanlar sonradan eklendi ve eski kayıtlarda yok. 2.0'ın şimdi
-  kullandığı alanlar (`t`, `att`, `gimbal`, `flying`) doğrulanıp `Telemetry`'ye alınır; mesajın tamamı `raw`'da
+  kullandığı alanlar (`t`, `att`, `att_t`, `gimbal`, `gimbal_t`, `flying`) doğrulanıp `Telemetry`'ye alınır;
+  `att_t` ve `gimbal_t` yoksa (köprü 2.0.0 ve öncesi) mesajın anı alınır. Mesajın tamamı `raw`'da
   kalır. Yeni bir alan, bir faz onu kullanmaya başlayınca `Telemetry`'ye eklenir.
 - Köprü bilemediği bir açıyı `null` yollar. Yarım bir açı üçlüsü işe yaramaz; o zaman bütün üçlü `None` olur.
 - Hata durumunda bağlantı koparılmaz. Çağıran, satırı atlar ve sayar. El sıkışma bunun dışında: oradaki her hata
@@ -47,6 +49,9 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
 - **`proof(key, label, first, second)`:** kimlik kanıtı. `same_proof` kanıtları sabit sürede karşılaştırır; ASCII
   olmayan bir yanıt da hata değil, ret olur.
 - **`nonce()` / `is_nonce(value)`:** yeni rastgele soru; biçim denetimi.
+- **`placed(value_t, t, previous_value_t)`:** bir açının zamandaki yeri (K1). Değer yenilendiyse köprüye vardığı an;
+  yenilenmediyse (gimbal kımıldamıyor, köprü aynı anı yineliyor) mesajın anı, çünkü değerin o ana kadar
+  değişmediği biliniyor. Kaynak, fark tahmincisi ve ölçüm aracı aynı kuralı kullanır.
 - **`clock_sample(message, t_received)`:** köprü pingi yolun ortasında yanıtlamış sayılır: fark = köprünün saati −
   (gidiş + dönüş) / 2. Nasıl kullanıldığı: [KAYNAK](KAYNAK.md).
 - **Süreler:** `TELEMETRY_PERIOD_MS` (100) ve `CLIENT_SILENCE_MS` (1500) köprüyle aynı. `PING_PERIOD_MS` (500) PC'nin
@@ -63,7 +68,7 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Testler
 
-`tests/unit/test_protocol.py`, 52 test:
+`tests/unit/test_protocol.py`, 55 test:
 - **Sözleşme:**
   - `Protocol.kt`'deki tam sayı sabitleri (bağlantı noktaları, kodekler, telemetri ve bekçi süreleri, anahtar ve soru
     uzunlukları) Python'dakilerle aynı. Ping aralığı bekçinin süresinin en çok üçte biri.
@@ -72,7 +77,7 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
     Python'unkiyle aynı çıkar.
   - Gerçek bir kayıttan alınan değerlerle başlık, KOPRU.md'deki tabloya göre bayt bayt kurulur; `pack` ve `unpack`
     ona uyar.
-- **Mesajlar:** KOPRU.md'deki örnek satırlar çözülür; PC'nin `ping` satırı sözleşmedeki biçimde.
+- **Mesajlar:** KOPRU.md'deki örnek satırlar çözülür; PC'nin `ping` ve `cmd` satırları sözleşmedeki biçimde.
 - **El sıkışma:**
   - Baştan sona: `auth` satırının alanları ve kanıtı; köprünün kanıtı tutunca video bağlantı noktası.
   - Eski bir bağlantının kanıtı yeni bağlantıda işe yaramaz.
@@ -91,6 +96,8 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Bilinen sınırlar
 
-- Komutlar (`stick`, `cmd`) henüz yok; Faz 6'da eklenecek.
+- PC şimdilik yalnız masa testinde `cmd gimbal` yollar. `stick` ve uçuş komutları Faz 6'da; ondan önce her mesajın
+  imzalanması gerekir (aşağıda).
 - El sıkışmadan sonraki mesajlar imzalanmıyor ve şifrelenmiyor ([KOPRU.md](KOPRU.md), bilinen sınırlar).
-- Köprünün sürüm 2'si henüz telefonda yok; PC tarafı yalnız sahte köprüyle denendi.
+- Köprünün sürüm 2'si 2026-11-27'de telefonda, gerçek drone'la masada denendi: el sıkışma geçti, video ve telemetri
+  kesintisiz ([KOPRU.md](KOPRU.md)). Uçuşta ve bağlantı koparken henüz denenmedi.

@@ -28,7 +28,9 @@ Floats = npt.NDArray[np.float64]
 Gray = npt.NDArray[np.uint8]
 Motion = tuple[float, float, float, float, float]  # önceki karenin anı, karenin anı, dx, dy, dönme
 
-INITIAL_MS = 140.0  # ilk uçuşta ilk dönüş ölçülene kadarki fark: kayıtlardaki seansların medyanına yakın
+INITIAL_MS = (
+    185.0  # ilk dönüş ölçülene kadarki fark: köprü 2.0.1'in (K1) masa testlerinde 180–188 ms, seanstan bağımsız
+)
 PLAUSIBLE_MS = (0.0, 400.0)  # bunun dışındaki fark yanlış ölçülmüştür: görüntü telemetriden önce gelemez
 RECENT = 5  # tahmin, son 5 kabul edilen dönüşün medyanı: tek bir yanlış ölçüm tahmini kaydırmasın
 STALE_MS = 60_000.0  # sahibinin kuralı (2026-11-27): uçarken fark en geç 60 s'de bir yeniden ölçülmeli
@@ -194,7 +196,8 @@ class LagEstimator:
         self.flying = False  # son telemetriye göre drone havada mı
         self.measured_ms: float | None = None  # bu uçuştaki son kabul edilen ölçümün anı (köprü saati)
         self._learn = learn
-        self._now = 0.0  # son telemetrinin anı
+        self._now = -math.inf  # son telemetri mesajının anı
+        self._arrived: float | None = None  # son gimbal değerinin köprüye vardığı an (K1)
         self._recent: deque[float] = deque(maxlen=RECENT)
         self._telemetry: deque[tuple[float, float, float, bool]] = deque()  # an, gimbal pitch, açılmış yaw, havada mı
         self._rows: deque[Motion] = deque()
@@ -227,20 +230,22 @@ class LagEstimator:
             self._rows.popleft()
 
     def telemetry(self, sample: protocol.Telemetry) -> None:
-        if not self._learn or sample.gimbal is None:
-            return
-        _, pitch, yaw = sample.gimbal
-        if self._telemetry:
-            last_t, _, last_yaw, _ = self._telemetry[-1]
-            if sample.t <= last_t:
-                return  # aynı ya da geri giden damga türevi bozar
-            yaw = last_yaw + (yaw - last_yaw + 180.0) % 360.0 - 180.0  # kuzeyden geçerken atlamasın: 179 → 181
+        if not self._learn or sample.gimbal is None or sample.t <= self._now:
+            return  # aynı ya da geri giden damga türevi bozar
         flying = sample.flying is True
         if flying and not self.flying:  # kalkış: fark bu uçuş için yeniden ölçülür (sahibinin kararı, 2026-11-27)
             self._recent.clear()
             self.measured_ms = None
         self.flying, self._now = flying, sample.t
-        self._telemetry.append((sample.t, pitch, yaw, flying))
+        moment = protocol.placed(sample.gimbal_t, sample.t, self._arrived)  # açının yeri: kaynaktakiyle aynı kural
+        self._arrived = sample.gimbal_t
+        _, pitch, yaw = sample.gimbal
+        if self._telemetry:
+            last_t, _, last_yaw, _ = self._telemetry[-1]
+            if moment <= last_t:
+                return
+            yaw = last_yaw + (yaw - last_yaw + 180.0) % 360.0 - 180.0  # kuzeyden geçerken atlamasın: 179 → 181
+        self._telemetry.append((moment, pitch, yaw, flying))
         while self._telemetry[0][0] < sample.t - HISTORY_MS:
             self._telemetry.popleft()
         self._finish_windows(sample.t)
