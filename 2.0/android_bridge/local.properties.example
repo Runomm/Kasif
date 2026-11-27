@@ -1,0 +1,8 @@
+# Bu dosyayı local.properties olarak kopyalayın (git'e girmez).
+# Android Studio sdk.dir satırını kendisi ekler.
+sdk.dir=C\:\\Users\\<kullanici>\\AppData\\Local\\Android\\Sdk
+# DJI App Key: developer.dji.com'dan alınır.
+DJI_API_KEY=buraya-developer.dji.com-dan-alinan-app-key
+# Köprü ile yer istasyonunun ortak gizli anahtarı. Elle yazılmaz: 2.0 klasöründe
+#   .venv\Scripts\python scripts\anahtar.py
+# komutu üretir ve hem buraya hem kasif.local.toml'a ekler.

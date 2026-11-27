@@ -1,5 +1,6 @@
 addict==2.4.0
 ast_serialize==0.13.1
+av==19.0.2
 colorama==0.4.6
 coverage==7.17.5
 depth-anything-3 @ git+https://github.com/ByteDance-Seed/Depth-Anything-3.git@3d835ec1a5802d64a8b8b15f817a1ab54809bfe4

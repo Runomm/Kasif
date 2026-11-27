@@ -1,0 +1,271 @@
+"""Sahte köprü: bir kaydı, telefondaki köprü gibi yayınlar (docs/bilesenler/SAHTE_KOPRU.md).
+
+Canlı kaynak drone'suz test edilsin diye. Gerçek köprünün davranışını taklit eder (BridgeServer.kt, VideoForwarder.kt):
+- bağlanan önce kimliğini kanıtlar (ortak anahtarla sorgu-yanıt); kanıtlayamayan geri çevrilir;
+- tek yer istasyonu kabul edilir; ikincisine "meşgul" denir;
+- 1,5 s mesaj yollamayan yer istasyonu düşürülür;
+- video yalnız kimliğini kanıtlamış yer istasyonunun adresine verilir; yeni video istemcisine I-kareden başlanır;
+- kareler köprüye geliş sırasıyla numaralanır;
+- kareler ve telemetri, köprüye vardıkları anda köprünün saatiyle damgalanır.
+Köprünün saati PC'ninkinden offset_ms kadar farklıdır. Yayın, ilk yer istasyonu videoya bağlanınca başlar ve kaydın
+kendi hızında sürer. Bilerek bozulabilir (hata enjeksiyonu): bazı kareler yolda kaybolur, köprünün kuyruğu taşar ya da
+bağlantı bir anda kesilir."""
+
+from __future__ import annotations
+
+import contextlib
+import itertools
+import json
+import secrets
+import socket
+import threading
+import time
+from collections.abc import Collection, Iterator
+from types import TracebackType
+from typing import Any
+
+from kasif import live, protocol, recording
+
+Event = tuple[float, protocol.Telemetry | None, int, bytes]  # an, telemetri ya da (paket numarası, kare)
+
+AUTH_TIMEOUT_S = 2.0  # köprüdeki gibi: PC bu sürede kimliğini kanıtlamazsa bağlantı kapanır
+MAX_LINE_BYTES = 64 * 1024  # köprüdeki satır sınırı
+
+
+def authenticate(sock: socket.socket, key: bytes) -> str | None:
+    """Köprü tarafının sorgu-yanıtı (BridgeServer.kt). Soruyu yollar, PC'nin yanıtını denetler. PC kanıtlarsa köprünün
+    kendi kanıtını döndürür (hello'ya girer); kanıtlayamazsa "kimlik doğrulanamadı" yollar ve None döndürür."""
+    bridge_nonce = protocol.nonce()
+    sock.sendall(protocol.encode({"type": "challenge", "proto": protocol.VERSION, "nonce": bridge_nonce}))
+    sock.settimeout(AUTH_TIMEOUT_S)
+    try:
+        reply = protocol.decode(_read_line(sock))
+    except (OSError, protocol.ProtocolError):
+        reply = {}
+    pc_nonce = reply.get("nonce")
+    if (
+        reply.get("type") != "auth"
+        or reply.get("proto") != protocol.VERSION
+        or not protocol.is_nonce(pc_nonce)
+        or not protocol.same_proof(protocol.proof(key, "gs", bridge_nonce, pc_nonce), reply.get("mac"))
+    ):
+        with contextlib.suppress(OSError):
+            sock.sendall(protocol.encode({"type": "log", "msg": "kimlik doğrulanamadı"}))
+        return None
+    return protocol.proof(key, "bridge", pc_nonce, bridge_nonce)
+
+
+def _read_line(sock: socket.socket) -> bytes:
+    """Tek satır okur. PC el sıkışmada yanıtından sonra hello'yu bekler; satırdan sonra okunacak bayt kalmaz."""
+    data = b""
+    while not data.endswith(b"\n"):
+        chunk = sock.recv(4096)
+        if not chunk or len(data) > MAX_LINE_BYTES:
+            raise ConnectionError("satır tamamlanmadı")
+        data += chunk
+    return data
+
+
+class FakeBridge:
+    def __init__(
+        self,
+        rec: recording.Recording,
+        *,
+        key: bytes | None = None,
+        drop: Collection[int] = (),
+        overflow: Collection[int] = (),
+        cut: Collection[int] = (),
+        offset_ms: float = -1234.5,
+        host: str = "127.0.0.1",
+    ) -> None:
+        """key: ortak gizli anahtar; verilmezse rastgele. drop: yolda kaybolan paketler (drone ile kumanda arasındaki
+        radyo; köprüye hiç ulaşmazlar). overflow: bu paketlerde köprünün kuyruğu taşar; kare atılır ve sonraki I-kare
+        beklenir. cut: bu paketten hemen önce bağlantılar kesilir (Wi-Fi kopması). offset_ms: köprü saati − PC saati."""
+        if rec.packets is None:
+            raise ValueError(f"{rec.path.name}: kayıtta video yok")
+        self._rec, self._packets = rec, rec.packets
+        self.key = secrets.token_bytes(protocol.KEY_BYTES) if key is None else key
+        self._drop, self._overflow, self._cut = frozenset(drop), frozenset(overflow), frozenset(cut)
+        self.offset_ms = offset_ms
+        self.connections = 0  # kimliğini kanıtlayıp kabul edilen yer istasyonu bağlantısı
+        self.finished = threading.Event()  # kaydın sonuna gelindi
+        self._closed = threading.Event()
+        self._started = threading.Event()  # ilk yer istasyonu kontrol ve videoya bağlandı
+        self._lock = threading.Lock()
+        self._client: socket.socket | None = None
+        self._client_address: str | None = None  # kimliğini kanıtlamış yer istasyonunun adresi
+        self._video: socket.socket | None = None
+        self._wait_keyframe = True
+        self._seq = 0  # köprünün sıra numarası: köprüye ulaşan her karede bir artar
+        self._servers = [socket.create_server((host, 0)), socket.create_server((host, 0))]
+        self.control_port, self.video_port = (server.getsockname()[1] for server in self._servers)
+        targets = (self._accept_control, self._accept_video, self._play)
+        self._threads = [threading.Thread(target=target, daemon=True) for target in targets]
+        for thread in self._threads:
+            thread.start()
+
+    def now(self) -> float:
+        """Köprünün saati, ms: PC'nin saatinden offset_ms ileride (testler bu farkı geri bulur)."""
+        return live.now_ms() + self.offset_ms
+
+    def close(self) -> None:
+        self._closed.set()
+        self._started.set()
+        for server in self._servers:
+            server.close()
+        self._disconnect()
+        for thread in self._threads:
+            thread.join()
+
+    def __enter__(self) -> FakeBridge:
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        self.close()
+
+    def _accept_control(self) -> None:
+        while not self._closed.is_set():
+            try:
+                sock, _ = self._servers[0].accept()
+            except OSError:  # sunucu kapatıldı
+                return
+            threading.Thread(target=self._session, args=(sock,), daemon=True).start()
+
+    def _session(self, sock: socket.socket) -> None:
+        """Bir bağlantı: önce kimlik, sonra tek yer istasyonu yeri, sonra mesajlar."""
+        with contextlib.suppress(OSError):
+            mac = authenticate(sock, self.key)
+            if mac is None:
+                sock.close()
+                return
+            hello = {"type": "hello", "role": "bridge", "proto": protocol.VERSION, "drone_id": "sahte"}
+            with self._lock:
+                busy = self._client is not None
+                if not busy:  # hello telemetriden önce gider: yer istasyonu ancak ondan sonra görünür
+                    sock.sendall(protocol.encode({**hello, "video_port": self.video_port, "mac": mac}))
+                    self._client, self._client_address = sock, sock.getpeername()[0]
+                    self.connections += 1
+            if busy:
+                sock.sendall(protocol.encode({"type": "log", "msg": "meşgul: başka bir yer istasyonu bağlı"}))
+                sock.close()
+                return
+            self._listen(sock)
+        self._forget(sock)
+
+    def _listen(self, sock: socket.socket) -> None:
+        """Yer istasyonunun satırları: ping'e pong. 1,5 s hiçbir şey gelmezse bağlantı kopmuş sayılır."""
+        sock.settimeout(protocol.CLIENT_SILENCE_MS / 1000)
+        buffer = b""
+        with contextlib.suppress(OSError, ValueError):
+            while data := sock.recv(65536):
+                *lines, buffer = (buffer + data).split(b"\n")
+                for line in filter(None, lines):
+                    message = json.loads(line)
+                    if message.get("type") == "ping":
+                        pong = {"type": "pong", "seq": message.get("seq"), "t_pc": message.get("t_pc")}
+                        self._send(sock, {**pong, "t_bridge": self.now()})
+
+    def _accept_video(self) -> None:
+        while not self._closed.is_set():
+            try:
+                sock, (address, _) = self._servers[1].accept()
+            except OSError:
+                return
+            old = None
+            with (
+                self._lock
+            ):  # yalnız kimliğini kanıtlamış yer istasyonu; yenisi eskisinin yerini alır, I-kareden başlar
+                allowed = self._client is not None and address == self._client_address
+                if allowed:
+                    old, self._video, self._wait_keyframe = self._video, sock, True
+            if not allowed:
+                sock.close()
+                continue
+            if old is not None:
+                old.close()
+            self._started.set()
+
+    def _play(self) -> None:
+        self._started.wait()
+        start, first, shift = time.monotonic(), None, 0.0
+        for when, sample, index, payload in self._timeline():
+            if first is None:
+                first, shift = when, self.now() - when  # kaydın zamanı → köprünün saati
+            if self._closed.wait(max(0.0, start + (when - first) / 1000 - time.monotonic())):
+                return
+            if sample is not None:
+                client = self._client
+                if client is not None:  # kayıt cihazının eklediği t_pc köprünün mesajında yok
+                    message = {key: value for key, value in sample.raw.items() if key != "t_pc"}
+                    self._send(client, message | {"t": round(when + shift)})  # köprü tam ms damgalar
+                continue
+            if index in self._cut:
+                self._disconnect()
+            if index not in self._drop:  # radyoda kaybolan kare köprüye hiç ulaşmaz; numara da almaz
+                self._send_video(index, when + shift, payload)
+        self.finished.set()
+
+    def _timeline(self) -> Iterator[Event]:
+        """Telemetri ve paketler, kayıttaki köprü zamanı sırasıyla."""
+        telemetry = iter(self._rec.telemetry)
+        sample = next(telemetry, None)
+        for index, payload in self._rec.payloads():
+            when = float(self._packets.t_bridge[index])
+            while sample is not None and sample.t <= when:
+                yield sample.t, sample, -1, b""
+                sample = next(telemetry, None)
+            yield when, None, index, payload
+        for rest in itertools.chain([sample] if sample is not None else [], telemetry):
+            yield rest.t, rest, -1, b""
+
+    def _send(self, sock: socket.socket, message: dict[str, Any]) -> None:
+        try:
+            with self._lock:
+                sock.sendall(protocol.encode(message))
+        except OSError:
+            self._forget(sock)
+
+    def _send_video(self, index: int, stamp: float, payload: bytes) -> None:
+        seq, self._seq = self._seq, (self._seq + 1) % protocol.SEQ_MODULO
+        keyframe = bool(self._packets.keyframe[index])
+        with self._lock:
+            sock = self._video
+            if index in self._overflow:  # kuyruk taştı: kare atılır, sonraki I-kare beklenir
+                self._wait_keyframe = True
+                return
+            if sock is None or (self._wait_keyframe and not keyframe):
+                return
+            self._wait_keyframe = False
+        width, height = self._packets.width, self._packets.height
+        header = protocol.VideoHeader(
+            protocol.CODEC_H264, keyframe, width, height, round(stamp), round(stamp), len(payload), seq
+        )
+        try:
+            sock.sendall(header.pack() + payload)
+        except OSError:
+            with self._lock:
+                if self._video is sock:
+                    self._video = None
+
+    def _forget(self, sock: socket.socket) -> None:
+        """Yer istasyonu gitti. Video da kapanır: video yalnız bağlı ve kimliği kanıtlanmış istasyona verilir."""
+        with self._lock:
+            video = None
+            if self._client is sock:
+                self._client = self._client_address = None
+                video, self._video = self._video, None
+        for closing in (sock, video):
+            if closing is not None:
+                closing.close()
+
+    def _disconnect(self) -> None:
+        """Wi-Fi kopması: iki bağlantı birden kapanır."""
+        with self._lock:
+            sockets, self._client, self._client_address, self._video = (self._client, self._video), None, None, None
+        for sock in sockets:
+            if sock is not None:
+                with contextlib.suppress(OSError):
+                    sock.shutdown(socket.SHUT_RDWR)
+                sock.close()

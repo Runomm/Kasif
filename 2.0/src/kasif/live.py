@@ -1,0 +1,256 @@
+"""Canlı kaynak: telefondaki köprüye bağlanır; kareleri kayıt kaynağıyla aynı biçimde verir (docs/bilesenler/KAYNAK.md).
+
+Üç iş parçacığı çalışır:
+- kontrol (9000): önce el sıkışma (iki taraf da ortak anahtarı bildiğini kanıtlar), sonra yarım saniyede bir ping,
+  telemetri ve pong; kopunca yeniden bağlanır;
+- video (9001): başlık + kare; 5 s kare gelmezse yeniden bağlanır;
+- okuyan (for frame in source): ikisinden gelenleri geliş sırasıyla Assembler'dan geçirir.
+Kopmadan sonra köprü yeni bağlantıya I-kareden başlar; araya giren kareler kayıp kare korumasından geçtiği için kopma
+bozuk kareye yol açmaz.
+
+Kayıt cihazı verilirse kontrol ve video iş parçacıkları aldıklarını hemen ona yazar; okuyan taraf yavaşlasa da kayıt
+eksik kalmaz."""
+
+from __future__ import annotations
+
+import logging
+import queue
+import socket
+import threading
+import time
+from collections import deque
+from collections.abc import Iterator
+from types import TracebackType
+from typing import TYPE_CHECKING
+
+from kasif import protocol
+from kasif.source import Assembler, Frame
+
+if TYPE_CHECKING:  # kasif.recorder bu modülü kullanıyor; burada yalnız tür adı gerekiyor
+    from kasif.recorder import Recorder
+
+log = logging.getLogger(__name__)
+
+CONNECT_TIMEOUT_S = 2.0
+VIDEO_SILENCE_S = 5.0  # bu kadar kare gelmezse video yeniden bağlanır; köprü DJI'ın dinleyicisini o zaman tazeler
+MAX_LINE_BYTES = 1024 * 1024  # bundan uzun satır bozuk sayılır; telemetri satırı ~2 KB
+CLOCK_WINDOW = 20  # saat farkı son 20 örnekten (10 s) bulunur
+
+Packet = tuple[int, protocol.VideoHeader, bytes]  # paket numarası, başlık, kare
+
+
+_EPOCH_MS = time.time() * 1000.0 - time.perf_counter() * 1000.0  # sayaç duvar saatine bir kez bağlanır
+
+
+def now_ms() -> float:
+    """PC saati, ms (sözleşmedeki t_pc). Başlangıcı duvar saati, adımı kesin sayaç: Python 3.12'de time.time()
+    Windows'ta, o an çalışan programlara göre 1 ms ya da 15,6 ms adımla ilerler; gecikme ölçümü buna dayanamaz.
+    Aynı süreçteki bütün damgalar bu saatten: kayıt, ping, masa testinin ekran işareti."""
+    return _EPOCH_MS + time.perf_counter() * 1000.0
+
+
+class Clock:
+    """Köprü saati ile PC saati arasındaki fark. Son 10 s'deki örneklerin en kısa gidiş-dönüşlüsü alınır: yolda en az
+    beklemiş olan en doğrusudur. Pencere kaydığı için saatlerin zamanla kayması da izlenir."""
+
+    def __init__(self) -> None:
+        self.samples: deque[protocol.ClockSample] = deque(maxlen=CLOCK_WINDOW)
+
+    @property
+    def offset_ms(self) -> float | None:
+        """Köprü saati − PC saati; henüz pong gelmediyse None."""
+        if not self.samples:
+            return None
+        return min(self.samples, key=lambda sample: sample.rtt_ms).offset_ms
+
+
+class LiveSource:
+    def __init__(
+        self,
+        host: str,
+        port: int = protocol.CONTROL_PORT,
+        *,
+        key: bytes,
+        retry_s: float = 1.0,
+        recorder: Recorder | None = None,
+    ) -> None:
+        """key: köprüyle ortak gizli anahtar (config.bridge_key). recorder: köprüden gelen her şeyin yazılacağı kayıt;
+        kaynak kapandıktan sonra çağıran kapatır."""
+        self._address = (host, port)
+        self._key = key
+        self._retry_s = retry_s
+        self._recorder = recorder
+        self._assembler = Assembler()
+        self.guard = self._assembler.guard
+        self.lag = self._assembler.lag  # video ile telemetri arasındaki fark; uçarken öğrenilir
+        self.clock = Clock()
+        self.connections = 0  # kurulan kontrol bağlantısı sayısı
+        self.bad_lines = 0  # sözleşmeye uymadığı için atlanan satır
+        self.bridge_dropped = 0  # köprünün attığı kare (sıra numarasındaki boşluklar; kuyruğu taşmış)
+        self._events: queue.Queue[protocol.Telemetry | Packet] = queue.Queue()
+        self._closed = threading.Event()
+        self._index = 0  # paket numarası; bağlantılar boyunca artar
+        self._frames = self._read()
+        self._thread = threading.Thread(target=self._control, name="kasif-kontrol", daemon=True)
+        self._thread.start()
+
+    def __iter__(self) -> Iterator[Frame]:
+        return self._frames
+
+    def close(self) -> None:
+        """Bağlantıları kapatır. Okuyan taraf, gelmiş olanları verdikten sonra durur."""
+        self._closed.set()
+        self._thread.join()
+
+    def __enter__(self) -> LiveSource:
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        self.close()
+
+    def _read(self) -> Iterator[Frame]:
+        assembler = self._assembler
+        while not (self._closed.is_set() and self._events.empty()):
+            try:
+                item = self._events.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if isinstance(item, protocol.Telemetry):
+                yield from assembler.telemetry(item)
+                continue
+            index, header, payload = item
+            yield from assembler.packet(index, float(header.t_bridge), payload, header.codec)
+        yield from assembler.finish()
+
+    def _control(self) -> None:
+        while not self._closed.is_set():
+            try:
+                self._session()
+            except (OSError, protocol.ProtocolError) as error:
+                log.warning("köprü bağlantısı: %s; %.1f s sonra yeniden denenecek", error, self._retry_s)
+            self._closed.wait(self._retry_s)
+
+    def _session(self) -> None:
+        """Bir kontrol bağlantısı: kopana ya da kaynak kapanana kadar sürer. Önce el sıkışma; video ve ping ancak iki
+        taraf da kimliğini kanıtladıktan sonra başlar."""
+        stop = threading.Event()  # bu bağlantının video iş parçacığı için
+        video: threading.Thread | None = None
+        handshake = protocol.Handshake(self._key)
+        with socket.create_connection(self._address, timeout=CONNECT_TIMEOUT_S) as sock:
+            self.connections += 1
+            sock.settimeout(0.05)
+            seq, next_ping, heard, buffer = 0, 0.0, time.monotonic(), b""
+            try:
+                while not self._closed.is_set():
+                    if video is not None and time.monotonic() >= next_ping:  # bekçi için "buradayım" ve saat sorusu
+                        sock.sendall(protocol.ping(seq, now_ms()))
+                        seq, next_ping = seq + 1, time.monotonic() + protocol.PING_PERIOD_MS / 1000
+                    try:
+                        data = sock.recv(65536)
+                    except TimeoutError:
+                        if time.monotonic() - heard > protocol.CLIENT_SILENCE_MS / 1000:
+                            raise ConnectionError("köprü 1,5 s sessiz") from None
+                        continue
+                    received = now_ms()
+                    if not data:
+                        raise ConnectionError("köprü bağlantıyı kapattı")
+                    heard = time.monotonic()
+                    *lines, buffer = (buffer + data).split(b"\n")
+                    if len(buffer) > MAX_LINE_BYTES:
+                        raise protocol.ProtocolError("satır sonu gelmeden 1 MB geçti")
+                    for line in lines:
+                        if not line.strip():
+                            continue
+                        if video is not None:
+                            self._handle(line, received)
+                        elif (port := self._greet(sock, handshake, line, received)) is not None:
+                            video = threading.Thread(target=self._video, args=(port, stop), daemon=True)
+                            video.start()
+            finally:
+                stop.set()
+                if video is not None:
+                    video.join()
+
+    def _greet(self, sock: socket.socket, handshake: protocol.Handshake, line: bytes, received: float) -> int | None:
+        """El sıkışma satırı: köprünün sorusu, günlük satırı ("meşgul", "kimlik doğrulanamadı") ya da hello. Hello'yu
+        doğrulayınca video bağlantı noktasını döndürür. Her hata bağlantıyı bitirir: kimliği kanıtlanmamış bir köprüyle
+        konuşulmaz."""
+        message = protocol.decode(line)
+        if self._recorder is not None:
+            self._recorder.message(message, received)
+        if message["type"] == "log":
+            log.warning("köprü: %s", message.get("msg"))
+            return None
+        if message["type"] == "challenge":
+            sock.sendall(handshake.answer(message))
+            return None
+        return handshake.video_port(message)
+
+    def _handle(self, line: bytes, received: float) -> None:
+        """El sıkışmadan sonra kontrol kanalından gelen bir satır."""
+        try:
+            message = protocol.decode(line)
+            if message["type"] == "pong":
+                sample = protocol.clock_sample(message, received)
+                self.clock.samples.append(sample)
+                if self._recorder is not None:
+                    self._recorder.clock(sample)
+            else:
+                if self._recorder is not None:  # sözleşmeye uymayan telemetri de yazılır; okuyucu onu atlar
+                    self._recorder.message(message, received)
+                if message["type"] == "telem":
+                    self._events.put(protocol.telemetry(message))
+        except protocol.ProtocolError as error:
+            self.bad_lines += 1  # bağlantı koparılmaz
+            log.warning("köprüden gelen satır atlandı: %s", error)
+            return
+        if message["type"] == "log":
+            log.info("köprü: %s", message.get("msg"))
+
+    def _video(self, port: int, stop: threading.Event) -> None:
+        """Video bağlantısı; kontrol bağlantısı sürdükçe kopunca yeniden kurulur. Köprü videoyu yalnız kimliğini
+        kanıtlamış yer istasyonunun adresine verir."""
+        while not stop.is_set():
+            try:
+                with socket.create_connection((self._address[0], port), timeout=CONNECT_TIMEOUT_S) as sock:
+                    sock.settimeout(0.1)  # kısa bekleme: kontrol bağlantısı bitince okuma hemen dursun
+                    last: int | None = None  # köprünün son sıra numarası; her video bağlantısında yeniden başlar
+                    while True:
+                        header = protocol.VideoHeader.unpack(_read_exact(sock, protocol.VIDEO_HEADER.size, stop))
+                        payload = _read_exact(sock, header.length, stop)
+                        if last is not None and (gap := (header.seq - last - 1) % protocol.SEQ_MODULO):
+                            self.bridge_dropped += (
+                                gap  # köprü bu kareleri attı; sonra I-kare beklediği için bozulma yok
+                            )
+                            log.warning("köprü %d kare attı: kuyruğu taştı", gap)
+                        last = header.seq
+                        if self._recorder is not None:
+                            self._recorder.packet(header, payload, now_ms())
+                        self._events.put((self._index, header, payload))
+                        self._index += 1
+            except (OSError, protocol.ProtocolError) as error:
+                if not stop.is_set():
+                    log.warning("video bağlantısı: %s; yeniden bağlanılacak", error)
+            stop.wait(0.2)
+
+
+def _read_exact(sock: socket.socket, size: int, stop: threading.Event) -> bytes:
+    """size bayt okur. stop gelirse ya da 5 s hiç bayt gelmezse hata verir."""
+    data = bytearray()
+    heard = time.monotonic()
+    while len(data) < size:
+        if stop.is_set():
+            raise ConnectionError("kontrol bağlantısı bitti")
+        try:
+            chunk = sock.recv(size - len(data))
+        except TimeoutError:
+            if time.monotonic() - heard > VIDEO_SILENCE_S:
+                raise TimeoutError(f"{VIDEO_SILENCE_S:.0f} s kare gelmedi") from None
+            continue
+        if not chunk:
+            raise ConnectionError("video bağlantısı kapandı")
+        heard = time.monotonic()
+        data += chunk
+    return bytes(data)

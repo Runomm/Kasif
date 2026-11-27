@@ -45,6 +45,29 @@ huggingface.co/depth-anything). Dosyanın bozulmadığını ortam testi SHA-256 
 
 Bir faz bu kapıyı geçmeden bitmiş sayılmaz.
 
+## Köprü anahtarı ve uçuş kaydı
+
+```powershell
+.venv\Scripts\python scripts\anahtar.py              # bir kez: köprüyle ortak gizli anahtar
+.venv\Scripts\python scripts\kaydet.py 192.168.43.1  # telefonun IP adresi; Ctrl+C ile durur
+.venv\Scripts\python scripts\kaydet.py 192.168.43.1 --masa  # masa testi: önce 60 s ekran işareti
+```
+
+- `anahtar.py`, anahtarı `kasif.local.toml` ve `android_bridge/local.properties` dosyalarına yazar (ikisi de git dışı).
+  Sonra köprü yeniden derlenip telefona kurulur ([KOPRU](docs/bilesenler/KOPRU.md)).
+- `kaydet.py`, köprüden gelen her şeyi `paths.recordings` altına yazar ([KAYIT](docs/bilesenler/KAYIT.md)).
+- `--masa`: kameradan PC'ye gecikmeyi ölçen masa testi; adımları [MASA](docs/bilesenler/MASA.md)'da.
+
+## Kayıtlardan ölçüm
+
+```powershell
+.venv\Scripts\python scripts\olc.py           # bütün kayıtlar; Markdown rapor ekrana
+.venv\Scripts\python scripts\olc.py --hizli   # kareleri çözme ölçüsü atlanır
+```
+
+Gecikme, titreşim, kayıp, saat kayması, kod çözme ve video ile telemetri arasındaki zaman farkı
+([OLCUM](docs/bilesenler/OLCUM.md)).
+
 ## Faz sunumu (PDF)
 
 ```powershell

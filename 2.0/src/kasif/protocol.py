@@ -1,0 +1,222 @@
+"""Köprüyle iletişim sözleşmesinin PC tarafı (sürüm 2): kimlik doğrulama, mesaj satırları, telemetri ve video başlığı.
+
+Sözleşme docs/bilesenler/KOPRU.md'de yazılı; köprüdeki karşılığı android_bridge/.../bridge/Protocol.kt. İki taraftaki
+sabitlerin, video başlığının ve kimlik kanıtının aynı kaldığını tests/unit/test_protocol.py denetler."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import math
+import secrets
+import struct
+from dataclasses import dataclass
+from typing import Any, TypeGuard
+
+VERSION = 2  # 2: kimlik doğrulama ve video başlığında köprünün sıra numarası
+CONTROL_PORT = 9000  # satır satır JSON: telemetri, olay, yanıt; PC'den ping ve komut
+VIDEO_PORT = 9001  # her kare: 32 baytlık başlık + ham H.264
+TELEMETRY_PERIOD_MS = 100  # köprü telemetriyi bu aralıkla yollar
+CLIENT_SILENCE_MS = 1500  # köprü bu kadar mesaj almazsa PC'yi kopmuş sayar ve sanal çubuğu bırakır
+PING_PERIOD_MS = 500  # PC'nin seçimi: bekçinin süresinin üçte biri; iki ping kaybolsa da bağlantı düşmez
+KEY_BYTES = 32  # köprüyle ortak gizli anahtar
+NONCE_BYTES = 16  # her bağlantıda yeni, rastgele soru
+
+CODEC_H264 = 1
+CODEC_H265 = 2
+FLAG_KEYFRAME = 0x01
+VIDEO_MAGIC = b"DHV1"
+# big-endian: imza, kodek, bayraklar, sıra numarası, genişlik, yükseklik, t_bridge, pts, uzunluk (32 bayt)
+VIDEO_HEADER = struct.Struct(">4sBBHHHqqI")
+SEQ_MODULO = 1 << 16  # köprünün sıra numarası 2 bayt: 65 536'da başa döner
+# Bozuk bir başlık dev bir okuma başlatmasın. Gerçek kareler 130 KB'ın altında; sınır geniş tutuldu.
+MAX_FRAME_BYTES = 8 * 1024 * 1024
+
+
+class ProtocolError(ValueError):
+    """Sözleşmeye uymayan satır, mesaj ya da başlık."""
+
+
+def decode(line: bytes | str) -> dict[str, Any]:
+    """Bir satırı mesaja çevirir. Mesaj, metin bir "type" alanı olan bir JSON nesnesidir."""
+    try:
+        message = json.loads(line)
+    except ValueError as error:  # JSON hatası ya da UTF-8 olmayan bayt
+        raise ProtocolError(f"JSON değil: {error}") from error
+    if not isinstance(message, dict) or not isinstance(message.get("type"), str):
+        raise ProtocolError("metin bir 'type' alanı olan JSON nesnesi değil")
+    return message
+
+
+def encode(message: dict[str, Any]) -> bytes:
+    """Bir mesajı satıra çevirir: JSON ve sonunda satır sonu."""
+    return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n"
+
+
+def ping(seq: int, t_pc: float) -> bytes:
+    """Hem "buradayım" (köprünün bekçisi için) hem saat sorusu: köprü pong'a kendi saatini ekler."""
+    return encode({"type": "ping", "seq": seq, "t_pc": t_pc})
+
+
+def nonce() -> str:
+    """Yeni, rastgele bir soru (onaltılık)."""
+    return secrets.token_hex(NONCE_BYTES)
+
+
+def is_nonce(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and len(value) == 2 * NONCE_BYTES and all(c in "0123456789abcdef" for c in value)
+
+
+def proof(key: bytes, label: str, first: str, second: str) -> str:
+    """Kimlik kanıtı: HMAC-SHA256(anahtar, "kasif <etiket> <soru1> <soru2>"), onaltılık.
+
+    Anahtar ağda dolaşmaz, yalnız kanıt dolaşır. Sorular her bağlantıda yeni olduğu için kaydedilmiş bir kanıt işe
+    yaramaz. Etiket, bir tarafın kanıtının öteki taraf için kullanılmasını önler:
+    - PC'nin kanıtı: proof(anahtar, "gs", köprünün sorusu, PC'nin sorusu);
+    - köprünün kanıtı: proof(anahtar, "bridge", PC'nin sorusu, köprünün sorusu)."""
+    return hmac.new(key, f"kasif {label} {first} {second}".encode(), hashlib.sha256).hexdigest()
+
+
+def same_proof(expected: str, received: object) -> bool:
+    """Kanıtları sabit sürede karşılaştırır: yanıtın süresinden doğru kanıt tahmin edilemesin."""
+    return hmac.compare_digest(expected.encode(), str(received).encode())
+
+
+class Handshake:
+    """PC tarafının el sıkışması (KOPRU.md, kimlik doğrulama). Bir bağlantı için:
+    1. köprü sorusunu yollar: {"type": "challenge", "proto": 2, "nonce": ...};
+    2. PC kanıtını ve kendi sorusunu yollar (answer): {"type": "auth", "role": "gs", "proto": 2, "nonce", "mac"};
+    3. köprü PC'yi doğrularsa hello'suna kendi kanıtını ekler; PC onu denetler (video_port). Köprü de anahtarı bilmeli:
+       bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenilmez."""
+
+    def __init__(self, key: bytes) -> None:
+        self._key = key
+        self._nonce = nonce()
+        self._bridge_nonce: str | None = None
+
+    def answer(self, message: dict[str, Any]) -> bytes:
+        """Köprünün sorusuna PC'nin auth satırı."""
+        _expect(message, "challenge")
+        bridge_nonce = message.get("nonce")
+        if not is_nonce(bridge_nonce):
+            raise ProtocolError(f"köprünün sorusu geçersiz: {bridge_nonce!r}")
+        self._bridge_nonce = bridge_nonce
+        mac = proof(self._key, "gs", bridge_nonce, self._nonce)
+        return encode({"type": "auth", "role": "gs", "proto": VERSION, "nonce": self._nonce, "mac": mac})
+
+    def video_port(self, message: dict[str, Any]) -> int:
+        """Köprünün hello'su: kanıtı denetlenir, video bağlantı noktası döndürülür."""
+        _expect(message, "hello")
+        if self._bridge_nonce is None:
+            raise ProtocolError("köprü soru sormadan hello yolladı")
+        if not same_proof(proof(self._key, "bridge", self._nonce, self._bridge_nonce), message.get("mac")):
+            raise ProtocolError("köprünün kanıtı tutmuyor: köprü aynı anahtarı bilmiyor")
+        port = number(message.get("video_port"), "hello.video_port")
+        if not port.is_integer() or not 0 < port < 65536:
+            raise ProtocolError(f"geçersiz video bağlantı noktası: {port}")
+        return int(port)
+
+
+def _expect(message: dict[str, Any], kind: str) -> None:
+    if message.get("proto") != VERSION:
+        raise ProtocolError(
+            f"köprü sözleşme sürümü {VERSION} değil, gelen: {message.get('proto')!r}; köprü güncellenmeli"
+        )
+    if message.get("type") != kind:
+        raise ProtocolError(f"{kind} bekleniyordu, gelen: {message.get('type')!r}")
+
+
+@dataclass(frozen=True)
+class ClockSample:
+    """Bir ping/pong'dan saat farkı. clock.jsonl'daki satırla aynı alanlar."""
+
+    t_pc: float  # pong'un PC'ye vardığı an, ms
+    offset_ms: float  # köprü saati − PC saati
+    rtt_ms: float  # gidiş-dönüş süresi
+
+
+def clock_sample(message: dict[str, Any], t_received: float) -> ClockSample:
+    """Pong'dan saat farkı. Köprü pingi yolun ortasında yanıtlamış sayılır: fark = köprü − (gidiş + dönüş) / 2."""
+    if message.get("type") != "pong":
+        raise ProtocolError(f"pong bekleniyordu, gelen: {message.get('type')!r}")
+    t_sent = number(message.get("t_pc"), "pong.t_pc")
+    t_bridge = number(message.get("t_bridge"), "pong.t_bridge")
+    return ClockSample(t_received, t_bridge - (t_sent + t_received) / 2, t_received - t_sent)
+
+
+def number(value: object, name: str) -> float:
+    """JSON'dan gelen sonlu bir sayı. Python'da True bir tam sayı sayıldığından mantıksal değer ayrıca reddedilir."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        raise ProtocolError(f"{name} sonlu bir sayı olmalı, gelen: {value!r}")
+    return float(value)
+
+
+@dataclass(frozen=True)
+class Telemetry:
+    """Bir telem mesajının 2.0'ın şimdi kullandığı alanları; mesajın tamamı raw'da durur."""
+
+    t: float  # köprü saati, ms: mesajın kurulduğu an; değerin ölçüldüğü an değil (KOPRU.md, K1)
+    attitude: tuple[float, float, float] | None  # gövde roll, pitch, yaw; derece
+    gimbal: tuple[float, float, float] | None  # gimbal roll, pitch, yaw; derece
+    flying: bool | None  # drone havada mı (DJI'ın söylediği); bilinmiyorsa None
+    raw: dict[str, Any]
+
+
+def telemetry(message: dict[str, Any]) -> Telemetry:
+    """Bir telem mesajını doğrular ve çevirir. Yalnız type ve t zorunlu; öteki alanlar eski kayıtlarda yok."""
+    if message.get("type") != "telem":
+        raise ProtocolError(f"telem bekleniyordu, gelen: {message.get('type')!r}")
+    flying = message.get("flying")
+    if flying is not None and not isinstance(flying, bool):
+        raise ProtocolError(f"telem.flying mantıksal olmalı, gelen: {flying!r}")
+    t = number(message.get("t"), "telem.t")
+    return Telemetry(t, _angles(message, "att"), _angles(message, "gimbal"), flying, message)
+
+
+def _angles(message: dict[str, Any], key: str) -> tuple[float, float, float] | None:
+    """[roll, pitch, yaw]. Alan yoksa ya da köprü bir öğeyi bilemeyip null yolladıysa None."""
+    value = message.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) != 3:
+        raise ProtocolError(f"telem.{key} üç öğeli bir liste olmalı, gelen: {value!r}")
+    if None in value:
+        return None
+    roll, pitch, yaw = (number(item, f"telem.{key}") for item in value)
+    return roll, pitch, yaw
+
+
+@dataclass(frozen=True)
+class VideoHeader:
+    """9001'deki her karenin başlığı."""
+
+    codec: int  # CODEC_H264 ya da CODEC_H265
+    keyframe: bool
+    width: int
+    height: int
+    t_bridge: int  # köprü saati, ms: karenin köprüye vardığı an
+    pts: int  # DJI'ın zamanı, ms; güvenilmez (KOPRU.md, K4)
+    length: int  # başlıktan sonra gelen bayt sayısı
+    # Köprünün sıra numarası: DJI'dan aldığı her karede bir artar. Köprünün attığı kareler numarada boşluk bırakır;
+    # kaybın köprüde mi radyoda mı olduğu böyle ayrılır (KORUMA.md, kural 4).
+    seq: int
+
+    def pack(self) -> bytes:
+        flags = FLAG_KEYFRAME if self.keyframe else 0
+        fields = (self.codec, flags, self.seq, self.width, self.height, self.t_bridge, self.pts, self.length)
+        return VIDEO_HEADER.pack(VIDEO_MAGIC, *fields)
+
+    @classmethod
+    def unpack(cls, data: bytes) -> VideoHeader:
+        """32 baytı çözer. Yanlış uzunluk, yanlış imza, bilinmeyen kodek ya da sınırı aşan kare ProtocolError verir."""
+        if len(data) != VIDEO_HEADER.size:
+            raise ProtocolError(f"video başlığı {VIDEO_HEADER.size} bayt olmalı, gelen: {len(data)}")
+        magic, codec, flags, seq, width, height, t_bridge, pts, length = VIDEO_HEADER.unpack(data)
+        if magic != VIDEO_MAGIC:
+            raise ProtocolError(f"video imzası yanlış: {magic!r}")
+        if codec not in (CODEC_H264, CODEC_H265):
+            raise ProtocolError(f"bilinmeyen kodek: {codec}")
+        if length > MAX_FRAME_BYTES:
+            raise ProtocolError(f"kare çok büyük: {length} bayt")
+        return cls(codec, bool(flags & FLAG_KEYFRAME), width, height, t_bridge, pts, length, seq)

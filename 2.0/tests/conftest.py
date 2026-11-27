@@ -1,0 +1,163 @@
+"""Bütün testlerin ortak parçaları: PyAV'ın kodlayıcısıyla üretilen sentetik H.264 akışı ve onu taşıyan sentetik kayıt.
+
+Sentetik akış drone'unkine benzer: B-kare yok, her kare bir öncekine dayanır, I-kareler düzenli aralıkla gelir.
+- encode: her kare düz bir renk; değeri karenin sırasını söyler (value), böylece çözülen karenin hangi kareden çıktığı
+  ve bozulup bozulmadığı içeriğinden anlaşılır.
+- texture: dokulu bir sahne, her karede verilen kadar kaydırılmış; kameranın dönüşünü taklit eder."""
+
+import json
+import re
+from collections.abc import Callable
+from fractions import Fraction
+from pathlib import Path
+
+import av
+import cv2
+import numpy as np
+import numpy.typing as npt
+import pytest
+
+Encode = Callable[..., list[bytes]]
+MakeRecording = Callable[..., Path]
+Image = npt.NDArray[np.uint8]
+
+FRAME_MS = 1000 / 30
+LEAD_MS = 500.0  # telemetri ilk kareden bu kadar önce başlar, gerçek kayıtlardaki gibi
+
+
+def value(index: int) -> int:
+    """index'inci karenin renk değeri."""
+    return 10 + (index * 7) % 230
+
+
+def encode_images(
+    images: list[Image],
+    gop: int = 12,
+    pix_fmt: str = "yuv420p",
+    params: str = "",
+    options: dict[str, str] | None = None,
+    b_frames: int = 0,
+) -> list[bytes]:
+    """RGB görüntüleri libx264 ile kodlar; paketleri çözme sırasıyla verir. Her gop karede bir I-kare."""
+    context = av.CodecContext.create("libx264", "w")
+    assert isinstance(context, av.VideoCodecContext)
+    context.height, context.width = images[0].shape[:2]
+    context.pix_fmt = pix_fmt
+    context.time_base = Fraction(1, 30)
+    context.gop_size = gop
+    context.max_b_frames = b_frames
+    # scenecut=0: I-kare yalnız gop aralığında gelsin; renk değişimi sahne değişimi sanılmasın
+    x264 = ":".join(item for item in ("scenecut=0", params) if item)
+    context.options = {"preset": "ultrafast", "tune": "zerolatency", "x264-params": x264, **(options or {})}
+    packets: list[av.Packet] = []
+    for index, image in enumerate(images):
+        frame = av.VideoFrame.from_ndarray(image, format="rgb24")
+        frame.pts = index
+        packets += context.encode(frame)
+    packets += context.encode(None)
+    return [bytes(packet) for packet in packets]
+
+
+def encode(count: int, **options: object) -> list[bytes]:
+    """count düz renkli kareyi (64×48) kodlar; seçenekler encode_images'inkiler."""
+    return encode_images([np.full((48, 64, 3), value(index), np.uint8) for index in range(count)], **options)
+
+
+def texture(
+    offsets: list[tuple[float, float]],
+    size: tuple[int, int] = (320, 180),
+    margin: int = 100,
+    turns: list[float] | None = None,
+) -> list[Image]:
+    """Dokulu bir sahnenin kareleri; her kare (dx, dy) piksel kaydırılmış (artı: sağa ve aşağı) ve turns verilirse
+    karenin ortası çevresinde o kadar derece döndürülmüş (artı: ekranda saat yönünün tersine). Doku rastgele ve hafif
+    bulanık: faz ilişkisi kaymayı, köşe izleme dönmeyi ölçebilsin; sıkıştırma onları silmesin."""
+    width, height = size
+    noise = np.random.default_rng(0).integers(0, 256, (height + 2 * margin, width + 2 * margin), dtype=np.uint8)
+    scene = cv2.normalize(cv2.GaussianBlur(noise, (0, 0), 2.0), None, 0, 255, cv2.NORM_MINMAX)
+    center = (margin + width / 2, margin + height / 2)
+    frames = []
+    for (dx, dy), turn in zip(offsets, turns or [0.0] * len(offsets), strict=True):
+        warp = cv2.getRotationMatrix2D(center, turn, 1.0)
+        warp[:, 2] += (dx, dy)
+        moved = cv2.warpAffine(scene, warp, scene.shape[::-1], borderMode=cv2.BORDER_REFLECT)
+        crop = moved[margin : margin + height, margin : margin + width]
+        frames.append(np.repeat(crop[:, :, None], 3, axis=2))
+    return frames
+
+
+def gimbal_sweep(t: float) -> float:
+    """Gimbal taraması (t: ms): 1 s −40°'de durur, 1,5 s'de −10°'ye çıkar (20°/s), 1 s durur, 1,5 s'de iner…"""
+    phase = t % 5000
+    if phase < 1000:
+        return -40.0
+    if phase < 2500:
+        return -40.0 + 20.0 * (phase - 1000) / 1000
+    if phase < 3500:
+        return -10.0
+    return -10.0 - 20.0 * (phase - 3500) / 1000
+
+
+@pytest.fixture(scope="session")
+def sweep() -> Callable[[float], float]:
+    return gimbal_sweep
+
+
+@pytest.fixture(scope="session")
+def encode_h264() -> Encode:
+    return encode
+
+
+@pytest.fixture(scope="session")
+def encode_frames() -> Callable[..., list[bytes]]:
+    return encode_images
+
+
+@pytest.fixture(scope="session")
+def texture_frames() -> Callable[..., list[Image]]:
+    return texture
+
+
+@pytest.fixture(scope="session")
+def frame_value() -> Callable[[int], int]:
+    return value
+
+
+def make_recording(
+    folder: Path,
+    packets: list[bytes],
+    t0: float = 1_700_000_000_000.0,
+    telemetry_ms: float = 100.0,
+    yaw: Callable[[float], float] = lambda t: 0.0,
+    pitch: Callable[[float], float] = lambda t: -30.0,
+    flying: bool | Callable[[float], bool] = True,
+    size: tuple[int, int] = (64, 48),
+) -> Path:
+    """Paketleri bir kayıt klasörüne yazar: kareler t0'dan başlayarak 30 kare/s; telemetri 0,5 s önce başlar ve
+    telemetry_ms'de bir gelir. Gövde ve gimbal yaw açısı yaw(t), gimbal pitch açısı pitch(t); t kayıt başından ms.
+    flying: drone havada mı (telemetrinin flying alanı); sabit ya da flying(t).
+    Pakette IDR birimi varsa I-kare işaretlenir."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "meta.json").write_text(json.dumps({"host": "127.0.0.1"}), encoding="utf-8")
+    duration = len(packets) * FRAME_MS
+    lines = []
+    for step in range(int((duration + LEAD_MS) // telemetry_ms) + 2):
+        t = step * telemetry_ms - LEAD_MS
+        up = flying(t) if callable(flying) else flying
+        angles = {"att": [0.0, 0.0, yaw(t)], "gimbal": [0.0, pitch(t), yaw(t)], "flying": up}
+        message = {"type": "telem", "t": t0 + t, **angles}
+        lines.append(json.dumps({**message, "t_pc": t0 + t + 5}) + "\n")
+    (folder / "telemetry.jsonl").write_text("".join(lines), encoding="utf-8")
+    rows = ["packet,t_bridge,pts,t_pc,keyframe,bytes,width,height\n"]
+    for index, payload in enumerate(packets):
+        t = t0 + round(index * FRAME_MS)
+        keyframe = int(any(payload[m.end()] & 0x1F == 5 for m in re.finditer(rb"\x00\x00\x01", payload)))
+        rows.append(f"{index},{t},{t},{t + 8},{keyframe},{len(payload)},{size[0]},{size[1]}\n")
+    (folder / "frames.csv").write_text("".join(rows), encoding="utf-8")
+    (folder / "video.h264").write_bytes(b"".join(packets))
+    return folder
+
+
+@pytest.fixture(scope="session")
+def recording_maker() -> MakeRecording:
+    return make_recording

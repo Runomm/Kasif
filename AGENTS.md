@@ -39,8 +39,9 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 - **İndirme:** yalnız onayla; dosyayı, kaynağı ve boyutu söyleyerek sor.
 - **Gizlilik:** sahibinin odasının fotoğrafı, karesi, haritası ya da renkli nokta bulutu depoya ve belgelere girmez;
   yalnız şematik çizim. Kayıtlar depo dışında kalır.
-- **DJI:** `1.0/android_bridge/local.properties` içindeki uygulama anahtarı asla commit'lenmez, yazdırılmaz.
-  DJI Fly decompile edilmez.
+- **DJI ve köprü anahtarı:** `android_bridge/local.properties` (1.0 ve 2.0) içindeki DJI uygulama anahtarı ve köprü
+  anahtarı (`BRIDGE_KEY`), `2.0\kasif.local.toml`'daki `[bridge] key` asla commit'lenmez, yazdırılmaz. DJI Fly
+  decompile edilmez.
 - **Uçuş:** uçuş kararı sahibinindir. Gerçek odada otonom keşif çalıştırılmaz.
 - **Tanım:** Kâşif'i "tek kameralı" diye tanımlama; sahibi ikinci ve üçüncü kamera planlıyor.
 - **Görüntüyle haritalama:** son ürün yalnız görüntüyle haritalar; ToF yalnız geliştirmede ölçüm referansıdır.
@@ -56,6 +57,8 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 | Sanal ortam | `2.0\.venv` (git dışı); kurulum: [2.0/README.md](2.0/README.md) |
 | Model ağırlığı | `2.0\models\DA3NESTED-GIANT-LARGE-1.1` (git dışı); ortam testi SHA-256 değerini denetler |
 | Makineye özgü yollar | `2.0\kasif.local.toml` (git dışı) |
+| Köprü anahtarı | `2.0\kasif.local.toml` ve `2.0\android_bridge\local.properties` (git dışı); bir kez `scripts\anahtar.py` üretir |
+| Köprünün derlenmesi | JDK 25 (`C:\Program Files\Java\jdk-25`), Android SDK (`%LOCALAPPDATA%\Android\Sdk`), Gradle bağımlılıkları `~\.gradle`'da (378 MB, indirildi). `local.properties` yoksa `ANDROID_HOME` verilir. |
 | Kayıtlar (veri) | `2.0\data\kayitlar` (git dışı; oda görüntüsü içerir) |
 | Sağlık denetimi | `2.0` klasöründe `.venv\Scripts\python scripts\kalite.py`. Kapı geçiyorsa ortam ve kod sağlamdır. |
 
@@ -64,8 +67,10 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 Claude Code bir oturumu `.claude\worktrees\<ad>` altında, ayrı bir git çalışma kopyasında açabilir. O zaman:
 
 - Kod çalışma kopyasında yazılır ve commit'lenir; sonra asıl klasördeki dala birleştirilir.
-- Git dışı büyük dosyalar (`.venv`, `models`) yalnız asıl `2.0` klasöründe durur. Çalışma kopyasında
-  `2.0\kasif.local.toml` oluştur; `[paths]` altında `models = "C:/Projects/DroneHaritalama/2.0/models"` yaz.
+- Git dışı büyük dosyalar (`.venv`, `models`, `data`) yalnız asıl `2.0` klasöründe durur. Çalışma kopyasında
+  `2.0\kasif.local.toml` oluştur; `[paths]` altına şu iki satırı yaz:
+  `models = "C:/Projects/DroneHaritalama/2.0/models"` ve
+  `recordings = "C:/Projects/DroneHaritalama/2.0/data/kayitlar"`.
 - Hangi dalın nerede olduğu, DURUM.md'nin "Git" bölümünde yazar.
 
 ## Oturum sonunda

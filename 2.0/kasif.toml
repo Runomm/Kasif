@@ -3,3 +3,4 @@
 
 [paths]
 models = "models"  # model ağırlıkları (git dışı); ayrıntı: README
+recordings = "data/kayitlar"  # kayıt oturumları (git dışı; oda görüntüsü içerir)

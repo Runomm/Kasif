@@ -1,0 +1,7 @@
+# DJI uygulama anahtarı burada durur: asla depoya girmez.
+/local.properties
+# Gradle, Kotlin ve Android Studio çıktıları
+.gradle/
+.kotlin/
+build/
+.idea/
