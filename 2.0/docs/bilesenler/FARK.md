@@ -198,6 +198,6 @@ Yok. Sabitler kodda, gerekçeleriyle:
 - Telemetrinin `flying` alanına güvenir. Bu alan yoksa (çok eski kayıtlar) hiç öğrenmez.
 - Fark, karenin yaşı değildir: yalnız görüntünün telemetriden ne kadar geç geldiğini söyler. Karenin yaşı için
   telemetrinin kendi gecikmesi de gerekir; masa testi onu ölçer.
-- Fark seanstan seansa telemetri yüzünden değişiyor: iki masa testinde görüntünün gecikmesi aynı, değişen
-  telemetrinin bayatlığı (köprü bulgusu K1, [MASA](MASA.md)). Köprü her değerin kendi anını yollarsa fark
-  sabitlenebilir; tahminci o zaman bir denetim olarak kalır.
+- Fark seanstan seansa telemetri yüzünden değişiyordu: iki masa testinde görüntünün gecikmesi aynıydı, değişen
+  telemetrinin bayatlığıydı (köprü bulgusu K1, [MASA](MASA.md)). Köprü 2.0.1 her değerin kendi anını yolluyor;
+  masa testlerinde fark 180–188 ms'de sabitlendi. Uçuşta henüz doğrulanmadı; tahminci uçuşta öğrenmeyi sürdürüyor.

@@ -19,8 +19,8 @@ flowchart LR
 - **Kaynak:** `2.0/android_bridge`. 2026-11-25'te 1.0'dan birebir kopyalandı: git'in izlediği 20 dosya. Derleme
   çıktıları ve DJI anahtarı kopyalanmadı. 2026-11-26'da sözleşme sürüm 2'ye geçti (aşağıda, "Düzeltmeler"); aynı gün
   derlendi ve birim testleri geçti.
-- **Telefondaki uygulama:** 1.0'ın 2026-10-28 20:22 derlemesi, sözleşme sürüm 1. 2.0'ın PC tarafı onunla konuşmaz:
-  yeni sürüm derlenip kurulmalı.
+- **Telefondaki uygulama:** köprü 2.0.1 (sözleşme sürüm 2), 2026-11-27'den beri POCO X3 Pro'da; depodaki kodla aynı.
+  1.0'ın köprüsünün (sözleşme sürüm 1) yerine kuruldu. 2.0'ın PC tarafı sürüm 1 ile konuşmaz.
 - **Kural:** köprüde yapılan her değişiklik derlenip telefona kurulur. Depodaki kod ile telefondaki uygulama hep aynı
   kalır.
 
@@ -233,7 +233,7 @@ Köprü `kasif.toml` okumaz; ayarları derleme anında belirlenir.
 | Yer | Ayar |
 |---|---|
 | `local.properties` (git dışı) | `DJI_API_KEY`: DJI uygulama anahtarı. `BRIDGE_KEY`: yer istasyonuyla ortak gizli anahtar (`scripts/anahtar.py`). Örneği: `local.properties.example`. |
-| `app/build.gradle` | Sürüm 2.0.0; MSDK 5.18.0; `DRONE_ID` = `mini3-01`; Android 7.0 (API 24) ve üstü; yalnız arm64 |
+| `app/build.gradle` | Sürüm 2.0.1; MSDK 5.18.0; `DRONE_ID` = `mini3-01`; Android 7.0 (API 24) ve üstü; yalnız arm64 |
 | `build.gradle`, `gradle-wrapper.properties` | Android Gradle eklentisi 8.13.1, Kotlin 2.3.0, Gradle 9.2.1 |
 | Derleme ortamı (bu bilgisayar) | JDK 25 (`C:\Program Files\Java\jdk-25`), Android SDK (API 35, derleme araçları 35.0.0). `local.properties` yoksa SDK'nın yeri `ANDROID_HOME` ile verilir. Bağımlılıklar `~\.gradle` önbelleğinde (2026-11-26'da indirildi, 378 MB). |
 | `Protocol.kt` | Bağlantı noktaları, süreler, hız sınırları |
@@ -287,8 +287,12 @@ telemetri, kayıp ve sıra boşluğu yok; köprüden PC'ye gecikme medyan 5 ms, 
 | K8 | Satır 64 KB ile sınırlı; aşan bağlantı kapanır. |
 | K9 | Yorumlar 2.0 belgelerini gösteriyor. |
 
-K4 ve K5 açık; K1 köprü 2.0.1'de düzeltildi (2026-11-27). K4'ü PC zaten hesaba katıyor (kare zamanı `t_bridge`).
-K5 için karar ölçüm aracından (madde 8) sonra verilecek.
+K1 köprü 2.0.1'de düzeltildi (2026-11-27). K4 ve K5 açık; ikisini de PC hesaba katıyor:
+
+- **K4:** kare zamanı `t_bridge`.
+- **K5:** ölçüm aracından sonraki değerlendirme (2026-11-29): köprüde değişiklik gerekmiyor. PC saat farkını yarım
+  saniyede bir yeniden ölçüyor; son 10 s'lik pencere kaydığı için kayma da izleniyor ([KAYNAK](KAYNAK.md)). Ölçülen
+  kayma milyonda −227 ile +13 arasında ([OLCUM](OLCUM.md)). Faz 6'da gecikme telafisi yazılırken yeniden bakılır.
 
 **Doğru bulunanlar:**
 - Bekçi kararı saf bir işlev; birim testi var.
@@ -322,7 +326,8 @@ K5 için karar ölçüm aracından (madde 8) sonra verilecek.
 
 **Kayıtlardan ölçülemeyen:** kameradan köprüye gecikme. Bu, DJI'ın içinde geçen süredir. 1.0'da ~250 ms ölçülmüştü,
 ama 1.0'ın ölçümlerine güvenilmiyor. Ölçmek için bir masa testi gerekir: drone kamerası, PC ekranında akan bir zaman
-koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyor: gecikme en az ~95–185 ms.
+koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyor: gecikme en az ~95–185 ms. Masa testinde
+ölçüldü (2026-11-27): kameradan köprüye p5 230–238 ms, beş seansta ([MASA](MASA.md)).
 
 ## Testler
 
@@ -347,8 +352,9 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 
 ## 25010
 
-- **Bilgi güvenliği:** G1–G3 kodda kapandı, derlendi ve birim testleri geçti; telefonda denenince kapanmış
-  sayılacak. Faz 1 kapısı bunu bekliyor ([KALITE.md](../KALITE.md)).
+- **Bilgi güvenliği:** G1–G3 kapandı ([KALITE.md](../KALITE.md)). Kodda düzeltildi; Kotlin birim testleri (kanıt,
+  yerel ağ) geçti; 2026-11-27'de telefonda el sıkışma geçti (köprü 2.0.0 ve 2.0.1). Yanlış anahtarın reddi gerçek
+  köprüde denenmedi: mantığı Kotlin birim testinde, akışı sahte köprüyle sınandı.
 - **Güvenilirlik (hata toleransı):** bekçi ve okuma zaman aşımı var; K2 ve K7 kodda düzeltildi.
 - **Uyumluluk (birlikte çalışabilirlik):** sözleşme testleri.
 - **Performans (zaman davranışı):** gecikme, titreşim ve kayıp ölçümleri.
@@ -363,5 +369,5 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`
   yenisini üretir ve köprü yeniden derlenir.
-- Kameradan köprüye gecikme kayıtlardan ölçülemez (masa testi gerekir).
+- Kameradan köprüye gecikme kayıtlardan ölçülemez; yalnız masa testiyle ölçülür ([MASA](MASA.md)).
 - Telefonun ve PC'nin saatleri ortak bir kaynağa bağlı değil; aradaki fark her oturumda yeniden bulunur.

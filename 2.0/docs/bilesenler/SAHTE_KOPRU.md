@@ -87,7 +87,8 @@ Yok.
 ## Bilinen sınırlar
 
 - Yalnız kaydın kendi hızında yayınlar.
-- Komutlar (`stick`, `cmd`) ve olaylar (`event`, `ack`) yok; Faz 6'da gerekirse eklenir.
+- Komutlardan yalnız `cmd gimbal` yapılır (yanıtı `ack`); `stick`, öteki komutlar ve olaylar (`event`) yok. Faz 6'da
+  gerekirse eklenir.
 - Radyodaki gecikme ve topluca gelme yalnız kaydın kendi zamanlamasıyla vardır; ayrıca üretilmez.
 - Yerel ağ denetimi yok: testler hep aynı bilgisayarda (127.0.0.1) çalışır.
 - Kareleri, kayıttaki varış anıyla damgalar. Windows'ta bekleme birkaç ms erken ya da geç bittiği için gerçek

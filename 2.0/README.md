@@ -68,6 +68,16 @@ Bir faz bu kapıyı geçmeden bitmiş sayılmaz.
 Gecikme, titreşim, kayıp, saat kayması, kod çözme ve video ile telemetri arasındaki zaman farkı
 ([OLCUM](docs/bilesenler/OLCUM.md)).
 
+## Kamera kalibrasyonu
+
+```powershell
+.venv\Scripts\python scripts\tahta.py                     # A4 tahta: data\tahta\tahta.pdf; %100 ölçekle basılır
+.venv\Scripts\python scripts\kalibre.py <kayıt adı>       # özet ekrana
+.venv\Scripts\python scripts\kalibre.py <kayıt adı> --yaz # kalibrasyon\ klasörüne de yazar
+```
+
+Tahtanın basılması, çekim ve sonucun okunması: [KALIBRASYON](docs/bilesenler/KALIBRASYON.md).
+
 ## Faz sunumu (PDF)
 
 ```powershell

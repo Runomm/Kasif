@@ -121,9 +121,9 @@ Temkinli sıra; her adım kendi raporu ve kapısıyla:
 | Faz | İçerik | Çıkış ölçütü |
 |---|---|---|
 | 0. Temel | İskelet, sanal ortam, kalite çerçevesi, belgeler | Kalite kapısı ve ortam testi geçer |
-| 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyonunun yeniden yapılması | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon raporu |
-| 2. Nested motoru | GPU süreci, pencere, ısınma, sağlık izleme; ön ve son işleme GPU'da; testler için sahte motor | Hız ve bellek bütçesi tutar; bellek taşmasında toparlanır |
-| 3. Konum | Pencere zinciri, IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
+| 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyon aracı | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon aracı sentetik testlerle doğrulanmış |
+| 2. Nested motoru | GPU süreci, pencere, ısınma, sağlık izleme; ön ve son işleme GPU'da; kamera bilgisi isteğe bağlı girdi (verilmezse Nested kendisi bulur); testler için sahte motor | Hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek taşmasında toparlanır |
+| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor); pencere zinciri, IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
 | 4. Harita | 4a–4c | Her alt adımın raporu; harita doğruluğu ölçülmüş |
 | 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
 | 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); test uçuşları | 25010 değerlendirme raporu |
@@ -137,6 +137,21 @@ Her fazın kapısı:
 5. Faz raporu (Markdown) ve PDF sunumu hazırdır.
 
 Kapı geçilmeden sonraki faza geçilmez.
+
+**Kamera kalibrasyonu Faz 3'ün başında (sahibinin kararı, 2026-11-29).** Araç Faz 1'de yazıldı ve sentetik testlerle
+doğrulandı. Tahta basılamadığı için çekim ve rapor Faz 3'ün ilk işi oldu. Sahibinin koşulu: bu yüzden ileride hata
+birikmesin, iş baştan yapılmasın. Neden birikmiyor:
+
+- **Faz 2'nin ölçüleri kalibrasyona bağlı değil:** hız, bellek ve toparlanma ölçülüyor. Nested kamerayı kendisi de
+  buluyor; 2026-11-29 denemesinde dönüşleri telemetriyle ~1° içinde buldu ([DURUM](DURUM.md)).
+- **Hata, pencereler art arda eklenince birikir:** bu Faz 3'te, pencere zinciriyle başlar. Kalibrasyon ondan önce
+  yapılır. Doğruluk ölçümleri de Faz 3'te başlar.
+- **Kayıtlar etkilenmez:** kalibrasyon kayda değil, işlerken uygulanır. Eski kayıtlar da Faz 2'de alınacaklar da
+  geçerli kalır.
+- **Motor baştan hazır:** Faz 2 motoru kamera bilgisini isteğe bağlı girdi olarak alır, bütçesi iki durumda da
+  ölçülür. Kalibrasyon gelince yalnız değeri verilir.
+- **Tek olası ek iş:** mercek bozulması büyük çıkarsa ön işlemeye bir düzeltme adımı eklenir (GPU'da ucuz) ve hız
+  yeniden ölçülür.
 
 ## Ölçüm ve gerçek değer
 
@@ -182,5 +197,7 @@ Kapı geçilmeden sonraki faza geçilmez.
 
 ## Hatırlatmalar
 
-- Tahta basılırken bir karenin kenarı cetvelle ölçülecek. 1.0'da 30 mm tasarlanmış, yazıcı 28 mm basmıştı.
+- Tahta basılınca 5 kare yatayda ve dikeyde cetvelle ölçülecek; iki yön eşit olmalı. Kalibrasyonu tahtanın boyu
+  değil, bir yönde gerilmesi bozar; ölçülen boy, tahta ölçü aleti olunca (Faz 3) gerekir. 1.0'da 30 mm
+  tasarlanmış, yazıcı 28 mm basmıştı.
 - Faz 3'te ölçüm için cetvel ya da mezura gerekecek.

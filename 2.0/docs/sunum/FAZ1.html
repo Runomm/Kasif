@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 1: Kaynak ve kayıt</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; line-height: 1.4; background: #2c2c2a; color: #f1efe8; padding: 10px 12px; border-radius: 8px; white-space: pre; overflow: hidden; break-inside: avoid; }
+  pre .y { color: #888780; }
+  pre .k { color: #f0997b; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534ab7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0f6e56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Kâşif 2.0 · Faz 1: Kaynak ve kayıt</h1>
+<div class="alt">Faz sonu sunumu · 29 Kasım 2026 · Markdown kaynağı: <code>2.0/docs/raporlar/FAZ1.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Faz 1, drone ile PC arasındaki yolu güvenli, eksiksiz ve ölçülü hâle getirdi. Drone'un görüntüsü ve
+  telemetrisi, canlı da gelse kayıttan da gelse aynı biçimde, zamanı doğru ve bozuk karelerden arındırılmış bir kare
+  akışı olarak geliyor. Köprü incelendi ve düzeltildi; gecikmeler ölçüldü; kalibrasyon aracı hazır.
+  <span class="gecti">Sonuç: kalite kapısı geçti; 249 testin 249'u başarılı, kapsam %99,3.</span>
+</div>
+
+<h2>1. Faz 1 sistemin neresinde?</h2>
+<p>Kâşif'in işi, drone'un kamerasından derinlik, konum ve harita çıkarmak. Bunların hepsi tek bir şeye dayanıyor:
+doğru zamanlı, sağlam görüntü ve telemetri. Faz 1 bu girişi kurdu. Aşağıdaki şemada mor kutular Faz 1'in işi; soluk
+kutular sonraki fazlarda yazılacak.</p>
+
+<svg viewBox="0 0 680 300" role="img" aria-label="Faz 1'in mimarideki yeri">
+  <rect x="20" y="20" width="150" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="95" y="41" text-anchor="middle" class="t" fill="#444441">DJI Mini 3</text>
+  <text x="95" y="58" text-anchor="middle" class="s" fill="#5f5e5a">kamera, gimbal, IMU</text>
+  <line x1="170" y1="45" x2="203" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="205" y="20" width="150" height="50" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="280" y="41" text-anchor="middle" class="t" fill="#3c3489">Android köprü</text>
+  <text x="280" y="58" text-anchor="middle" class="s" fill="#534ab7">incelendi, düzeltildi</text>
+  <line x1="355" y1="45" x2="388" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="20" width="270" height="50" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="525" y="41" text-anchor="middle" class="t" fill="#3c3489">Kaynak + kayıt</text>
+  <text x="525" y="58" text-anchor="middle" class="s" fill="#534ab7">canlı ya da kayıttan aynı kare akışı</text>
+  <line x1="525" y1="70" x2="525" y2="103" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="105" width="270" height="50" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="525" y="126" text-anchor="middle" class="t" fill="#888780">Nested modeli (Faz 2)</text>
+  <text x="525" y="143" text-anchor="middle" class="s" fill="#888780">3–6 kareden derinlik ve konum</text>
+  <path d="M390 130 L330 130 L330 183" fill="none" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="525" y1="155" x2="525" y2="183" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="205" y="185" width="250" height="50" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="330" y="206" text-anchor="middle" class="t" fill="#888780">Konum + döngü kapama</text>
+  <text x="330" y="223" text-anchor="middle" class="s" fill="#888780">Faz 3 ve 5</text>
+  <rect x="470" y="185" width="190" height="50" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="565" y="206" text-anchor="middle" class="t" fill="#888780">Harita</text>
+  <text x="565" y="223" text-anchor="middle" class="s" fill="#888780">Faz 4</text>
+  <line x1="455" y1="210" x2="468" y2="210" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="565" y1="235" x2="565" y2="253" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="255" width="270" height="36" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="525" y="278" text-anchor="middle" class="t" fill="#888780">Emniyet denetçisi + arayüz (Faz 6)</text>
+  <rect x="20" y="95" width="175" height="196" rx="10" fill="#eeedfe" stroke="#534ab7" stroke-dasharray="5 4"/>
+  <text x="107" y="118" text-anchor="middle" class="t" fill="#3c3489">Faz 1'in yaptıkları</text>
+  <text x="107" y="142" text-anchor="middle" class="s" fill="#26215c">güvenli köprü (kimlik)</text>
+  <text x="107" y="162" text-anchor="middle" class="s" fill="#26215c">kare akışı: canlı = kayıt</text>
+  <text x="107" y="182" text-anchor="middle" class="s" fill="#26215c">kayıp kare koruması</text>
+  <text x="107" y="202" text-anchor="middle" class="s" fill="#26215c">kayıt ve oynatma</text>
+  <text x="107" y="222" text-anchor="middle" class="s" fill="#26215c">gecikme ve saat ölçümü</text>
+  <text x="107" y="242" text-anchor="middle" class="s" fill="#26215c">video–telemetri farkı</text>
+  <text x="107" y="262" text-anchor="middle" class="s" fill="#26215c">kalibrasyon aracı</text>
+  <text x="107" y="282" text-anchor="middle" class="s" fill="#26215c">sahte köprüyle testler</text>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> bir fabrikada işlenecek malzemenin önce sağlam ve etiketli gelmesi gerekir:
+nereden geldiği, ne zaman geldiği, hasarlı olup olmadığı. Faz 1 fabrikanın mal kabul bölümüdür. Sonraki fazlar
+(derinlik, konum, harita) bu bölümden geçmiş malzemeyle çalışacak.</div>
+
+<h2>2. Bir karenin yolculuğu</h2>
+<p>Drone'un kamerası saniyede 30 kare çeker ve onları sıkıştırır (H.264, 1280×720). Kare radyoyla kumandaya, USB'yle
+telefona, oradan Wi-Fi'la PC'ye gelir. Drone'un duruşu (gövde ve gimbal açıları) ayrı bir yoldan, saniyede 10 kez
+gelir; buna <b>telemetri</b> diyoruz.</p>
+
+<svg viewBox="0 0 680 190" role="img" aria-label="Bir karenin drone'dan PC'ye yolu">
+  <rect x="10" y="30" width="140" height="58" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="80" y="53" text-anchor="middle" class="t" fill="#444441">Drone</text>
+  <text x="80" y="72" text-anchor="middle" class="s" fill="#5f5e5a">kamera + sıkıştırma</text>
+  <line x1="150" y1="59" x2="198" y2="59" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="174" y="50" text-anchor="middle" class="xs" fill="#5f5e5a">radyo</text>
+  <rect x="200" y="30" width="130" height="58" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="265" y="53" text-anchor="middle" class="t" fill="#444441">Kumanda</text>
+  <text x="265" y="72" text-anchor="middle" class="s" fill="#5f5e5a">RC-N1</text>
+  <line x1="330" y1="59" x2="368" y2="59" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="349" y="50" text-anchor="middle" class="xs" fill="#5f5e5a">USB</text>
+  <rect x="370" y="30" width="140" height="58" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="440" y="53" text-anchor="middle" class="t" fill="#3c3489">Telefon: köprü</text>
+  <text x="440" y="72" text-anchor="middle" class="s" fill="#534ab7">damga: köprüye varış</text>
+  <line x1="510" y1="59" x2="548" y2="59" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="529" y="50" text-anchor="middle" class="xs" fill="#5f5e5a">Wi-Fi</text>
+  <rect x="550" y="30" width="120" height="58" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="610" y="53" text-anchor="middle" class="t" fill="#3c3489">PC</text>
+  <text x="610" y="72" text-anchor="middle" class="s" fill="#534ab7">kaynak</text>
+  <path d="M15 110 L15 118 L505 118 L505 110" fill="none" stroke="#ba7517" stroke-width="1.5"/>
+  <text x="260" y="136" text-anchor="middle" class="s" fill="#854f0b">kameradan köprüye: p5 ~230 ms, medyan ~255 ms (masa testi)</text>
+  <path d="M515 110 L515 118 L665 118 L665 110" fill="none" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="590" y="136" text-anchor="middle" class="s" fill="#085041">köprüden PC'ye:</text>
+  <text x="590" y="151" text-anchor="middle" class="s" fill="#085041">medyan 6–11 ms</text>
+  <text x="340" y="178" text-anchor="middle" class="s" fill="#5f5e5a">kare: 30/s, ~33 ms arayla · telemetri: 10/s, ~100 ms arayla · her 29 karede bir tam resim (I-kare)</text>
+</svg>
+
+<div class="kutu ornek"><b>Gecikmenin çoğu nerede?</b> Görüntünün PC'ye varması ~0,25 s sürüyor ve bunun neredeyse
+hepsi drone'un ve DJI'ın içinde geçiyor: sıkıştırma, radyo, kumanda. Bizim kontrolümüzdeki kısım (telefondan PC'ye)
+yalnız ~10 ms. Bu yüzden gecikmeyi azaltmaya değil, <b>bilmeye</b> çalışıyoruz: her karenin yaşı bilinirse otonom
+uçuşta hesaba katılabilir (gecikme telafisi, Faz 6).</div>
+
+<h2 class="sayfa">3. Köprü: telefondaki tercüman</h2>
+<p>DJI'ın geliştirme kiti yalnız Android'de çalışıyor; PC drone'la doğrudan konuşamıyor. Köprü, kumandaya takılı
+telefonda çalışan küçük bir uygulama: drone'un görüntüsünü ve telemetrisini PC'ye, PC'nin komutlarını drone'a iletiyor.
+Faz 1'de 1.0'dan 2.0'a kopyalandı, satır satır incelendi ve düzeltildi. Telefondaki sürüm: <b>2.0.1</b>.</p>
+
+<h3>İnceleme bulguları ve ne yapıldı</h3>
+<table>
+  <tr><th style="width:6%">No</th><th style="width:44%">Bulgu (basitçe)</th><th>Ne yapıldı</th></tr>
+  <tr><td>G1</td><td>Aynı ağdaki herkes köprüye bağlanıp kalkış, iniş gibi komutlar yollayabiliyordu.</td><td class="gecti">Kimlik doğrulama (aşağıda); yalnız yerel ağ; doğrulanmamış bağlantı yer tutamaz.</td></tr>
+  <tr><td>G2</td><td>Ağdaki biri kamera görüntüsünü izleyebiliyor ya da koparabiliyordu.</td><td class="gecti">Video yalnız kimliği kanıtlanmış PC'nin adresine.</td></tr>
+  <tr><td>G3</td><td>Görüntü yayını (RTSP) sabit kullanıcı ve şifreyle açılabiliyordu: admin/admin.</td><td class="gecti">RTSP tamamen kaldırıldı.</td></tr>
+  <tr><td>K1</td><td>Telemetri değerinin ne zaman ölçüldüğü bilinmiyordu; değer 0–100 ms bayat olabiliyordu.</td><td class="gecti">2.0.1: her açı, DJI'dan geldiği anla yollanıyor.</td></tr>
+  <tr><td>K2</td><td>Tek bozuk satır bağlantıyı koparıyordu.</td><td class="gecti">Satır atlanır, sayılır.</td></tr>
+  <tr><td>K3</td><td>Video kuyruğu 3 s'lik kare biriktirebiliyordu.</td><td class="gecti">0,5 s'ye indirildi (15 kare).</td></tr>
+  <tr><td>K4</td><td>DJI'ın kare zamanı (<code>pts</code>) güvenilmez.</td><td>Açık; PC kendi damgasını kullanıyor.</td></tr>
+  <tr><td>K5</td><td>Telefon ve PC saatleri farklı ve kayıyor.</td><td>Açık; PC farkı yarım saniyede bir ölçüyor.</td></tr>
+  <tr><td>K6–K9</td><td>Sınırsız kuyruk ve satır; video istemcisi değişirken yarış durumu; eski yorumlar.</td><td class="gecti">Hepsi düzeltildi.</td></tr>
+</table>
+
+<h3>Kimlik doğrulama: anahtar hiç yollanmaz</h3>
+<p>Köprü drone'a kalkış ve iniş gibi komutlar verebildiği için yalnız sahibinin yer istasyonunu dinlemeli. PC ile
+köprü ortak, gizli bir anahtar biliyor (32 rastgele bayt). Her bağlantıda iki taraf da anahtarı bildiğini kanıtlıyor,
+ama anahtarın kendisi ağda hiç dolaşmıyor.</p>
+
+<svg viewBox="0 0 680 250" role="img" aria-label="Kimlik doğrulama sırası">
+  <rect x="60" y="10" width="120" height="30" rx="6" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="120" y="30" text-anchor="middle" class="t" fill="#3c3489">PC</text>
+  <rect x="500" y="10" width="120" height="30" rx="6" fill="#f1efe8" stroke="#888780"/>
+  <text x="560" y="30" text-anchor="middle" class="t" fill="#444441">Köprü</text>
+  <line x1="120" y1="40" x2="120" y2="240" stroke="#b4b2a9" stroke-dasharray="4 4"/>
+  <line x1="560" y1="40" x2="560" y2="240" stroke="#b4b2a9" stroke-dasharray="4 4"/>
+  <line x1="120" y1="62" x2="556" y2="62" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="340" y="57" text-anchor="middle" class="s" fill="#444441">① bağlanır (9000)</text>
+  <line x1="560" y1="92" x2="124" y2="92" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="340" y="87" text-anchor="middle" class="s" fill="#444441">② "challenge": her seferinde yeni, rastgele bir soru (S₁)</text>
+  <line x1="120" y1="124" x2="556" y2="124" stroke="#534ab7" stroke-width="1.5" marker-end="url(#okm)"/>
+  <text x="340" y="119" text-anchor="middle" class="s" fill="#3c3489">③ "auth": PC'nin kanıtı = HMAC(anahtar, "gs", S₁, S₂) + PC'nin sorusu S₂</text>
+  <text x="575" y="140" class="xs" fill="#a32d2d">tutmazsa: kapat</text>
+  <line x1="560" y1="160" x2="124" y2="160" stroke="#534ab7" stroke-width="1.5" marker-end="url(#okm)"/>
+  <text x="340" y="155" text-anchor="middle" class="s" fill="#3c3489">④ "hello": köprünün kanıtı = HMAC(anahtar, "bridge", S₂, S₁)</text>
+  <text x="20" y="176" class="xs" fill="#a32d2d">tutmazsa: bırak</text>
+  <line x1="120" y1="196" x2="556" y2="196" stroke="#0f6e56" stroke-width="1.5" marker-end="url(#oky)"/>
+  <text x="340" y="191" text-anchor="middle" class="s" fill="#085041">⑤ ping (0,5 s'de bir), komutlar</text>
+  <line x1="120" y1="226" x2="556" y2="226" stroke="#0f6e56" stroke-width="1.5" marker-end="url(#oky)"/>
+  <text x="340" y="221" text-anchor="middle" class="s" fill="#085041">⑥ video bağlantısı (9001): yalnız aynı adresten kabul</text>
+</svg>
+
+<pre><span class="k">def</span> proof(key: bytes, label: str, first: str, second: str) -&gt; str:
+    <span class="k">return</span> hmac.new(key, f"kasif {label} {first} {second}".encode(), hashlib.sha256).hexdigest()
+
+<span class="y"># PC'nin kanıtı:     proof(anahtar, "gs",     köprünün sorusu, PC'nin sorusu)</span>
+<span class="y"># köprünün kanıtı:   proof(anahtar, "bridge", PC'nin sorusu,   köprünün sorusu)</span></pre>
+
+<div class="kutu basit"><b>Basitçe:</b> kapıdaki görevli parola istemez, her gelişte yeni bir soru sorar. Cevabı
+yalnız anahtarı bilen hesaplayabilir. Biri cevabı duysa bile işe yaramaz, çünkü bir sonraki soru başkadır.</div>
+<div class="kutu ornek"><b>Neden köprü de kanıtlıyor?</b> PC, anahtarı bilmeyen bir cihazın telemetrisine ve
+görüntüsüne güvenmemeli; drone'un konumu ve haritası bu veriden çıkacak. Etiket (<code>gs</code> ya da
+<code>bridge</code>) ve soruların sırası farklı olduğu için bir tarafın kanıtı öteki tarafın yerine de kullanılamaz.
+Kanıtlar sabit sürede karşılaştırılır (<code>hmac.compare_digest</code>): yanıtın süresinden doğru kanıt tahmin
+edilemez.</div>
+
+<h3>Yalnız yerel ağ ve köprünün kendi emniyeti</h3>
+<ul>
+  <li><b>Yalnız yerel ağ:</b> telefon hotspot olduğunda mobil veri de açık. Köprü her bağlantıda karşı tarafın özel bir
+  adreste (10/8, 172.16/12, 192.168/16) ve aynı alt ağda olduğunu denetliyor. İnternetten gelen bağlantı geçemiyor.</li>
+  <li><b>Bekçi:</b> köprü 1,5 s PC'den hiç mesaj alamazsa PC'yi kopmuş sayar ve kontrolü kumandaya bırakır. PC bu
+  yüzden yarım saniyede bir "ping" atıyor.</li>
+  <li><b>Hız sınırları köprüde de var:</b> yatay 3 m/s, dikey 2 m/s, dönüş 60 °/s. Pilot kumandada her zaman
+  önceliklidir.</li>
+</ul>
+
+<h2 class="sayfa">4. İletişim sözleşmesi</h2>
+<p>Köprü ile PC iki kanaldan konuşuyor. <b>9000</b>: her satırı bir JSON mesajı olan kontrol kanalı. <b>9001</b>:
+sıkıştırılmış video. Sözleşme bu mesajların ve video başlığının tam tarifi; iki taraf da aynısını uygulamalı.</p>
+
+<table>
+  <tr><th style="width:20%">Yön</th><th style="width:22%">Mesaj</th><th>Ne taşır</th></tr>
+  <tr><td>Köprü → PC</td><td><code>challenge</code>, <code>hello</code></td><td>Kimlik doğrulama: soru; köprünün kanıtı, drone'un adı, video bağlantı noktası</td></tr>
+  <tr><td>Köprü → PC</td><td><code>telem</code></td><td>Saniyede 10 kez: gövde ve gimbal açıları (ve geldikleri an), uçuyor mu, yükseklik, pil…</td></tr>
+  <tr><td>Köprü → PC</td><td><code>pong</code>, <code>log</code>, <code>event</code>, <code>ack</code></td><td>Ping'in yanıtı (köprünün saatiyle); günlük; olaylar; komutun yanıtı</td></tr>
+  <tr><td>PC → Köprü</td><td><code>auth</code>, <code>ping</code>, <code>cmd</code></td><td>PC'nin kanıtı; yarım saniyede bir yoklama; komut (Faz 1'de yalnız masa testinde gimbal)</td></tr>
+</table>
+
+<h3>Video başlığı: her karenin önündeki 32 bayt</h3>
+<svg viewBox="0 0 680 100" role="img" aria-label="Video başlığının baytları">
+  <rect x="20" y="20" width="80" height="34" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="60" y="42" text-anchor="middle" class="s" fill="#3c3489">DHV1</text>
+  <rect x="100" y="20" width="20" height="34" fill="#f1efe8" stroke="#888780"/>
+  <rect x="120" y="20" width="20" height="34" fill="#f1efe8" stroke="#888780"/>
+  <rect x="140" y="20" width="40" height="34" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="160" y="42" text-anchor="middle" class="s" fill="#085041">seq</text>
+  <rect x="180" y="20" width="40" height="34" fill="#f1efe8" stroke="#888780"/>
+  <text x="200" y="42" text-anchor="middle" class="xs" fill="#444441">gen.</text>
+  <rect x="220" y="20" width="40" height="34" fill="#f1efe8" stroke="#888780"/>
+  <text x="240" y="42" text-anchor="middle" class="xs" fill="#444441">yük.</text>
+  <rect x="260" y="20" width="160" height="34" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="340" y="42" text-anchor="middle" class="s" fill="#3c3489">t_bridge: köprüye varış (ms)</text>
+  <rect x="420" y="20" width="160" height="34" fill="#f1efe8" stroke="#888780"/>
+  <text x="500" y="42" text-anchor="middle" class="s" fill="#888780">pts (güvenilmez, K4)</text>
+  <rect x="580" y="20" width="80" height="34" fill="#f1efe8" stroke="#888780"/>
+  <text x="620" y="42" text-anchor="middle" class="s" fill="#444441">uzunluk</text>
+  <text x="110" y="70" text-anchor="middle" class="xs" fill="#5f5e5a">kodek</text>
+  <text x="130" y="84" text-anchor="middle" class="xs" fill="#5f5e5a">I-kare mi</text>
+  <text x="20" y="96" class="xs" fill="#5f5e5a">0</text>
+  <text x="660" y="96" text-anchor="end" class="xs" fill="#5f5e5a">32 bayt</text>
+</svg>
+<p><code>seq</code>, sözleşmenin 2. sürümünde eklendi: köprü DJI'dan aldığı her kareye bir sıra numarası veriyor. Köprü
+kuyruğu taştığı için kare atarsa, PC numaradaki boşluktan bunu görüyor ve radyodaki kayıptan ayırabiliyor.</p>
+
+<div class="kutu ornek"><b>Sözleşme testleri iki tarafı kaynağından karşılaştırıyor:</b> PC'nin testleri köprünün
+Kotlin kaynağını (<code>Protocol.kt</code>) okuyup sabitleri ve başlığın düzenini Python'daki karşılıklarıyla
+karşılaştırıyor. Köprüde biri bir sayıyı değiştirip PC'yi unutursa test kırmızı yanar. Kimlik kanıtının örneği de iki
+dilde ortak: aynı anahtar ve sorularla Kotlin ve Python aynı kanıtı üretmeli.</div>
+
+<h2>5. Kayıt: uçağın kara kutusu</h2>
+<p>Bir uçuşun her şeyi diske yazılıyor; sonra drone olmadan defalarca yeniden oynatılabiliyor. Testler, ölçümler ve
+algoritma denemeleri hep aynı veriyle yapılıyor. 2.0, 1.0'ın kayıt biçimini yazıyor; okuyucu ikisini de okuyor.
+Kayıtlar oda görüntüsü içerdiği için depoya girmiyor.</p>
+
+<table>
+  <tr><th style="width:22%">Dosya</th><th>İçerik</th></tr>
+  <tr><td><code>video.h264</code></td><td>Köprünün yolladığı karelerin baytları, art arda</td></tr>
+  <tr><td><code>frames.csv</code></td><td>Her kare için bir satır: numara, köprüye ve PC'ye varış anı, I-kare mi, bayt sayısı, köprünün sıra numarası</td></tr>
+  <tr><td><code>telemetry.jsonl</code></td><td>Her telemetri mesajı ve PC'ye vardığı an</td></tr>
+  <tr><td><code>clock.jsonl</code></td><td>Saat eşitlemesinin her ham örneği (yarım saniyede bir)</td></tr>
+  <tr><td><code>events.jsonl</code>, <code>meta.json</code></td><td>Köprünün öteki mesajları; bağlantı bilgisi, başlama anı, yazan program</td></tr>
+  <tr><td><code>screen.jsonl</code></td><td>Yalnız masa testinde: ekran işaretinin her değişimi</td></tr>
+</table>
+
+<ul>
+  <li><b>Hemen yazar:</b> kayıt cihazı, canlı kaynağın alıcı iş parçacıklarında çalışıyor. Okuyan taraf yavaşlasa da
+  kayıt eksik kalmıyor; çökmede en çok son satır gidiyor.</li>
+  <li><b>Disk dolarsa</b> kayıt duruyor, canlı görüntü sürüyor.</li>
+  <li><b>Paketler tahminle değil, bayt sayısıyla ayrılıyor:</b> <code>frames.csv</code>'deki bayt sayılarının toplamı
+  video dosyasının boyutuna birebir eşit; test bunu her kayıtta denetliyor.</li>
+  <li><b>Yaz-oku testi:</b> kayıttan oynatılan kareler, canlıda görülenlerle aynı.</li>
+</ul>
+<pre>2.0&gt; .venv\Scripts\python scripts\kaydet.py 10.230.177.104 --seconds 120   <span class="y"># telefonun IP'si; 120 s kayıt</span></pre>
+
+<h2 class="sayfa">6. Kod çözme ve kayıp kare koruması</h2>
+<p>Drone görüntüyü sıkıştırarak yolluyor. Arada bir tam resim geliyor (<b>I-kare</b>, her 29 karede bir, ~1 s);
+aradaki kareler yalnız bir öncekinden farkı taşıyor (<b>P-kare</b>). Kod çözücü (PyAV) paketleri resme çeviriyor:
+111 922 paketin her biri hemen tek kare veriyor, kare başına ~2 ms.</p>
+
+<svg viewBox="0 0 680 150" role="img" aria-label="I ve P kare zinciri, bir kare kaybolunca">
+  <rect x="15" y="30" width="70" height="56" rx="6" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="50" y="55" text-anchor="middle" class="t" fill="#085041">I</text>
+  <text x="50" y="73" text-anchor="middle" class="xs" fill="#085041">tam resim</text>
+  <rect x="105" y="38" width="56" height="40" rx="6" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="133" y="63" text-anchor="middle" class="s" fill="#085041">P 1</text>
+  <rect x="181" y="38" width="56" height="40" rx="6" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="209" y="63" text-anchor="middle" class="s" fill="#085041">P 2</text>
+  <rect x="257" y="38" width="56" height="40" rx="6" fill="#ffffff" stroke="#a32d2d" stroke-dasharray="4 3"/>
+  <text x="285" y="63" text-anchor="middle" class="s" fill="#a32d2d">P 3</text>
+  <rect x="333" y="38" width="56" height="40" rx="6" fill="#fbeaea" stroke="#b03a2e"/>
+  <text x="361" y="63" text-anchor="middle" class="s" fill="#a32d2d">P 4</text>
+  <rect x="409" y="38" width="56" height="40" rx="6" fill="#fbeaea" stroke="#b03a2e"/>
+  <text x="437" y="63" text-anchor="middle" class="s" fill="#a32d2d">P 5</text>
+  <text x="497" y="63" text-anchor="middle" class="t" fill="#888780">…</text>
+  <rect x="530" y="30" width="70" height="56" rx="6" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="565" y="55" text-anchor="middle" class="t" fill="#085041">I</text>
+  <text x="565" y="73" text-anchor="middle" class="xs" fill="#085041">zincir yeniden</text>
+  <line x1="105" y1="58" x2="88" y2="58" stroke="#73726c" stroke-width="1.2" marker-end="url(#ok)"/>
+  <line x1="181" y1="58" x2="164" y2="58" stroke="#73726c" stroke-width="1.2" marker-end="url(#ok)"/>
+  <line x1="257" y1="58" x2="240" y2="58" stroke="#73726c" stroke-width="1.2" marker-end="url(#ok)"/>
+  <line x1="333" y1="58" x2="316" y2="58" stroke="#a32d2d" stroke-width="1.2" marker-end="url(#ok)"/>
+  <line x1="409" y1="58" x2="392" y2="58" stroke="#a32d2d" stroke-width="1.2" marker-end="url(#ok)"/>
+  <text x="285" y="24" text-anchor="middle" class="s" fill="#a32d2d">yolda kayboldu</text>
+  <text x="399" y="102" text-anchor="middle" class="s" fill="#a32d2d">gelmeyen karenin üstüne kurulu:</text>
+  <text x="399" y="117" text-anchor="middle" class="s" fill="#a32d2d">hatasız çözülür ama yanlış</text>
+  <text x="565" y="104" text-anchor="middle" class="s" fill="#085041">buradan sonra yine doğru</text>
+  <text x="340" y="142" text-anchor="middle" class="s" fill="#5f5e5a">Oklar: her P-kare bir öncekine dayanır. Koruma, P 4'ten sonraki I-kareye kadar kareleri "kullanılamaz" sayar.</text>
+</svg>
+
+<div class="kutu uyari"><b>Sessiz bozulma:</b> bir P-kare kaybolursa kod çözücü sonraki kareleri hata vermeden, ama
+yanlış çözer. Bunu drone'un kendi akışında gösterdik. Nested bozuk bir kareden yanlış derinlik çıkarır: haritada
+olmayan bir engel belirebilir ya da gerçek bir duvar kaybolabilir. Sahibi bu yüzden korumayı şart koştu.</div>
+
+<h3>Koruma nasıl anlıyor: drone'un fişi</h3>
+<p>Drone'un kodlayıcısı her kareye bir numara yazıyor (<code>frame_num</code>): I-karede 0, sonra her karede bir artıyor,
+16'da yine 0'a dönüyor. Numara karenin kendi baytlarında; köprü baytlara dokunmadığı için PC onu doğrudan okuyor.</p>
+
+<div class="kutu basit"><b>Basitçe:</b> kargo kolilerinin üstündeki "3/10, 4/10" yazısı. 3'ten sonra 5 gelirse 4'ün
+yolda kaybolduğu anlaşılır. Fiş drone'da takıldığı için bütün yolu kapsıyor: radyo, kumanda, USB, köprü, Wi-Fi.</div>
+
+<table>
+  <tr><th style="width:5%">#</th><th>Kural</th><th style="width:36%">Neden</th></tr>
+  <tr><td>1</td><td>Fiş bir artmazsa, sonraki I-kareye kadar kareler kullanılmaz.</td><td>Gelmeyen kareye dayanan her kare yanlış.</td></tr>
+  <tr><td>2</td><td>0,5 s'den uzun boşluktan sonra I-kare gelmezse de aynısı yapılır.</td><td>Sayaç 16'da başa sarıyor: tam 16 kare kaybolursa fiş kesintisiz görünür. 16 kare en az 533 ms sürer.</td></tr>
+  <tr><td>3</td><td>Atılan kareler sayılır ve günlüğe yazılır.</td><td>Faz 6'da emniyet denetçisi kayıp sıklaşırsa uyaracak.</td></tr>
+  <tr><td>4</td><td>Köprünün sıra numarasındaki boşluk ayrıca sayılır.</td><td>Köprünün bilerek attığı kareler bozulma doğurmaz; radyodaki kayıptan ayrılmalı.</td></tr>
+</table>
+
+<pre><span class="k">def</span> check(self, t: float, picture: Picture) -&gt; bool:       <span class="y"># kare haritada kullanılabilir mi?</span>
+    gap = t - self._last_t ...
+    <span class="k">if</span> picture.idr:                                       <span class="y"># I-kare: zincir yeniden başlar</span>
+        self._expected = (picture.frame_num + 1) % picture.max_frame_num
+        <span class="k">return</span> True
+    <span class="k">if</span> self._expected <span class="k">is not</span> None:
+        <span class="k">if</span> gap &gt; GAP_MS: ...                                <span class="y"># kural 2: 0,5 s'den uzun boşluk</span>
+        <span class="k">elif</span> picture.frame_num != self._expected: ...      <span class="y"># kural 1: fiş atladı</span>
+        <span class="k">else</span>:
+            self._expected = (picture.frame_num + 1) % ...  <span class="y"># sıradaki fiş</span>
+            <span class="k">return</span> True
+    self._drop(t)                                          <span class="y"># kural 3: say, günlüğe yaz</span>
+    <span class="k">return</span> False</pre>
+
+<div class="kutu ornek"><b>Ne kadar iyi, bedeli ne?</b> Gerçek kayıtların zamanlamasıyla 45 756 olası kayıp konumu
+denendi: gizli 16 karelik kaybın %99,96'sı yakalanıyor. Bedel: akış kare kaybetmeden durakladığında da kural 2
+tetikleniyor. Kayıtlarda bu bir kez olmuş: 26 kare (%0,02) boşa atılıyor. Güvenli yönde bir bedel. Kayıtlarda gerçek
+bir kare kaybı hiç görülmedi.</div>
+
+<h2 class="sayfa">7. Kaynak: canlı da kayıt da aynı</h2>
+<p>Sistemin geri kalanı hep aynı şeyi istiyor: bir resim, çekildiği an ve o anda drone'un duruşu. Bu veri canlı
+olarak drone'dan da, diskteki bir kayıttan da gelebilir. Kaynak bu farkı gizliyor: iki durumda da aynı parça
+(<b>Assembler</b>) çalışıyor.</p>
+
+<svg viewBox="0 0 680 150" role="img" aria-label="Kaynak: canlı ve kayıt aynı birleştiriciden geçer">
+  <rect x="10" y="20" width="130" height="44" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="75" y="40" text-anchor="middle" class="t" fill="#444441">Canlı kaynak</text>
+  <text x="75" y="56" text-anchor="middle" class="xs" fill="#5f5e5a">köprü 9000 + 9001</text>
+  <rect x="10" y="86" width="130" height="44" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="75" y="106" text-anchor="middle" class="t" fill="#444441">Kayıt kaynağı</text>
+  <text x="75" y="122" text-anchor="middle" class="xs" fill="#5f5e5a">diskteki klasör</text>
+  <path d="M140 42 L165 42 L165 75 L178 75" fill="none" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <path d="M140 108 L165 108 L165 75" fill="none" stroke="#73726c" stroke-width="1.5"/>
+  <rect x="180" y="10" width="380" height="130" rx="10" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="370" y="30" text-anchor="middle" class="t" fill="#3c3489">Assembler (iki kaynakta aynı)</text>
+  <rect x="195" y="50" width="80" height="50" rx="6" fill="#ffffff" stroke="#534ab7"/>
+  <text x="235" y="72" text-anchor="middle" class="s" fill="#26215c">fiş</text>
+  <text x="235" y="88" text-anchor="middle" class="s" fill="#26215c">okuyucu</text>
+  <rect x="285" y="50" width="80" height="50" rx="6" fill="#ffffff" stroke="#534ab7"/>
+  <text x="325" y="72" text-anchor="middle" class="s" fill="#26215c">kayıp kare</text>
+  <text x="325" y="88" text-anchor="middle" class="s" fill="#26215c">koruması</text>
+  <rect x="375" y="50" width="80" height="50" rx="6" fill="#ffffff" stroke="#534ab7"/>
+  <text x="415" y="72" text-anchor="middle" class="s" fill="#26215c">kod</text>
+  <text x="415" y="88" text-anchor="middle" class="s" fill="#26215c">çözücü</text>
+  <rect x="465" y="50" width="85" height="50" rx="6" fill="#ffffff" stroke="#534ab7"/>
+  <text x="507" y="72" text-anchor="middle" class="s" fill="#26215c">açılar:</text>
+  <text x="507" y="88" text-anchor="middle" class="s" fill="#26215c">çekildiği an</text>
+  <line x1="275" y1="75" x2="283" y2="75" stroke="#534ab7" stroke-width="1.5" marker-end="url(#okm)"/>
+  <line x1="365" y1="75" x2="373" y2="75" stroke="#534ab7" stroke-width="1.5" marker-end="url(#okm)"/>
+  <line x1="455" y1="75" x2="463" y2="75" stroke="#534ab7" stroke-width="1.5" marker-end="url(#okm)"/>
+  <text x="370" y="124" text-anchor="middle" class="xs" fill="#534ab7">kullanılamayan kare çözülmez bile: çözülse yanlış çıkardı</text>
+  <line x1="560" y1="75" x2="588" y2="75" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="590" y="50" width="80" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="630" y="80" text-anchor="middle" class="t" fill="#085041">Kare</text>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> televizyonun kaynak seçicisi. Görüntü antenden de gelse USB bellekten de gelse
+ekran onu aynı biçimde gösterir. Böylece her şey evde kayıtlarla denenir; uçuşta aynı kod çalışır.</div>
+
+<h3>Her karede ne var (sahibinin isteğiyle)</h3>
+<table>
+  <tr><th style="width:26%">Alan</th><th>Anlamı</th></tr>
+  <tr><td>Numarası ve zamanı</td><td>Zaman telefonun saatiyle, ms: karenin köprüye vardığı an.</td></tr>
+  <tr><td>Türü</td><td>I-kare mi, değil mi.</td></tr>
+  <tr><td>Kullanılabilir mi</td><td>Kayıp kare korumasından geçti ve çözüldü. Haritaya yalnız bunlar girer.</td></tr>
+  <tr><td>Çekildiği andaki açılar</td><td>Gövde ve gimbal açıları, derece. Telemetri saniyede 10, kare 30 kez geldiği için açılar iki telemetri arasında hesaplanır (ara değerleme). Kare çekildiği andan ~100–185 ms sonra damgalanır; açılar damgadan değil, çekildiği andan alınır.</td></tr>
+  <tr><td>Resmin kendisi</td><td>Çözülmüş görüntü. Renkli resme (<code>rgb()</code>, ~1 ms) yalnız kullanılacak kare çevrilir: Nested saniyede 1–2 kare kullanacak, 30'unu da çevirmek boşa iş.</td></tr>
+</table>
+
+<h3>Örnek: açının ara değerlenmesi</h3>
+<svg viewBox="0 0 680 150" role="img" aria-label="Açının karenin çekildiği ana ara değerlenmesi">
+  <line x1="40" y1="100" x2="650" y2="100" stroke="#888780" stroke-width="1.2" marker-end="url(#ok)"/>
+  <text x="655" y="118" text-anchor="end" class="xs" fill="#5f5e5a">zaman (ms)</text>
+  <line x1="190" y1="95" x2="190" y2="105" stroke="#888780"/>
+  <text x="190" y="118" text-anchor="middle" class="xs" fill="#5f5e5a">100</text>
+  <line x1="340" y1="95" x2="340" y2="105" stroke="#888780"/>
+  <text x="340" y="118" text-anchor="middle" class="xs" fill="#5f5e5a">200</text>
+  <line x1="265" y1="95" x2="265" y2="105" stroke="#888780"/>
+  <text x="265" y="118" text-anchor="middle" class="xs" fill="#5f5e5a">150</text>
+  <line x1="542" y1="95" x2="542" y2="105" stroke="#888780"/>
+  <text x="542" y="118" text-anchor="middle" class="xs" fill="#5f5e5a">335</text>
+  <circle cx="190" cy="55" r="6" fill="#0f6e56"/>
+  <text x="190" y="40" text-anchor="middle" class="s" fill="#085041">telemetri: −30°</text>
+  <circle cx="340" cy="65" r="6" fill="#0f6e56"/>
+  <text x="340" y="50" text-anchor="middle" class="s" fill="#085041">telemetri: −32°</text>
+  <line x1="190" y1="55" x2="340" y2="65" stroke="#0f6e56" stroke-dasharray="4 3"/>
+  <rect x="258" y="53" width="14" height="14" fill="#534ab7"/>
+  <text x="265" y="88" text-anchor="middle" class="s" fill="#3c3489">çekildi: −31°</text>
+  <rect x="535" y="53" width="14" height="14" fill="none" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="556" y="64" class="s" fill="#3c3489">kare köprüye vardı</text>
+  <path d="M542 50 L542 20 L265 20 L265 48" fill="none" stroke="#534ab7" stroke-width="1.2" stroke-dasharray="5 3" marker-end="url(#okm)"/>
+  <text x="440" y="14" text-anchor="middle" class="s" fill="#534ab7">− fark (185 ms)</text>
+  <text x="340" y="142" text-anchor="middle" class="s" fill="#5f5e5a">Kare 335. ms'de damgalanıyor ama 150. ms'de çekilmiş. Açı o anın iki komşu telemetrisinden: −31°.</text>
+</svg>
+
+<pre><span class="k">def</span> _wrap(angle: float) -&gt; float:            <span class="y"># açıyı [-180, 180) aralığına getirir</span>
+    <span class="k">return</span> (angle + 180.0) % 360.0 - 180.0
+
+<span class="y"># iki açı arasında doğrusal ara değer; farkı da sarar: 179° ile -179° arası 2°'dir, 358° değil</span>
+roll, pitch, yaw = (_wrap(a + weight * _wrap(b - a)) <span class="k">for</span> a, b <span class="k">in</span> zip(before, after, strict=True))</pre>
+
+<div class="kutu ornek"><b>Kuzeyden geçerken:</b> yaw 179°'den −179°'ye atlıyor. Düz ortalama 0° verirdi, yani
+drone'un tam ters yöne baktığını söylerdi. Fark önce −180 ile 180 arasına sarıldığı için ara değer doğru çıkıyor:
+180°.</div>
+
+<h3>Canlı kaynak: üç iş parçacığı</h3>
+<ul>
+  <li><b>Kontrol (9000):</b> el sıkışır, yarım saniyede bir ping atar, telemetriyi ve yanıtları okur. Komutları da
+  yalnız o yollar; böylece ping'lerle karışmazlar.</li>
+  <li><b>Video (9001):</b> başlığı ve kareyi okur, köprünün sıra numarasındaki boşlukları sayar.</li>
+  <li><b>Okuyan:</b> <code>for frame in source</code>. İkisinden gelenleri geliş sırasıyla Assembler'a verir.</li>
+</ul>
+<p><b>Saat farkı:</b> köprünün saati − (ping'in gidişi + pong'un dönüşü) / 2. Son 10 s'deki örneklerden gidiş-dönüşü en
+kısa olan alınır: yolda en az beklemiş örnek en doğrusudur. <b>Kopma:</b> köprü 1,5 s susarsa yeniden bağlanılır;
+köprü videoyu I-kareden başlatır, aradaki kareler hiç gelmez, bozuk kare de olmaz.</p>
+<div class="kutu ornek"><b>Küçük ama önemli bir bulgu: PC'nin saati.</b> Python'un <code>time.time()</code>'ı Windows'ta,
+o an çalışan programlara göre 15,6 ms'lik adımlarla ilerleyebiliyor. 10 ms'lik bir gidiş-dönüşü 15,6 ms'lik adımla
+ölçmek, cetveli olmayan bir metreyle milimetre ölçmeye benzer. PC saati artık kesin sayaçla (QueryPerformanceCounter)
+ilerliyor.</div>
+
+<h2 class="sayfa">8. Sahte köprü: drone'suz test ve hata enjeksiyonu</h2>
+<p>Sahte köprü PC'de çalışıyor: bir kaydı alıp telefondaki köprü gibi 9000 ve 9001'den yayınlıyor. Canlı kaynak onunla
+gerçek köprüyle konuşur gibi konuşuyor. Asıl değeri, onu bilerek bozabilmemiz.</p>
+<div class="kutu basit"><b>Basitçe:</b> yangın tatbikatı. Gerçek yangını beklemeden alarmı çalar, kapıların açıldığını,
+herkesin çıktığını görürsün.</div>
+<table>
+  <tr><th style="width:42%">Bilerek yaptığımız bozukluk</th><th>Beklenen ve görülen</th></tr>
+  <tr><td>Radyoda bir kare kaybolur (köprünün numarası atlamaz)</td><td class="gecti">Koruma sonraki I-kareye kadar kareleri kullanmaz</td></tr>
+  <tr><td>Köprü kuyruğu taşınca kare atar (numara atlar)</td><td class="gecti">Sayılır; bozuk kare yok</td></tr>
+  <tr><td>Wi-Fi kopar</td><td class="gecti">Yeniden bağlanılır; kopmadan önce gelen her şey diskte</td></tr>
+  <tr><td>Yanlış anahtarlı yer istasyonu</td><td class="gecti">Reddedilir, yer tutamaz</td></tr>
+  <tr><td>Anahtarı bilmeyen köprü</td><td class="gecti">PC bağlantıyı bırakır, telemetrisini kullanmaz</td></tr>
+  <tr><td>Kimliği kanıtlanmamış video bağlantısı</td><td class="gecti">Kapatılır</td></tr>
+  <tr><td>Bozuk satır, bitmeyen satır, eski sürüm köprü</td><td class="gecti">Bozuk satır atlanır; ötekilerde bağlantı bırakılır, yeniden denenir</td></tr>
+  <tr><td>Köprü susar ya da video 5 s gelmez</td><td class="gecti">Yeniden bağlanılır</td></tr>
+  <tr><td>Gimbal komutu kabul edilir ama gimbal kımıldamaz</td><td class="gecti">Masa testi telemetriden fark eder, uyarır</td></tr>
+</table>
+
+<h2>9. Ölçüm aracı: bağlantı gerçekte nasıl davranıyor?</h2>
+<p><code>scripts/olc.py</code> kayıtlardan gecikmeyi, titreşimi, kaybı, saat kaymasını, kod çözmeyi ve video ile
+telemetri arasındaki farkı ölçüyor. Her ölçü, değeri bilinen sentetik bir kayıtla doğrulanıyor. Kapsam: videolu 19
+kayıt, 110 763 paket, ~62 dakika.</p>
+<table>
+  <tr><th style="width:36%">Ölçü</th><th>Sonuç</th></tr>
+  <tr><td>Köprüden PC'ye video gecikmesi</td><td>Medyan 6–11 ms, p95 19–41 ms; en kötüsü 1,9 s (kopma anları)</td></tr>
+  <tr><td>Saat eşitlemesi</td><td>Gidiş-dönüş medyanı 9–14 ms; kayma çoğunlukla milyonda −2 ile +13, bir kayıtta −227</td></tr>
+  <tr><td>Kare ve telemetri aralığı</td><td>Kare 33 ms (%5–95: 21–45); telemetri 100 ms (99–101); I-kare her 29 pakette bir</td></tr>
+  <tr><td>Kayıp kare</td><td>Gerçek kayıp yok; bir kayıtta iki duraklama yüzünden 26 kare güvenli yönde atılıyor</td></tr>
+  <tr><td>Kod çözme</td><td>Her paket hemen tek kare; hata yok; paket başına medyan 0,7–2,1 ms</td></tr>
+  <tr><td>Odak uzaklığı (denetim)</td><td>885–980 piksel (yatay görüş ~66–72°); kesin değer kalibrasyondan gelecek</td></tr>
+</table>
+<pre>2.0&gt; .venv\Scripts\python scripts\olc.py                        <span class="y"># bütün kayıtlar</span>
+2.0&gt; .venv\Scripts\python scripts\olc.py 20261105_204347_039    <span class="y"># yalnız bu kayıt</span></pre>
+
+<h2 class="sayfa">10. Masa testi: kameradan köprüye gecikme</h2>
+<p>Kayıtlar, görüntünün DJI'ın içinde ne kadar beklediğini söyleyemez; bunun için dışarıdan bir saat gerekir: PC'nin
+ekranı. Drone masada, kamerası laptop ekranına bakıyor. PC ekranı bilinen anlarda yakıp söndürüyor; kayıtta parlaklığın
+ne zaman değiştiğine bakılıyor.</p>
+
+<svg viewBox="0 0 680 170" role="img" aria-label="Masa testi düzeni">
+  <rect x="30" y="20" width="170" height="104" rx="6" fill="#f1efe8" stroke="#888780"/>
+  <rect x="42" y="30" width="146" height="82" fill="#ffffff" stroke="#888780"/>
+  <rect x="42" y="30" width="73" height="82" fill="#2c2c2a"/>
+  <text x="115" y="140" text-anchor="middle" class="s" fill="#444441">laptop ekranı: yanar, söner</text>
+  <text x="115" y="155" text-anchor="middle" class="xs" fill="#5f5e5a">her değişimin anı PC saatiyle yazılır</text>
+  <rect x="300" y="58" width="80" height="34" rx="10" fill="#f1efe8" stroke="#888780"/>
+  <circle cx="292" cy="75" r="9" fill="#444441"/>
+  <text x="340" y="80" text-anchor="middle" class="s" fill="#444441">drone</text>
+  <line x1="282" y1="75" x2="205" y2="75" stroke="#534ab7" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#okm)"/>
+  <text x="243" y="66" text-anchor="middle" class="xs" fill="#534ab7">kamera bakar</text>
+  <text x="340" y="112" text-anchor="middle" class="xs" fill="#5f5e5a">gimbal, köprüye yollanan</text>
+  <text x="340" y="125" text-anchor="middle" class="xs" fill="#5f5e5a">komutla taranır</text>
+  <rect x="450" y="20" width="210" height="130" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text x="555" y="42" text-anchor="middle" class="t" fill="#3c3489">Hesap</text>
+  <text x="465" y="66" class="s" fill="#26215c">t₀: ekran yandı (PC saati)</text>
+  <text x="465" y="86" class="s" fill="#26215c">t₁: parlak kare köprüye vardı</text>
+  <text x="465" y="102" class="xs" fill="#534ab7">(köprü saati → PC saati: saat farkı)</text>
+  <text x="465" y="124" class="s" fill="#26215c">gecikme = t₁ − t₀</text>
+  <text x="465" y="142" class="xs" fill="#534ab7">aynı kayıtta tarama: fark da ölçülür</text>
+</svg>
+
+<table>
+  <tr><th style="width:44%">Sonuç (2026-11-27, beş seans)</th><th>Değer</th></tr>
+  <tr><td>Kameradan köprüye gecikme</td><td>p5 230–238 ms; ilk testte medyan 255 ms. Seanstan seansa sabit.</td></tr>
+  <tr><td>Telemetrinin kendi gecikmesi (köprü 2.0.1)</td><td>En çok ~50 ms (üst sınır)</td></tr>
+  <tr><td>Video–telemetri farkı, köprü 2.0.0'ın yöntemiyle</td><td>80, 155, 158 ms (aynı üç kayıt): seanstan seansa değişiyor</td></tr>
+  <tr><td>Aynı fark, köprü 2.0.1'in damgalarıyla (K1)</td><td class="gecti">188, 182, 180 ms: sabitlendi</td></tr>
+</table>
+<div class="kutu ornek"><b>Otomasyon (sahibinin isteği: testte insan eli az olsun):</b> masa testi tek komut.
+<code>kaydet.py &lt;IP&gt; --masa</code> önce 60 s ekranı yakıp söndürüyor, sonra gimbali köprüye yollanan komutla
+düzlüyor ve dört kez tarıyor. Gimbalin her harekette hedefine vardığını telemetriden denetliyor. Bu denetim bir gerçek
+sorunu yakaladı: ilk denemede drone <code>GIMBAL_STUCK</code> bildirdi, gimbal kımıldamadı; köprü yine "yaptım"
+demişti.</div>
+
+<h2 class="sayfa">11. Video ile telemetri arasındaki fark</h2>
+<p>Kare de telemetri de telefonda, köprüye vardıkları anda damgalanıyor. Ama görüntü daha uzun yoldan geliyor
+(sıkıştırma, radyo, kumanda), bu yüzden aynı anın telemetrisinden daha geç damgalanıyor. Fark bilinmezse kamera
+dönerken her kareye yanlış açı eşlenir: kamera 30 °/s dönerken 185 ms'lik fark 5,6° hata demek.</p>
+
+<svg viewBox="0 0 680 170" role="img" aria-label="Telemetrinin açısı ve görüntünün hareketi arasındaki kayma">
+  <line x1="40" y1="140" x2="650" y2="140" stroke="#888780" stroke-width="1.2" marker-end="url(#ok)"/>
+  <text x="650" y="158" text-anchor="end" class="xs" fill="#5f5e5a">zaman</text>
+  <path d="M40 120 L180 120 C230 120 250 40 300 40 L470 40" fill="none" stroke="#0f6e56" stroke-width="2"/>
+  <text x="120" y="112" class="s" fill="#085041">telemetri: gimbal döndü</text>
+  <path d="M40 120 L260 120 C310 120 330 40 380 40 L640 40" fill="none" stroke="#534ab7" stroke-width="2" stroke-dasharray="7 4"/>
+  <text x="470" y="62" class="s" fill="#3c3489">görüntü: aynı dönüş, daha geç görünüyor</text>
+  <line x1="240" y1="80" x2="316" y2="80" stroke="#ba7517" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="278" y="98" text-anchor="middle" class="s" fill="#854f0b">fark</text>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> sesi kaymış bir film. Biri el çırpar, ses biraz sonra gelir. Sesi geri kaydırıp
+el çırpmayla en iyi örtüştüren kayma, aradaki farktır. Burada el çırpma kameranın dönüşü: telemetri "döndüm" der,
+görüntü biraz sonra kayar ya da döner.</div>
+
+<ul>
+  <li><b>Üç ölçü kaynağı:</b> gimbal taraması; kamera önüne bakarken gövde dönüşü (görüntü kayar); aşağı bakarken
+  gövde dönüşü (görüntü döner, köşe izlemeyle). Sonuncusu gimbal kullanmıyor; gimbal uçuşta haritalamaya lazım.</li>
+  <li><b>Kabul:</b> görüntünün hareketi telemetriyle iyi örtüşmeli (r ≥ 0,8) ve fark 0–400 ms arasında olmalı.</li>
+  <li><b>Tahmin:</b> bu uçuşta son 5 kabul edilen ölçümün medyanı. Tek bir yanlış ölçüm sonucu bozamaz.</li>
+  <li><b>Sahibinin kararları:</b> her kalkışta yeniden öğrenilir (kalkıştan sonra gimbal bir kez aşağı yukarı
+  oynatılır); son ölçüm 60 s'den eskiyse durum satırı uyarır. Faz 6'da otonom uçuş bunu kendisi yapacak.</li>
+</ul>
+
+<table>
+  <tr><th>Eski uçuşlar (köprü 1.0)</th><th>Fark, medyan</th><th>Eski uçuşlar</th><th>Fark, medyan</th></tr>
+  <tr><td>28 Ekim 21:05</td><td>170 ms</td><td>29 Ekim</td><td>100 ms</td></tr>
+  <tr><td>28 Ekim 21:09</td><td>188 ms</td><td>31 Ekim</td><td>185 ms</td></tr>
+  <tr><td>28 Ekim 21:13</td><td>145 ms</td><td>1 Kasım</td><td>108 ms</td></tr>
+  <tr><td>28 Ekim 21:19</td><td>95 ms</td><td>5 Kasım</td><td>160 ms</td></tr>
+  <tr><td>28 Ekim 22:51</td><td>120 ms</td><td colspan="2">Seans içinde tutarlı, seanstan seansa 95–190 ms</td></tr>
+</table>
+<div class="kutu ornek"><b>Neden değişiyordu?</b> Masa testi cevabı verdi: görüntünün gecikmesi seanstan seansa aynı,
+değişen telemetrinin bayatlığıydı (K1). Köprü 2.0.1 her açının geldiği anı yollayınca fark masada 180–188 ms'de
+sabitlendi. Bu yüzden ilk uçuşta başlangıç değeri 185 ms. Uçuşta henüz doğrulanmadı; tahminci öğrenmeyi
+sürdürüyor.</div>
+
+<h2 class="sayfa">12. Kamera kalibrasyon aracı</h2>
+<p>Görüntüden ölçü almak için her pikselin hangi yöne baktığı bilinmeli. Bunu kameranın iç parametreleri söyler:
+<b>odak uzaklığı</b> (görüntü ne kadar büyütülüyor), <b>merkez noktası</b> ve <b>mercek bozulması</b> (düz çizgiler
+kenarlarda ne kadar bükülüyor).</p>
+<div class="kutu basit"><b>Basitçe:</b> gözlük numarası ölçmek. Göz doktoru harf tablosunu kullanır; biz numaralı
+kareleri olan bir tahtayı.</div>
+
+<svg viewBox="0 0 680 200" role="img" aria-label="ChArUco kalibrasyon tahtasının şeması">
+  <g transform="translate(40,14)">
+    <rect x="0" y="0" width="120" height="180" fill="#ffffff" stroke="#888780"/>
+    <rect x="0" y="0" width="20" height="20" fill="#2c2c2a"/><rect x="40" y="0" width="20" height="20" fill="#2c2c2a"/><rect x="80" y="0" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="20" y="20" width="20" height="20" fill="#2c2c2a"/><rect x="60" y="20" width="20" height="20" fill="#2c2c2a"/><rect x="100" y="20" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="0" y="40" width="20" height="20" fill="#2c2c2a"/><rect x="40" y="40" width="20" height="20" fill="#2c2c2a"/><rect x="80" y="40" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="20" y="60" width="20" height="20" fill="#2c2c2a"/><rect x="60" y="60" width="20" height="20" fill="#2c2c2a"/><rect x="100" y="60" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="0" y="80" width="20" height="20" fill="#2c2c2a"/><rect x="40" y="80" width="20" height="20" fill="#2c2c2a"/><rect x="80" y="80" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="20" y="100" width="20" height="20" fill="#2c2c2a"/><rect x="60" y="100" width="20" height="20" fill="#2c2c2a"/><rect x="100" y="100" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="0" y="120" width="20" height="20" fill="#2c2c2a"/><rect x="40" y="120" width="20" height="20" fill="#2c2c2a"/><rect x="80" y="120" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="20" y="140" width="20" height="20" fill="#2c2c2a"/><rect x="60" y="140" width="20" height="20" fill="#2c2c2a"/><rect x="100" y="140" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="0" y="160" width="20" height="20" fill="#2c2c2a"/><rect x="40" y="160" width="20" height="20" fill="#2c2c2a"/><rect x="80" y="160" width="20" height="20" fill="#2c2c2a"/>
+    <rect x="23" y="3" width="14" height="14" fill="#534ab7"/><rect x="63" y="3" width="14" height="14" fill="#534ab7"/><rect x="103" y="3" width="14" height="14" fill="#534ab7"/>
+    <rect x="3" y="23" width="14" height="14" fill="#534ab7"/><rect x="43" y="23" width="14" height="14" fill="#534ab7"/><rect x="83" y="23" width="14" height="14" fill="#534ab7"/>
+    <rect x="23" y="43" width="14" height="14" fill="#534ab7"/><rect x="63" y="43" width="14" height="14" fill="#534ab7"/><rect x="103" y="43" width="14" height="14" fill="#534ab7"/>
+    <rect x="3" y="63" width="14" height="14" fill="#534ab7"/><rect x="43" y="63" width="14" height="14" fill="#534ab7"/><rect x="83" y="63" width="14" height="14" fill="#534ab7"/>
+    <rect x="23" y="83" width="14" height="14" fill="#534ab7"/><rect x="63" y="83" width="14" height="14" fill="#534ab7"/><rect x="103" y="83" width="14" height="14" fill="#534ab7"/>
+    <rect x="3" y="103" width="14" height="14" fill="#534ab7"/><rect x="43" y="103" width="14" height="14" fill="#534ab7"/><rect x="83" y="103" width="14" height="14" fill="#534ab7"/>
+    <rect x="23" y="123" width="14" height="14" fill="#534ab7"/><rect x="63" y="123" width="14" height="14" fill="#534ab7"/><rect x="103" y="123" width="14" height="14" fill="#534ab7"/>
+    <rect x="3" y="143" width="14" height="14" fill="#534ab7"/><rect x="43" y="143" width="14" height="14" fill="#534ab7"/><rect x="83" y="143" width="14" height="14" fill="#534ab7"/>
+    <rect x="23" y="163" width="14" height="14" fill="#534ab7"/><rect x="63" y="163" width="14" height="14" fill="#534ab7"/><rect x="103" y="163" width="14" height="14" fill="#534ab7"/>
+  </g>
+  <text x="100" y="208" text-anchor="middle" class="xs" fill="#5f5e5a">şema: 6 × 9 kare, mor = numaralı işaret</text>
+  <text x="200" y="40" class="s" fill="#26215c">• <tspan font-weight="600">Tahta:</tspan> ChArUco, 6 × 9 kare, kare 30 mm; beyaz karelerde 27 numaralı işaret (5 × 5 bit).</text>
+  <text x="200" y="64" class="s" fill="#26215c">• <tspan font-weight="600">İşaretler</tspan> tahtanın bir kısmı görünse de her köşenin hangisi olduğunu söyler.</text>
+  <text x="200" y="88" class="s" fill="#26215c">• <tspan font-weight="600">40 iç köşenin</tspan> hem görüntüdeki hem tahtadaki yeri bilinir; bu eşleşmeler</text>
+  <text x="212" y="104" class="s" fill="#26215c">kameranın iç parametrelerini çözer.</text>
+  <text x="200" y="128" class="s" fill="#26215c">• <tspan font-weight="600">Seçim:</tspan> görüntünün her bölgesinden ve farklı eğimlerden en çok 40 duran kare;</text>
+  <text x="212" y="144" class="s" fill="#26215c">her 5. görünüm doğrulamaya ayrılır (kalibrasyona girmez, sonucu sınar).</text>
+  <text x="200" y="168" class="s" fill="#26215c">• <tspan font-weight="600">Baskı:</tspan> PDF'te resim değil çizim (vektör): yazıcı kenarları keskin basar,</text>
+  <text x="212" y="184" class="s" fill="#26215c">boy tam çıkar (180 mm → 179,999 mm).</text>
+</svg>
+
+<ul>
+  <li><b>Sentetik testler:</b> bilinen bir sanal kamera tahtayı farklı yerlerden ve açılardan "çekiyor"; araç o kamerayı
+  geri buluyor: odak %0,1 içinde, bozulma farkı ≤ 0,7 px, hata 0,13 px.</li>
+  <li><b>Komutlar:</b> <code>scripts\tahta.py</code> tahtanın PDF'ini üretir; <code>scripts\kalibre.py &lt;kayıt&gt; --yaz</code>
+  kalibrasyonu yapar ve sonucu yazar.</li>
+</ul>
+
+<div class="kutu ozet"><b>Gerçek kalibrasyon Faz 3'ün ilk işi (sahibinin kararı, 2026-11-29).</b> Tahta basılamadı.
+Sahibinin koşulu: beklemek ileride hata biriktirmesin, iş baştan yapılmasın. Değerlendirme:
+<ul>
+  <li><b>Faz 2'nin ölçüleri kalibrasyona bağlı değil:</b> hız, bellek ve toparlanma ölçülüyor. Nested kamerayı
+  kendisi de buluyor.</li>
+  <li><b>Hata, pencereler art arda eklenince birikir:</b> bu Faz 3'te başlıyor; kalibrasyon ondan önce yapılacak.</li>
+  <li><b>Kayıtlar etkilenmez:</b> kalibrasyon kayda değil, işlerken uygulanır.</li>
+  <li><b>Faz 2 motoru hazırlıklı olacak:</b> kamera bilgisini isteğe bağlı girdi olarak alacak. Kalibrasyon gelince
+  yalnız değeri verilir.</li>
+</ul></div>
+
+<h2 class="sayfa">13. Testler ve kalite kapısı</h2>
+<p>Kalite kapısı tek komutla dört denetimi sırayla çalıştırıyor: stil, biçim, tip denetimi ve testler. Biri kalırsa
+kapı kalıyor ve faz bitmiş sayılmıyor.</p>
+<pre>2.0&gt; .venv\Scripts\python scripts\kalite.py           <span class="y"># hepsi: yavaş ve ekran kartlı testler dahil</span></pre>
+
+<table>
+  <tr><th style="width:36%">Adım</th><th>Sonuç (29 Kasım, tam kapı)</th></tr>
+  <tr><td>Stil (<code>ruff check</code>)</td><td class="gecti">Temiz</td></tr>
+  <tr><td>Biçim (<code>ruff format --check</code>)</td><td class="gecti">73 dosya biçimli</td></tr>
+  <tr><td>Tip (<code>mypy --strict</code>)</td><td class="gecti">15 kaynak dosyada sorun yok</td></tr>
+  <tr><td>Testler</td><td class="gecti">249/249 geçti: 211 birim, 38 entegrasyon (3'ü yavaş, 1'i ekran kartlı); 4 dakika</td></tr>
+  <tr><td>Kapsam</td><td class="gecti">%99,3. Denenmeyen 10 satırın hepsi sahte köprüde.</td></tr>
+  <tr><td>Köprü (Kotlin, kapı dışında)</td><td class="gecti">10/10, köprü 2.0.1'in koduyla (29 Kasım'da yeniden koşuldu)</td></tr>
+</table>
+<div class="kutu basit"><b>Basitçe:</b> birim testi bir arabanın frenini tek başına dener; entegrasyon testi frenle
+tekerleği birlikte; sistem testi arabayı yola çıkarır. Faz 1'de ilk ikisi var; sistem testleri sistem bütünleştikçe
+gelecek.</div>
+
+<h3>Öne çıkan testler</h3>
+<ul>
+  <li><b>Sözleşme:</b> köprünün Kotlin kaynağı okunup Python'la karşılaştırılıyor (bölüm 4).</li>
+  <li><b>Bütün kayıtlar:</b> 1.0'ın 37 kaydının her satırı sözleşmeye uyuyor; her video paketi tek ve tam bir kare.</li>
+  <li><b>Hata enjeksiyonu:</b> sahte köprüyle kare kaybı, kopma, yanlış anahtar (bölüm 8).</li>
+  <li><b>Sessiz bozulma:</b> kaybolan kareden sonraki kareleri doğrudan çözmek hata vermiyor ama yanlış renk veriyor;
+  kaynak onları kullanmıyor.</li>
+  <li><b>Fark tahmincisi:</b> gerçek kayıtlar kaynaktan oynatılıyor; tahminci her seansta ölçüm aracıyla aynı farka
+  varıyor.</li>
+  <li><b>Köprü (Kotlin, 10 test):</b> bekçi, tehlikeli ayarlar, kimlik kanıtı, yerel ağ denetimi. Android SDK istediği
+  için kapıda değil; köprü değiştikçe elle koşuluyor.</li>
+</ul>
+
+<h2>14. Kalite standardı (ISO/IEC 25010:2023)</h2>
+<table>
+  <tr><th style="width:22%">Özellik</th><th>Ne ölçüldü</th><th style="width:38%">Sonuç</th></tr>
+  <tr><td>Uyumluluk</td><td>Sözleşme testleri; 1.0 kayıtlarının okunması</td><td class="gecti">Hepsi geçti; 37 kaydın hepsi okunuyor</td></tr>
+  <tr><td>Bilgi güvenliği</td><td>Köprüde kimlik doğrulama (G1–G3)</td><td class="gecti">Kapandı; telefonda el sıkışma geçti</td></tr>
+  <tr><td>Bilgi güvenliği</td><td>Anahtarlar ve oda görüntüsü depoda mı?</td><td class="gecti">Anahtar yok; 2.0'da görüntü yok (1.0 arşivi için bölüm 15)</td></tr>
+  <tr><td>Performans</td><td>Gecikme, titreşim, kayıp, kod çözme</td><td class="gecti">Ölçüldü (bölüm 9 ve 10)</td></tr>
+  <tr><td>İşlevsel uygunluk</td><td>Bozuk kare haritaya girmez; açılar çekildiği andan</td><td class="gecti">Koruma ve fark tahmincisi testli</td></tr>
+  <tr><td>Güvenilirlik</td><td>Bağlantı kopmasında veri kaybı</td><td class="gecti">Yok (sahte köprüyle kopma testi)</td></tr>
+  <tr><td>Bakım yapılabilirlik</td><td>Uyarı sayısı; kapsam; belgeli bileşen oranı</td><td class="gecti">0 uyarı; kapsam %99,3; 12 bileşenin 12'si belgeli</td></tr>
+</table>
+
+<h2 class="sayfa">15. Faz sonu öz denetimi</h2>
+<ul>
+  <li><b>Eskimiş belge cümleleri düzeltildi:</b>
+    <ul>
+      <li>KOPRU.md hâlâ "telefondaki uygulama 1.0'ın köprüsü" diyordu. G1–G3'ü "telefonda denenince kapanacak" sayıyordu;
+      masa testinin ölçtüğü gecikmeye de "ölçülemez" diyordu.</li>
+      <li>SAHTE_KOPRU.md sahte köprünün komut almadığını söylüyordu.</li>
+      <li>FARK.md, K1 düzeltmesini hâlâ gelecek zamanla anlatıyordu.</li>
+    </ul></li>
+  <li><b>Bağlantılar:</b> 65 Markdown dosyasındaki göreli bağlantıların hepsi var olan dosyayı gösteriyor.</li>
+  <li><b>Gizli bilgi:</b> köprü ve DJI anahtarı, depoya girecek 221 dosyanın hiçbirinde geçmiyor.</li>
+  <li><b>Görüntü:</b> 2.0'da resim, video ya da nokta bulutu yok. 1.0 arşivinde üç harita resmi var (odanın renkli voksel
+  haritaları, 1.0'ın 29 Ekim commit'inden beri, GitHub'da da). Gizlilik kuralı "harita"yı da sayıyor. 1.0'a
+  dokunulmadığı için bırakıldı; karar sahibinin.</li>
+</ul>
+
+<h2>16. Plandan sapmalar ve sahibinin kararları</h2>
+<table>
+  <tr><th style="width:40%">Ne</th><th>Neden</th></tr>
+  <tr><td>Kalibrasyonun çekimi ve raporu Faz 3'ün başına</td><td>Tahta basılamadı; hata birikmediği gösterildi (bölüm 12). Faz 1'in çıkış ölçütü "kalibrasyon aracı sentetik testlerle doğrulanmış" oldu.</td></tr>
+  <tr><td>Video–telemetri farkı uçarken öğreniliyor</td><td>Sahibinin isteği: uyarlanır çözüm hemen; her kalkışta yeniden; en geç 60 s'de bir ölçüm.</td></tr>
+  <tr><td>PC'den köprüye komut yolu ve otomatik masa testi</td><td>Sahibinin isteği: testlerde insan eli az olsun.</td></tr>
+  <tr><td>K1 köprüde düzeltildi (2.0.1); kablosuz adb</td><td>Sahibinin kararları.</td></tr>
+  <tr><td>Köprü de kimliğini kanıtlıyor</td><td>Claude'un eklemesi; sahibine bildirildi.</td></tr>
+  <tr><td>Her mesajın imzalanması Faz 6'nın ilk işi</td><td>Sahibinin kararı: ilk uçuş komutundan önce kapı şartı.</td></tr>
+</table>
+
+<h2>17. Bilinen sınırlar</h2>
+<ul>
+  <li><b>Gerçek köprü uçuşta denenmedi:</b> kopma ve yeniden bağlanma yalnız sahte köprüyle sınandı.</li>
+  <li><b>El sıkışmadan sonraki mesajlar imzasız ve şifresiz:</b> trafiğin arasına girmek için önce Wi-Fi şifresini
+  bilmek gerekiyor. İlk uçuş komutundan önce kapatılacak.</li>
+  <li><b>Fark yalnız kamera dönerken öğreniliyor:</b> her kalkışta ilk dönüşe kadar 185 ms kullanılıyor.</li>
+  <li><b>Sessiz bozulmada artık risk:</b> tam 16 karelik kayıp ve kısa boşluk birlikte; olası konumların %0,04'ü.</li>
+  <li><b>Kalibrasyon yok:</b> Faz 3'ün ilk işi.</li>
+</ul>
+
+<h2 class="sayfa">18. Sonraki faz: Faz 2, Nested motoru</h2>
+<p>Faz 2, derinlik ve konumu çıkaracak modeli (DA3 Nested) sistemin bir parçası yapacak.</p>
+<ul>
+  <li><b>Ayrı GPU süreci:</b> model çökse ya da belleği taşsa bile arayüz ve kayıt düşmesin.</li>
+  <li><b>Pencere:</b> 3–6 kare birlikte işlenir; ısınma, sağlık izleme.</li>
+  <li><b>Ön ve son işleme ekran kartında;</b> kamera bilgisi isteğe bağlı girdi.</li>
+  <li><b>Sahte motor:</b> testler için bilinen bir sanal sahneden kusursuz derinlik ve poz üretir.</li>
+  <li><b>Çıkış ölçütü:</b> 3 karelik pencere p95 ≤ 0,7 s; en yüksek bellek ≤ 7 GB; GPU süreci çökünce ≤ 10 s'de
+  yeniden başlama; bellek taşmasında toparlanma. Hız ve bellek, kamera bilgisiyle de bilgisiz de ölçülecek.</li>
+</ul>
+
+<h3>İlk deneme (2026-11-29, ürün kodu değil)</h3>
+<p>Nested ilk kez 2.0'ın ortamında, gerçek bir uçuşta çalıştırıldı: 31 Ekim uçuşunda drone 10 saniyede 89° dönmüş;
+o aralıktan 6 kare tek pencerede işlendi. Görüntüler odayı gösterdiği için burada yok; yalnız sayılar.</p>
+<table>
+  <tr><th>Kare</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+  <tr><td>Telemetrinin dönüşü</td><td>0°</td><td>10,9°</td><td>30,6°</td><td>51,0°</td><td>71,7°</td><td>89,4°</td></tr>
+  <tr><td>Nested'in bulduğu dönüş (yalnız görüntüden)</td><td>0°</td><td>11,7°</td><td>31,2°</td><td>51,5°</td><td>71,9°</td><td>88,4°</td></tr>
+</table>
+<ul>
+  <li><b>Hız ve bellek:</b> 6 karelik pencere 1,3 s; en çok 5,33 GB (kartta 8 GB). Model 14,5 s'de yükleniyor.</li>
+  <li><b>Kamera:</b> Nested odak uzaklığını 952–957 piksel buldu; gimbal taramalarından çıkan kaba değer 885–980.</li>
+  <li><b>Faz 2'ye iki bulgu:</b> ağırlık dosyasında yardımcı bir çıktının üç katmanı yok, yükleyici yalnız bunlara
+  izin vermeli; DA3'ün ön işleyicisi kurulu olmayan paketler istiyor, ön işleme zaten ekran kartında yazılacak.</li>
+</ul>
+<div class="kutu basit"><b>Basitçe:</b> drone'un nereye döndüğünü telemetri biliyor; Nested yalnız resimlere bakarak
+aynı cevabı 1° içinde buldu. Sistemin "gözü" çalışıyor. Faz 2 onu güvenilir, hızlı ve izlenebilir bir parça hâline
+getirecek.</div>
+
+</body>
+</html>
