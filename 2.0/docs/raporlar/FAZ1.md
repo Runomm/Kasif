@@ -2,9 +2,9 @@
 
 - **Tarih:** 2026-11-25 – 2026-11-29
 - **Dal:** `claude/droneharitalama-devam-cbdb18`
-- **Commit'ler:** `3aee2fb` (madde 1–9) ve `c9f57d2` (komut yolu, otomatik masa testi, K1). İkisi de sahibinin
-  onayıyla asıl klasördeki `main`'e birleştirildi; GitHub'a gönderilmedi. Kalibrasyon aracı ve faz kapanışı (bu rapor,
-  sunum, belge düzeltmeleri) henüz commit'lenmedi.
+- **Commit'ler:** `3aee2fb` (madde 1–9), `c9f57d2` (komut yolu, otomatik masa testi, K1) ve `2086e58` (kalibrasyon
+  aracı ve faz kapanışı: bu rapor, sunum, belge düzeltmeleri). Hepsi sahibinin onayıyla `main`'e birleştirildi ve
+  GitHub'a gönderildi (2026-11-29).
 
 ## Ne yapıldı
 
@@ -163,8 +163,8 @@ Testlerin iki uyarısı DA3'ün kendi kodundan: `register_new_resolver` ve `torc
 - **Görüntü:** 2.0'da resim, video ya da nokta bulutu yok. 1.0 arşivinde üç harita resmi var (`1.0/docs/img`, 1.0'ın
   29 Ekim commit'inden beri, GitHub'da da). Odanın renkli voksel haritaları; AGENTS.md'deki gizlilik kuralı
   "harita"yı da sayıyor. Sahibinin kararı (2026-11-29): diskte arşiv olarak kalsın, GitHub'dan silinsin. Depodan
-  çıkarıldılar; dosyalar diskte, kök `.gitignore` onları dışarıda tutuyor. GitHub'dan silmenin yolu ayrıca
-  kararlaştırılıyor ([DURUM](../DURUM.md)).
+  çıkarıldılar; dosyalar diskte, kök `.gitignore` onları dışarıda tutuyor. Yol, sahibinin kararıyla yalnız
+  son hâlden: eski commit'lerde duruyorlar; depo gizli ([DURUM](../DURUM.md)).
 
 ## Bilinen sınırlar ve açık konular
 

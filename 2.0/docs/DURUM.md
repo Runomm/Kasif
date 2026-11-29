@@ -5,25 +5,26 @@
 ## Özet
 
 - **Faz 0 (Temel):** bitti; commit'lendi, `main`'e birleştirildi ve GitHub'a gönderildi.
-- **Şu an:** Faz 1 (kaynak ve kayıt) bitti: tam kapı geçti, rapor ve sunum hazır (2026-11-29). Kapanış, sahibinin
-  isteğiyle bu dalda commit'lendi; `main`'e birleştirilmedi, push yok. Sıradaki faz: Faz 2 (Nested motoru). Kamera kalibrasyonunun çekimi ve
-  raporu Faz 3'ün ilk işi (sahibinin kararı, 2026-11-29).
+- **Faz 1 (Kaynak ve kayıt):** bitti (2026-11-29): tam kapı geçti, rapor ve sunum hazır. Commit'lendi, `main`'e
+  birleştirildi ve GitHub'a gönderildi.
+- **Şu an:** sıradaki faz Faz 2 (Nested motoru); başlamadı. Kamera kalibrasyonunun çekimi ve raporu Faz 3'ün ilk işi
+  (sahibinin kararı, 2026-11-29).
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz. Kayıtlar `2.0\data\kayitlar`'a, köprü kodu
   `2.0\android_bridge`'e kopyalandı.
 
 ## Git
 
-- **Asıl klasör:** `C:\Projects\DroneHaritalama`, `main` dalında. `main`, 1.0 taşımasını (`8f3911e`) ve Faz 0
-  commit'ini içeriyor; ikisi de GitHub'a gönderildi (2026-11-25). Kesin commit kimlikleri için `git log`.
+- **Asıl klasör:** `C:\Projects\DroneHaritalama`, `main` dalında. `main`, 1.0 taşımasını (`8f3911e`), Faz 0'ı ve
+  Faz 1'i içeriyor; hepsi GitHub'a gönderildi (son gönderim 2026-11-29). Kesin commit kimlikleri için `git log`.
 - **Oturum çalışma kopyası:** `.claude\worktrees\peaceful-ptolemy-c9a182`, `claude/droneharitalama-devam-cbdb18` dalında.
   Faz 0 sonunda bu dal `main` ile aynıydı. Faz 1'in buraya kadarki işi (madde 1–9 ve masa testi araçları) bu dalda
   commit'lendi ve sahibinin onayıyla asıl klasördeki `main`'e ileri sarılarak birleştirildi (2026-11-27, `3aee2fb`).
   Sonraki iş (komut yolu, otomatik masa testi, K1 ve köprü 2.0.1) ikinci commit'te (`c9f57d2`); o da sahibinin
   onayıyla `main`'e ileri sarılarak birleştirildi (2026-11-27). Telefondaki köprü 2.0.1 `main`'deki kodla aynı.
-  Kalibrasyon aracı (madde 10) ve Faz 1 kapanışı (rapor, sunum, belge düzeltmeleri) 2026-11-29'da sahibinin isteğiyle
-  bu dalda commit'lendi; `main`'e birleştirilmedi.
-  Ne bu dal ne Faz 1'li `main` GitHub'a gönderildi.
-  GitHub'da yalnız `main` ve 1.0 döneminden kalma `claude/desktop-hud-motor-camera` dalı var (2026-11-26'da
+  Kalibrasyon aracı (madde 10), Faz 1 kapanışı (rapor, sunum, belge düzeltmeleri) ve 1.0'daki üç oda haritasının
+  depodan çıkarılması 2026-11-29'da sahibinin isteğiyle bu dalda commit'lendi. Sahibinin onayıyla `main`'e ileri
+  sarılarak birleştirildi ve `main` GitHub'a gönderildi (2026-11-29). Dal ile `main` aynı.
+  GitHub'da yalnız `main` ve 1.0 döneminden kalma `claude/desktop-hud-motor-camera` dalı var (2026-11-29'da
   denetlendi).
 - **Kural:** yeni iş bir dalda commit'lenir ve sahibinin onayıyla `main`'e birleştirilir. Her push için ayrıca onay
   alınır.
@@ -35,7 +36,7 @@
 | Faz | Durum | Rapor |
 |---|---|---|
 | 0. Temel | Bitti; GitHub'da | [FAZ0.md](raporlar/FAZ0.md), [FAZ0.pdf](raporlar/FAZ0.pdf) |
-| 1. Kaynak ve kayıt | Bitti (kapı 2026-11-29); dalda commit'li, `main`'de değil | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
+| 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
 | 2. Nested motoru | Bekliyor | — |
 | 3. Konum | Bekliyor | — |
 | 4. Harita (4a–4c) | Bekliyor | — |
@@ -166,7 +167,11 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
   `harita3b_bant.png`, `harita3b_egik.png`, `ucus_1029_kusbakisi.png` (renkli voksel haritaları).
   - Bu dalda depodan çıkarıldılar (`git rm --cached`); dosyalar diskte duruyor.
   - Kök `.gitignore`, `1.0/docs/img/` klasörünü dışarıda tutuyor.
-  - GitHub'dan silmenin yolu sahibine soruldu ("Sahibin kararını bekleyenler").
+  - Yol (sahibinin kararı): yalnız son hâlden. Resimler GitHub'ın dosya görünümünden kalktı. Eski commit'lerde
+    duruyorlar; orada üç oda mozaiği daha var (`docs/img/harita_I1.jpg`, `harita_I4.jpg`, `engel_I2.jpg`; 28–29
+    Ekim). Depo gizli: yalnız erişimi olan görebilir. Depo bir gün herkese açılacaksa geçmişten silmek yeniden
+    düşünülür (geçmiş yeniden yazılır, commit kimlikleri değişir).
+  - `main` ileri sarılırken git dosyaları asıl klasörden de siliyordu; önce yedeklendiler, sonra geri kondular.
 
 ## Sahibin kararları (2026-11-27)
 
@@ -195,18 +200,6 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 - Kayıp kare koruması şart; uygulandı (madde 6).
 
 ## Sahibin kararını bekleyenler
-
-- **`main`'e birleştirme ve push:** Faz 1 kapanışı bu dalda commit'li (2026-11-29). `main`'e birleştirme ve
-  GitHub'a gönderme ayrıca sahibinin onayını ister.
-- **GitHub'dan silmenin yolu (1.0'daki oda haritaları):** depo gizli (anonim istek 404); resimleri yalnız depoya
-  erişimi olan görebilir. İki yol:
-  - **Son hâlden silmek:** dal `main`'e birleştirilip GitHub'a gönderilir. Resimler GitHub'ın dosya görünümünden
-    kalkar, geçmişte kalır. Bu gönderimle Faz 1'in commit'leri de gider.
-  - **Geçmişten de silmek:** geçmiş yeniden yazılır, `main` zorla gönderilir. 28 Ekim'den beri bütün commit kimlikleri
-    değişir; belgelerdeki commit kimlikleri güncellenir. Geçmişte üç oda mozaiği daha var (`docs/img/harita_I1.jpg`,
-    `harita_I4.jpg`, `engel_I2.jpg`; 28–29 Ekim'de eklenip ertesi gün çıkarılmış); bu yol onları da siler.
-  - **Birleştirirken dikkat:** git, asıl klasördeki `main`'i ileri sararken bu üç dosyayı diskten de siler. Önce
-    yedeklenir, birleştirmeden sonra geri konur (git dışı kalırlar).
 
 - **Köprünün de kanıtlaması:** sahibinin onayladığı öneride yalnız PC kimliğini kanıtlıyordu. Claude, köprünün de
   kanıtlamasını ekledi: PC, anahtarı bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenmesin. Sahibine bildirildi;
@@ -306,3 +299,4 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 | 2026-11-29 | Claude (Opus 5.5) | Sahibi yeni tahtayı basamadı; 1.0'ın tahtasıyla devam etmeyi ya da ertelemeyi önerdi ve bir an önce çalışan bir şey görmek istedi. Claude ertelemeyi önerdi: çekim Faz 3'ün başına; sahibinin onayı bekleniyor. Nested ilk kez 2.0'ın ortamında, gerçek bir uçuşta denendi (deneme betiği, depo dışında: `data\nested_deneme`). 31 Ekim'deki 90°'lik dönüşten 6 kare: pencere 1,3 s, en çok 5,33 GB; dönüş telemetriyle ~1° içinde; odak 952–957 px; derinlik ve 3B nokta bulutu sahibinin ekranında açıldı. Bulgu: ağırlıkta yardımcı ışın başlığının üç katmanı eksik, yükleyici buna izin vermeli. Depodaki kod değişmedi (yalnız DURUM.md). Commit yok. Sıradaki: sahibi onaylarsa PLAN'daki değişiklik, sonra madde 11 (Faz 1 raporu, sunum, kapı). |
 | 2026-11-29 | Claude (Opus 5.5) | Sahibinin kararı: kalibrasyon ileride hata biriktirmeyecek ve işleri baştan yaptırmayacaksa Faz 3'ün başına ertelensin, Faz 1 kapansın. Değerlendirme: biriktirmiyor (Faz 2'nin ölçüleri kalibrasyona bağlı değil; hata pencere zinciriyle, Faz 3'te başlar; kayıtlar etkilenmez; Faz 2 motoru kamera bilgisini isteğe bağlı alacak). PLAN, KALIBRASYON ve DURUM buna göre güncellendi. Faz 1 kapandı: rapor (FAZ1.md), 18 sayfalık PDF sunum, tam kapı geçti (249 test, kapsam %99,32), Kotlin 10/10. Öz denetimde KOPRU, SAHTE_KOPRU ve FARK'taki eskimiş cümleler düzeltildi, K5 değerlendirildi; 1.0 arşivinde üç harita resmi bulundu (karar sahibinin). Commit yok. Sıradaki: sahibinin isteğiyle commit ve `main`'e birleştirme, sonra Faz 2. |
 | 2026-11-29 | Claude (Opus 5.5) | Sahibinin isteğiyle Faz 1 kapanışı bu dalda commit'lendi (`2086e58`). Sahibinin kararı: 1.0'daki üç oda haritası diskte kalsın, GitHub'dan silinsin. Depodan çıkarıldılar, kök `.gitignore`'a eklendi; dosyalar diskte (SHA-256 aynı). Depo gizli (anonim istek 404). GitHub'daki `main` geçmişinde üç oda mozaiği daha bulundu. Silmenin yolu (yalnız son hâl ya da geçmişle birlikte) sahibine soruldu. `main`'e birleştirme ve push yok. |
+| 2026-11-29 | Claude (Opus 5.5) | Sahibinin kararı: GitHub'dan yalnız son hâlden silinsin. DURUM ve FAZ1 raporu gönderim sonrasına göre güncellendi. Gönderilecek commit'ler denetlendi: anahtar ve oda görüntüsü yok. Üç harita yedeklendi, dal `main`'e ileri sarıldı, haritalar asıl klasöre geri kondu (git dışı, SHA-256 aynı). `main` GitHub'a gönderildi: Faz 1'in beş commit'i. Sıradaki: Faz 2. |
