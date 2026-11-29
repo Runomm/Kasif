@@ -162,6 +162,11 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
   - Faz 3 kalibrasyonla başlıyor.
 - **1.0'ın tahtasıyla devam edilmedi.** Başka bir tahta (5 × 7 kare, ~28 mm); araç ona ancak yalnız o tahtaya
   yarayan bir kodla uyardı. Düz olup olmadığı da bilinmiyor.
+- **1.0 arşivindeki üç oda haritası diskte kalsın, GitHub'dan silinsin.** Dosyalar `1.0/docs/img/` altında:
+  `harita3b_bant.png`, `harita3b_egik.png`, `ucus_1029_kusbakisi.png` (renkli voksel haritaları).
+  - Bu dalda depodan çıkarıldılar (`git rm --cached`); dosyalar diskte duruyor.
+  - Kök `.gitignore`, `1.0/docs/img/` klasörünü dışarıda tutuyor.
+  - GitHub'dan silmenin yolu sahibine soruldu ("Sahibin kararını bekleyenler").
 
 ## Sahibin kararları (2026-11-27)
 
@@ -193,11 +198,15 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 
 - **`main`'e birleştirme ve push:** Faz 1 kapanışı bu dalda commit'li (2026-11-29). `main`'e birleştirme ve
   GitHub'a gönderme ayrıca sahibinin onayını ister.
-- **1.0 arşivindeki üç harita resmi:** `1.0/docs/img/` altında `harita3b_bant.png`, `harita3b_egik.png`,
-  `ucus_1029_kusbakisi.png`.
-  - Odanın renkli voksel haritaları; 1.0'ın 29 Ekim commit'inden (`5e33bb0`) beri depoda ve GitHub'da.
-  - AGENTS.md'deki gizlilik kuralı "harita"yı da sayıyor. 1.0'a dokunulmadığı için bırakıldı.
-  - Silinirse yeni commit'lerden çıkar ama git geçmişinde ve GitHub'da kalır. Geçmişten silmek ayrı ve yıkıcı bir iş.
+- **GitHub'dan silmenin yolu (1.0'daki oda haritaları):** depo gizli (anonim istek 404); resimleri yalnız depoya
+  erişimi olan görebilir. İki yol:
+  - **Son hâlden silmek:** dal `main`'e birleştirilip GitHub'a gönderilir. Resimler GitHub'ın dosya görünümünden
+    kalkar, geçmişte kalır. Bu gönderimle Faz 1'in commit'leri de gider.
+  - **Geçmişten de silmek:** geçmiş yeniden yazılır, `main` zorla gönderilir. 28 Ekim'den beri bütün commit kimlikleri
+    değişir; belgelerdeki commit kimlikleri güncellenir. Geçmişte üç oda mozaiği daha var (`docs/img/harita_I1.jpg`,
+    `harita_I4.jpg`, `engel_I2.jpg`; 28–29 Ekim'de eklenip ertesi gün çıkarılmış); bu yol onları da siler.
+  - **Birleştirirken dikkat:** git, asıl klasördeki `main`'i ileri sararken bu üç dosyayı diskten de siler. Önce
+    yedeklenir, birleştirmeden sonra geri konur (git dışı kalırlar).
 
 - **Köprünün de kanıtlaması:** sahibinin onayladığı öneride yalnız PC kimliğini kanıtlıyordu. Claude, köprünün de
   kanıtlamasını ekledi: PC, anahtarı bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenmesin. Sahibine bildirildi;
@@ -296,3 +305,4 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 | 2026-11-29 | Claude (Opus 5.5) | Sahibi PDF'te tahtanın üstünde ince beyaz çizgiler gördü. PDF'teki resim PNG ile piksel piksel aynıydı, PNG temizdi. Tahta yine de resimden çizime (vektör) geçti: `calibration.board_rectangles()` siyah yerleri mm'de 423 dikdörtgen olarak verir, `tahta.py` bunları tek bir SVG yolu olarak koyar (PNG kalktı); yazıcı yeniden örneklemez, boy tam çıkar. Edge'in SVG kutusunu piksele yuvarlayıp ~0,1 mm kırpması `overflow: visible` ile önlendi. PDF denetlendi: resim yok, tek doldurma, konumlar 0,0001 mm içinde, 180 mm → 179,999 mm; 420 KB → 37 KB. Test: çizim OpenCV'nin tahtasıyla kenarlarda ≤ 2 px (0,25 mm) aynı, köşeler yerinde. Çizgiler çizimde de Edge'de çıktı: 1 px, eşit aralıklı (334 px), tahtanın kenarlarıyla ilgisiz. Bunlar görüntüleyicinin döşeme sınırları, dosyada yoklar; "çizime geçince gider" tahminim yanlıştı. Kâğıtta çıkıp çıkmadıklarına sahibi bakacak. Basılacak dosya: `data\tahta\tahta.pdf`. Commit yok. |
 | 2026-11-29 | Claude (Opus 5.5) | Sahibi yeni tahtayı basamadı; 1.0'ın tahtasıyla devam etmeyi ya da ertelemeyi önerdi ve bir an önce çalışan bir şey görmek istedi. Claude ertelemeyi önerdi: çekim Faz 3'ün başına; sahibinin onayı bekleniyor. Nested ilk kez 2.0'ın ortamında, gerçek bir uçuşta denendi (deneme betiği, depo dışında: `data\nested_deneme`). 31 Ekim'deki 90°'lik dönüşten 6 kare: pencere 1,3 s, en çok 5,33 GB; dönüş telemetriyle ~1° içinde; odak 952–957 px; derinlik ve 3B nokta bulutu sahibinin ekranında açıldı. Bulgu: ağırlıkta yardımcı ışın başlığının üç katmanı eksik, yükleyici buna izin vermeli. Depodaki kod değişmedi (yalnız DURUM.md). Commit yok. Sıradaki: sahibi onaylarsa PLAN'daki değişiklik, sonra madde 11 (Faz 1 raporu, sunum, kapı). |
 | 2026-11-29 | Claude (Opus 5.5) | Sahibinin kararı: kalibrasyon ileride hata biriktirmeyecek ve işleri baştan yaptırmayacaksa Faz 3'ün başına ertelensin, Faz 1 kapansın. Değerlendirme: biriktirmiyor (Faz 2'nin ölçüleri kalibrasyona bağlı değil; hata pencere zinciriyle, Faz 3'te başlar; kayıtlar etkilenmez; Faz 2 motoru kamera bilgisini isteğe bağlı alacak). PLAN, KALIBRASYON ve DURUM buna göre güncellendi. Faz 1 kapandı: rapor (FAZ1.md), 18 sayfalık PDF sunum, tam kapı geçti (249 test, kapsam %99,32), Kotlin 10/10. Öz denetimde KOPRU, SAHTE_KOPRU ve FARK'taki eskimiş cümleler düzeltildi, K5 değerlendirildi; 1.0 arşivinde üç harita resmi bulundu (karar sahibinin). Commit yok. Sıradaki: sahibinin isteğiyle commit ve `main`'e birleştirme, sonra Faz 2. |
+| 2026-11-29 | Claude (Opus 5.5) | Sahibinin isteğiyle Faz 1 kapanışı bu dalda commit'lendi (`2086e58`). Sahibinin kararı: 1.0'daki üç oda haritası diskte kalsın, GitHub'dan silinsin. Depodan çıkarıldılar, kök `.gitignore`'a eklendi; dosyalar diskte (SHA-256 aynı). Depo gizli (anonim istek 404). GitHub'daki `main` geçmişinde üç oda mozaiği daha bulundu. Silmenin yolu (yalnız son hâl ya da geçmişle birlikte) sahibine soruldu. `main`'e birleştirme ve push yok. |

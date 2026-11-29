@@ -162,7 +162,9 @@ Testlerin iki uyarısı DA3'ün kendi kodundan: `register_new_resolver` ve `torc
 - **Gizli bilgi:** köprü ve DJI anahtarı, depoya girecek 221 dosyanın hiçbirinde geçmiyor.
 - **Görüntü:** 2.0'da resim, video ya da nokta bulutu yok. 1.0 arşivinde üç harita resmi var (`1.0/docs/img`, 1.0'ın
   29 Ekim commit'inden beri, GitHub'da da). Odanın renkli voksel haritaları; AGENTS.md'deki gizlilik kuralı
-  "harita"yı da sayıyor. 1.0'a dokunulmadığı için bırakıldı; karar sahibinin.
+  "harita"yı da sayıyor. Sahibinin kararı (2026-11-29): diskte arşiv olarak kalsın, GitHub'dan silinsin. Depodan
+  çıkarıldılar; dosyalar diskte, kök `.gitignore` onları dışarıda tutuyor. GitHub'dan silmenin yolu ayrıca
+  kararlaştırılıyor ([DURUM](../DURUM.md)).
 
 ## Bilinen sınırlar ve açık konular
 
