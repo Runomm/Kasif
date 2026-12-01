@@ -44,7 +44,10 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   decompile edilmez.
 - **Uçuş:** uçuş kararı sahibinindir. Gerçek odada otonom keşif çalıştırılmaz.
 - **Tanım:** Kâşif'i "tek kameralı" diye tanımlama; sahibi ikinci ve üçüncü kamera planlıyor.
-- **Görüntüyle haritalama:** son ürün yalnız görüntüyle haritalar; ToF yalnız geliştirmede ölçüm referansıdır.
+- **Haritalama:** esas girdi görüntü. ToF gerektiğinde haritalamada da kullanılır (sahibinin kararı, 2026-12-01);
+  asıl işi ölçek düzeltmesi; yükseklik çapası ve emniyet (alttaki boşluk) için de kullanılır, çünkü yer
+  yüksekliğini kaymadan ölçer. Sınırları: menzili ~8 m, tam altındaki ilk
+  yüzeyi (eşyanın üstünü) ölçer. Menzil dışında ve ToF'suz platformda sistem onsuz çalışır.
 - **Yerel çalış:** bulut oturumu açma, önerme.
 - **pip:** bu bilgisayardaki `pip.ini` erişilemeyen bir dizin gösteriyor; her pip komutunda `PIP_CONFIG_FILE=nul`
   kullan.
@@ -60,6 +63,7 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 | Köprü anahtarı | `2.0\kasif.local.toml` ve `2.0\android_bridge\local.properties` (git dışı); bir kez `scripts\anahtar.py` üretir |
 | Köprünün derlenmesi | JDK 25 (`C:\Program Files\Java\jdk-25`), Android SDK (`%LOCALAPPDATA%\Android\Sdk`), Gradle bağımlılıkları `~\.gradle`'da (378 MB, indirildi). `local.properties` yoksa `ANDROID_HOME` verilir. |
 | Kayıtlar (veri) | `2.0\data\kayitlar` (git dışı; oda görüntüsü içerir) |
+| Veri setleri | `2.0\data\veri_setleri` (git dışı). TUM RGB-D'nin fr1/desk ve fr1/360 dizileri `tum\` altında, arşiv olarak; SHA-256 değerleri DURUM.md'de |
 | Sağlık denetimi | `2.0` klasöründe `.venv\Scripts\python scripts\kalite.py`. Kapı geçiyorsa ortam ve kod sağlamdır. |
 
 ## Çalışma kopyaları (worktree)

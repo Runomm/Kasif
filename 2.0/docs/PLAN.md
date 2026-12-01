@@ -19,7 +19,8 @@ ISO/IEC 25010:2023 kalite modeline göre test edilmiş olacak. 1.0'a dokunulmaz.
    - 1.0'ın testlerine ve ölçümlerine güvenilmez; gereken her şey yeniden ölçülür. Yeniden ölçüm 1.0'daki bir değeri
      doğrularsa o değer kullanılır.
    - 1.0'ın bilinen hataları 2.0'ın test senaryolarıdır: düz duvar arkası hayaletler, desensiz zeminde VO körlüğü,
-     yanlış ölçek.
+     yanlış ölçek. 2.0 denemelerinden eklenenler: ayna ve cam, yanlış pencere (dönerken çekilmiş, tek tanık bulanık
+     kare), telemetride imkânsız değer ([karar 0011](karar/0011-kare-secimi-ve-saglamlik.md)).
 5. **Tartışma:** sahibinin söylediği her şey tartışılır ve değerlendirilir.
 6. **Faz raporu:** her faz iki belgeyle biter:
    - Markdown rapor: kaynak belge; ajanlar ve sürüm takibi için.
@@ -34,8 +35,8 @@ flowchart TD
     kopru -->|"9000 telemetri ve komut · 9001 video"| kaynak
     subgraph istasyon["Kâşif 2.0 yer istasyonu"]
         kaynak["Kaynak: canlı köprü ya da kayıt"] --> kayit["Kayıt cihazı: her kare diske"]
-        kaynak --> secici["Kare seçici: netlik + yeni bakış"]
-        secici --> nested["Nested motoru (GPU süreci): pencere 3–6 kare"]
+        kaynak --> secici["Kare seçici: dönüş hızı, netlik, yeni bakış"]
+        secici --> nested["Nested motoru (GPU süreci): pencere 6 kare, 2–3 ortak"]
         nested --> konum["Konum: pencere zinciri + poz grafiği"]
         konum <--> dongu["Döngü kapama: tanı, doğrula, düzelt"]
         dongu -.->|"doğrulama isteği"| nested
@@ -55,13 +56,13 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["Kare + telemetri: kayda yazılır, zaman hizalanır"] --> B{"Kare net mi?"}
-    B -- hayır --> X1["At"]
+    A["Kare + telemetri: kayda yazılır, zaman hizalanır"] --> B{"Kare iyi mi? Dönüş, netlik, yakınlık"}
+    B -- hayır --> X1["At; 2 s iyi kare yoksa en iyisi zayıf alınır"]
     B -- evet --> C{"Anahtar kare mi?"}
     C -- hayır --> X2["Yalnız kayıt"]
     C -- evet --> D["Pencereye ekle, Nested çalıştır"]
-    D --> E{"Sonuç sağlam mı?"}
-    E -- hayır --> X3["Reddet, uyar"]
+    D --> E{"Sonuç sağlam mı? Ortak kare, hız, dikey, yatay, yön"}
+    E -- hayır --> X3["Suçlu kareyi bul ya da yeniden ölç, uyar"]
     E -- evet --> F["Zincire bağla, poz grafiğine ekle"]
     F --> G{"Döngü adayı var mı?"}
     G -- evet --> H["Döngü kapama"]
@@ -71,6 +72,30 @@ flowchart TD
     J --> K["Engel mesafesini (ESDF) güncelle"]
     K --> L["Emniyet denetçisi ve arayüz"]
 ```
+
+## Kare seçimi ve sağlamlık
+
+Oda taraması denemesinden (2026-11-29 ve 30) çıkan dersler; gerekçe ve ayrıntı
+[karar 0011](karar/0011-kare-secimi-ve-saglamlik.md)'de.
+
+- **Kare seçici:** bakış 30°/s'den hızlı dönerken kare alınmaz; dönüş hızı telemetriden gelir, netliğe bakılmaz.
+  Yavaş dönüşte netlik düşükse fiziksel neden aranır (0,5 m'den yakın; yakında hızlı gidiş); neden yoksa (düz duvar)
+  kare alınır. 2 s iyi kare gelmezse en iyisi "zayıf" alınır: bağlantı karesi olamaz, haritada sarı görünür. Eşikler
+  kayıtlarla ve gerçek kameralı veri setleriyle (TUM RGB-D, EuRoC) ayarlanır.
+- **Pencere zinciri:** pencere 6 kare, komşu pencereler 2–3 kare paylaşır. Üç katman: canlı (yalnız en yeni kare),
+  arka plan (6 kare), uçuş sonrası (kayıttan, daha büyük pencere). Boylar Faz 2'nin kalite testiyle seçilir.
+- **Sağlamlık denetimleri:** biri tutmazsa "birini çıkar" ile suçlu kare aranır; bulunamazsa pencere yeniden
+  ölçülür; yine tutmazsa bölge belirsiz sayılır, oraya uçulmaz.
+  - ortak kare: ardışık pencerelerin ortak kareleri aynı yerde olmalı (büyük sıçrama; sahibinin önerisi);
+  - hız: Nested'in bulduğu hareket drone'un o sürede yapabileceğini aşamaz;
+  - dikey: Nested, barometrik yükseklik ve ToF; üç tanıktan ikisi;
+  - yatay: yalnız duruş bilinince (otonomda sıfır komut, elle uçuşta çubuklar ortada); 0,4 m'lik çember;
+  - yön: Nested'in dönüşleri gimbalin açılarıyla.
+- **Telemetri sınırları:** mutlak ve sıçrama sınırları. Aşan örnek atılır ve kaydedilir, tekrarlarsa uyarılır;
+  istasyon çökmez.
+- **Kaliteli görüntü yoksa:** bölge sarı ya da boş kalır ve yeniden çekim istenir; iki denemede olmazsa "taranamadı"
+  sayılır, oraya uçulmaz.
+- **Otonom tarama:** drone 15°'de bir durur; dönüş durulunca o anın en net karesi alınır ("dur, bak").
 
 ## Döngü kapama
 
@@ -94,6 +119,9 @@ flowchart TD
 Yanlış döngü (birbirine benzeyen iki farklı yer) haritayı bozar. Önlemler: iki kapılı doğrulama, etkisi sınırlı
 ağırlık, gerekirse geri alma. Test: bilerek yanlış döngü verilir, haritanın bozulmadığı gösterilir.
 
+Sürekli çalışan kısım ucuzdur: iz çıkarma ve arama kare başına milisaniyeler sürer. Pahalı Nested doğrulaması yalnız
+aday çıkınca ve sınırlı sıklıkta çalışır. Uydu görüntüsüyle döngü kapama Faz 5'te konuşulur.
+
 ## Harita: alt haritalı TSDF + ESDF
 
 - **Yapboz:** harita tek parça değildir, alt haritalardan oluşur. Her parça birkaç metrelik yolda çekilen
@@ -101,6 +129,8 @@ ağırlık, gerekirse geri alma. Test: bilerek yanlış döngü verilir, haritan
 - **TSDF:** parçanın her küpü, en yakın yüzeye uzaklığını tutar. Birçok bakışın ortalaması derinlik gürültüsünü
   süzer.
 - **Boş ve bilinmiyor:** kameradan çıkan ışının geçtiği yer "boş", hiç görülmeyen yer "bilinmiyor" sayılır.
+- **Zayıf (sarı):** yalnız zayıf karelerle görülen yer. Engel sayılır, boşluk sayılmaz; iyi karelerle yeniden
+  taranınca güvenilir olur.
 - **Döngü kapama:** parçaları kaydırır; parçaların içi bozulmaz.
 - **ESDF:** uçuş için drone'un çevresindeki parçalardan "en yakın engel ne kadar uzak" bilgisi çıkarılır.
   Güvenlik küreleri buradan gelir.
@@ -122,11 +152,11 @@ Temkinli sıra; her adım kendi raporu ve kapısıyla:
 |---|---|---|
 | 0. Temel | İskelet, sanal ortam, kalite çerçevesi, belgeler | Kalite kapısı ve ortam testi geçer |
 | 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyon aracı | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon aracı sentetik testlerle doğrulanmış |
-| 2. Nested motoru | GPU süreci, pencere, ısınma, sağlık izleme; ön ve son işleme GPU'da; kamera bilgisi isteğe bağlı girdi (verilmezse Nested kendisi bulur); testler için sahte motor | Hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek taşmasında toparlanır |
-| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor); pencere zinciri, IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
-| 4. Harita | 4a–4c | Her alt adımın raporu; harita doğruluğu ölçülmüş |
+| 2. Nested motoru | İlk iş kalite testi: pencere boyu, 16 bit sayılar, adım boyu (kayıtlar ve TUM RGB-D); GPU süreci, pencere, ısınma, sağlık izleme; bellek taşmasını sezip pencereyi küçültme; ön ve son işleme GPU'da; kamera bilgisi isteğe bağlı girdi (verilmezse Nested kendisi bulur); telemetri sınırları; testler için sahte motor | Kalite testi raporlanmış; hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek taşmasında toparlanır |
+| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor) ve tahtayla ölçek testi; kare seçici; pencere zinciri ve sağlamlık denetimleri; IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
+| 4. Harita | 4a–4c; zayıf (sarı) bölgeler | Her alt adımın raporu; harita doğruluğu ölçülmüş |
 | 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
-| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); test uçuşları | 25010 değerlendirme raporu |
+| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); pilot uyarıları (yavaş dön, harita geride, bu yöne yeniden bak); DJI'ın kendi refleksleriyle uyum (zemine yakın alçalırken iniş, altta beliren cisimde yükselme); test uçuşları | 25010 değerlendirme raporu |
 | Sonra | Planlama, keşif, devriye, VO, kalkış tahtası (girdi olarak), uydu GRNS | Ayrı planlanır |
 
 Her fazın kapısı:
@@ -162,12 +192,21 @@ birikmesin, iş baştan yapılmasın. Neden birikmiyor:
   - tekrarlanabilirlik (en çok 3 mm);
   - 10 cm'lik bilinen kaydırmalar (±5 mm);
   - menzil.
-  Ön koşul: kamera kalibrasyonu.
+  Ön koşul: kamera kalibrasyonu. Doğrulanınca DJI'ın konum tutması da ölçülür (yatay sağlamlık denetiminin 0,3 m'si):
+  drone tahtanın üstünde bir dakika havada durur.
 - **Veri setleri:** TUM RGB-D (gerçek iç mekân; poz ve derinlik ölçülmüş), EuRoC MAV (gerçek dron uçuşları;
   görüntüler gri tonlu) ve TartanAir V2 (benzetim; IMU gürültü modeli, doluluk haritası). İndirmeden önce boyutlarıyla
-  onay alınır.
+  onay alınır. TUM RGB-D'den 1–2 dizi Faz 2'nin kalite testinde de kullanılır. TartanAir V2'nin görüntülerinde hareket
+  bulanıklığı yok; bulanıklık eşikleri gerçek kameralı verilerle ayarlanır.
 - **Kendi uçuşlarımız:** başa dönüşlü rotalar.
-- **ToF yüksekliği:** yalnız ölçüm referansıdır, haritaya girmez.
+- **ToF yüksekliği (sahibinin kararı, 2026-12-01):** ölçüm referansıdır, gerektiğinde harita girdisidir. Yer
+  yüksekliğini kaymadan ölçer. Canlıda, geçerliyse hep kullanılır: asıl işi ölçek düzeltmesi (son geçerli ölçümlerin
+  ortancası, yalnız altta zemin varken). Ayrıca yükseklik çapasıdır (zemin z = 0, dikey kayma birikmez), emniyete
+  alttaki boşluğu verir ve dikey denetimde tanıktır. Haritanın şeklini görüntü çizer. Sınırları:
+  menzili ~8 m (çalışırken DJI'ın "kullanılıyor" bilgisine bakılır), tam altındaki ilk yüzeyi (eşyanın üstünü)
+  ölçer, telemetride 0,1 m adımla gelir. Sistem ToF'suz da çalışır. Doğruluk ToF'la ölçülmez: geliştirmede aynı
+  kayıt ToF'lu ve ToF'suz işlenip karşılaştırılır, gerçek değer tahtadan ve veri setlerinden gelir
+  ([karar 0011](karar/0011-kare-secimi-ve-saglamlik.md)).
 
 ## Yardımcılar ve sonraya kalanlar
 
