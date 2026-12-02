@@ -1,23 +1,29 @@
 # Durum
 
-> Canlı dosya: her oturumun sonunda güncellenir. Son güncelleme: 2026-12-01, Claude (Opus 5.5).
+> Canlı dosya: her oturumun sonunda güncellenir. Son güncelleme: 2026-12-02, Claude (Opus 5.5).
 
 ## Özet
 
 - **Faz 0 (Temel):** bitti; commit'lendi, `main`'e birleştirildi ve GitHub'a gönderildi.
 - **Faz 1 (Kaynak ve kayıt):** bitti (2026-11-29): tam kapı geçti, rapor ve sunum hazır. Commit'lendi, `main`'e
   birleştirildi ve GitHub'a gönderildi.
-- **Şu an:** sıradaki faz Faz 2 (Nested motoru); başlamadı. Faz 2–5 tasarım tartışması kapandı (2026-11-30;
-  [karar 0011](karar/0011-kare-secimi-ve-saglamlik.md), PLAN güncellendi). TUM RGB-D'nin iki dizisi indirildi; Faz 2'nin
-  kalite testiyle başlaması sahibinin onayını bekliyor. Kamera kalibrasyonunun çekimi ve raporu Faz 3'ün
-  ilk işi (sahibinin kararı, 2026-11-29).
+- **Faz 2 (Nested motoru):** bitti (2026-12-01): tam kapı geçti (319/319 test, kapsam %99,11),
+  rapor ve sunum hazır ([FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf)). 2026-12-02'de sahibinin
+  isteğiyle `claude/droneharitalama-devam-cbdb18` dalında commit'lendi; `main`'e birleştirilmedi, push yok.
+- **Sahibin kararları (2026-12-02):** canlı katmanın penceresi 3 kare; bakış sıçramasına karşı önlemler (karar 0011,
+  PLAN'ın Faz 3'ü). Ayrıntı: "Sahibin kararları (2026-12-02)".
+- **Sahibin kararını bekleyenler** (ayrıntı aşağıda, "Sahibin kararını bekleyenler"):
+  - dayanıklılık deneyinin iki önerisi;
+  - Faz 2'nin `main`'e birleştirilmesi ve GitHub'a gönderilmesi.
+- **Sıradaki:** Faz 3 (konum). İlk iş kamera kalibrasyonu ve tahtayla ölçek testi (tahta hazır).
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz. Kayıtlar `2.0\data\kayitlar`'a, köprü kodu
   `2.0\android_bridge`'e kopyalandı.
 
 ## Git
 
 - **Asıl klasör:** `C:\Projects\DroneHaritalama`, `main` dalında. `main`, 1.0 taşımasını (`8f3911e`), Faz 0'ı ve
-  Faz 1'i içeriyor; hepsi GitHub'a gönderildi (son gönderim 2026-11-29). Kesin commit kimlikleri için `git log`.
+  Faz 1'i içeriyor; hepsi GitHub'a gönderildi (son gönderim 2026-11-29). Faz 2–5 kararları (`a5c5f89`) 2026-12-01'de
+  GitHub'a gönderildi. Kesin commit kimlikleri için `git log`.
 - **Oturum çalışma kopyası:** `.claude\worktrees\peaceful-ptolemy-c9a182`, `claude/droneharitalama-devam-cbdb18` dalında.
   Faz 0 sonunda bu dal `main` ile aynıydı. Faz 1'in buraya kadarki işi (madde 1–9 ve masa testi araçları) bu dalda
   commit'lendi ve sahibinin onayıyla asıl klasördeki `main`'e ileri sarılarak birleştirildi (2026-11-27, `3aee2fb`).
@@ -26,8 +32,11 @@
   Kalibrasyon aracı (madde 10), Faz 1 kapanışı (rapor, sunum, belge düzeltmeleri) ve 1.0'daki üç oda haritasının
   depodan çıkarılması 2026-11-29'da sahibinin isteğiyle bu dalda commit'lendi. Sahibinin onayıyla `main`'e ileri
   sarılarak birleştirildi ve `main` GitHub'a gönderildi (2026-11-29). Faz 2–5 tasarım kararları, ToF kuralı ve alt
-  kamera denemesinin bulguları (yalnız belgeler) 2026-12-01'de sahibinin isteğiyle bu dalda commit'lendi; dal
-  `main`'in bir commit önünde, `main`'e birleştirilmedi, push yok.
+  kamera denemesinin bulguları (yalnız belgeler) 2026-12-01'de sahibinin isteğiyle bu dalda commit'lendi
+  (`a5c5f89`) ve sahibinin onayıyla `main`'e ileri sarılarak birleştirildi. Dal ile `main` aynı; `main` sahibinin onayıyla
+  GitHub'a gönderildi (2026-12-01).
+  Faz 2'nin bütün işi (2026-11-30 – 12-02) 2026-12-02'de sahibinin isteğiyle bu dalda tek commit'te toplandı;
+  `main`'e birleştirilmedi, push yok.
   GitHub'da yalnız `main` ve 1.0 döneminden kalma `claude/desktop-hud-motor-camera` dalı var (2026-11-29'da
   denetlendi).
 - **Kural:** yeni iş bir dalda commit'lenir ve sahibinin onayıyla `main`'e birleştirilir. Her push için ayrıca onay
@@ -41,7 +50,7 @@
 |---|---|---|
 | 0. Temel | Bitti; GitHub'da | [FAZ0.md](raporlar/FAZ0.md), [FAZ0.pdf](raporlar/FAZ0.pdf) |
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
-| 2. Nested motoru | Bekliyor | — |
+| 2. Nested motoru | Bitti (2026-12-01); bu dalda commit'lendi (2026-12-02), `main`'e birleştirilmedi | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
 | 3. Konum | Bekliyor | — |
 | 4. Harita (4a–4c) | Bekliyor | — |
 | 5. Döngü kapama (5a–5b) | Bekliyor | — |
@@ -152,6 +161,87 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
       - anahtarlar depoya girecek hiçbir dosyada yok;
       - 1.0 arşivinde üç harita resmi bulundu (aşağıda).
 
+## Faz 2 işleri
+
+Çıkış ölçütü (PLAN): kalite testi raporlanmış; hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek
+taşmasında toparlanır. KALITE: 3 karelik pencere p95 ≤ 0,7 s; en yüksek bellek ≤ 7 GB; motor çökünce ≤ 10 s'de
+yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
+
+1. [x] Kalite testi: `kasif.tum`, `kasif.evaluation`, `kasif.quality`, `scripts\kalite_testi.py`
+   ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). İki tam çalışma, sonuçları git dışında:
+   `data\kalite_testi\20261201_125854` (temiz; süreler buradan) ve `20261201_132041` (yeni ölçülerle; süreleri
+   geçersiz, aynı anda başka iş çalıştı). Bulgular:
+   - pencere boyu: adım hatası düz; derinlik büyük pencerede biraz iyi. Duvar kalınlığı, gimbal ve ortak kare farkı
+     boylar arasında karşılaştırılamaz: ilk özet "büyük pencerede artıyor" diyordu, yanlıştı; 12-02'de düzeltildi
+     (madde 9);
+   - bf16 ile fp32 aynı; fp32 karta sığmıyor;
+   - kamera bilgisi TUM'da zararlı (varsayılan kapalı);
+   - Nested'in metrik ölçeği %5–10 kısa (ToF'la düzeltme, Faz 3);
+   - adım 15° kalıyor; yalnız yavaş kareler masada daha iyi, 360'ta seyrek;
+   - k55 yeniden üretildi; ortak kare denetimi yakalıyor (olağan 0,24°, hatalı 6–131°).
+2. [x] Motor arayüzü ve Nested motoru: `kasif.engine`, `kasif.nested` ([MOTOR](bilesenler/MOTOR.md)). Ön ve son
+   işleme ekran kartında; kamera bilgisi isteğe bağlı; yükleme 9,6 s'den 4,4 s'ye (boş parametre + atama; sonuç eskisiyle
+   aynı, sınandı). "Eksik" 6 ağırlık ortak bir LayerNorm'un takma adları çıktı.
+3. [x] Ekran kartı süreci: `kasif.engine_process`. Çökme ve takılmada yeniden başlama (6,5 s, ısınma dahil); ısınma
+   (ilk pencere 1,27 s → 0,61 s); sağlık sayaçları.
+4. [x] Pencere boyu seçici: `kasif.sizer`. Isınmış motorda 6,49 GB → 4 kare (paysız 5); taşmada küçülme (eşik 1,3 kat).
+5. [x] Sahte motor: `kasif.fake_engine` (sanal kutu oda; hatalar kare kimliğiyle tetikleniyor).
+6. [x] Telemetri sınırları: `kasif.limits`, `protocol` (hız, yükseklik, ToF, pil), Assembler
+   ([SINIRLAR](bilesenler/SINIRLAR.md)). Kayıtlarda 46 116 örnekte 37 atma: 31'i simülatör, 6'sı kaza anı.
+7. [x] Belgeler: MOTOR, KALITE_TESTI, SINIRLAR yazıldı; ILETISIM, KAYNAK, SOZLUK, README güncellendi.
+8. [x] Kapı, rapor ve sunum (2026-12-01): tam kapı geçti, 319/319 test (275 birim, 44
+   entegrasyon; GPU'lu ve yavaşlar dahil), kapsam %99,11, 4 dk 54 s. Rapor [FAZ2.md](raporlar/FAZ2.md), sunum
+   [FAZ2.pdf](raporlar/FAZ2.pdf) (kaynağı `docs/sunum/FAZ2.html`; şemalar çizim, resim yok). Bağlantılar ve
+   anahtar taraması temiz.
+9. [x] Canlı katman deneyi (2026-12-02, sahibinin "3, 4 ve 6 arasında fark yok mu?" sorusu üzerine). Her pencere
+   tek yeni kare ekler, öncekiler çapa; masa 30, 360 65, uçuş 97 en yeni kare. Sonuçlar:
+   - 3 kare yeni kareyi 4 ve 6 kare kadar iyi ya da daha iyi yerleştiriyor: yön hatası 360'ta 0,83° (0,97°, 0,94°),
+     uçuşta 0,64° (0,69°, 0,87°), p ≤ 0,013; masada fark yok;
+   - son adım her boyda aynı; derinlikteki küçük kazanç anlamlı değil;
+   - k55 her boyda bozuldu; çapa farkı yakaladı. Yeni karenin kendi hatasını gimbal denetimi görüyor.
+
+   Öneri 3 kare. Tek seferlik deney; betik ve sonuç `data\kalite_testi\20261202_155008_canli` (git dışı). KALITE_TESTI,
+   FAZ2.md, sunum (FAZ2.pdf yeniden üretildi, 15 sayfa) ve SOZLUK güncellendi. Kod değişmedi; kapı sonucu geçerli.
+10. [x] Kötü kareye dayanıklılık (2026-12-02, sahibinin "kötü veride hangisi dayanıklı?" sorusu üzerine; benzetmesi
+    savaştan dönen uçaklar).
+    - Gerçek kötü kareler: uçuşta dönerken seçilmiş beş anahtar kare (k13, k50, k55, k56, k101), seçiciden kaçtı ve
+      yakalandı durumlarıyla; sezme, birini çıkar, dayanak kare değişimi.
+    - Yapay bulanıklık: 1 064 pencerede bir kare k55 kadar bulanık.
+    - Sonuçlar:
+      - bulanıklık tek başına zararsız (1 064'te 1); asıl tehlike büyük bakış sıçraması (50–87°) ve sıçramadan sonraki
+        bir karenin dayanak seçilmesi;
+      - çöküşlerin (5°'den büyük) hepsi her boyda sezildi; 3 kare, kare kaçınca en az zarar gördü (en kötü 4,7°;
+        4 kare 28,9°, 6 kare 14,2°);
+      - birini çıkar hiçbir pencereyi bozmadı; dayanağı değiştirmek genel kural değil;
+      - kareyi atıp yerine kare koymamak pencereyi bozabiliyor.
+
+    Öneri 3 kare değişmedi. Betik ve sonuç `data\kalite_testi\20261202_162141_dayaniklilik` (git dışı).
+    KALITE_TESTI, FAZ2.md, sunum (FAZ2.pdf, 16 sayfa), SOZLUK güncellendi. Kod değişmedi.
+11. [x] Bakış sıçramasına karşı önlem (2026-12-02, sahibinin sorusu üzerine).
+    - 331 uçuş penceresinde çöküşlerin hepsi, 25°'den büyük adım ile 45°'den geniş kapsamın birlikte olduğu
+      pencerelerde.
+    - Sıçrama kuralı ekran kartında denendi: çapalar son 3 kareden ve yeni kareye 45°'den yakın; yoksa 2 kare ya da
+      yeni parça. Devreye girdiği 9 durumda çöküşlerin hepsi kalktı (en çok 2,8°); öteki pencereler değişmez.
+    - Uzak geçmişten (bakışa göre) çapa pencereyi ters çevirdi (177–179°).
+
+    Betik ve sonuç `data\kalite_testi\20261202_173242_sicrama` (git dışı). Sahibi önlemleri onayladı (2026-12-02);
+    karar 0011'e ve PLAN'ın Faz 3'üne yazıldı.
+
+## Sahibin kararları (2026-12-02)
+
+- **Canlı katmanın penceresi 3 kare.** Sahibinin sözü: "Evet, 3 kare."
+  - Dayanağı: kalite testi, canlı katman düzeni ve kötü kare deneyleri ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)).
+  - Karar 0011, FAZ2.md, KALITE_TESTI, SOZLUK ve sunum güncellendi.
+  - Karar 0011'e göre ölçek testinden (Faz 3) sonra gerekirse yeniden bakılır.
+- **Bakış sıçramasına karşı önlemler.** Sahibinin sözü: "Evet, yaz." Karar 0011'e ve PLAN'ın Faz 3'üne yazıldı:
+  - kaynakta önleme: otonomda gimbal de 15°'lik adımlarla çevrilir, elle uçuşta uyarı;
+  - canlı katmanda sıçrama kuralı;
+  - arka plan penceresi sıçramada bölünür;
+  - yeni parça ve telemetri köprüsü;
+  - köprü karesi Faz 3'te denenecek; "zayıf kare bağlantı karesi olamaz" kuralı ölçülmeden değişmez.
+
+  Eşikler tek uçuştan; Faz 3'te yeniden ölçülür.
+
 ## Sahibin kararları (2026-12-01)
 
 - **ToF haritalamada da kullanılabilir.** Sahibinin sözü: "orada biraz abartıya kaçmışız … gerekirse tof'u da
@@ -242,9 +332,12 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 
 ## Sahibin kararını bekleyenler
 
-- **Faz 2'nin başlaması (2026-11-30):** tasarım tartışması kapandı ("Sahibin kararları (2026-11-30)"). Sahibinin
-  isteğiyle önce yalnız TUM RGB-D'nin iki dizisi indirildi ("Hatırlatmalar"); Faz 2'nin kalite testiyle başlaması
-  sahibinin onayını bekliyor.
+- **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
+  pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
+- **Faz 2'nin `main`'e birleştirilmesi ve GitHub'a gönderilmesi:** sahibinin isteğiyle; commit 2026-12-02'de bu
+  dalda yapıldı.
+- **Uçuşta ekran kartını kullanan uygulamalar (öneri):** hareketli duvar kâğıdı (Wallpaper Engine) ve tarayıcı
+  kartı kullanınca Nested'in süreleri ±%50 oynuyor; uçuşta kapalı olmalı.
 - **Köprünün de kanıtlaması:** sahibinin onayladığı öneride yalnız PC kimliğini kanıtlıyordu. Claude, köprünün de
   kanıtlamasını ekledi: PC, anahtarı bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenmesin. Sahibine bildirildi;
   itiraz ederse çıkarılır.
@@ -577,3 +670,12 @@ KALITE ayrıca köprüde kimlik doğrulamasını istiyor; G1–G3 kapanmadan kap
 | 2026-12-01 | Claude (Opus 5.5) | Alt kamera denemesi masada yapıldı (kablosuz adb telefonu bulamadı, USB ile kuruldu). Sonuç olumsuz: Mini 3 görüş yardımını desteklemiyor (`REQUEST_HANDLER_NOT_FOUND`, `IsAssistantLiveSupport: false`); yalnız ana kamera akışı var. İkinci denemede alttaki görüş sisteminin anahtarları okundu: iniş onayı yüksekliği 0,5 m (sahibinin gözlediği eşik), ToF tam sayı desimetre (0,1 m adımın nedeni), aşağı kaçınma açık; konum tutma seviyesi anahtarları Mini 3'te yok; `PositioningDataSource` ve `IsVisionSensorUsed` uçuşta sınanmaya aday. Deneme kodu çalışma kopyasında, telefonda deneme sürümü kurulu. Commit yok. |
 | 2026-12-01 | Claude (Opus 5.5) | Sahibinin onayıyla temizlik: deneme kodu köprüden çıkarıldı (yedeği `data\alt_kamera\deneme_kodu\`), temiz köprü derlendi (Kotlin 10/10, APK'da iz yok) ve telefona USB ile kuruldu (12:33). Alt kamera maddesi "Hatırlatmalar"a taşındı ve kapandı. Faz 3'e not: telemetriye `PositioningDataSource` ve `IsVisionSensorUsed` (karar 0011'in yatay denetimi). Faz 2'nin başlaması sahibinin onayını bekliyor. Commit yok. |
 | 2026-12-01 | Claude (Opus 5.5) | Sahibinin isteğiyle bu dalda commit: Faz 2–5 kararları (karar 0011, PLAN), ToF kuralı (AGENTS, SOZLUK, karar 0008) ve DURUM (bulgular, alt kamera denemesi). Yalnız belgeler; `main`'e birleştirilmedi, push yok. Sıradaki: Faz 2'nin kalite testiyle başlaması (sahibinin onayı). |
+| 2026-12-01 | Claude (Opus 5.5) | Sahibinin onayıyla dal asıl klasördeki `main`'e ileri sarılarak birleştirildi (`6a61f43` → `a5c5f89`); asıl klasörde izlenen değişiklik yok (1.0 arşivindeki izlenmeyen dosyalara dokunulmadı). Push yok: `main` GitHub'dakinin bir commit önünde. Bu DURUM güncellemesi henüz commit'lenmedi. |
+| 2026-12-01 | Claude (Opus 5.5) | Sahibinin onayıyla `main` GitHub'a gönderildi (`6a61f43..a5c5f89`). Gönderimden önce denetlendi: tek commit, yalnız metin belgeleri; ikili dosya, görüntü ve anahtar izi yok. DURUM'daki birleştirme ve gönderim notları commit'lenmedi. Sıradaki: Faz 2'nin kalite testiyle başlaması (sahibinin onayı). |
+| 2026-12-01 | Claude (Opus 5.5) | Faz 2 (sahibi moladayken, onayıyla): motor, sahte motor, TUM okuyucu, hata ölçüleri, kalite testi, telemetri sınırları, ekran kartı süreci ve pencere seçici yazıldı; birim testleri geçiyor; kalite testi tam çalıştı; SINIRLAR.md yazıldı; Nested yüklemesi hızlandırıldı (GPU'da doğrulanmadı). Kullanım sınırında yarıda kaldı; kaldığı yer ve sıradaki adımlar "Şu an"da. Commit yok. |
+| 2026-12-01 | Claude (Opus 5.5) | Faz 2 bitti (sahibinin "kaldığın yerden devam et" isteğiyle): Nested'in yeni yüklemesi eskisiyle aynı sonucu veriyor (sınandı; 9,6 → 4,4 s); ısınma eklendi (ilk pencere 1,27 → 0,61 s); GPU testleri geçti (yeniden başlama 6,5 s, 3 kare p95 0,61 s); seçicinin eşiği 1,6 → 1,3; MOTOR, KALITE_TESTI, SÖZLÜK, README; tam kapı geçti (319/319, kapsam %99,11); FAZ2.md ve FAZ2.pdf (13 sayfa). Commit yok: sahibinin isteğini bekliyor; canlı pencere boyu sahibinin kararı. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin sorusu ("3, 4 ve 6 arasında hiç fark yok mu?") üzerine: pencere boyu bulgusunun ilk özeti yanlıştı (kalınlık, gimbal ve ortak kare farkı boylar arasında karşılaştırılamaz), düzeltildi. Canlı katman düzeni tek seferlik deneyle ölçüldü: 3 kare aynı ya da daha iyi; öneri 3 kare (3–4 yerine). KALITE_TESTI, FAZ2.md, sunum (FAZ2.pdf, 15 sayfa), SOZLUK, DURUM. Kod değişmedi; commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin sorusu ("kötü veride hangisi dayanıklı?") üzerine dayanıklılık deneyi: beş gerçek kötü kare (kaçtı / yakalandı; sezme, birini çıkar, dayanak değişimi) ve 1 064 pencerede yapay bulanıklık. Bulanıklık tek başına zararsız; asıl tehlike büyük bakış sıçraması; çöküşlerin hepsi her boyda sezildi; birini çıkar hiçbir pencereyi bozmadı. Öneri 3 kare değişmedi; üç yeni öneri sahibinin kararına. KALITE_TESTI, FAZ2.md, sunum (FAZ2.pdf, 16 sayfa), SOZLUK, DURUM. Kod değişmedi; commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin kararı: canlı pencere 3 kare (karar 0011, DURUM, FAZ2, KALITE_TESTI, SOZLUK, sunum). Sahibinin sorusu ("büyük bakış sıçramalarına karşı ne yapılabilir?") üzerine: 331 uçuş penceresinde çöküşlerin hepsi büyük adım (>25°) ile geniş kapsamın (>45°) birlikte olduğu pencerelerde; sıçrama kuralı ekran kartında denendi, devreye girdiği 9 durumda çöküşlerin hepsi kalktı; uzak geçmişten çapa ters döndürüyor. Önlemler sahibinin kararına. Sunum 17 sayfa. Kod değişmedi; commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin kararı ("Evet, yaz"): bakış sıçramasına karşı önlemler karar 0011'e (yeni madde, sonuçlar) ve PLAN'a (kare seçimi bölümü, Faz 3 ve Faz 6 satırları) yazıldı: kaynakta önleme, sıçrama kuralı, arka planda bölme, yeni parça ve telemetri köprüsü; köprü karesi Faz 3'te denenecek. DURUM, FAZ2, KALITE_TESTI, SOZLUK, sunum güncellendi. Kod değişmedi; commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin isteğiyle Faz 2 bu dalda tek commit'te toplandı: kod, testler, belgeler, rapor ve sunum. Commit'ten önce hızlı kapı geçti (tam kapı 2026-12-01'de geçmişti; kod o günden beri değişmedi); anahtar ve görüntü taraması temiz. `main`'e birleştirilmedi, push yok. Kesin kimlik için `git log`. |

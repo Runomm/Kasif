@@ -19,6 +19,7 @@ from kasif import h264, protocol, recording
 from kasif.decoder import DecodeError, Decoder
 from kasif.guard import Guard
 from kasif.lag import LagEstimator
+from kasif.limits import TelemetryGuard
 
 Angles = tuple[float, float, float]
 
@@ -86,6 +87,7 @@ class Assembler:
     def __init__(self, lag: LagEstimator | None = None) -> None:
         self.lag = LagEstimator() if lag is None else lag
         self.guard = Guard()
+        self.limits = TelemetryGuard()  # telemetrinin fiziksel sınırları (SINIRLAR.md): aşan örnek atılır
         self._parser = h264.Parser()
         self._decoder = Decoder("h264")
         self._telemetry: deque[protocol.Telemetry] = deque()  # açıların anları zamandaki yerleri (placed)
@@ -111,6 +113,8 @@ class Assembler:
         return self._add(Frame(index, t, keyframe, image is not None, image, None, None))
 
     def telemetry(self, sample: protocol.Telemetry) -> list[Frame]:
+        if not self.limits.check(sample).accepted:
+            return []  # bozuk örnek hiçbir yere girmez; bekçi günlüğe yazdı
         attitude_t = protocol.placed(sample.attitude_t, sample.t, self._arrived[0])
         gimbal_t = protocol.placed(sample.gimbal_t, sample.t, self._arrived[1])
         self._arrived = (sample.attitude_t, sample.gimbal_t)

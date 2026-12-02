@@ -141,6 +141,16 @@ def test_telemetry_fields() -> None:
     assert telemetry.raw["bat"] == 71
 
 
+def test_telemetry_fields_for_the_limits() -> None:
+    """Faz 2'de okunan alanlar (SINIRLAR.md): hız (kuzey-doğu-aşağı), yükseklik, ToF ve pil."""
+    message = {"type": "telem", "t": 5, "vel": [0.1, -0.2, 0.3], "alt": -2.5, "tof": 1.2, "bat": 71}
+    telemetry = protocol.telemetry(message)
+    assert telemetry.velocity == (0.1, -0.2, 0.3)
+    assert (telemetry.altitude, telemetry.tof, telemetry.battery) == (-2.5, 1.2, 71.0)
+    unknown = protocol.telemetry({"type": "telem", "t": 5, "tof": None, "vel": [0.0, None, 0.0]})
+    assert (unknown.velocity, unknown.altitude, unknown.tof, unknown.battery) == (None, None, None, None)
+
+
 def test_old_telemetry_with_only_time_is_valid() -> None:
     """Eski kayıtlarda yeni alanlar yok; yalnız type ve t zorunlu."""
     telemetry = protocol.telemetry({"type": "telem", "t": 5})
@@ -165,6 +175,9 @@ def test_unknown_angle_makes_the_triple_unknown() -> None:
         ({"type": "telem", "t": 5, "gimbal": {"pitch": 0}}, "üç öğeli"),
         ({"type": "telem", "t": 5, "att": [1, "2", 3]}, "telem.att sonlu bir sayı"),
         ({"type": "telem", "t": 5, "flying": 1}, "telem.flying mantıksal"),
+        ({"type": "telem", "t": 5, "vel": [1, 2]}, "üç öğeli"),
+        ({"type": "telem", "t": 5, "alt": "12"}, "telem.alt sonlu bir sayı"),
+        ({"type": "telem", "t": 5, "tof": float("inf")}, "telem.tof sonlu bir sayı"),
     ],
 )
 def test_broken_telemetry_is_rejected(message: dict[str, object], error: str) -> None:

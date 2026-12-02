@@ -78,6 +78,19 @@ Gecikme, titreşim, kayıp, saat kayması, kod çözme ve video ile telemetri ar
 
 Tahtanın basılması, çekim ve sonucun okunması: [KALIBRASYON](docs/bilesenler/KALIBRASYON.md).
 
+## Nested'in kalite testi
+
+```powershell
+.venv\Scripts\python scripts\kalite_testi.py          # bütün yapılandırmalar (~20 dk); ekran kartı ister
+.venv\Scripts\python scripts\kalite_testi.py --hizli  # her yapılandırmada 4 pencere
+.venv\Scripts\python scripts\kalite_testi.py --fp32   # fp32 karşılaştırması da (yavaş)
+```
+
+Pencere boyu, sayı duyarlığı, adım boyu, kare seçici ve kamera bilgisi; TUM RGB-D'nin iki dizisi
+(`data\veri_setleri\tum`) ve 31 Ekim oda uçuşu. Sonuç `data\kalite_testi\<an>\sonuc.json`
+([KALITE_TESTI](docs/bilesenler/KALITE_TESTI.md)). Ölçerken öteki uygulamalar ekran kartını kullanmamalı: süreler
+±%50 oynuyor.
+
 ## Faz sunumu (PDF)
 
 ```powershell

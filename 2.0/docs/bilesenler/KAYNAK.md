@@ -42,6 +42,8 @@ flowchart LR
 ### Ortak parça: Assembler
 
 Paketleri ve telemetriyi geliş sırasıyla alır.
+- **Telemetrinin bekçisi:** her telemetri örneği önce fiziksel sınırlardan geçer ([SINIRLAR](SINIRLAR.md)); sınırı
+  aşan örnek (ör. 0,1 s'de 150° dönmüş yaw) hiçbir kareye girmez, sayılır ve günlüğe yazılır.
 - **Paket:** fişi okunur, koruma "kullanılabilir" derse çözülür. Kullanılamayan kare çözülmez bile: çözülse yanlış
   çıkardı.
 - **Çekildiği an:** damga − video ile telemetri arasındaki fark (`lag.lag_ms`). Fark uçarken öğrenilir; aşağıda.
@@ -146,6 +148,7 @@ Bedeli, zaten atılan pinge eklenen tek bir sayı.
 - İki kaynakta da:
   - `lag.lag_ms`: o anki video–telemetri farkı; `lag.windows`: ölçülen dönüşler.
   - `guard`: kayıplar.
+  - `limits`: telemetrinin bekçisi; `rejected` atılan örnek sayısı ([SINIRLAR](SINIRLAR.md)).
   - `clock.offset_ms`: köprü saati − PC saati.
   - `connections`: kurulan bağlantı sayısı.
   - `bad_lines`: atlanan satır sayısı.
@@ -173,6 +176,7 @@ Yok. Süreler kodda, gerekçeleriyle:
 | Köprü PC'nin kimliğini doğrulayamadı (anahtar farklı) | Köprünün "kimlik doğrulanamadı" satırı günlüğe yazılır; yeniden denenir |
 | Köprünün kanıtı tutmuyor (anahtarı bilmiyor) | Bağlantı bırakılır, yeniden denenir; telemetrisi kullanılmaz |
 | Köprünün sıra numarasında boşluk | Sayılır (`bridge_dropped`), günlüğe yazılır |
+| Telemetri fiziksel sınırı aşıyor | Örnek atılır, sayılır (`limits.rejected`), günlüğe yazılır ([SINIRLAR](SINIRLAR.md)) |
 | Satır sonu gelmeden 1 MB | Bağlantı kapanır, yeniden denenir |
 | Köprü 1,5 s sessiz ya da bağlantıyı kapattı | Yeniden bağlanılır |
 | Köprü "meşgul" (başka yer istasyonu bağlı) | Günlüğe yazılır; köprü bağlantıyı kapatınca yeniden denenir |
@@ -182,7 +186,7 @@ Yok. Süreler kodda, gerekçeleriyle:
 
 ## Testler
 
-- **`tests/unit/test_source.py` (11 test):** sentetik kayıtlar (libx264, 30 kare/s, telemetri 10 Hz, karelerden
+- **`tests/unit/test_source.py` (14 test):** sentetik kayıtlar (libx264, 30 kare/s, telemetri 10 Hz, karelerden
   0,5 s önce başlar).
   - Her kare çözülmüş ve açısıyla gelir; gövde 10 °/s dönerken açı, karenin çekildiği ana (damga − fark) doğru ara
     değerlenir. 290. ms'de damgalanan kare 150. ms'nin açısını alır ve beklemeden çıkar.
@@ -190,6 +194,7 @@ Yok. Süreler kodda, gerekçeleriyle:
   - Kaybolan kareden sonra I-kareye kadar kareler kullanılmaz. Aynı kareleri doğrudan çözmek hata vermez ama yanlış
     renk verir (sessiz bozulma).
   - Telemetrisiz kayıt; bekleme ve 500 ms sınırı; köprünün bilmediği açı.
+  - Fiziksel sınırı aşan telemetri örneği kullanılmaz: kare, sağlam iki örnek arasından ara değerlenir.
   - Okunamayan, çözülemeyen, başka kodekte ya da B-kareli paket.
 - **`tests/integration/test_live.py` (19 test):** canlı kaynak, sahte köprüye bağlanır ([SAHTE_KOPRU](SAHTE_KOPRU.md)).
   - 60 kare: her kare kayıttaki sırayla ve açısıyla gelir. Ping, bağlantıyı 2 s boyunca tek bağlantıda tutar. Saat farkı

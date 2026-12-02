@@ -1,6 +1,7 @@
 # 0011. Kare seçimi, sağlamlık denetimleri ve pencere zinciri
 
-- **Durum:** kabul, 2026-11-30; ToF maddesi 2026-12-01'de sahibinin kararıyla değişti
+- **Durum:** kabul, 2026-11-30; ToF maddesi 2026-12-01'de sahibinin kararıyla değişti; canlı pencerenin boyu
+  (3 kare) ve bakış sıçramasına karşı önlemler 2026-12-02'de sahibinin kararıyla eklendi
 - **Bağlam:** Faz 2'den önce eski bir uçuşla (31 Ekim, 12 dakika) tam oda taraması denendi. Haritada aynı duvar
   1,4 m ayrık çizildi. Neden tek bir kare çıktı (k55): drone dönerken çekilmiş, bulanık, ve penceresinde o yöne bakan
   başka kare yok. Bu ve sonraki ölçümler sahibiyle dört turda tartışıldı; ayrıntılar [DURUM](../DURUM.md)'un
@@ -52,10 +53,35 @@
   - **Telemetri sınırları:** mutlak sınırlar (ör. yer hızı ≤ 30 m/s; yükseklik eksi olabilir) ve sıçrama sınırları.
     Aşan örnek atılır ve kaydedilir; tekrarlarsa görünür uyarı verilir; istasyon çökmez. Testleri yazılır.
   - **Pencere zinciri:** pencere 6 kare, komşu pencereler 2–3 kare paylaşır. Üç katman:
-    - canlı: yalnız en yeni kare; boyu kalite testinden sonra seçilir, gerekirse ölçek testinden sonra yeniden
-      bakılır;
+    - canlı: yalnız en yeni kare; pencere 3 kare (sahibinin kararı, 2026-12-02). Dayanağı kalite testi, canlı katman
+      düzeni ve kötü kare deneyleri ([KALITE_TESTI](../bilesenler/KALITE_TESTI.md)). Gerekirse ölçek testinden sonra
+      yeniden bakılır;
     - arka plan: 6 kare; "birini çıkar" yalnız şüphede;
     - uçuş sonrası: kayıttan, daha büyük pencereyle; tarifi testle belirlenir.
+  - **Bakış sıçramasına karşı önlemler (sahibinin kararı, 2026-12-02):** Faz 2'nin ölçümlerinde
+    ([KALITE_TESTI](../bilesenler/KALITE_TESTI.md), "Bakış sıçramasına karşı önlem") çöküşlerin hepsi iki koşul
+    birlikte varken çıktı: ardışık iki kare arası bakış farkı (adım) 25°'yi, en uzak iki kare arası fark (kapsam)
+    45°'yi aşıyordu. Bulanıklık tek başına zararsızdı.
+    - **Kaynakta önleme:** otonom taramada gimbal de 15°'lik adımlarla çevrilir. Elle uçuşta gimbal hızlı
+      çevrilince de "yavaş dön" uyarısı çıkar.
+    - **Sıçrama kuralı (canlı katman):** kural pencere kurulmadan, gimbalin açılarıyla uygulanır.
+      - Çapalar son 3 anahtar kareden, yeni kareye ve birbirine 45°'den yakın olanlardan seçilir.
+      - İki tane yoksa pencere 2 kareyle kurulur. Hiç yoksa pencere kurulmaz; yeni kare yeni bir parça başlatır.
+      - Uzak geçmişten çapa alınmaz; o bağlantı döngü kapamanın işidir. Bakışça yakın eski kare pencereyi ters
+        çevirebiliyor.
+    - **Arka plan katmanı:** pencere sıçramanın üstünden geçmez; ardışık iki kare arası 25°'yi aşarsa pencere orada
+      bölünür.
+    - **Yeni parça ve telemetri köprüsü:** sıçramanın iki yanı Nested'le bağlanmaz.
+      - Aradaki dönüş gimbalden alınır.
+      - Yer değişimi telemetriden alınır: yerinde dönüşte ~0; hız, ToF ve barometre doğrular.
+      - Ortak görüş çıkınca döngü kapama parçaları düzeltir. O zamana kadar yeni parçanın yeri telemetrinin doğruluğu
+        kadar belirsizdir.
+    - **Köprü karesi (Faz 3'te denenecek):** hızlı dönüşte 15°'de bir kare, bulanık da olsa, zincirde köprü olabilir
+      mi?
+      - Lehine: bulanıklık tek başına zararsız çıktı.
+      - Aleyhine: "zayıf kare bağlantı karesi olamaz" kuralı yer hatası yüzünden konmuştu.
+      - Tahta ve veri setleriyle yer doğruluğu ölçülmeden kural değişmez.
+    - Eşikler (25°, 45°, son 3 kare) tek uçuştan; Faz 3'te veri setleri ve yeni uçuşlarla yeniden ölçülür.
   - **Bellek:** NVIDIA'nın "CUDA - Sysmem Fallback Policy" ayarı varsayılan kalır, taşmaya izin verir; uçuş sonrası
     katmanın büyük penceresi yavaş da olsa çalışır. Canlı katman taşmayı kendisi izler (boş bellek, pencere süresi);
     taşıyorsa pencereyi küçültür ve uyarır.
@@ -104,6 +130,9 @@
   - (+) k55 gibi bir hata üç yerden yakalanır: dönüş hızı (seçici), ortak kare (sıçrama), yatay denetim (otonomda).
   - (+) Telemetrinin kör olduğu yavaş harekette Nested'e güvenilir; dikeyde iki ayrı tanıkla doğrulanır.
   - (+) Hiçbir bölge sessizce boş ya da yanlış kalmaz: sarı ya da "taranamadı" görünür, yeniden çekim istenir.
+  - (+) Büyük bakış sıçraması pencereyi çökertmeden, gimbalden önceden ayrılır. Ölçülen 9 durumda çöküşlerin hepsi
+    kalktı.
+  - (−) Sıçramada zincir parçalara bölünebilir; parçalar döngü kapamaya kadar telemetriyle bağlıdır.
   - (−) Seçici dönüşte kareyi 0,5–1 s geciktirir. Otonom tarama durarak yapıldığı için tam tur en az ~24 s sürer.
   - (−) Elle uçuşta yatay denetim için köprünün kumanda çubuklarını okuması gerekir.
   - (−) Eşikler ve pencere boyları teste bağlı; ilk değerler değişebilir.

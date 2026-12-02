@@ -171,6 +171,11 @@ class Telemetry:
     # Eski köprü bu alanları yollamaz; o zaman mesajın anı.
     attitude_t: float
     gimbal_t: float
+    # Faz 2'de eklenen alanlar (telemetri sınırları; SINIRLAR.md). Bilinmiyorsa None.
+    velocity: tuple[float, float, float] | None = None  # m/s, kuzey-doğu-aşağı; DJI 0,1 m/s adımla verir
+    altitude: float | None = None  # m, kalkış noktasına göre (barometrik; eksi olabilir)
+    tof: float | None = None  # m, aşağıdaki ilk yüzeye; yalnız DJI ToF'u kullanırken (köprü öbür durumda null yollar)
+    battery: float | None = None  # pil, %
 
 
 def telemetry(message: dict[str, Any]) -> Telemetry:
@@ -183,8 +188,24 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
     t = number(message.get("t"), "telem.t")
     attitude, gimbal = _angles(message, "att"), _angles(message, "gimbal")
     return Telemetry(
-        t, attitude, gimbal, flying, message, _arrived(message, "att_t", t), _arrived(message, "gimbal_t", t)
+        t,
+        attitude,
+        gimbal,
+        flying,
+        message,
+        _arrived(message, "att_t", t),
+        _arrived(message, "gimbal_t", t),
+        velocity=_angles(message, "vel"),
+        altitude=_optional(message, "alt"),
+        tof=_optional(message, "tof"),
+        battery=_optional(message, "bat"),
     )
+
+
+def _optional(message: dict[str, Any], key: str) -> float | None:
+    """İsteğe bağlı bir sayı alanı: yoksa ya da null ise None, varsa sonlu bir sayı olmalı."""
+    value = message.get(key)
+    return None if value is None else number(value, f"telem.{key}")
 
 
 def placed(value_t: float, t: float, previous_value_t: float | None) -> float:
@@ -201,7 +222,8 @@ def _arrived(message: dict[str, Any], key: str, t: float) -> float:
 
 
 def _angles(message: dict[str, Any], key: str) -> tuple[float, float, float] | None:
-    """[roll, pitch, yaw]. Alan yoksa ya da köprü bir öğeyi bilemeyip null yolladıysa None."""
+    """Üç öğeli bir liste: açılar için [roll, pitch, yaw], hız için [kuzey, doğu, aşağı]. Alan yoksa ya da köprü bir
+    öğeyi bilemeyip null yolladıysa None."""
     value = message.get(key)
     if value is None:
         return None

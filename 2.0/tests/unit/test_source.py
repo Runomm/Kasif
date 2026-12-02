@@ -111,6 +111,18 @@ def test_angles_wait_for_the_next_telemetry(encode_h264) -> None:
     assert assembler.finish() == []
 
 
+def test_impossible_telemetry_is_dropped(encode_h264) -> None:
+    """Fiziksel sınırı aşan örnek (SINIRLAR.md) hiçbir kareye girmez: 100. ms'deki yaw 0,1 s'de 150° sıçramış
+    (1500°/s). 150. ms'deki kare 0 ile 200 arasından ara değerlenir; bozuk örnek kullanılsaydı yaw 85° olurdu."""
+    assembler = Assembler(LagEstimator(0.0, learn=False))
+    assembler.telemetry(telem(0.0, 0.0))
+    assert assembler.telemetry(telem(100.0, 150.0)) == []
+    assert assembler.packet(0, 150.0, encode_h264(1)[0]) == []
+    [frame] = assembler.telemetry(telem(200.0, 20.0))
+    assert frame.attitude == pytest.approx((1.0, 2.0, 15.0))
+    assert assembler.limits.rejected == 1
+
+
 def test_angle_unknown_to_the_bridge(encode_h264) -> None:
     """Köprü bir açıyı bilemezse null yollar; o açı karede de bilinmiyor, öteki yine ara değerlenir."""
     assembler = Assembler(LagEstimator(140.0, learn=False))

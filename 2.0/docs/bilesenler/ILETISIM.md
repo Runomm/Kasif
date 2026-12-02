@@ -12,7 +12,8 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
   köprüyle ortak gizli anahtar.
 - **Çıktı:**
   - `decode`: mesaj sözlüğü;
-  - `telemetry`: `Telemetry` (zaman ms; açılar derece; açıların köprüye vardığı an; drone havada mı);
+  - `telemetry`: `Telemetry` (zaman ms; açılar derece; açıların köprüye vardığı an; drone havada mı; Faz 2'den beri
+    hız m/s, yükseklik m, ToF m ve pil %);
   - `VideoHeader.unpack`: `VideoHeader` (köprünün sıra numarası dahil);
   - `Handshake`: el sıkışma; sonunda köprünün `hello`'sundaki video bağlantı noktası;
   - `clock_sample`: pong'dan saat farkı (`ClockSample`: varış anı, fark, gidiş-dönüş; ms).
@@ -26,6 +27,9 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
   kullandığı alanlar (`t`, `att`, `att_t`, `gimbal`, `gimbal_t`, `flying`) doğrulanıp `Telemetry`'ye alınır;
   `att_t` ve `gimbal_t` yoksa (köprü 2.0.0 ve öncesi) mesajın anı alınır. Mesajın tamamı `raw`'da
   kalır. Yeni bir alan, bir faz onu kullanmaya başlayınca `Telemetry`'ye eklenir.
+- Faz 2'de telemetri sınırları ([SINIRLAR](SINIRLAR.md)) için dört alan eklendi; yoksa ya da `null` ise `None`:
+  `vel` (yer hızı, kuzey-doğu-aşağı, m/s; açılar gibi üç öğeli liste), `alt` (barometrik yükseklik, kalkış noktasına
+  göre, m; eksi olabilir), `tof` (alttaki ilk yüzeye uzaklık, m; yalnız DJI ToF'u kullanırken) ve `bat` (pil, %).
 - Köprü bilemediği bir açıyı `null` yollar. Yarım bir açı üçlüsü işe yaramaz; o zaman bütün üçlü `None` olur.
 - Hata durumunda bağlantı koparılmaz. Çağıran, satırı atlar ve sayar. El sıkışma bunun dışında: oradaki her hata
   bağlantıyı bitirir, çünkü kimliği kanıtlanmamış bir köprüyle konuşulmaz.
@@ -68,7 +72,7 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Testler
 
-`tests/unit/test_protocol.py`, 55 test:
+`tests/unit/test_protocol.py`, 59 test:
 - **Sözleşme:**
   - `Protocol.kt`'deki tam sayı sabitleri (bağlantı noktaları, kodekler, telemetri ve bekçi süreleri, anahtar ve soru
     uzunlukları) Python'dakilerle aynı. Ping aralığı bekçinin süresinin en çok üçte biri.
@@ -86,7 +90,9 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 - **Saat:** örnek bir pong'dan saat farkı ve gidiş-dönüş elle hesaplananla aynı.
 - **Hatalar:**
   - Bozuk satırlar reddedilir: yarım JSON, UTF-8 olmayan bayt, nesne olmayan JSON, `type`'sız mesaj.
-  - Bozuk telemetri reddedilir: `t` yok, mantıksal, NaN ya da metin; açı listesi yanlış; `flying` mantıksal değil.
+  - Bozuk telemetri reddedilir: `t` yok, mantıksal, NaN ya da metin; açı ya da hız listesi yanlış; `flying`
+    mantıksal değil; `alt`, `tof` ya da `bat` sonlu bir sayı değil.
+  - Sınırların alanları okunur (hız, yükseklik, ToF, pil); yoksa ya da `null` ise bilinmiyor.
 
 ## 25010
 

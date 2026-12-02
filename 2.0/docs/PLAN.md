@@ -83,7 +83,16 @@ Oda taraması denemesinden (2026-11-29 ve 30) çıkan dersler; gerekçe ve ayrı
   kare alınır. 2 s iyi kare gelmezse en iyisi "zayıf" alınır: bağlantı karesi olamaz, haritada sarı görünür. Eşikler
   kayıtlarla ve gerçek kameralı veri setleriyle (TUM RGB-D, EuRoC) ayarlanır.
 - **Pencere zinciri:** pencere 6 kare, komşu pencereler 2–3 kare paylaşır. Üç katman: canlı (yalnız en yeni kare),
-  arka plan (6 kare), uçuş sonrası (kayıttan, daha büyük pencere). Boylar Faz 2'nin kalite testiyle seçilir.
+  arka plan (6 kare), uçuş sonrası (kayıttan, daha büyük pencere). Canlı pencere 3 kare (sahibinin kararı,
+  2026-12-02; Faz 2'nin kalite testi ve iki ek deneyi).
+- **Bakış sıçraması (sahibinin kararı, 2026-12-02):** pencerede büyük adım (ardışık iki kare arası > 25°) ile geniş
+  kapsam (en uzak iki kare arası > 45°) birlikte olunca Nested çöküyor.
+  - Canlı katmanda sıçrama kuralı: çapalar son 3 anahtar kareden, yeni kareye ve birbirine 45°'den yakın olanlardan
+    seçilir. Yoksa pencere 2 kareyle kurulur ya da yeni kare yeni bir parça başlatır.
+  - Arka plan penceresi 25°'yi aşan adımda bölünür.
+  - Parçalar telemetri köprüsüyle bağlanır (dönüş gimbalden, yer telemetriden); döngü kapama düzeltir.
+  - Otonomda gimbal de 15°'lik adımlarla çevrilir.
+  - Köprü karesi (hızlı dönüşte bulanık ara kare) Faz 3'te yer doğruluğuyla denenir.
 - **Sağlamlık denetimleri:** biri tutmazsa "birini çıkar" ile suçlu kare aranır; bulunamazsa pencere yeniden
   ölçülür; yine tutmazsa bölge belirsiz sayılır, oraya uçulmaz.
   - ortak kare: ardışık pencerelerin ortak kareleri aynı yerde olmalı (büyük sıçrama; sahibinin önerisi);
@@ -95,7 +104,8 @@ Oda taraması denemesinden (2026-11-29 ve 30) çıkan dersler; gerekçe ve ayrı
   istasyon çökmez.
 - **Kaliteli görüntü yoksa:** bölge sarı ya da boş kalır ve yeniden çekim istenir; iki denemede olmazsa "taranamadı"
   sayılır, oraya uçulmaz.
-- **Otonom tarama:** drone 15°'de bir durur; dönüş durulunca o anın en net karesi alınır ("dur, bak").
+- **Otonom tarama:** drone 15°'de bir durur; dönüş durulunca o anın en net karesi alınır ("dur, bak"). Gimbal de
+  15°'lik adımlarla çevrilir.
 
 ## Döngü kapama
 
@@ -153,10 +163,10 @@ Temkinli sıra; her adım kendi raporu ve kapısıyla:
 | 0. Temel | İskelet, sanal ortam, kalite çerçevesi, belgeler | Kalite kapısı ve ortam testi geçer |
 | 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyon aracı | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon aracı sentetik testlerle doğrulanmış |
 | 2. Nested motoru | İlk iş kalite testi: pencere boyu, 16 bit sayılar, adım boyu (kayıtlar ve TUM RGB-D); GPU süreci, pencere, ısınma, sağlık izleme; bellek taşmasını sezip pencereyi küçültme; ön ve son işleme GPU'da; kamera bilgisi isteğe bağlı girdi (verilmezse Nested kendisi bulur); telemetri sınırları; testler için sahte motor | Kalite testi raporlanmış; hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek taşmasında toparlanır |
-| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor) ve tahtayla ölçek testi; kare seçici; pencere zinciri ve sağlamlık denetimleri; IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
+| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor) ve tahtayla ölçek testi; kare seçici; pencere zinciri ve sağlamlık denetimleri; bakış sıçramasına karşı önlemler (sıçrama kuralı, arka planda bölme, yeni parça ve telemetri köprüsü; köprü karesi denemesi; eşiklerin yeniden ölçülmesi); IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
 | 4. Harita | 4a–4c; zayıf (sarı) bölgeler | Her alt adımın raporu; harita doğruluğu ölçülmüş |
 | 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
-| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); pilot uyarıları (yavaş dön, harita geride, bu yöne yeniden bak); DJI'ın kendi refleksleriyle uyum (zemine yakın alçalırken iniş, altta beliren cisimde yükselme); test uçuşları | 25010 değerlendirme raporu |
+| 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); pilot uyarıları (yavaş dön, gimbal de; harita geride, bu yöne yeniden bak); DJI'ın kendi refleksleriyle uyum (zemine yakın alçalırken iniş, altta beliren cisimde yükselme); test uçuşları | 25010 değerlendirme raporu |
 | Sonra | Planlama, keşif, devriye, VO, kalkış tahtası (girdi olarak), uydu GRNS | Ayrı planlanır |
 
 Her fazın kapısı:
