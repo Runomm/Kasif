@@ -34,6 +34,9 @@ flowchart LR
     açılar iki telemetri arasında hesaplanır (ara değerleme). Örnek: gimbal 100. ms'de −30°, 200. ms'de −32° ise
     150. ms'de çekilmiş kare için −31° alınır. Kare, çekildiği andan ~100–185 ms sonra damgalanır; açılar damgadan
     değil çekildiği andan alınır (aşağıda, "Video ile telemetri arasındaki fark").
+  - **Çekildiği andaki hız, yükseklik ve ToF** (Faz 3, kare seçici için): hız m/s (kuzey-doğu-aşağı), barometrik
+    yükseklik ve ToF metre. Açılar gibi ara değerlenir ama mesajın anına göre; ToF bir tarafta yoksa (DJI
+    kullanmıyor) bilinmiyor. Kare seçici yer değiştirmeyi bunlardan bulur ([SECICI](SECICI.md)).
   - **Resmin kendisi:** çözülmüş görüntü. Renkli resme (`rgb()`, ~1 ms) yalnız kullanılacak kare çevrilir. Nested
     saniyede 1–2 kare kullanacak; 30'unu da çevirmek boşa iş olur.
 
@@ -186,11 +189,12 @@ Yok. Süreler kodda, gerekçeleriyle:
 
 ## Testler
 
-- **`tests/unit/test_source.py` (14 test):** sentetik kayıtlar (libx264, 30 kare/s, telemetri 10 Hz, karelerden
+- **`tests/unit/test_source.py` (15 test):** sentetik kayıtlar (libx264, 30 kare/s, telemetri 10 Hz, karelerden
   0,5 s önce başlar).
   - Her kare çözülmüş ve açısıyla gelir; gövde 10 °/s dönerken açı, karenin çekildiği ana (damga − fark) doğru ara
     değerlenir. 290. ms'de damgalanan kare 150. ms'nin açısını alır ve beklemeden çıkar.
   - Kuzeyden geçen yaw doğru ara değerlenir.
+  - Hız, yükseklik ve ToF da çekildiği ana ara değerlenir; ToF bir tarafta yoksa bilinmiyor.
   - Kaybolan kareden sonra I-kareye kadar kareler kullanılmaz. Aynı kareleri doğrudan çözmek hata vermez ama yanlış
     renk verir (sessiz bozulma).
   - Telemetrisiz kayıt; bekleme ve 500 ms sınırı; köprünün bilmediği açı.

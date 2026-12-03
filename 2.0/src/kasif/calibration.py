@@ -35,7 +35,9 @@ DICTIONARY = cv2.aruco.DICT_5X5_100  # 100 işaretli sözlük; tahtada 27 işare
 EVERY = 3  # her 3. kareye bakılır (saniyede 10): ardışık kareler neredeyse aynı
 MIN_CORNERS = 15  # görünümde en az bu kadar köşe: azı tahtanın duruşunu belirsiz bırakır
 STILL_PX = 1.5  # köşeler 100 ms önceki karedekinden en çok bu kadar kaymış olmalı: tahta duruyor (elde tutulsa da)
-MAX_VIEWS = 40  # kalibrasyona giren en çok görünüm: fazlası süreyi uzatır, doğruluğu pek artırmaz
+MAX_VIEWS = 120  # kalibrasyona giren en çok görünüm: fazlası süreyi uzatır, doğruluğu pek artırmaz
+PER_GROUP = 5  # bir gruptan (bölge × eğiklik) en çok bu kadar görünüm
+SPACING = 30  # aynı kayıtta bir gruptan alınan görünümler en az bu kadar kare (1 s) ayrı: aynı duruşun kopyası olmasın
 CELLS = (3, 3)  # seçimde görüntü 3 × 3 bölgeye ayrılır: tahtanın ortası hangi bölgede
 TILT = 0.08  # tahtanın bir ucu ötekinden bu oranda daha uzaksa tahta o yöne "eğik" sayılır
 COVERAGE_GRID = (8, 5)  # kapsama: görüntü 8 × 5 hücreye bölünür, köşe düşen hücrelerin payı
@@ -50,6 +52,7 @@ class View:
     index: int  # paket numarası
     corners: npt.NDArray[np.float32]  # N × 1 × 2, piksel
     ids: npt.NDArray[np.int32]  # N × 1, köşe numaraları
+    recording: str = ""  # kaydın adı: birden çok kayıt birlikte kullanılınca paket numaraları karışmasın
 
 
 @dataclass(frozen=True)
@@ -63,11 +66,15 @@ class Calibration:
     views: int  # kalibrasyona giren görünüm
     held: int  # doğrulamaya ayrılan görünüm
     coverage: float  # görüntü hücrelerinin köşe düşen payı, 0–1
-    worst_view: tuple[int, float]  # hatası en büyük görünüm: paket numarası, RMS (px)
+    worst_view: tuple[View, float]  # hatası en büyük görünüm ve RMS'i (px)
 
     @property
     def horizontal_fov_deg(self) -> float:
-        return math.degrees(2 * math.atan(self.size[0] / (2 * self.matrix[0, 0])))
+        """Merkez satırında görüntünün sol ve sağ kenarı arasındaki açı; bozulma hesaba katılır. Bozulmasız formül
+        (2·atan(w / 2fx)) bozulma büyükse yanıltır."""
+        edges = np.array([[[0.0, self.matrix[1, 2]]], [[float(self.size[0]), self.matrix[1, 2]]]])
+        rays = cv2.undistortPoints(edges, self.matrix, self.distortion).reshape(-1, 2)  # z = 1'deki ışınlar
+        return math.degrees(math.atan(rays[1, 0]) - math.atan(rays[0, 0]))
 
 
 def board() -> cv2.aruco.CharucoBoard:
@@ -138,31 +145,39 @@ def views(rec: recording.Recording) -> list[View]:
         if len(common) >= MIN_CORNERS:
             moved = max(float(np.linalg.norm(current[i] - previous[i])) for i in common)
             if moved <= STILL_PX:
-                found.append(View(index, corners, ids))
+                found.append(View(index, corners, ids, rec.path.name))
         previous = current
     return found
 
 
 def select(candidates: Sequence[View], size: tuple[int, int]) -> list[View]:
     """Çeşitli görünümler. Tahtanın ortası 3 × 3 bölgenin hangisinde ve tahta hangi yöne eğik, ona göre gruplanır;
-    her gruptan en çok köşeli görünüm alınır. En çok 40 görünüm; bölgeler sırayla dolaşılır ki hepsinden gelsin. Mercek
-    bozulması en çok kenarlarda görünür, odak uzaklığını da eğik görünümler belirler."""
-    groups: dict[tuple[int, int, int, int], View] = {}
-    for view in candidates:
+    her gruptan en çok 5 görünüm alınır: en çok köşeliler, aynı kayıtta birbirinden en az 1 s ayrı. En çok 120 görünüm;
+    bölgeler sırayla dolaşılır ki hepsinden gelsin. Mercek bozulması en çok kenarlarda görünür, odak uzaklığını da eğik
+    görünümler belirler. Grup başına tek görünüm (ilk sürüm) gerçek çekimlerde 10–16 görünüm bırakıyordu; odak uzaklığı
+    ±14–18 px belirsiz kalıyordu (2026-12-02)."""
+    groups: dict[tuple[int, int, int, int], list[View]] = {}
+    for view in sorted(candidates, key=lambda view: -len(view.ids)):
         x, y = view.corners[:, 0].mean(axis=0)
         cell = (min(int(x / size[0] * CELLS[0]), CELLS[0] - 1), min(int(y / size[1] * CELLS[1]), CELLS[1] - 1))
-        key = (*cell, *_tilt(view))
-        if key not in groups or len(view.ids) > len(groups[key].ids):
-            groups[key] = view
+        members = groups.setdefault((*cell, *_tilt(view)), [])
+        if len(members) < PER_GROUP and all(_apart(view, other) for other in members):
+            members.append(view)
     by_cell: dict[tuple[int, int], list[View]] = {}
-    for key, view in sorted(groups.items(), key=lambda item: -len(item[1].ids)):
-        by_cell.setdefault(key[:2], []).append(view)
+    for key, members in groups.items():
+        by_cell.setdefault(key[:2], []).extend(members)
+    for members in by_cell.values():
+        members.sort(key=lambda view: -len(view.ids))
     chosen: list[View] = []
     while len(chosen) < MAX_VIEWS and any(by_cell.values()):
         for cell in sorted(by_cell):
             if by_cell[cell] and len(chosen) < MAX_VIEWS:
                 chosen.append(by_cell[cell].pop(0))
-    return sorted(chosen, key=lambda view: view.index)
+    return sorted(chosen, key=lambda view: (view.recording, view.index))
+
+
+def _apart(view: View, other: View) -> bool:
+    return view.recording != other.recording or abs(view.index - other.index) >= SPACING
 
 
 def _tilt(view: View) -> tuple[int, int]:
@@ -208,7 +223,7 @@ def calibrate(chosen: Sequence[View], size: tuple[int, int]) -> Calibration:
         views=len(used),
         held=len(held),
         coverage=coverage(chosen, size),
-        worst_view=(chosen[used[worst]].index, float(np.ravel(per_view)[worst])),
+        worst_view=(chosen[used[worst]], float(np.ravel(per_view)[worst])),
     )
 
 
@@ -225,7 +240,7 @@ def coverage(chosen: Sequence[View], size: tuple[int, int]) -> float:
 
 def report(result: Calibration, name: str, candidates: int) -> str:
     """Kalibrasyonun Markdown özeti; sayılar Türkçe ondalık virgülüyle."""
-    k, s = result.matrix, result.deviations
+    k, s, worst = result.matrix, result.deviations, result.worst_view[0]
     holdout = "—" if result.holdout_px is None else _tr(result.holdout_px, ".2f")
     lines = [
         f"| Kayıt | {name} |",
@@ -239,7 +254,7 @@ def report(result: Calibration, name: str, candidates: int) -> str:
         f"| Yatay görüş açısı | {_tr(result.horizontal_fov_deg, '.1f')}° |",
         f"| Yeniden izdüşüm hatası (RMS) | {_tr(result.rms_px, '.2f')} px |",
         f"| Doğrulama görünümlerinde hata (RMS) | {holdout} px |",
-        f"| En kötü görünüm | paket {result.worst_view[0]}: {_tr(result.worst_view[1], '.2f')} px |",
+        f"| En kötü görünüm | {worst.recording} paket {worst.index}: {_tr(result.worst_view[1], '.2f')} px |",
     ]
     return "\n".join(lines) + "\n"
 
@@ -270,29 +285,38 @@ def to_json(result: Calibration, name: str, drone: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Bir kalibrasyon kaydından iç parametreleri ve bozulmayı bulur; özeti yazar, --yaz ile dosyaya kaydeder."""
+    """Bir ya da birkaç kalibrasyon kaydından iç parametreleri ve bozulmayı bulur; özeti yazar, --yaz ile dosyaya
+    kaydeder. Birden çok kayıt birlikte kullanılabilir: ör. biri yakından (kenarlar ve köşeler), biri uzaktan (eğik)."""
     parser = argparse.ArgumentParser(prog="scripts/kalibre.py", description="Kayıttan kamera kalibrasyonu.")
-    parser.add_argument("name", help="kalibrasyon kaydının adı (paths.recordings altında)")
+    parser.add_argument("names", nargs="+", help="kalibrasyon kayıtlarının adları (paths.recordings altında)")
     parser.add_argument("--yaz", action="store_true", help="sonucu kalibrasyon/ klasörüne yazar")
     args = parser.parse_args(argv)
-    rec = recording.load(config.load().recordings / args.name)
-    if rec.packets is None:
-        print(f"{args.name}: kayıtta video yok")
+    folder = config.load().recordings
+    recs = [recording.load(folder / name) for name in args.names]
+    sizes = set()
+    for name, rec in zip(args.names, recs, strict=True):
+        if rec.packets is None:
+            print(f"{name}: kayıtta video yok")
+            return 1
+        sizes.add((rec.packets.width, rec.packets.height))
+    if len(sizes) > 1:
+        print(f"kayıtların görüntü boyları farklı: {sorted(sizes)}; bir kalibrasyon bir boy içindir")
         return 1
-    size = (rec.packets.width, rec.packets.height)
-    candidates = views(rec)
+    size = sizes.pop()
+    candidates = [view for rec in recs for view in views(rec)]
     chosen = select(candidates, size)
     if len(chosen) < 2 * HOLDOUT_EVERY:
         seen = f"{len(candidates)} uygun kare, {len(chosen)} görünüm"
         print(f"tahta yeterince görünmedi: {seen} (en az {2 * HOLDOUT_EVERY})")
         return 1
     result = calibrate(chosen, size)
-    print(report(result, args.name, len(candidates)))
+    name = ", ".join(args.names)
+    print(report(result, name, len(candidates)))
     if args.yaz:
-        hello = next((event for event in rec.events if event.get("type") == "hello"), {})
+        hello = next((event for event in recs[0].events if event.get("type") == "hello"), {})
         drone = re.sub(r"[^A-Za-z0-9_-]", "_", str(hello.get("drone_id") or "drone"))  # dosya adına güvenli
         target = FOLDER / f"{drone}_{size[0]}x{size[1]}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(to_json(result, args.name, drone), encoding="utf-8")
+        target.write_text(to_json(result, name, drone), encoding="utf-8")
         print(f"yazıldı: {target}")
     return 0

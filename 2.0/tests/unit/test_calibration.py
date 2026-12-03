@@ -5,6 +5,7 @@ import itertools
 import json
 import re
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import av
@@ -20,8 +21,8 @@ Image = npt.NDArray[np.uint8]
 Floats = npt.NDArray[np.float64]
 
 SIZE = (960, 540)  # gerçek akışın (1280 × 720) dörtte üçü: test kısa sürsün
-MATRIX = np.array([[690.0, 0.0, 483.0], [0.0, 688.0, 266.0], [0.0, 0.0, 1.0]])  # görüş açısı ~70°, gerçekteki gibi
-DISTORTION = np.array([-0.14, 0.09, 0.0008, -0.0012, -0.03])  # fıçı bozulması: kenarlar içe bükülür
+MATRIX = np.array([[690.0, 0.0, 483.0], [0.0, 688.0, 266.0], [0.0, 0.0, 1.0]])
+DISTORTION = np.array([-0.14, 0.09, 0.0008, -0.0012, -0.03])  # fıçı bozulması: görüntü kenarlara doğru sıkışır
 SUPER = 2  # her piksel 2 × 2 alt örnekle çizilir: kenarlar gerçek kameradaki gibi yumuşak
 PER_MM = 8.0  # tahta dokusunda mm başına piksel
 PAPER_MM = 15.0  # tahtanın çevresindeki beyaz kâğıt
@@ -133,9 +134,20 @@ def displacement(matrix: Floats, distortion: Floats, normal: Floats) -> Floats:
     return (bent - straight).reshape(-1, 2)
 
 
+def field_of_view(matrix: Floats, distortion: Floats) -> float:
+    """Yatay görüş açısı ileri izdüşümle: merkez satırındaki ışınlardan görüntünün sol ve sağ kenarına düşenlerin
+    arasındaki açı (°)."""
+    slopes = np.linspace(-1.0, 1.0, 2001)
+    rays = np.column_stack([slopes, np.zeros_like(slopes), np.ones_like(slopes)])
+    u = cv2.projectPoints(rays, np.zeros(3), np.zeros(3), matrix, distortion)[0][:, 0, 0]
+    left, right = np.interp([0.0, float(SIZE[0])], u, slopes)
+    return float(np.degrees(np.arctan(right) - np.arctan(left)))
+
+
 def test_recovers_a_known_camera(images: list[Image]) -> None:
     """15 görünümden kalibrasyon: odak uzaklığı ve merkez, bildirilen belirsizlik içinde; bozulmanın kaydırması
-    görüntünün her yerinde 1 pikselden az farklı; ayrılan görünümlerde de hata küçük."""
+    görüntünün her yerinde 1 pikselden az farklı; ayrılan görünümlerde de hata küçük. Görüş açısı bozulmayla bulunur:
+    bilinen kamerada ileri izdüşümle bulunanla aynı."""
     detector = cv2.aruco.CharucoDetector(calibration.board())
     found = [calibration.View(number, *calibration.detect(image, detector)) for number, image in enumerate(images)]
     assert all(len(view.ids) >= calibration.MIN_CORNERS for view in found)
@@ -154,6 +166,9 @@ def test_recovers_a_known_camera(images: list[Image]) -> None:
     assert result.holdout_px is not None
     assert result.holdout_px < 0.3
     assert result.coverage > 0.9
+    known = replace(result, matrix=MATRIX, distortion=DISTORTION)
+    assert abs(known.horizontal_fov_deg - field_of_view(MATRIX, DISTORTION)) < 0.01  # bozulmasız formül 3,0° az derdi
+    assert abs(result.horizontal_fov_deg - known.horizontal_fov_deg) < 0.3
 
 
 def fake_view(
@@ -170,21 +185,37 @@ def fake_view(
     return calibration.View(index, corners.astype(np.float32), ids)
 
 
-def test_select_takes_one_view_per_region_and_tilt() -> None:
-    """9 bölge × 9 eğim = 81 grup: 40 görünüm seçilir, bölgeler sırayla dolaşıldığı için her bölgeden 4 ya da 5. Aynı
-    gruptaki görünümlerden en çok köşelisi alınır."""
+def test_select_takes_up_to_five_spaced_views_per_region_and_tilt() -> None:
+    """9 bölge × 9 eğim = 81 grup, her grupta 1 s arayla 6 görünüm: gruptan en çok 5 alınır, toplam en çok 120;
+    bölgeler sırayla dolaşıldığı için her bölgeden 13 ya da 14."""
     cells = [(x, y) for x in (160, 480, 800) for y in (90, 270, 450)]
     leans = [(a, b) for a in (-0.2, 0.0, 0.2) for b in (-0.2, 0.0, 0.2)]
-    candidates = [fake_view(n, x, y, lean) for n, ((x, y), lean) in enumerate(itertools.product(cells, leans))]
+    groups = list(itertools.product(cells, leans))
+    candidates = [
+        fake_view(1000 * group + calibration.SPACING * n, x, y, lean)
+        for group, ((x, y), lean) in enumerate(groups)
+        for n in range(6)
+    ]
     chosen = calibration.select(candidates, SIZE)
     assert len(chosen) == calibration.MAX_VIEWS
     centers = [view.corners[:, 0].mean(axis=0) for view in chosen]
     regions = Counter((int(x // 320), int(y // 180)) for x, y in centers)
-    assert sorted(regions.values()) == [4] * 5 + [5] * 4
+    assert sorted(regions.values()) == [13] * 6 + [14] * 3
+    assert max(Counter(view.index // 1000 for view in chosen).values()) == calibration.PER_GROUP
+
+
+def test_select_prefers_more_corners_and_skips_copies_of_a_pose() -> None:
+    """Aynı gruptaki görünümlerden önce en çok köşeliler alınır; aynı kayıtta 1 s'den yakın olan aynı duruşun kopyası
+    sayılır. Başka kayıttaki aynı numaralı görünüm kopya değildir. Köşeleri bir doğru üstünde olan görünümde eğiklik
+    bulunamaz; görünüm düz sayılır."""
     few = fake_view(1, 480, 270, count=20)
     many = fake_view(2, 485, 265, count=30)
     tilted = fake_view(3, 480, 270, (0.2, 0.0))
     assert [view.index for view in calibration.select([few, many, tilted], SIZE)] == [2, 3]
+    later = fake_view(2 + calibration.SPACING, 480, 270, count=20)
+    other = replace(fake_view(2, 480, 270, count=20), recording="öbür kayıt")
+    chosen = calibration.select([few, many, later, other], SIZE)
+    assert [(view.recording, view.index) for view in chosen] == [("", 2), ("", 32), ("öbür kayıt", 2)]
     line = fake_view(4, 480, 270, count=5)  # yalnız ilk sıra: köşeler bir doğru üstünde, eğiklik bulunamaz
     assert [view.index for view in calibration.select([line], SIZE)] == [4]
 
@@ -241,3 +272,11 @@ def test_command_line(tmp_path: Path, images, encode_frames, recording_maker, mo
     assert "tahta yeterince görünmedi: 0 uygun kare, 0 görünüm (en az 10)" in capsys.readouterr().out
     assert calibration.main(["videosuz"]) == 1
     assert "videosuz: kayıtta video yok" in capsys.readouterr().out
+    recording_maker(root / "tahta2", encode_frames(held), size=SIZE)  # iki kayıt birlikte
+    assert calibration.main(["tahta", "tahta2"]) == 0
+    out = capsys.readouterr().out
+    assert "| Kayıt | tahta, tahta2 |" in out
+    assert "(30 uygun kareden seçildi)" in out
+    recording_maker(root / "kucuk", encode_frames(held), size=(480, 270))  # başka boy: birlikte kullanılamaz
+    assert calibration.main(["tahta", "kucuk"]) == 1
+    assert "görüntü boyları farklı" in capsys.readouterr().out

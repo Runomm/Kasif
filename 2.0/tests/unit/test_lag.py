@@ -245,6 +245,18 @@ def test_telemetry_going_back_in_time_is_skipped() -> None:
     assert len(stamped._telemetry) == 1
 
 
+def test_stale_first_angle_is_skipped() -> None:
+    """Bağlanınca ilk telemetride gimbal açısının anı geçmişten (20 s) eski olabilir: gimbal uzun süredir kımıldamıyor.
+    Bu açı geçmişe girmez; eskiden geçmiş boşalıyor ve tahminci çöküyordu (IndexError, 2026-12-03). Sonraki
+    telemetride aynı değer mesajın anına yerleşir ve geçmişe girer."""
+    estimator = lag.LagEstimator()
+    old = 100_000.0 - lag.HISTORY_MS - 5_000.0
+    for t in (100_000.0, 100_100.0):
+        message = {"type": "telem", "t": t, "gimbal": [0.0, -40.0, 0.0], "gimbal_t": old}
+        estimator.telemetry(protocol.telemetry(message))
+    assert [row[0] for row in estimator._telemetry] == [100_100.0]
+
+
 def test_history_is_bounded(tmp_path: Path, recording_maker, encode_frames, texture_frames, sweep, monkeypatch) -> None:
     """Uzun uçuşta bellek büyümez: yalnız son 20 s tutulur (testte 4 s). Bir tarama penceresi (3,5 s) yine sığar."""
     monkeypatch.setattr(lag, "HISTORY_MS", 4000.0)

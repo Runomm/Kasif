@@ -97,7 +97,8 @@ flowchart LR
   geç gelmiş).
 - **Kayıp:** kayıp kare koruması yalnız bir kayıtta tetikleniyor: 2 duraklama, 26 kare ([KORUMA](KORUMA.md)).
 - **Çözme:** her paket hemen tek kare veriyor; hata yok. Paket başına medyan 0,7–2,1 ms.
-- **Odak (denetim):** 885–980 piksel; yatay görüş açısı ~66–72°. Kalibrasyonla karşılaştırılacak.
+- **Odak (denetim):** 885–980 piksel; yatay görüş açısı ~66–72°. 2 Aralık kalibrasyonu (1043,5 px) bükük tahta
+  yüzünden yanlıştı; düzeltilmiş tahmin ~955 px bu aralıkta ([KALIBRASYON](KALIBRASYON.md)).
 
 **Video ile telemetri arasındaki fark:**
 

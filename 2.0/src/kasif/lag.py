@@ -239,6 +239,10 @@ class LagEstimator:
         self.flying, self._now = flying, sample.t
         moment = protocol.placed(sample.gimbal_t, sample.t, self._arrived)  # açının yeri: kaynaktakiyle aynı kural
         self._arrived = sample.gimbal_t
+        if moment < sample.t - HISTORY_MS:
+            # Geçmişten eski açı geçmişe girmez; girseydi aşağıdaki budama geçmişi boşaltır ve çökerdi. Bağlanınca ilk
+            # telemetride olur: gimbal uzun süredir kımıldamıyorsa değerin anı eskidir (2026-12-03, masadaki drone).
+            return
         _, pitch, yaw = sample.gimbal
         if self._telemetry:
             last_t, _, last_yaw, _ = self._telemetry[-1]

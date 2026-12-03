@@ -123,6 +123,24 @@ def test_impossible_telemetry_is_dropped(encode_h264) -> None:
     assert assembler.limits.rejected == 1
 
 
+def test_velocity_height_and_tof_are_taken_from_when_the_frame_was_shot(encode_h264) -> None:
+    """Hız, yükseklik ve ToF da karenin çekildiği ana ara değerlenir (kare seçici yer değiştirmeyi onlardan bulur).
+    ToF bir mesajda yoksa (DJI kullanmıyor) o aralıkta bilinmiyor."""
+
+    def sample(t: float, north: float, altitude: float, tof: float | None) -> protocol.Telemetry:
+        message = {"type": "telem", "t": t, "att": [0.0, 0.0, 0.0], "gimbal": [0.0, -30.0, 0.0]}
+        return protocol.telemetry(message | {"vel": [north, 0.0, -0.1], "alt": altitude, "tof": tof})
+
+    assembler = Assembler(LagEstimator(140.0, learn=False))
+    for t, north, altitude, tof in ((0.0, 0.0, 1.0, 1.2), (100.0, 0.4, 1.2, 1.4), (200.0, 0.8, 1.4, None)):
+        assembler.telemetry(sample(t, north, altitude, tof))
+    [first] = assembler.packet(0, 190.0, encode_h264(1)[0])  # 50. ms'de çekilmiş
+    assert first.velocity == pytest.approx((0.2, 0.0, -0.1))
+    assert (first.altitude, first.tof) == (pytest.approx(1.1), pytest.approx(1.3))
+    [second] = assembler.packet(1, 290.0, encode_h264(2)[1])  # 150. ms'de: ToF'un sonraki değeri yok
+    assert (second.altitude, second.tof) == (pytest.approx(1.3), None)
+
+
 def test_angle_unknown_to_the_bridge(encode_h264) -> None:
     """Köprü bir açıyı bilemezse null yollar; o açı karede de bilinmiyor, öteki yine ara değerlenir."""
     assembler = Assembler(LagEstimator(140.0, learn=False))

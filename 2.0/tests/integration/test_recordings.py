@@ -40,20 +40,24 @@ def check_frames(rec: recording.Recording, limit: int | None) -> list[tuple[str,
 
 
 def test_packets_are_whole_frames(recordings: list[recording.Recording]) -> None:
-    for rec in recordings:
-        if rec.packets is not None:
-            assert check_frames(rec, 100) == [], rec.path.name
+    """İlk 100 pakette tek tetiklenme: yarıda kalan bir kalibrasyon denemesinin 2. saniyesindeki duraklama
+    (docs/bilesenler/KORUMA.md)."""
+    losses = {rec.path.name: check_frames(rec, 100) for rec in recordings if rec.packets is not None}
+    assert {name: found for name, found in losses.items() if found} == {
+        "20261202_195329_024": [("1346 ms boşluk ve ardından I-kare değil", 13)]
+    }
 
 
 @pytest.mark.slow
 def test_every_packet_is_a_whole_frame_and_none_is_lost(recordings: list[recording.Recording]) -> None:
-    """111 922 paketin hiçbirinde fiş atlamıyor: kayıp kare yok. Boşluk kuralı yalnız bir kayıttaki iki duraklamada
-    tetikleniyor: kareler 1,3–2,5 s geç gelmiş ama kaybolmamış; sonraki I-kareye kadar 26 kare gereksiz yere atılıyor.
-    Güvenli yönde bir bedel (docs/bilesenler/KORUMA.md)."""
+    """159 845 paketin (2026-12-02) hiçbirinde fiş atlamıyor: kayıp kare yok. Boşluk kuralı iki kayıttaki üç duraklamada
+    tetikleniyor; üçünün izi aynı (1,3 s, tek kare, 2,4–2,5 s). Kareler kaybolmamış; sonraki I-kareye kadar 39 kare
+    gereksiz yere atılıyor. Güvenli yönde bir bedel (docs/bilesenler/KORUMA.md)."""
     losses = {rec.path.name: check_frames(rec, None) for rec in recordings if rec.packets is not None}
     assert {name: found for name, found in losses.items() if found} == {
         "20261105_204347_039": [
             ("1337 ms boşluk ve ardından I-kare değil", 9),
             ("1345 ms boşluk ve ardından I-kare değil", 17),
-        ]
+        ],
+        "20261202_195329_024": [("1346 ms boşluk ve ardından I-kare değil", 13)],
     }

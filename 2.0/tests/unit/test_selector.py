@@ -1,0 +1,168 @@
+"""kasif.selector: anahtar kare seçimi (karar 0011). Sentetik kareler: 30 kare/s; bakış gimbalin açılarından; görüntü
+dokulu (net), bulanık ya da düz (düz duvar)."""
+
+import av
+import cv2
+import numpy as np
+import pytest
+
+from kasif.selector import CLIMB_M, MOVE_M, SILENCE_MS, STEP_DEG, TURN_DPS, Selector, sharpness
+from kasif.source import Frame
+
+FPS = 30.0
+TEXTURE = np.random.default_rng(0).integers(0, 256, (180, 320, 3), dtype=np.uint8)
+BLURRED = cv2.GaussianBlur(TEXTURE, (0, 0), 4)
+FLAT = np.full((180, 320, 3), 128, np.uint8)
+
+
+def frame(
+    i: int,
+    yaw: float,
+    image: np.ndarray = TEXTURE,
+    pitch: float = 0.0,
+    velocity: tuple[float, float, float] | None = (0.0, 0.0, 0.0),
+    altitude: float | None = 1.0,
+    tof: float | None = None,
+    usable: bool = True,
+    angles: bool = True,
+) -> Frame:
+    picture = av.VideoFrame.from_ndarray(image, format="rgb24") if usable else None
+    gimbal = (0.0, pitch, yaw) if angles else None
+    return Frame(i, i * 1000 / FPS, False, usable, picture, None, gimbal, velocity, altitude, tof)
+
+
+def run(frames: list[Frame], selector: Selector | None = None) -> tuple[list, Selector]:
+    selector = Selector() if selector is None else selector
+    keys = [key for f in frames for key in selector.push(f)]
+    return keys + selector.finish(), selector
+
+
+def turning(seconds: float, yaw, **kwargs) -> list[Frame]:
+    return [frame(i, yaw(i / FPS), **kwargs) for i in range(int(seconds * FPS))]
+
+
+def test_slow_turn_gives_a_keyframe_every_15_degrees() -> None:
+    """Bakış 10°/s döner: her 15°'de bir anahtar kare. Kareler aynı netlikte; vakit gelince ilk iyi kare alınır."""
+    keys, selector = run(turning(9.0, lambda s: 10.0 * s))
+    assert [k.reason for k in keys] == ["ilk"] + ["bakış"] * 5
+    assert all(STEP_DEG <= k.step_deg < STEP_DEG + 1 for k in keys[1:])
+    assert all(k.turn_dps == pytest.approx(10.0, rel=0.01) and not k.weak for k in keys)
+    assert sum(selector.rejected.values()) == 0
+
+
+def test_fast_turn_is_rejected_and_the_first_good_frame_after_it_is_taken() -> None:
+    """2–3,5 s arası bakış 60°/s döner. Dönüşteki kareler reddedilir; yerine dönüş bitip 0,15 s geçince gelen ilk iyi
+    kare alınır. Bakış sıçraması (90°) anahtar karede yazılıdır; pencere kurulurken kullanılır."""
+    keys, selector = run(turning(6.0, lambda s: 0.0 if s < 2 else min(90.0, 60.0 * (s - 2))))
+    first, second = keys
+    assert (first.frame.t, first.step_deg) == (0.0, 0.0)
+    assert second.frame.t / 1000 == pytest.approx(3.5 + 0.15, abs=1 / FPS)
+    assert second.step_deg == pytest.approx(90.0)
+    assert (second.turn_dps, second.weak, second.reason) == (0.0, False, "bakış")
+    assert selector.rejected["dönüş"] > 0
+
+
+def test_long_fast_turn_gives_a_weak_keyframe_after_two_seconds() -> None:
+    """Bakış 1. saniyeden sonra hep 60°/s döner. Vakit 15°'de gelir; 2 s iyi kare gelmeyince eldekilerin en iyisi
+    zayıf anahtar kare olur (asla susmama)."""
+    keys, _ = run(turning(4.5, lambda s: 0.0 if s < 1 else 60.0 * (s - 1)))
+    weak = [k for k in keys if k.weak]
+    assert weak
+    assert all(k.turn_dps > TURN_DPS for k in weak)
+    due = 1 + STEP_DEG / 60.0  # vaktin geldiği an, s
+    assert due - 1 / FPS <= weak[0].frame.t / 1000 <= due + SILENCE_MS / 1000
+    assert all(k.turn_dps <= TURN_DPS for k in keys if not k.weak)
+
+
+def test_frames_without_angles_or_image_are_never_taken() -> None:
+    """Açıları bilinmeyen (telemetri kesildi) ve kullanılamayan (kayıp) kareler anahtar kare olamaz."""
+    frames = [frame(i, 10.0 * i / FPS, angles=not 30 <= i < 60, usable=not 90 <= i < 100) for i in range(150)]
+    keys, selector = run(frames)
+    taken = {k.frame.index for k in keys}
+    assert not taken & set(range(30, 60))
+    assert not taken & set(range(90, 100))
+    assert selector.rejected["telemetri yok"] >= 30
+    assert selector.rejected["kullanılamaz"] == 10
+
+
+def test_low_sharpness_without_a_cause_is_accepted() -> None:
+    """Düz duvar: netlik düşük ama yakın sahne ya da hızlı gidiş yok; kare kabul edilir (karar 0011)."""
+    frames = [frame(i, 10.0 * i / FPS, image=TEXTURE if i < 100 else FLAT) for i in range(int(9 * FPS))]
+    keys, _ = run(frames)
+    wall = [k for k in keys if k.frame.index >= 100]
+    assert wall
+    assert not any(k.weak for k in wall)
+    assert all(k.sharpness < 1 for k in wall)
+
+
+@pytest.mark.parametrize(
+    ("distance", "speed", "cause"),
+    [(0.3, 0.0, "yakın"), (1.0, 1.0, "yakında hızlı"), (2.0, None, None)],
+)
+def test_low_sharpness_near_or_fast_nearby_is_rejected(distance: float, speed: float | None, cause: str | None) -> None:
+    """Bulanık kare: sahne 0,5 m'den yakınsa ya da yakında hızlı gidiliyorsa (1 m'de 1 m/s, bakışta 57°/s) reddedilir;
+    reddedilenin yerine iyi kare gelmezse 2 s sonra zayıf kare alınır. 2 m'de, hız bilinmiyorken nedeni yok: kabul."""
+    selector = Selector()
+    selector.distance_m = distance
+    velocity = None if speed is None else (speed, 0.0, 0.0)
+    frames = [
+        frame(i, 10.0 * i / FPS, image=TEXTURE if i < 100 else BLURRED, velocity=velocity) for i in range(int(9 * FPS))
+    ]
+    keys, selector = run(frames, selector)
+    blurred = [k for k in keys if k.frame.index >= 100]
+    assert blurred
+    if cause is None:
+        assert not any(k.weak for k in blurred)
+        assert sum(selector.rejected.values()) == 0
+    else:
+        assert all(k.weak for k in blurred)
+        assert selector.rejected[cause] > 0
+
+
+def test_tof_gives_the_distance_when_looking_down() -> None:
+    """Kamera dümdüz aşağı bakıyor ve uzaklık bilinmiyor: zemine uzaklık ToF'tan (0,3 m) bulunur, bulanık kare
+    reddedilir. Drone yükseldikçe (0,25 m/s) vakit gelir."""
+    frames = [
+        frame(
+            i,
+            0.0,
+            image=TEXTURE if i < 120 else BLURRED,
+            pitch=-90.0,
+            velocity=None,
+            altitude=1.0 + 0.25 * i / FPS,
+            tof=0.3,
+        )
+        for i in range(int(8 * FPS))
+    ]
+    keys, selector = run(frames)
+    assert {k.reason for k in keys} == {"ilk", "dikey"}
+    assert selector.rejected["yakın"] > 0
+
+
+def test_translation_and_climb_bring_the_time() -> None:
+    """Bakış dönmeden yer değiştirme: yatayda 0,4 m'de (0,5 m/s ile 0,8 s), dikeyde 0,3 m'de (0,5 m/s ile 0,6 s). Kare
+    aralığı yüzünden eşik en çok iki kare geç aşılır."""
+
+    def gaps(keys: list) -> np.ndarray:
+        return np.diff([k.frame.t / 1000 for k in keys])
+
+    keys, _ = run([frame(i, 0.0, velocity=(0.5, 0.0, 0.0)) for i in range(int(3 * FPS))])
+    assert [k.reason for k in keys] == ["ilk", "yatay", "yatay", "yatay"]
+    assert all(MOVE_M / 0.5 - 1e-9 <= gap <= MOVE_M / 0.5 + 2 / FPS for gap in gaps(keys))
+    keys, _ = run([frame(i, 0.0, velocity=None, altitude=1.0 + 0.5 * i / FPS) for i in range(int(2 * FPS))])
+    assert [k.reason for k in keys] == ["ilk", "dikey", "dikey", "dikey"]
+    assert all(CLIMB_M / 0.5 - 1e-9 <= gap <= CLIMB_M / 0.5 + 2 / FPS for gap in gaps(keys))
+
+
+def test_the_sharpest_good_frame_of_the_settle_window_is_taken() -> None:
+    """Vakit gelince 0,4 s'lik bekleyişteki iyi karelerin en neti alınır: her 5 kareden biri net, öbürleri bulanık."""
+    images = [cv2.GaussianBlur(TEXTURE, (0, 0), 0.5 + n) for n in range(5)]
+    keys, _ = run([frame(i, 10.0 * i / FPS, image=images[i % 5]) for i in range(int(9 * FPS))])
+    assert len(keys) == 6
+    assert all(k.frame.index % 5 == 0 for k in keys)
+
+
+def test_sharpness_needs_an_image() -> None:
+    with pytest.raises(ValueError, match="görüntüsü yok"):
+        sharpness(frame(0, 0.0, usable=False))
+    assert sharpness(frame(0, 0.0)) > sharpness(frame(0, 0.0, image=BLURRED)) > sharpness(frame(0, 0.0, image=FLAT))

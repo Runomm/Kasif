@@ -3,7 +3,7 @@
 - **Tarih:** 2026-11-30 – 2026-12-02 (12-02: canlı katman deneyi, kötü kareye dayanıklılık, pencere boyu bulgusunun
   düzeltilmesi)
 - **Dal:** `claude/droneharitalama-devam-cbdb18`
-- **Commit:** 2026-12-02, sahibinin isteğiyle bu dalda; `main`'e birleştirilmedi.
+- **Commit:** `84e4ef4` (2026-12-02); sahibinin onayıyla `main`'e birleştirildi ve GitHub'a gönderildi.
 
 ## Ne yapıldı
 
@@ -199,8 +199,7 @@ Ayrıntı: [KALITE_TESTI](../bilesenler/KALITE_TESTI.md).
 
 ## Sahibin kararını bekleyenler
 
-1. Faz 2'nin `main`'e birleştirilmesi ve gönderilmesi (commit 2026-12-02'de bu dalda yapıldı).
-2. Dayanıklılık deneyinden iki öneri:
+1. Dayanıklılık deneyinden iki öneri:
    - sezme eşiği pencere boyuna göre (6 karede sabit 2° dar);
    - sezilen pencerede önce birini çıkar; suçlu yeni kareyse yeni kare haritaya girmez.
 

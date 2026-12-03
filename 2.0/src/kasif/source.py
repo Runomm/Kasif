@@ -22,6 +22,7 @@ from kasif.lag import LagEstimator
 from kasif.limits import TelemetryGuard
 
 Angles = tuple[float, float, float]
+Values = tuple[float, ...]
 
 TELEMETRY_GAP_MS = 250.0  # iki telemetri arası bundan uzunsa açı ara değerlenmez (normali 100 ms)
 WAIT_MS = 500.0  # kare, kendinden sonraki telemetriyi akış zamanında en çok bu kadar bekler
@@ -30,15 +31,19 @@ KEEP_MS = 1000.0  # bundan eski telemetri atılır; geç gelen bir kare yine de 
 
 @dataclass(frozen=True)
 class Frame:
-    """Kaynağın verdiği kare: numarası ve zamanı, türü, o anki açılar ve görüntünün kendisi."""
+    """Kaynağın verdiği kare: numarası ve zamanı, türü, o anki telemetri değerleri ve görüntünün kendisi. Telemetri
+    değerleri karenin çekildiği ana (t − fark) ara değerlenmiştir; bilinmiyorsa None."""
 
     index: int  # paket numarası: kaynaktaki sırası
     t: float  # köprü saati, ms: karenin köprüye vardığı an
     keyframe: bool  # I-kare
     usable: bool  # kayıp kare korumasından geçti ve çözüldü; haritaya yalnız bunlar girer
     image: av.VideoFrame | None  # çözülmüş görüntü; kullanılamayan karede None
-    attitude: Angles | None  # gövde roll, pitch, yaw; derece; karenin çekildiği ana (t − fark) ara değerlenmiş
+    attitude: Angles | None  # gövde roll, pitch, yaw; derece
     gimbal: Angles | None  # gimbal roll, pitch, yaw; derece
+    velocity: Angles | None = None  # hız, m/s, kuzey-doğu-aşağı (kare seçicinin yer değiştirmesi için)
+    altitude: float | None = None  # m, kalkış noktasına göre (barometrik)
+    tof: float | None = None  # m, aşağıdaki ilk yüzeye; DJI ToF'u kullanmıyorsa None
 
     def rgb(self) -> npt.NDArray[np.uint8]:
         """Renkli görüntü (yükseklik × genişlik × 3). Çevirme ~1 ms sürer; yalnız kullanılacak kare çevrilir."""
@@ -52,9 +57,9 @@ def _wrap(angle: float) -> float:
     return (angle + 180.0) % 360.0 - 180.0
 
 
-def _at(moment: float, points: list[tuple[float, Angles | None]]) -> Angles | None:
-    """Bir açının moment'teki değeri: önceki ve sonraki değerin arasında doğrusal ara değer. points: (an, açı), zaman
-    sırasıyla. Biri yoksa ya da aralarında uzun boşluk varsa bilinmiyor (None)."""
+def _bracket[T](moment: float, points: list[tuple[float, T]]) -> tuple[T, T, float] | None:
+    """moment'ten önceki ve sonraki değer ve aradaki yeri (0: önceki, 1: sonraki). points: (an, değer), zaman sırasıyla.
+    Biri yoksa ya da aralarında uzun boşluk varsa None."""
     before = after = None
     for point in points:
         if point[0] <= moment:
@@ -65,7 +70,24 @@ def _at(moment: float, points: list[tuple[float, Angles | None]]) -> Angles | No
     if before is None or after is None or after[0] - before[0] > TELEMETRY_GAP_MS:
         return None
     weight = (moment - before[0]) / (after[0] - before[0]) if after[0] > before[0] else 0.0
-    return _between(before[1], after[1], weight)
+    return before[1], after[1], weight
+
+
+def _at(moment: float, points: list[tuple[float, Angles | None]]) -> Angles | None:
+    """Bir açının moment'teki değeri: önceki ve sonraki değerin arasında doğrusal ara değer (kuzeyden geçerken de)."""
+    found = _bracket(moment, points)
+    return None if found is None else _between(*found)
+
+
+def _linear(moment: float, points: list[tuple[float, Values | None]]) -> Values | None:
+    """Açı olmayan değerlerin (hız, yükseklik, ToF) moment'teki değeri: doğrusal ara değer."""
+    found = _bracket(moment, points)
+    if found is None:
+        return None
+    before, after, weight = found
+    if before is None or after is None:
+        return None
+    return tuple(a + weight * (b - a) for a, b in zip(before, after, strict=True))
 
 
 def _between(before: Angles | None, after: Angles | None, weight: float) -> Angles | None:
@@ -161,11 +183,22 @@ class Assembler:
         return ready
 
     def _complete(self, frame: Frame) -> Frame:
-        """Karenin çekildiği andaki açılar; tutum ve gimbal ayrı ayrı, kendi anlarına göre (_at)."""
+        """Karenin çekildiği andaki telemetri: tutum ve gimbal kendi anlarına göre (K1), öteki değerler mesajın anına
+        göre ara değerlenir."""
         moment, samples = frame.t - self.lag.lag_ms, self._telemetry
         attitude = _at(moment, [(s.attitude_t, s.attitude) for s in samples])
         gimbal = _at(moment, [(s.gimbal_t, s.gimbal) for s in samples])
-        return replace(frame, attitude=attitude, gimbal=gimbal)
+        velocity = _linear(moment, [(s.t, s.velocity) for s in samples])
+        altitude = _linear(moment, [(s.t, None if s.altitude is None else (s.altitude,)) for s in samples])
+        tof = _linear(moment, [(s.t, None if s.tof is None else (s.tof,)) for s in samples])
+        return replace(
+            frame,
+            attitude=attitude,
+            gimbal=gimbal,
+            velocity=None if velocity is None else (velocity[0], velocity[1], velocity[2]),
+            altitude=None if altitude is None else altitude[0],
+            tof=None if tof is None else tof[0],
+        )
 
 
 class RecordingSource:

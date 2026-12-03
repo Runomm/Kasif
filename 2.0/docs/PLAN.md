@@ -191,7 +191,8 @@ birikmesin, iş baştan yapılmasın. Neden birikmiyor:
 - **Motor baştan hazır:** Faz 2 motoru kamera bilgisini isteğe bağlı girdi olarak alır, bütçesi iki durumda da
   ölçülür. Kalibrasyon gelince yalnız değeri verilir.
 - **Tek olası ek iş:** mercek bozulması büyük çıkarsa ön işlemeye bir düzeltme adımı eklenir (GPU'da ucuz) ve hız
-  yeniden ölçülür.
+  yeniden ölçülür. 2 Aralık'taki "büyük" sonucu bükük tahtadan çıktı; düzeltilmiş tahminle bozulma küçük
+  (kenarlarda birkaç piksel). Karar temiz çekimden sonra ([DURUM](DURUM.md)).
 
 ## Ölçüm ve gerçek değer
 

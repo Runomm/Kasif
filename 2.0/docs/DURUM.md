@@ -1,6 +1,6 @@
 # Durum
 
-> Canlı dosya: her oturumun sonunda güncellenir. Son güncelleme: 2026-12-02, Claude (Opus 5.5).
+> Canlı dosya: her oturumun sonunda güncellenir. Son güncelleme: 2026-12-03, Claude (Opus 5.5).
 
 ## Özet
 
@@ -9,13 +9,20 @@
   birleştirildi ve GitHub'a gönderildi.
 - **Faz 2 (Nested motoru):** bitti (2026-12-01): tam kapı geçti (319/319 test, kapsam %99,11),
   rapor ve sunum hazır ([FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf)). 2026-12-02'de sahibinin
-  isteğiyle `claude/droneharitalama-devam-cbdb18` dalında commit'lendi; `main`'e birleştirilmedi, push yok.
+  isteğiyle commit'lendi (`84e4ef4`); onayıyla `main`'e ileri sarılarak birleştirildi ve GitHub'a gönderildi.
 - **Sahibin kararları (2026-12-02):** canlı katmanın penceresi 3 kare; bakış sıçramasına karşı önlemler (karar 0011,
   PLAN'ın Faz 3'ü). Ayrıntı: "Sahibin kararları (2026-12-02)".
+- **Sahibin kararları (2026-12-03):** kalibrasyon yeniden çekildi (kâğıt düz bir yüzeye bantlı, drone elde);
+  kullanılmayan altı kayıt silindi. Ayrıntı: "Sahibin kararları (2026-12-03)".
 - **Sahibin kararını bekleyenler** (ayrıntı aşağıda, "Sahibin kararını bekleyenler"):
   - dayanıklılık deneyinin iki önerisi;
-  - Faz 2'nin `main`'e birleştirilmesi ve GitHub'a gönderilmesi.
-- **Sıradaki:** Faz 3 (konum). İlk iş kamera kalibrasyonu ve tahtayla ölçek testi (tahta hazır).
+  - çekim penceresinin kalıcı olup olmayacağı.
+- **Faz 3 (konum):** başladı (2026-12-02). Kare seçici (madde 4) ve kamera kalibrasyonu (madde 1) bitti.
+  - Kalibrasyon 2026-12-03'te yeniden çekildi: kâğıt düz bir yüzeye bantlı, drone elde, iki kayıt. Odak 963,0 px,
+    hata 0,18 px, tahta düz; bozulma küçük (kenarda ~7 px). Dosya `kalibrasyon\mini3-01_1280x720.json`, kapı geçti.
+  - 2 Aralık çekimi geçersizdi (bükük karton); 1.0'ın 28 Ekim kaydı bugünküyle 1 px içinde.
+  - Sıradaki: madde 2 (kalkış tahtası ölçü aleti) ya da madde 5 (pencere zinciri); madde 6'da kamera bilgisi Nested'e
+    verilip denenecek.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz. Kayıtlar `2.0\data\kayitlar`'a, köprü kodu
   `2.0\android_bridge`'e kopyalandı.
 
@@ -35,8 +42,9 @@
   kamera denemesinin bulguları (yalnız belgeler) 2026-12-01'de sahibinin isteğiyle bu dalda commit'lendi
   (`a5c5f89`) ve sahibinin onayıyla `main`'e ileri sarılarak birleştirildi. Dal ile `main` aynı; `main` sahibinin onayıyla
   GitHub'a gönderildi (2026-12-01).
-  Faz 2'nin bütün işi (2026-11-30 – 12-02) 2026-12-02'de sahibinin isteğiyle bu dalda tek commit'te toplandı;
-  `main`'e birleştirilmedi, push yok.
+  Faz 2'nin bütün işi (2026-11-30 – 12-02) 2026-12-02'de sahibinin isteğiyle bu dalda tek commit'te toplandı
+  (`84e4ef4`). Sahibinin onayıyla asıl klasördeki `main`'e ileri sarılarak birleştirildi ve GitHub'a gönderildi
+  (`a5c5f89..84e4ef4`); dal, `main` ve GitHub aynı.
   GitHub'da yalnız `main` ve 1.0 döneminden kalma `claude/desktop-hud-motor-camera` dalı var (2026-11-29'da
   denetlendi).
 - **Kural:** yeni iş bir dalda commit'lenir ve sahibinin onayıyla `main`'e birleştirilir. Her push için ayrıca onay
@@ -50,8 +58,8 @@
 |---|---|---|
 | 0. Temel | Bitti; GitHub'da | [FAZ0.md](raporlar/FAZ0.md), [FAZ0.pdf](raporlar/FAZ0.pdf) |
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
-| 2. Nested motoru | Bitti (2026-12-01); bu dalda commit'lendi (2026-12-02), `main`'e birleştirilmedi | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
-| 3. Konum | Bekliyor | — |
+| 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
+| 3. Konum | Başladı (2026-12-02); kare seçici ve kalibrasyon bitti (2026-12-03) | — |
 | 4. Harita (4a–4c) | Bekliyor | — |
 | 5. Döngü kapama (5a–5b) | Bekliyor | — |
 | 6. Sistem ve uçuş | Bekliyor | — |
@@ -227,6 +235,114 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
     Betik ve sonuç `data\kalite_testi\20261202_173242_sicrama` (git dışı). Sahibi önlemleri onayladı (2026-12-02);
     karar 0011'e ve PLAN'ın Faz 3'üne yazıldı.
 
+## Faz 3 işleri
+
+Başladı: 2026-12-02 (sahibinin onayıyla). Çıkış ölçütü (PLAN): kalibrasyon raporu; başa dönüş hatası ve veri
+setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
+
+1. [x] **Kamera kalibrasyonu (çekim ve rapor)**: bitti (2026-12-03), tam kapı geçti (334 test, kapsam %99,12).
+   - Çekim: kâğıt düz bir yüzeye bantlı, drone elde; gimbal PC'deki pencereden. Kayıtlar `20261203_144650_834` (yakın)
+     ve `20261203_145752_099` (uzak).
+   - Sonuç: 83 + 20 doğrulama görünümü (5072 duran kareden), kapsama %92, hata 0,18 px, doğrulama 0,19 px; odak
+     963,0 / 961,1 px (±1,0), merkez (642, 371), yatay görüş 66,6°, kenarda ~7 px bozulma. Dosya
+     `kalibrasyon\mini3-01_1280x720.json` (depoya girer; commit sahibinin isteğiyle).
+   - Sınamalar: tahta düz (en çok 0,21 mm); odak modele duyarsız (961–966 px); uzaklık odağı değiştirmiyor (yakın
+     962,4, uzak 962,7 px); 1.0'ın kaydıyla 0,5 px fark; uçuş kenarları kalibrasyonla düzleşiyor. 27 Kasım'ın ekran
+     kenarları daha zayıf bozulma istiyor; açık soru.
+   - Kayıt 2 tek başına zayıf (iki sütuna köşe düşmedi, "üst kenar" eğikliği yok). 1,3 m'de eğik tahta zor sezildi;
+     −45° zordu (sahibinin deneyimi). Dersler KALIBRASYON'da, "Bilinen sınırlar".
+   - Önceki geçmiş (2 Aralık'ın geçersiz çekimi ve 1.0'ın kaydı) aşağıda. Ayrıntı:
+   [KALIBRASYON](bilesenler/KALIBRASYON.md), "Sonuçlar".
+   - 2 Aralık çekimi (`20261202_195451_861` yakından, `20261202_200827_024` uzaktan ve eğik) geçersiz: karton tahta
+     ~3 mm bükükmüş (ortası köşelerine göre kabarık). Tahta düz kabul edilince sahte bir yastık bozulması (kenarda
+     ~31 px) ve %9 uzun bir odak (1043,5 px) çıktı; hata yine 0,39 px'ti. Kalibrasyon dosyası depodan çıkarıldı
+     (`data\kalibrasyon_gecersiz\`, git dışı).
+   - Nasıl anlaşıldı: çekül denemesi. Başka kayıtlardaki gerçekte düz kenarlar (27 Kasım'da ekran çerçevesi, 31 Ekim
+     ve 5 Kasım uçuşlarında oda kenarları) düzeltmesiz hâlde düz; kalibrasyonla düzeltilince büküldüler. Tahtanın
+     biçimi serbest bırakılınca (`cv2.calibrateCameraRO`) kubbe doğrudan göründü, hata 0,39'dan 0,23 px'e indi.
+   - Düzeltilmiş tahmin (aynı kayıtlardan, kavis hesaba katılarak): odak 954–956 px (bozulma modeline göre 929–956),
+     yatay görüş açısı ~67°, bozulma küçük (kenarda 2–9 px). Nested'in uçuştaki tahminiyle (952–957 px) uyumlu.
+   - 2 Aralık'taki "iyi, tekrar gerekmiyor" değerlendirmesi yanlıştı: doğrulama ve yeniden örnekleme her görünümde
+     aynı olan hatayı (bükük tahta) göremez.
+   - Geçerli kalanlar: seçim grup başına 5 görünüm, birden çok kayıt (`kalibre.py <kayıt> <kayıt>`), bozulmayı hesaba
+     katan görüş açısı; 6 test.
+   - 1.0'ın 28 Ekim kaydı (`20261028_174449_299`; 1.0'ın A4 tahtası, 5 × 7 kare, kare 28 mm; sahibinin önerisi,
+     2026-12-03). 2.0'ın aracıyla, tahtanın tanımı geçici bir betikte değiştirilerek yeniden hesaplandı:
+     - tahta düz (en çok 0,45 mm);
+     - hata 0,29 px, doğrulamada 0,30 px;
+     - odak 963,5 ± 3,6 px (tahtanın biçimiyle 966,7), yatay görüş 66,5°;
+     - 2 Aralık'ın düzeltilmiş tahminiyle ve Nested'le %1 içinde. Kare 30 mm sanılsa da iç parametreler aynı.
+
+     Ayrıntı: KALIBRASYON, "Sonuçlar". Betik depo dışında (oturumun geçici klasörü); sayılar belgede.
+   - Sıradaki: yeni çekim (sahibinin kararı, 2026-12-03). Senaryo KALIBRASYON'da ("Nasıl yapılır"): iki kayıt, yakın
+     (0,7 m, 13 duruş) ve uzak (1,3 m, 13 duruş ve isteğe bağlı 2 m); kâğıt düz bir yüzeye bantlı, drone elde, dikey
+     eğiklik PC'deki düğmelerle. Çekim penceresi (sahibinin isteği, 2026-12-03; geçici araç, depo dışında:
+     `data\araclar\kalibrasyon_kaydi.py`): beş düğme (gimbal +45°, 0°, −45°; kaydı başlat, bitir), canlı önizleme,
+     3 × 3 ızgara, duran tahta ve eğiklik göstergesi. Kayıt `kasif.recorder` biçiminde, I-kareyle başlar; sahte
+     köprüyle sınandı. Kalıcı olacaksa depoya testle alınır. Önceki plan: Claude kaydı sahibinin sözüyle başlatıp
+     durdurur. Sonra:
+     - kalibrasyon;
+     - tahtanın düzlüğü (tahta serbest kalibrasyon);
+     - odağın modele duyarlılığı, yakın ve uzak kaydın ayrı odağı;
+     - çekül denemesi ve 1.0'ın sayılarıyla karşılaştırma;
+     - iyiyse `--yaz`.
+   - Tahta ölçüldü (sahibi, 2026-12-02): 100 mm'lik çizgi 100 mm, kare 30 mm, 5 kare yatayda ve dikeyde 150 mm.
+   - Çekim sırasında köprüde takılı bir süreç bağlantıyı kabul etmiyordu; kablosuz adb ile yeniden başlatıldı.
+2. [ ] **Kalkış tahtası ölçü aleti olarak** (PLAN, "Ölçüm ve gerçek değer"): tahtanın kameraya göre duruşunu ölçen
+   bileşen; dört doğrulama testi (baskı ölçeği; tekrarlanabilirlik ≤ 3 mm; 10 cm'lik bilinen kaydırmalar ±5 mm;
+   menzil). Cetvel ya da mezura gerekir. Sonra DJI'ın konum tutması (tahtanın üstünde 1 dakika).
+3. [ ] **Tahtayla ölçek testi:** Nested'in metrik ölçeği tahtaya göre (Faz 2'de TUM'da %5–10 kısa); ToF'la ölçek
+   düzeltmesinin sınanması (karar 0011).
+4. [x] **Kare seçici** (karar 0011), 2026-12-02: `kasif.selector` ([SECICI](bilesenler/SECICI.md)), 12 test.
+   - Kural: 30°/s (±0,15 s), vakit 15° / yatay 0,4 m / dikey 0,3 m, ilk iyi kareden 0,4 s içinde en net, zayıf kare
+     (2 s), netlik düşükse fiziksel neden (0,5 m'den yakın, yakında hızlı).
+   - Kaynağın karelerine hız, yükseklik ve ToF eklendi (seçici yer değiştirmeyi onlardan buluyor; KAYNAK).
+   - 31 Ekim uçuşunda: 101 anahtar kare (eski seçim 102), dönerken alınan 0 (eskisi 5), zayıf 0; adım ortancası
+     15,3°, 45°'yi aşan 2 adım (iki hızlı dönüş; sıçrama kuralı pencerede). Kaynakla kare başına 5 ms.
+   - Açık: netlik eşiği (`SHARP_RATIO`) TUM ve kendi kayıtlarımızla ayarlanacak; sahnenin uzaklığı pencere
+     zincirinden verilecek (madde 5).
+   - Karar 0011'deki "15° / 0,4 m / 0,3 m" Claude'un 30 Kasım'daki eşik tablosundan; uzunlukların yönü hiçbir yerde
+     yazılmamıştı. 2026-12-02'de karar 0011'de netleştirildi: yatayda 0,4 m, dikeyde 0,3 m.
+5. [ ] **Pencere zinciri ve sağlamlık:** canlı katman (3 kare, sıçrama kuralı), arka plan (6 kare, sıçramada bölme),
+   ortak kare denetimi, birini çıkar, hız / dikey / yatay / yön denetimleri, yeni parça ve telemetri köprüsü, poz
+   grafiği.
+6. [ ] **Kamera bilgisi yeniden:** Mini 3'ün kalibrasyonuyla (Faz 2'de TUM'un kalibrasyonu zararlıydı).
+   - Bozulma düzeltmesi (PLAN'daki "tek olası ek iş") büyük olasılıkla gerekmiyor: düzeltilmiş tahminle bozulma
+     küçük, Nested'in 504 px'lik girişinde kenarda 1–3,5 px. Temiz çekimden sonra kesinleşir. 2 Aralık'taki "büyük"
+     sonucu bükük tahtadan çıkmıştı (madde 1).
+   - Karelerin motora gidişi incelendi (2026-12-03): düzeltme gerekirse pencere kurulmadan önce ana süreçte yapılır;
+     motorun arayüzü değişmez.
+7. [ ] **Köprü karesi denemesi** ve sıçrama eşiklerinin (25°, 45°, son 3 kare) veri setleri ve yeni uçuşlarla
+   yeniden ölçülmesi.
+8. [ ] **IMU** (koşullu).
+9. [ ] **Veri setleri:** TUM RGB-D'den başka diziler, EuRoC MAV, TartanAir V2. İndirmeden önce boyutlarıyla onay.
+10. [ ] **Taban çizgisi:** kendi uçuşumuzda başa dönüş hatası (tahtayla) ve veri setlerinde konum hatası.
+11. [ ] **Faz 3 raporu, PDF sunumu ve kalite kapısı.**
+
+## Sahibin kararları (2026-12-03)
+
+- **Kalibrasyon yeni çekimle.** Üç yol karşılaştırıldı (sayılar KALIBRASYON'da, "Sonuçlar"); sahibi yeni çekimi
+  seçti. Senaryo: KALIBRASYON, "Nasıl yapılır".
+  - **Yöntem (sahibinin önerisi):** 1.0'daki gibi kâğıt düz bir yüzeye (kapı, dolap, ayna, pürüzsüz duvar)
+    bantlanır, drone elde gezdirilir. 1.0'ın duvar tahtası düz ölçüldü (en çok 0,45 mm). Gimbal kamerayı düz tuttuğu
+    için dikey eğiklik gimbal tekerleğiyle verilir; 1.0'da gimbal −53° ile +56° arasında eğdirilmişti. Tahta görüntüde
+    yan yatırılamaz; gerekmiyor.
+  - Kalkış tahtası (madde 2) ayrıca düşünülecek: kâğıt düz bir zemine bantlanabilir ya da sert bir levhaya
+    yapıştırılır.
+  - **1.0'ın 28 Ekim kaydı:** tahta düz; odak 960–964 px ve bozulma modeline duyarsız. Küçük A4 tahta, yalnız
+    yakından (~0,5 m). Resmî dosya için araca tahta seçeneği gerekirdi.
+  - **2 Aralık kayıtları:** sonuç (1043 px) geçersiz, kayıtlar değil. Kubbe iki kayıtta aynı (~2 mm); biçimi hesaba
+    katınca odak 955–966 px. Araç bunu yapamıyor; yöntemin kendi payı ~%1.
+  - **Yeni çekim:** en temiz; araç olduğu gibi çalışır. Sert tahta kalkış tahtası için zaten gerekiyor.
+  - Bozulmadaki ayrılığı (tahtalar kenarda 8–14 px, düz kenarlar 2–3 px diyor) hiçbir yol büyük olasılıkla çözmez;
+    bozulma her durumda küçük.
+  - Sahibinin "5 m" isteği: tahta ~1,5 m'den uzakta okunmuyor (işaret hücresi 2 m'de ~1,5 px). 2 m isteğe bağlı
+    denenir.
+- **Kullanılmayan altı kayıt silindi** (sahibinin onayıyla; Geri Dönüşüm Kutusu'na taşındı, toplam ~124 MB):
+  2 Aralık'ın yarım denemeleri `20261202_200250_731`, `_200534_208`, `_200727_565` ve 3 Aralık'ın kısa denemeleri
+  `20261203_143312_385`, `_143337_002`, `_144530_338`. Kalan: iki kalibrasyon kaydı (3 Aralık), 2 Aralık'ın iki
+  kaydı (bükük tahtanın kanıtı) ve `20261202_195329_024` (kayıp kare korumasının gerçek örneği; testler biliyor).
+
 ## Sahibin kararları (2026-12-02)
 
 - **Canlı katmanın penceresi 3 kare.** Sahibinin sözü: "Evet, 3 kare."
@@ -334,8 +450,10 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
 
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
   pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
-- **Faz 2'nin `main`'e birleştirilmesi ve GitHub'a gönderilmesi:** sahibinin isteğiyle; commit 2026-12-02'de bu
-  dalda yapıldı.
+- **Çekim penceresi kalıcı mı olsun (öneri):** `data\araclar\kalibrasyon_kaydi.py` depo dışında, testsiz ve
+  belgesiz bir araç. Depo kodu değişirse sessizce bozulabilir, kaybolabilir. İkinci ve üçüncü kamera (sahibinin planı)
+  ve kalkış tahtası denemeleri de gimbal düğmeli bir kayıt penceresi isteyecek; öneri: testleri (sahte köprüyle) ve
+  belgesiyle depoya alınsın.
 - **Uçuşta ekran kartını kullanan uygulamalar (öneri):** hareketli duvar kâğıdı (Wallpaper Engine) ve tarayıcı
   kartı kullanınca Nested'in süreleri ±%50 oynuyor; uçuşta kapalı olmalı.
 - **Köprünün de kanıtlaması:** sahibinin onayladığı öneride yalnız PC kimliğini kanıtlıyordu. Claude, köprünün de
@@ -370,6 +488,22 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
 
 ## Hatırlatmalar
 
+- **Kalibrasyonun yeniden çekimi** (2026-12-03 gecesi sahibi "yarına hatırlat, şu an yapamam" dedi): Claude
+  uygulamasında tek seferlik yerel zamanlanmış görev kuruldu: `kasif-kalibrasyon-hatirlatma`, 3 Aralık 12:00.
+  Uygulama kapalıysa ilk açılışta çalışır; uygulamanın kenar çubuğunda "Scheduled" bölümünden değiştirilir. Aynı
+  gece sahibi yeni çekimi seçti, sonra yöntemi değiştirdi: kâğıt düz bir yüzeye bantlanacak, drone elde. Hatırlatmanın
+  metni hâlâ cama ya da fayansa yapıştırmayı söylüyor; güncellenmesi sahibine soruldu.
+- **TUM görselleri** (2026-12-03, sahibinin isteğiyle; ürün kodu değil, harita değil). `data\tum_gorsel\` (git dışı):
+  - `tum_<masa|360>_veri.mp4`: dizinin kendisi, gerçek hızında (renkli kare, Kinect derinliği, kuşbakışı gerçek yol;
+    anahtar kareler turuncu).
+  - `tum_<masa|360>_nested.mp4`: Nested'in anahtar karelerdeki derinliği (3 karelik pencere), Kinect'le farkı ve
+    kendi adımları uç uca eklenmiş "zincir". `tum_<masa|360>_3b.html`: üç nokta bulutlu 3B önizleme (Kinect + gerçek
+    konum, Nested + gerçek konum, Nested + zincir).
+  - Araç aynı klasörde (`tum_gorsel.py`; `veri`, `nested`, `cikti` adımları), sayılar `ozet.json`'da.
+  - Derinlik sonuçları Faz 2'nin 3 karelik sonuçlarıyla aynı (masa: göreli hata %7,1, oran 0,95, şekil %3,5; 360:
+    %10,1, 0,93, %4,3). Düzeltmesiz zincir: masada 8,8 m yolda sonda 0,09 m, en çok 0,15 m kaydı; 360'ta 6,0 m yolda
+    0,15 m ve 0,22 m. Zincirin ölçeği 1,06–1,07, yani Nested yolu %6–7 kısa buluyor. Bu kayma ölçüsü değil, yalnız
+    gösterim: pozların ölçümü Faz 3'ün taban çizgisinde (madde 10).
 - **Tahta hazır** (2026-11-30, sahibinin bildirimi). Faz 2 bitince Faz 3 kalibrasyon ve ölçek testiyle başlar; ilk iş
   bir karenin kenarını cetvelle ölçmek (5 kare, iki yönde). 1.0'da 30 mm tasarlanmış, yazıcı 28 mm basmıştı.
 - Faz 3: cetvel ya da mezura gerekecek. Veri setleri (TUM RGB-D, EuRoC, TartanAir V2) indirilmeden önce boyutlarıyla
@@ -379,7 +513,8 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
     uygun: gerçek kamera, görüntüyü satır satır okuyor, konumu ölçülmüş.
   - TartanAir V2'nin görüntülerinde hareket bulanıklığı ve gürültü yok (onu kullanan 2026 tarihli bir çalışmaya göre,
     arXiv 2603.21785). Bulanıklık eşikleri onunla ayarlanamaz; geometri kararlarına (adım, pencere) yarar.
-  - İndirilenler (2026-11-30, sahibinin onayıyla): `data\veri_setleri\tum\` (git dışı), arşiv olarak, açılmadı.
+  - İndirilenler (2026-11-30, sahibinin onayıyla): `data\veri_setleri\tum\` (git dışı), arşiv olarak; 2026-12-01'de
+    kalite testi için aynı klasöre açıldı.
     - `rgbd_dataset_freiburg1_desk.tgz`: 344 011 403 bayt; 613 RGB ve 595 derinlik görüntüsü; SHA-256
       `e983d6830916e66dc4a46a71368046b149b283de87769690e7aa4e0b9483530c`.
     - `rgbd_dataset_freiburg1_360.tgz`: 417 954 230 bayt; 756 RGB ve 755 derinlik görüntüsü; SHA-256
@@ -679,3 +814,20 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
 | 2026-12-02 | Claude (Opus 5.5) | Sahibinin kararı: canlı pencere 3 kare (karar 0011, DURUM, FAZ2, KALITE_TESTI, SOZLUK, sunum). Sahibinin sorusu ("büyük bakış sıçramalarına karşı ne yapılabilir?") üzerine: 331 uçuş penceresinde çöküşlerin hepsi büyük adım (>25°) ile geniş kapsamın (>45°) birlikte olduğu pencerelerde; sıçrama kuralı ekran kartında denendi, devreye girdiği 9 durumda çöküşlerin hepsi kalktı; uzak geçmişten çapa ters döndürüyor. Önlemler sahibinin kararına. Sunum 17 sayfa. Kod değişmedi; commit yok. |
 | 2026-12-02 | Claude (Opus 5.5) | Sahibinin kararı ("Evet, yaz"): bakış sıçramasına karşı önlemler karar 0011'e (yeni madde, sonuçlar) ve PLAN'a (kare seçimi bölümü, Faz 3 ve Faz 6 satırları) yazıldı: kaynakta önleme, sıçrama kuralı, arka planda bölme, yeni parça ve telemetri köprüsü; köprü karesi Faz 3'te denenecek. DURUM, FAZ2, KALITE_TESTI, SOZLUK, sunum güncellendi. Kod değişmedi; commit yok. |
 | 2026-12-02 | Claude (Opus 5.5) | Sahibinin isteğiyle Faz 2 bu dalda tek commit'te toplandı: kod, testler, belgeler, rapor ve sunum. Commit'ten önce hızlı kapı geçti (tam kapı 2026-12-01'de geçmişti; kod o günden beri değişmedi); anahtar ve görüntü taraması temiz. `main`'e birleştirilmedi, push yok. Kesin kimlik için `git log`. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin onayıyla dal asıl klasördeki `main`'e ileri sarılarak birleştirildi (`a5c5f89` → `84e4ef4`). Öncesinde denetlendi: asıl klasörde izlenen değişiklik yok, dalın eklediği dosyalarla çakışan dosya yok. Push yok: `main` GitHub'dakinin bir commit önünde. Bu DURUM ve FAZ2.md güncellemesi henüz commit'lenmedi. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin onayıyla `main` GitHub'a gönderildi (`a5c5f89..84e4ef4`). Gönderimden önce denetlendi: tek commit, 39 dosya; tek ikili dosya FAZ2.pdf (şematik çizimler); görüntü, anahtar izi ve yapay zekâ imzası yok. DURUM ve FAZ2.md'deki birleştirme ve gönderim notları commit'lenmedi. Sıradaki: Faz 3 (kamera kalibrasyonu ve tahtayla ölçek testi). |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin onayıyla Faz 3 başladı. İş sırası "Faz 3 işleri"ne yazıldı (11 madde). Kalibrasyon araçları kuru denendi: `kaydet.py` ve `kalibre.py` çalışıyor (tahtasız kayıtta beklenen ret). Sahibinden beklenen: tahtanın 5 karesini iki yönde ölçmek, kartona yapıştırmak, çekim için drone ve köprüyü hazırlamak. Commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Faz 3 madde 4 (sahibinin onayıyla, kalibrasyon hazırlığı sürerken): kare seçici (`kasif.selector`, SECICI.md, 12 test); kaynağın karelerine hız, yükseklik ve ToF eklendi (KAYNAK, 1 test). 31 Ekim uçuşunda 101 anahtar kare, dönerken alınan 0 (eski seçim 5), zayıf 0, 45°'yi aşan 2 adım. SOZLUK: kare seçici, netlik, zayıf kare. Hızlı kapı geçti (kapsam %96,5; seçici ve kaynak %100). Commit yok. Açık: netlik eşiğinin veriyle ayarı; "0,4 m / 0,3 m" yorumu sahibine soruldu. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin isteği ("notları sen yazmıştın, kontrol et"): "15° / 0,4 m / 0,3 m" oturum kayıtlarında arandı. Claude'un 30 Kasım'daki eşik tablosundan çıkmış ("15°, 0,4 m, 0,3 m"); sahibi aynen benimsemiş; uzunlukların yönü hiçbir yerde açıklanmamış. Karar 0011, SECICI ve DURUM'da netleştirildi: yatayda 0,4 m, dikeyde 0,3 m; gerekçe yazıldı (hız telemetrisi yavaş yükselişi görmüyor). Kod değişmedi (seçici zaten böyle). Commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Faz 3 madde 1, kamera kalibrasyonu: sahibi tahtayı ölçüp kartona yapıştırdı, çekim birkaç denemede alındı. Kayıtlar tek başına yetmedi; `calibration.select` grup başına 5 görünüm alıyor, `kalibre.py` birden çok kaydı birlikte alıyor (6 test). Sonuç `kalibrasyon\mini3-01_1280x720.json`: fx / fy 1043,5 ± 4,1 / 1037,7 ± 4,2 px, hata 0,39 px (doğrulamada 0,38). Bulgu: yastık bozulması, kenarlarda ~30 px, köşelerde 40–46 px (iki kayıt tek tek de aynı yönde). Görüş açısı artık bozulmayla hesaplanıyor: 60,6° (eski formül 63,0°; sahibine önce bu bildirilmişti), testi eklendi. Madde 6 genişletildi: bozulma düzeltmesi, madde 3 ve 5'ten önce. Kapı önce kaldı: yarıda kalan bir denemede (`20261202_195329_024`) gerçek bir duraklama. Kod doğru; kayıt testleri yeni duraklamayı biliyor, KORUMA güncellendi (üç duraklamanın izi aynı, kareler kaybolmamış). KALIBRASYON, KORUMA, SOZLUK, PLAN, OLCUM, DURUM. Hızlı kapı geçti (323 test, kapsam %96,55); yavaş kayıt testi de geçti. Commit yok. |
+| 2026-12-02 | Claude (Opus 5.5) | Sahibinin sorusu ("kalibrasyon iyi oldu mu, tekrara gerek var mı?"): seçilen 60 görünüm 60 kez yeniden örneklendi. Odak 1045 ± 9,6 px (~%1; OpenCV ±4 px diyordu), bozulma kenarda 31 ± 3 px; tahta görüntü köşelerine 45–71 px yaklaşmış. Değerlendirme: tekrar gerekmiyor; madde 2 bağımsız denetleyecek. KALIBRASYON ve DURUM güncellendi. Kod değişmedi; commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Faz 3 madde 6'ya başlarken kalibrasyon tahtadan bağımsız sınandı (çekül denemesi: gerçekte düz kenarlar). 27 Kasım ekran çerçevesi (563 kenar), 31 Ekim ve 5 Kasım uçuşları düzeltmesiz hâlde düz; kalibrasyonun düzeltmesi onları büküyordu. Nedeni: karton tahta ~3 mm bükük (cv2.calibrateCameraRO ve 3 parametreli kavisle bulundu; hata 0,39 → 0,23–0,25 px). 2 Aralık kalibrasyonu geçersiz (odak %9 uzun, sahte yastık bozulması); dosya depodan çıkarıldı (data\kalibrasyon_gecersiz). Düzeltilmiş tahmin: odak ~955 px, görüş açısı ~67°, bozulma küçük; bozulma düzeltmesi büyük olasılıkla gereksiz. Önceki "iyi, tekrar gerekmiyor" değerlendirmesi yanlıştı. Madde 1 yeniden açıldı; yeniden çekim sahibinin kararını bekliyor. KALIBRASYON, DURUM, SOZLUK (çekül denemesi), PLAN, OLCUM; calibration.py'de bir yorum. Hızlı kapı geçti (323 test). Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin isteğiyle TUM görselleri (ürün kodu değil): iki dizinin videosu, Nested'in anahtar kare çıktısının videosu ve 3B önizleme (`data\tum_gorsel\`, git dışı; "Hatırlatmalar"). Nested yeniden çalıştırıldı; derinlik sonuçları Faz 2'yle aynı. Kalibrasyonun yeniden çekimi için yerel hatırlatıcı kuruldu (3 Aralık 12:00). Kod ve testler değişmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin önerisiyle 1.0'ın 28 Ekim kalibrasyon kaydı (`20261028_174449_299`, 2.0'ın kayıtlarında) 2.0'ın aracıyla, tahtanın tanımı geçici betikte değiştirilerek ölçüldü: tahta düz (en çok 0,45 mm), hata 0,29 / doğrulama 0,30 px, odak 963,5 px (tahtanın biçimiyle 966,7), 2 Aralık'ın düzeltilmiş tahminiyle ve Nested'le %1 içinde; yeterli. Kare 28 mm (sahibinin hatırladığı doğru); 30 mm sanılsa da iç parametreler aynı. Çekül denemesinde iki tahta da bozulmayı 27 Kasım kenarlarına göre fazla buluyor (yöntem ayrılığı, tahta değil). Kullanılması sahibinin kararını bekliyor. Kod değişmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin sorusu üzerine üç kalibrasyon yolu karşılaştırıldı: 1.0'ın kaydında odak bozulma modeline duyarsız (960–961 px); 2 Aralık'ın kubbesi iki kayıtta aynı (~2 mm), biçimi hesaba katınca odak 955–966 px, düz sanılınca 989–1133 px; yeni çekim en temiz. Öneri: 1.0'ın sayıları geçici, yeni çekim kalkış tahtasıyla. KALIBRASYON ve DURUM güncellendi. Kod değişmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin kararı: kalibrasyon yeni çekimle (sert ve düz tahta; aynı tahta kalkış tahtası olacak). Çekim senaryosu adım adım KALIBRASYON'a yazıldı: hazırlık (yapıştırma, ölçüm, düzlük denemesi), yakın kayıt 0,7 m'de 17 duruş, uzak kayıt 1,3 m'de 13 duruş, isteğe bağlı 2 m. 5 m olmaz: tahta ~1,5 m'den uzakta okunmuyor. "Sahibin kararları (2026-12-03)" bölümü eklendi. Kod değişmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin önerisiyle çekim yöntemi değişti: kâğıt 1.0'daki gibi düz bir yüzeye bantlanacak, drone elde gezdirilecek. 1.0 kaydında doğrulandı: o duvar tahtası düzdü, gimbal −53° ile +56° arasında eğdirilmiş ve 243 görünüm yukarı ya da aşağı eğik. Gimbal kamerayı düz tuttuğu için dikey eğiklik gimbal tekerleğiyle, yatay eğiklik drone'u döndürerek. Senaryo KALIBRASYON'da yeniden yazıldı (yakın 13, uzak 13 duruş). Kod değişmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin isteğiyle kalibrasyon çekim penceresi (geçici araç, depo dışında, `data\araclar\kalibrasyon_kaydi.py`): gimbal +45°, 0°, −45° ve kaydı başlat, bitir düğmeleri; canlı önizleme, 3 × 3 ızgara, duran tahta ve eğiklik göstergesi (eğiklik yönleri yapay tahtayla doğrulandı). Sahte köprüyle uçtan uca sınandı: kayıt I-kareyle başlıyor, drone'un adı kayıtta, kalibrasyon aracı okuyor. Pencere telefonun köprüsüne (10.230.177.104) bağlı açıldı; çekim sahibinde. Kod depoya girmedi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Gerçek köprüde bulunan hata düzeltildi: `kasif.lag` bağlanınca ilk telemetrideki eski gimbal anını (gimbal 20 s'den uzun kımıldamamışsa) geçmişe alıp budarken geçmişi boşaltıyor ve IndexError'la çöküyordu; canlı kaynağın kare okuyucusu duruyordu (önizleme gelmedi). Eski açı artık geçmişe girmiyor; test `test_stale_first_angle_is_skipped`. Hata ilk denemede iki kısa kayıt bıraktı (`20261203_143312_385`, `_143337_002`; 152 ve 435 kare): kalibrasyona yaramaz, silinmeleri sahibine sorulacak. Kapı çekimden sonra çalıştırılacak. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Faz 3 madde 1 bitti: kalibrasyon iki kayıtla yeniden çekildi (kâğıt düz bir yüzeye bantlı, drone elde, gimbal PC penceresinden). Odak 963,0 / 961,1 px, hata 0,18 px, doğrulama 0,19 px, kapsama %92, tahta düz (en çok 0,21 mm), odak modele ve uzaklığa duyarsız; 1.0'ın kaydıyla 0,5 px fark. `scripts/kalibre.py ... --yaz` ile `kalibrasyon/mini3-01_1280x720.json` yazıldı. Tam kapı geçti (334 test, kapsam %99,12; bugünün kayıtları dahil). KALIBRASYON ve DURUM güncellendi. Commit yok. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin onayıyla kullanılmayan altı kayıt silindi (Geri Dönüşüm Kutusu, ~124 MB). KALIBRASYON'a sahibinin deneyimi yazıldı: yatay eğiklik ve alttan bakış sorunsuz, yukarıdan bakış zor (büyük olasılıkla tavan ışığının mürekkepte parlaması); uzak kayıtta alttan bakışın hiç tutmaması uzaklıktan. Sahibinin isteğiyle commit. |

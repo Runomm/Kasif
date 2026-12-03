@@ -23,8 +23,10 @@
     - Reddedilen karenin yerine dönüş bitince gelen ilk iyi kare alınır.
     - Asla susmama: 2 s iyi kare gelmezse eldeki en iyisi "zayıf" alınır; bağlantı karesi olamaz, konumda az
       sayılır.
-    - Eşiklerin başlangıcı (sahibinin değerleri): dönüş 30°/s, yakınlık 0,5 m, susma 2 s, yeni anahtar kare 15° /
-      0,4 m / 0,3 m. Bulanıklık eşikleri gerçek kameralı verilerle (TUM RGB-D, EuRoC, kendi kayıtlarımız), geometri
+    - Eşiklerin başlangıcı (sahibinin değerleri): dönüş 30°/s, yakınlık 0,5 m, susma 2 s; yeni anahtar kare: bakış
+      15°, yatayda 0,4 m, dikeyde 0,3 m. İlk yazımda iki uzunluğun hangi yöne ait olduğu yoktu; 2026-12-02'de
+      netleştirildi. Dikey kural gerekli, çünkü hız telemetrisi yavaş yükselişi görmüyor (k50–k54'teki 0,26–0,30 m'lik
+      tırmanışta hız 0 okundu), barometre ve ToF görüyor. Bulanıklık eşikleri gerçek kameralı verilerle (TUM RGB-D, EuRoC, kendi kayıtlarımız), geometri
       kararları TartanAir V2 ile ayarlanır; TartanAir V2'de hareket bulanıklığı yok. Etiketleri otomatik "birini
       çıkar" deneyi verir. Eşik ışığa göre değişirse köprü pozlama süresini de okur.
   - **Kaliteli görüntü yoksa:** zayıf kare güvenilir haritaya ve konum zincirine girmez. "Birini çıkar" denetimini

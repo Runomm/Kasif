@@ -18,6 +18,7 @@ Projede geçen terimler, basit anlatımla.
 | ChArUco | Satranç tahtası ile ArUco işaretlerinin birleşimi: beyaz karelerde numaralı işaretler var. Satranç köşeleri kesin bulunur, işaretler her köşenin hangisi olduğunu söyler; tahtanın bir kısmı görünse de yeter. Kalibrasyonda ve kalkış tahtasında kullanılır. |
 | CUDA | NVIDIA ekran kartında hesap yapmayı sağlayan yazılım katmanı. |
 | Çapa (kare) | Canlı katmanın penceresinde yeni karenin yanına konan, yeri haritada zaten bilinen önceki anahtar kareler. Yeni kare onlara göre yerleşir; çapalar birbirini tutmazsa pencere şüphelidir ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Canlı katman düzeni"). |
+| Çekül denemesi | Kalibrasyonu tahtadan bağımsız sınamak: gerçekte düz olan kenarlar (kapı, ekran çerçevesi) düzeltilmiş görüntüde düz görünmeli. Hangi bozulma gücünün onları en düz yaptığına bakılır. 2 Aralık kalibrasyonundaki bükük tahta böyle yakalandı ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
 | DA3, Nested | Depth Anything 3 model ailesi. Nested (DA3NESTED-GIANT-LARGE-1.1) aynı anda birkaç kareden metre cinsinden derinlik ve kamera konumu çıkarır. |
 | Dayanak kare | Nested'in bir pencereyi kurarken başa aldığı, öteki kareleri ona göre yerleştirdiği kare. Nested kendisi seçer (`saddle_balanced`). Büyük bakış sıçramalı pencerede yanlış dayanak pencereyi çökertebiliyor ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Kötü kareye dayanıklılık"). |
 | Döngü kapama | Daha önce geçilen bir yeri tanıyıp biriken kaymayı düzeltmek. |
@@ -45,6 +46,7 @@ Projede geçen terimler, basit anlatımla.
 | Kalite testi | Faz 2'nin ölçümü: pencere boyu, sayı duyarlığı, adım boyu, kare seçici ve kamera bilgisi Nested'in doğruluğunu nasıl değiştiriyor ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). Kalite kapısından ayrı. |
 | Kalkış tahtası | Üzerinde ChArUco deseni basılı tahta. Kameraya göre yeri santimetre düzeyinde ölçülebilir. |
 | Kapsam (coverage) | Testlerin kodun ne kadarını çalıştırdığı. %100: her satır ve her dal en az bir kez denendi. |
+| Kare seçici | Kaynağın saniyede 30 karesinden Nested'e gidecek anahtar kareleri seçen parça. Bakış 15° dönünce ya da drone yer değiştirince, 30°/s'den yavaş dönerken çekilmiş en net kareyi alır ([SECICI](bilesenler/SECICI.md)). |
 | Kayan deklanşör (rolling shutter) | Kameranın satırları üstten alta sırayla okuması; okuma birkaç on ms sürer. Hızla kayan bir nesne bu yüzden eğri çıkar. |
 | Kayıp kare koruması | Yolda bir kare kaybolunca, ona dayanan ve bozuk çözülecek kareleri sonraki I-kareye kadar haritadan uzak tutan kurallar ([KORUMA](bilesenler/KORUMA.md)). |
 | Kayıt cihazı | Köprüden gelen her şeyi, alındığı anda diske yazan parça: telemetri, kareler, saat örnekleri ([KAYIT](bilesenler/KAYIT.md)). Uçağın kara kutusu gibi. |
@@ -54,11 +56,12 @@ Projede geçen terimler, basit anlatımla.
 | Köprünün sıra numarası | Köprünün DJI'dan aldığı her kareye verdiği numara (video başlığında `seq`). Köprünün attığı kareler numarada boşluk bırakır; drone'un fişinden farkı, yalnız köprüdeki kaybı göstermesi ([KORUMA](bilesenler/KORUMA.md), kural 4). |
 | Köşe izleme | Bir karedeki belirgin noktaları (köşeleri) sonraki karede bulmak (Lucas–Kanade yöntemi). Noktaların birlikte nasıl hareket ettiğinden görüntünün dönmesi bulunur; kamera aşağı bakarken gövde dönüşünü gimbalsiz ölçmek için ([FARK](bilesenler/FARK.md)). |
 | Masa testi | Drone masadayken kameranın PC ekranındaki yanıp sönen işarete bakması. Ekranın değiştiği an bilinir; değişimin karede ne kadar sonra göründüğü, kameradan PC'ye gecikmedir ([MASA](bilesenler/MASA.md)). |
-| Mercek bozulması | Merceğin düz çizgileri bükmesi, en çok görüntünün kenarlarında. Fıçı bozulmasında kenarlar içe kavislenir. Kalibrasyonla ölçülür, sonra düzeltilir. |
+| Mercek bozulması | Merceğin düz çizgileri bükmesi, en çok görüntünün kenarlarında. Fıçı bozulmasında görüntü kenarlara doğru sıkışır, yastık bozulmasında gerilir. Mini 3'ün canlı görüntüsünde küçük: kenarlarda birkaç piksel (2026-12-03). Kalibrasyonla ölçülür, gerekirse düzeltilir. |
 | Metrik ölçek | Derinliğin ve hareketin metre cinsinden büyüklüğü. Nested sahnenin biçimini iyi, büyüklüğünü %5–10 küçük buluyor; Faz 3'te ToF'la düzeltilecek. |
 | Motor | Pencereyi alıp derinlik, poz ve kamera bilgisi veren parça. Gerçeği Nested, testlerdeki sahte motor ([MOTOR](bilesenler/MOTOR.md)). |
 | NAL birimi | H.264 akışının parçası. Türleri: dilim (kare verisi), IDR (I-karenin dilimi), SPS ve PPS (çözücünün ayarları). |
 | NDJSON | Her satırı ayrı bir JSON nesnesi olan metin. Köprünün 9000 kanalı ve kayıttaki `.jsonl` dosyaları bu biçimde. |
+| Netlik | Görüntüdeki kenarların keskinliği (Laplace varyansı). Düz duvarda da düşüktür; kare seçici onu tek başına ret nedeni saymaz, düşükse fiziksel neden arar (yakın sahne, yakında hızlı gidiş). |
 | ONNX, TensorRT | ONNX, modelin evrensel bir dosya biçimi. TensorRT, bu dosyayı belirli bir ekran kartı için önceden derleyip hızlandıran NVIDIA aracı. |
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
 | p95 | Ölçümlerin %95'inin altında kaldığı değer. Ortalamadan farklı olarak ara sıra gelen kötü durumları da gösterir. |
@@ -91,3 +94,4 @@ Projede geçen terimler, basit anlatımla.
 | Yarış durumu (race condition) | İki iş parçacığı aynı veriye aynı anda dokununca sonucun hangisinin önce davrandığına bağlı olması. Köprüde bir örneği var (bulgu K7). |
 | Yeniden izdüşüm hatası | Bilinen bir noktanın (ör. tahta köşesi) kamera modeliyle hesaplanan görüntü yeri ile görüntüde bulunan yeri arasındaki fark, piksel. Kalibrasyonun ne kadar tuttuğunu söyler. |
 | YRNS | Yer referanslı navigasyon. Yerdeki bilinen bir işarete göre konum bulmak (ör. kalkış tahtası). |
+| Zayıf kare | İyi kare 2 s gelmeyince kare seçicinin eldekilerin en iyisinden aldığı anahtar kare. Bağlantı karesi olamaz; haritada sarı görünür (karar 0011). |

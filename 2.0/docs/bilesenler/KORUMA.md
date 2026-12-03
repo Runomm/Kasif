@@ -67,9 +67,16 @@ birden kaybolursa fiş kesintisiz görünür: 3'ten sonra yine 4 gelir. Saatin a
 gösterir. İkinci ipucu zaman: 16 kare en az 16 × 33 = 533 ms sürer. Sınır bundan küçük seçildi (500 ms).
 - **Yakalama oranı:** kayıtlardaki gerçek zamanlamayla 45 756 olası konum denendi. Boşluk %99,96'sında 500 ms'yi
   aşıyor; 19'unda aşmıyor (en kısa 398 ms, önceki kare de geç gelmişse).
-- **Bedeli:** akış kare kaybolmadan durakladığında da tetiklenir. Kayıtlarda bu bir kez yaşanmış: bir kayıtta
-  (`20261105_204347_039`) iki duraklama var, 1,3 s ve 2,5 s. Fiş atlamıyor, kareler geç gelip topluca ulaşıyor. Kural
-  26 kareyi boşa atıyor (111 922 karenin %0,02'si). Güvenli yönde bir bedel.
+- **Bedeli:** akış kare kaybolmadan durakladığında da tetiklenir. Kayıtlarda üç duraklama var:
+  - `20261105_204347_039`'da iki kez, kaydın 842. ve 851. saniyesinde;
+  - `20261202_195329_024`'te bir kez, kaydın 2. saniyesinde (yarıda kalan bir kalibrasyon denemesi; 2026-12-02'de
+    bulundu).
+
+  Üçünün izi aynı: 1,34 s'lik boşluk, tek kare, 2,4–2,5 s'lik boşluk, sonra birkaç kare topluca. Fiş üçünde de
+  kesintisiz. Kayıp olsaydı 16'nın katı olması gerekirdi; üçünde birden böyle olması rastlantı olurdu (~1/4096). Yani
+  kareler kaybolmamış: akış ~3,8 s durup kaldığı yerden sürmüş. İz hep aynı olduğu için arkasında bir mekanizma
+  (ör. bir zaman aşımı) olmalı; nedeni bilinmiyor. Kural 39 kareyi boşa atıyor (159 845 karenin %0,02'si). Güvenli
+  yönde bir bedel.
 
 **3. Atılan kareler sayılır ve günlüğe yazılır.** Kayıp başlarken uyarı, bitince kaç kare atıldığı yazılır. Faz 6'daki
 emniyet denetçisi bunu kullanacak: kayıp sıklaşırsa (ör. drone uzaklaştıkça radyo zayıfladığında) pilotu uyarır.
@@ -136,8 +143,9 @@ gerekirse ayara taşınır.
   - Drone'un kendi akışında kare 5 düşürülünce çözücü hata vermiyor ama kareler bozuk çıkıyor; koruma 6–28'i ayırıyor.
   - 16 kare düşürülünce fiş kesintisiz görünüyor; boşluk kuralı yakalıyor.
 - **`tests/integration/test_recordings.py`:** her paket tek ve tam bir kare.
-  - Hızlı test: her kaydın ilk 100 paketi.
-  - `slow` testi: 111 922 paketin hepsi. Fiş hiç atlamıyor; tek tetiklenme yukarıdaki iki duraklama.
+  - Hızlı test: her kaydın ilk 100 paketi; tek tetiklenme 2026-12-02 kaydının duraklaması.
+  - `slow` testi: bütün paketler (2026-12-02'de 159 845). Fiş hiç atlamıyor; tek tetiklenmeler yukarıdaki üç
+    duraklama.
 - **`tests/integration/test_live.py`:** ([SAHTE_KOPRU](SAHTE_KOPRU.md))
   - sahte köprü bir kareyi "radyoda kaybeder": canlı kaynak ardından gelen üç kareyi kullanmaz; köprünün numarası
     atlamaz;
