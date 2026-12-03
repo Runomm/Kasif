@@ -3,7 +3,8 @@
 Sentetik akış drone'unkine benzer: B-kare yok, her kare bir öncekine dayanır, I-kareler düzenli aralıkla gelir.
 - encode: her kare düz bir renk; değeri karenin sırasını söyler (value), böylece çözülen karenin hangi kareden çıktığı
   ve bozulup bozulmadığı içeriğinden anlaşılır.
-- texture: dokulu bir sahne, her karede verilen kadar kaydırılmış; kameranın dönüşünü taklit eder."""
+- texture: dokulu bir sahne, her karede verilen kadar kaydırılmış; kameranın dönüşünü taklit eder.
+- BoardCamera: yeri bilinen bozulmasız bir kamera; kalibrasyon tahtasını çizer (çekim penceresinin testleri)."""
 
 import json
 import re
@@ -16,6 +17,8 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 import pytest
+
+from kasif import calibration
 
 Encode = Callable[..., list[bytes]]
 MakeRecording = Callable[..., Path]
@@ -214,3 +217,51 @@ def tum_maker() -> Callable[..., Path]:
 @pytest.fixture(scope="session")
 def quaternion() -> Callable[[float], list[float]]:
     return quaternion_z
+
+
+Floats = npt.NDArray[np.float64]
+
+
+class BoardCamera:
+    """Yeri bilinen bozulmasız bir kamera ve önündeki kalibrasyon tahtası. Tahta noktası (a, b, 0) mm kamerada
+    R·(a, b, 0) + t'dedir; kâğıdın pikselinden görüntüye bir homografi. Her piksel 3 × 3 alt örnekle çizilip ortalanır:
+    kenarlar gerçek kameradaki gibi yumuşak, merdiven olmaz."""
+
+    size = (640, 360)
+    matrix = np.array([[500.0, 0.0, 320.0], [0.0, 500.0, 180.0], [0.0, 0.0, 1.0]])
+    per_mm = 4.0  # kâğıtta mm başına piksel
+    margin = 40  # tahtanın çevresindeki beyaz kâğıt, piksel
+    fine = 3  # alt örnek
+    middle = np.array([*calibration.SQUARES, 0.0]) * calibration.SQUARE_MM / 2  # tahtanın ortası, mm
+
+    def __init__(self) -> None:
+        width, height = (round(n * calibration.SQUARE_MM * self.per_mm) for n in calibration.SQUARES)
+        board = calibration.board().generateImage((width, height), marginSize=0, borderBits=1)
+        self.paper = cv2.copyMakeBorder(board, *[self.margin] * 4, cv2.BORDER_CONSTANT, value=255)
+
+    def facing(self, x: float, y: float, distance: float) -> tuple[Floats, Floats]:
+        """Kamera tahtaya dik bakıyor: tahtanın ortasından sağa x, aşağı y, distance önde (mm)."""
+        return np.eye(3), -(self.middle + np.array([x, y, -distance]))
+
+    def turned(self, degrees: float, distance: float) -> tuple[Floats, Floats]:
+        """Tahta ortası çevresinde dikey eksende döndürülmüş; artı açıda sağ kenarı kameradan uzaklaşır."""
+        rotation = cv2.Rodrigues(np.array([0.0, -np.radians(degrees), 0.0]))[0]
+        return rotation, np.array([0.0, 0.0, distance]) - rotation @ self.middle
+
+    def render(self, rotation: Floats, translation: Floats) -> Image:
+        """Gri görüntü. Kâğıdın pikseli bir kareyi kaplar; ortası (u + 0,5) / per_mm mm'de."""
+        shift = (0.5 - self.margin) / self.per_mm
+        to_mm = np.array([[1 / self.per_mm, 0.0, shift], [0.0, 1 / self.per_mm, shift], [0.0, 0.0, 1.0]])
+        fine = self.matrix.copy()
+        fine[:2] *= self.fine
+        fine[:2, 2] += (self.fine - 1) / 2  # alt örneklerin ortalaması kaba pikselin ortasına düşer
+        homography = fine @ np.column_stack([rotation[:, 0], rotation[:, 1], translation]) @ to_mm
+        big = cv2.warpPerspective(
+            self.paper, homography, (self.size[0] * self.fine, self.size[1] * self.fine), borderValue=110
+        )
+        return np.asarray(cv2.resize(big, self.size, interpolation=cv2.INTER_AREA), np.uint8)
+
+
+@pytest.fixture(scope="session")
+def board_camera() -> BoardCamera:
+    return BoardCamera()

@@ -13,16 +13,18 @@
 - **Sahibin kararları (2026-12-02):** canlı katmanın penceresi 3 kare; bakış sıçramasına karşı önlemler (karar 0011,
   PLAN'ın Faz 3'ü). Ayrıntı: "Sahibin kararları (2026-12-02)".
 - **Sahibin kararları (2026-12-03):** kalibrasyon yeniden çekildi (kâğıt düz bir yüzeye bantlı, drone elde);
-  kullanılmayan altı kayıt silindi. Ayrıntı: "Sahibin kararları (2026-12-03)".
+  kullanılmayan altı kayıt silindi; çekim penceresi testleriyle depoya alındı; madde 2'nin fiziksel denemeleri
+  ertelendi; gerçek bir haritalama uçuşu istendi (acil değil). Ayrıntı: "Sahibin kararları (2026-12-03)".
 - **Sahibin kararını bekleyenler** (ayrıntı aşağıda, "Sahibin kararını bekleyenler"):
   - dayanıklılık deneyinin iki önerisi;
-  - çekim penceresinin kalıcı olup olmayacağı.
+  - köprünün gimbal sınırı: yukarı en çok +20°; yükseltilsin mi (şimdilik gerek yok).
 - **Faz 3 (konum):** başladı (2026-12-02). Kare seçici (madde 4) ve kamera kalibrasyonu (madde 1) bitti.
   - Kalibrasyon 2026-12-03'te yeniden çekildi: kâğıt düz bir yüzeye bantlı, drone elde, iki kayıt. Odak 963,0 px,
     hata 0,18 px, tahta düz; bozulma küçük (kenarda ~7 px). Dosya `kalibrasyon\mini3-01_1280x720.json`, kapı geçti.
   - 2 Aralık çekimi geçersizdi (bükük karton); 1.0'ın 28 Ekim kaydı bugünküyle 1 px içinde.
-  - Sıradaki: madde 2 (kalkış tahtası ölçü aleti) ya da madde 5 (pencere zinciri); madde 6'da kamera bilgisi Nested'e
-    verilip denenecek.
+  - Çekim penceresi testleriyle depoya alındı (`kasif.capture`, `scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)).
+  - Sıradaki: madde 2'nin fiziksel denemeleri ertelendi (sahibinin vakti yok); pencere hazır. O zamana dek madde 6
+    (kamera bilgisi Nested'e) ve madde 5 (pencere zinciri); madde 2'nin ölçüm bileşeni denemelerden önce yazılabilir.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz. Kayıtlar `2.0\data\kayitlar`'a, köprü kodu
   `2.0\android_bridge`'e kopyalandı.
 
@@ -45,6 +47,8 @@
   Faz 2'nin bütün işi (2026-11-30 – 12-02) 2026-12-02'de sahibinin isteğiyle bu dalda tek commit'te toplandı
   (`84e4ef4`). Sahibinin onayıyla asıl klasördeki `main`'e ileri sarılarak birleştirildi ve GitHub'a gönderildi
   (`a5c5f89..84e4ef4`); dal, `main` ve GitHub aynı.
+  Faz 3'ün buraya kadarki işi bu dalda iki commit'te, ikisi de sahibinin isteğiyle (2026-12-03): `534bd70` (kare
+  seçici, kalibrasyon, lag düzeltmesi) ve çekim penceresi. İkisi de `main`'e birleştirilmedi, GitHub'a gönderilmedi.
   GitHub'da yalnız `main` ve 1.0 döneminden kalma `claude/desktop-hud-motor-camera` dalı var (2026-11-29'da
   denetlendi).
 - **Kural:** yeni iş bir dalda commit'lenir ve sahibinin onayıyla `main`'e birleştirilir. Her push için ayrıca onay
@@ -279,8 +283,8 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
      eğiklik PC'deki düğmelerle. Çekim penceresi (sahibinin isteği, 2026-12-03; geçici araç, depo dışında:
      `data\araclar\kalibrasyon_kaydi.py`): beş düğme (gimbal +45°, 0°, −45°; kaydı başlat, bitir), canlı önizleme,
      3 × 3 ızgara, duran tahta ve eğiklik göstergesi. Kayıt `kasif.recorder` biçiminde, I-kareyle başlar; sahte
-     köprüyle sınandı. Kalıcı olacaksa depoya testle alınır. Önceki plan: Claude kaydı sahibinin sözüyle başlatıp
-     durdurur. Sonra:
+     köprüyle sınandı; aynı gün testleriyle depoya alındı ([CEKIM](bilesenler/CEKIM.md)). Önceki plan: Claude
+     kaydı sahibinin sözüyle başlatıp durdurur. Sonra:
      - kalibrasyon;
      - tahtanın düzlüğü (tahta serbest kalibrasyon);
      - odağın modele duyarlılığı, yakın ve uzak kaydın ayrı odağı;
@@ -291,6 +295,20 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 2. [ ] **Kalkış tahtası ölçü aleti olarak** (PLAN, "Ölçüm ve gerçek değer"): tahtanın kameraya göre duruşunu ölçen
    bileşen; dört doğrulama testi (baskı ölçeği; tekrarlanabilirlik ≤ 3 mm; 10 cm'lik bilinen kaydırmalar ±5 mm;
    menzil). Cetvel ya da mezura gerekir. Sonra DJI'ın konum tutması (tahtanın üstünde 1 dakika).
+   - Fiziksel denemelerin planı (2026-12-03, sahibinin isteğiyle düzenek hazırken):
+     - **Deneme 1, kaydırma:** drone masada, kamera duvardaki tahtaya ~1 m. 10 s durağan; cetvel boyunca 10 cm
+       adımlarla yana (0–40 cm) ve geri; tahtaya doğru 10 cm adımlarla (1,0 → 0,6 m) ve geri.
+     - **Deneme 2, menzil:** drone elde; 0,5 m'den 0,25 m adımlarla 2,5 m'ye kadar geri.
+     - **Deneme 3, aşağı bakış** (isteğe bağlı): tahta yerde, gimbal −90°; 0,5–2,0 m yükseklik.
+     - Baskı ölçeği cetvelle yeniden ölçülür.
+     - **Ertelendi** (sahibinin vakti yok, 2026-12-03); çekim penceresi hazır.
+   - Çekim penceresine eklendi: −90° düğmesi; kalibrasyonla hesaplanan canlı konum (X, Y, uzaklık, açı, hata);
+     "Konumu sıfırla" ve ona göre kayma. Yalnız yol göstermek için; asıl ölçüm kayıttan.
+   - Pencere testleriyle depoya alındı (2026-12-03; 5 birim, 4 entegrasyon testi; [CEKIM](bilesenler/CEKIM.md)).
+     Yukarı düğmesi artık +20°: köprü yukarıyı +20°'de sınırlıyor (`DroneLink.kt`). 3 Aralık kayıtlarında gimbal
+     −47° ile +20° arasında; düğmedeki +45° yanıltıcıydı. KALIBRASYON düzeltildi.
+   - Sonra (Claude): tahtanın duruşunu ölçen bileşen (testleri ve belgesiyle), kayıtların çözümlemesi, dört
+     denemenin raporu. DJI'ın konum tutması ve madde 3 (ölçek, ToF) uçuş ister; sahibinin kararı.
 3. [ ] **Tahtayla ölçek testi:** Nested'in metrik ölçeği tahtaya göre (Faz 2'de TUM'da %5–10 kısa); ToF'la ölçek
    düzeltmesinin sınanması (karar 0011).
 4. [x] **Kare seçici** (karar 0011), 2026-12-02: `kasif.selector` ([SECICI](bilesenler/SECICI.md)), 12 test.
@@ -342,6 +360,13 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   2 Aralık'ın yarım denemeleri `20261202_200250_731`, `_200534_208`, `_200727_565` ve 3 Aralık'ın kısa denemeleri
   `20261203_143312_385`, `_143337_002`, `_144530_338`. Kalan: iki kalibrasyon kaydı (3 Aralık), 2 Aralık'ın iki
   kaydı (bükük tahtanın kanıtı) ve `20261202_195329_024` (kayıp kare korumasının gerçek örneği; testler biliyor).
+- **Çekim penceresi depoya** ("testleriyle depoya al"): `kasif.capture` ve `scripts/cekim.py`; 5 birim ve 4
+  entegrasyon testi (sahte köprüyle), belgesi [CEKIM](bilesenler/CEKIM.md). Geçici araç
+  (`data\araclar\kalibrasyon_kaydi.py`) artık gereksiz; depo dışında duruyor.
+- **Madde 2'nin fiziksel denemeleri ertelendi:** sahibinin şu an vakti yok.
+- **Gerçek bir haritalama uçuşu** (1.0'daki gibi elle tutulur): yakında isteniyor; acil değil, öncelik her zaman
+  kalite. Sahibi yakında dersin hocasıyla görüşecek; önce raporlardan çalışacak.
+- **Pencere boyu ve haritanın ayrıntısı** (sahibinin sorusu): "Hatırlatmalar"da; Faz 4a'da ölçülecek.
 
 ## Sahibin kararları (2026-12-02)
 
@@ -450,10 +475,10 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
   pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
-- **Çekim penceresi kalıcı mı olsun (öneri):** `data\araclar\kalibrasyon_kaydi.py` depo dışında, testsiz ve
-  belgesiz bir araç. Depo kodu değişirse sessizce bozulabilir, kaybolabilir. İkinci ve üçüncü kamera (sahibinin planı)
-  ve kalkış tahtası denemeleri de gimbal düğmeli bir kayıt penceresi isteyecek; öneri: testleri (sahte köprüyle) ve
-  belgesiyle depoya alınsın.
+- **Köprünün gimbal sınırı (soru):** köprü gimbali −90…+20°'ye sınırlıyor (`DroneLink.kt`, 1.0'dan gelen sınır;
+  1.0'ın kalibrasyon çekiminde gimbal +56°'ye çıkmıştı). Kalibrasyon +20°'yle yetti; kalkış tahtası denemeleri 0°
+  ve −90° istiyor. Yukarı bakan çekimler gerekirse sınır yükseltilir; köprü yeniden derlenip telefona kurulur.
+  Şimdilik gerek yok.
 - **Uçuşta ekran kartını kullanan uygulamalar (öneri):** hareketli duvar kâğıdı (Wallpaper Engine) ve tarayıcı
   kartı kullanınca Nested'in süreleri ±%50 oynuyor; uçuşta kapalı olmalı.
 - **Köprünün de kanıtlaması:** sahibinin onayladığı öneride yalnız PC kimliğini kanıtlıyordu. Claude, köprünün de
@@ -488,11 +513,22 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Hatırlatmalar
 
-- **Kalibrasyonun yeniden çekimi** (2026-12-03 gecesi sahibi "yarına hatırlat, şu an yapamam" dedi): Claude
-  uygulamasında tek seferlik yerel zamanlanmış görev kuruldu: `kasif-kalibrasyon-hatirlatma`, 3 Aralık 12:00.
-  Uygulama kapalıysa ilk açılışta çalışır; uygulamanın kenar çubuğunda "Scheduled" bölümünden değiştirilir. Aynı
-  gece sahibi yeni çekimi seçti, sonra yöntemi değiştirdi: kâğıt düz bir yüzeye bantlanacak, drone elde. Hatırlatmanın
-  metni hâlâ cama ya da fayansa yapıştırmayı söylüyor; güncellenmesi sahibine soruldu.
+- **Pencere boyu ve haritanın ayrıntısı** (sahibinin sorusu, 2026-12-03): Faz 2'de 3, 4, 6 ve 8 karelik pencereler
+  konumda neredeyse aynıydı; haritada da öyle mi, harita kare sayısıyla ayrıntılanmaz mı? Canlıda sahibinin ölçütü:
+  seyir, engelden kaçış ve rota için yeterli mi. Claude'un yanıtı:
+  - Haritanın ayrıntısını pencere boyu değil, küp boyu, görüntünün çözünürlüğü (Nested'in girişi 504 px), uzaklık
+    ve bir yerin kaç kez, kaç açıdan görüldüğü belirler. Harita bütün anahtar karelerden birikir; pencere, her
+    karenin derinliği ve yeri bulunurken birlikte bakılan kare sayısı.
+  - Doğruluğa küçük bir etkisi olabilir: kalite testinde derinlik hatası büyük pencerede biraz düşük (masada
+    %7,2'den %5,9'a); canlı düzende bu kazanç anlamlı çıkmadı (FAZ2). Rastgele gürültüyü harita zaten ortalar;
+    ölçek hatasını (Nested yolu %5–10 kısa buluyor) pencere değil ToF ve tahta düzeltir.
+  - Canlıda gecikme önemli: 3 kare 0,59 s, 6 kare 1,23 s; 1 m/s'de drone o arada 0,6 m'ye karşı 1,2 m yol alır.
+    Arka plan katmanı (6 kare) haritayı sonradan iyileştirir (karar 0011).
+  - Ölçülecek (Faz 4a): TUM'da aynı dizinin haritası 3 ve 6 karelik pencereyle kurulur, Kinect'in derinliğiyle
+    karşılaştırılır: yüzey hatası, eksik yüzey, ince cisimler, hayalet küpler. Faz 4c'de engel uzaklığının (ESDF)
+    hatası da. Fark seyir için önemsizse canlı katman 3 karede kalır.
+- **Kalibrasyonun yeniden çekimi:** tek seferlik hatırlatma (`kasif-kalibrasyon-hatirlatma`) 3 Aralık'ta çalıştı ve
+  kapandı; kalibrasyon aynı gün çekildi (Faz 3, madde 1).
 - **TUM görselleri** (2026-12-03, sahibinin isteğiyle; ürün kodu değil, harita değil). `data\tum_gorsel\` (git dışı):
   - `tum_<masa|360>_veri.mp4`: dizinin kendisi, gerçek hızında (renkli kare, Kinect derinliği, kuşbakışı gerçek yol;
     anahtar kareler turuncu).
@@ -831,3 +867,5 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-03 | Claude (Opus 5.5) | Gerçek köprüde bulunan hata düzeltildi: `kasif.lag` bağlanınca ilk telemetrideki eski gimbal anını (gimbal 20 s'den uzun kımıldamamışsa) geçmişe alıp budarken geçmişi boşaltıyor ve IndexError'la çöküyordu; canlı kaynağın kare okuyucusu duruyordu (önizleme gelmedi). Eski açı artık geçmişe girmiyor; test `test_stale_first_angle_is_skipped`. Hata ilk denemede iki kısa kayıt bıraktı (`20261203_143312_385`, `_143337_002`; 152 ve 435 kare): kalibrasyona yaramaz, silinmeleri sahibine sorulacak. Kapı çekimden sonra çalıştırılacak. Commit yok. |
 | 2026-12-03 | Claude (Opus 5.5) | Faz 3 madde 1 bitti: kalibrasyon iki kayıtla yeniden çekildi (kâğıt düz bir yüzeye bantlı, drone elde, gimbal PC penceresinden). Odak 963,0 / 961,1 px, hata 0,18 px, doğrulama 0,19 px, kapsama %92, tahta düz (en çok 0,21 mm), odak modele ve uzaklığa duyarsız; 1.0'ın kaydıyla 0,5 px fark. `scripts/kalibre.py ... --yaz` ile `kalibrasyon/mini3-01_1280x720.json` yazıldı. Tam kapı geçti (334 test, kapsam %99,12; bugünün kayıtları dahil). KALIBRASYON ve DURUM güncellendi. Commit yok. |
 | 2026-12-03 | Claude (Opus 5.5) | Sahibinin onayıyla kullanılmayan altı kayıt silindi (Geri Dönüşüm Kutusu, ~124 MB). KALIBRASYON'a sahibinin deneyimi yazıldı: yatay eğiklik ve alttan bakış sorunsuz, yukarıdan bakış zor (büyük olasılıkla tavan ışığının mürekkepte parlaması); uzak kayıtta alttan bakışın hiç tutmaması uzaklıktan. Sahibinin isteğiyle commit. |
+| 2026-12-03 | Claude (Opus 5.5) | Commit `534bd70` (oturum dalı; Faz 3: kare seçici, kalibrasyon, lag düzeltmesi, belgeler). Madde 2'nin fiziksel denemeleri planlandı (kaydırma, menzil, aşağı bakış); çekim penceresine −90° düğmesi ve canlı konum ölçümü eklendi (bugünkü kayıtla sahte köprüde sınandı). Pencere açık, köprüyü bekliyor. Commit sonrası değişiklik yalnız DURUM. |
+| 2026-12-03 | Claude (Opus 5.5) | Sahibinin isteğiyle çekim penceresi testleriyle depoya alındı: `kasif.capture`, `scripts/cekim.py`, belgesi CEKIM, sözlükte "Çekim penceresi"; KALIBRASYON'un çekim adımları pencereye göre yazıldı. `calibration`'a kameranın tahtaya göre yeri (`place`; PnP ITERATIVE, IPPE tahtaya dik bakışta kararsızdı), dosya adı ve okuma eklendi; canlı kaynağa `Sink` arayüzü; testlere yeri bilinen sentetik tahta kamerası (`BoardCamera`). 5 birim, 4 entegrasyon testi; komut satırı testi sahte pencereyle (bir süreçte ikinci Tk bir kez açılamadı). Bulgu: köprü gimbali yukarıda +20°'de sınırlıyor (`DroneLink.kt`); 3 Aralık kayıtlarında gimbal −47° ile +20° arasında, düğmedeki +45° yanıltıcıydı: düğme +20° oldu, KALIBRASYON düzeltildi. Madde 2'nin fiziksel denemeleri ertelendi (sahibinin vakti yok); pencere boyu ve haritanın ayrıntısı sorusu Hatırlatmalar'a, ölçümü Faz 4a'ya yazıldı. Tam kapı: ilk çalıştırmada üç GPU süre testi kaldı (3 kare p95 0,81–0,86 s, yeniden başlama 11,2 s; Wallpaper Engine ve tarayıcılar kartı kullanıyordu, motor kodu değişmedi), tek başına yinelenen test geçti; ikinci tam çalıştırma geçti: 343 test, kapsam %98,95. Sahibinin isteğiyle commit. |

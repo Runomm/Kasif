@@ -16,6 +16,7 @@ import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -42,6 +43,7 @@ CELLS = (3, 3)  # seçimde görüntü 3 × 3 bölgeye ayrılır: tahtanın ortas
 TILT = 0.08  # tahtanın bir ucu ötekinden bu oranda daha uzaksa tahta o yöne "eğik" sayılır
 COVERAGE_GRID = (8, 5)  # kapsama: görüntü 8 × 5 hücreye bölünür, köşe düşen hücrelerin payı
 HOLDOUT_EVERY = 5  # her 5. görünüm doğrulamaya ayrılır: kalibrasyon onları görmez
+PLACE_CORNERS = 8  # kameranın tahtaya göre yeri en az bu kadar köşeyle bulunur
 FOLDER = config.ROOT / "kalibrasyon"  # kalibrasyon dosyaları; yalnız sayı içerir, depoya girer
 
 
@@ -160,7 +162,7 @@ def select(candidates: Sequence[View], size: tuple[int, int]) -> list[View]:
     for view in sorted(candidates, key=lambda view: -len(view.ids)):
         x, y = view.corners[:, 0].mean(axis=0)
         cell = (min(int(x / size[0] * CELLS[0]), CELLS[0] - 1), min(int(y / size[1] * CELLS[1]), CELLS[1] - 1))
-        members = groups.setdefault((*cell, *_tilt(view)), [])
+        members = groups.setdefault((*cell, *tilt(view)), [])
         if len(members) < PER_GROUP and all(_apart(view, other) for other in members):
             members.append(view)
     by_cell: dict[tuple[int, int], list[View]] = {}
@@ -180,9 +182,10 @@ def _apart(view: View, other: View) -> bool:
     return view.recording != other.recording or abs(view.index - other.index) >= SPACING
 
 
-def _tilt(view: View) -> tuple[int, int]:
+def tilt(view: View) -> tuple[int, int]:
     """Tahtanın eğiklik yönü (−1, 0, 1) iki ekseninde. Tahta düzleminden görüntüye homografinin son satırı, her tahta
-    noktasının kameraya uzaklığıyla orantılıdır; tahtanın bir ucu ötekinden %8'den çok uzaksa o yöne eğik sayılır."""
+    noktasının kameraya uzaklığıyla orantılıdır; tahtanın bir ucu ötekinden %8'den çok uzaksa o yöne eğik sayılır.
+    (1, 0): sağ kenar daha uzakta, (−1, 0): sol; (0, 1): alt kenar, (0, −1): üst (tahtaya karşıdan bakana göre)."""
     homography, _ = cv2.findHomography(board_points(view.ids)[:, :2], view.corners[:, 0])
     if homography is None:
         return 0, 0
@@ -236,6 +239,58 @@ def coverage(chosen: Sequence[View], size: tuple[int, int]) -> float:
         for x, y in view.corners[:, 0]
     }
     return len(cells) / (columns * rows)
+
+
+@dataclass(frozen=True)
+class Place:
+    """Kameranın tahtaya göre yeri. Tahtaya karşıdan bakana göre: tahtanın ortasından sağa x, aşağı y; tahtaya dik
+    uzaklık (mm). Bakışın tahtanın dikine göre açısı (°) ve köşelerin yeniden izdüşüm hatası (px)."""
+
+    x_mm: float
+    y_mm: float
+    distance_mm: float
+    angle_deg: float
+    error_px: float
+
+
+def place(
+    corners: npt.NDArray[np.float32], ids: npt.NDArray[np.int32], matrix: Floats, distortion: Floats
+) -> Place | None:
+    """Tahtanın duruşundan (solvePnP) kameranın tahtaya göre yeri; köşe PLACE_CORNERS'tan azsa None. Tahtanın ekseninde
+    x sağa, y aşağı, z tahtanın içine; kamera tahtanın önünde olduğu için z'si eksi. Yöntem OpenCV'nin olağanı
+    (ITERATIVE): düz hedefe özel IPPE tam karşıdan bakışta ~2°'lik eğikliği ~1 cm'lik kaymayla karıştırdı (sentetik
+    test, 2026-12-03)."""
+    if len(ids) < PLACE_CORNERS:
+        return None
+    objects = board_points(ids)
+    images = corners.reshape(-1, 2)
+    ok, rotation, translation = cv2.solvePnP(objects, images, matrix, distortion)
+    if not ok:
+        return None
+    turn, _ = cv2.Rodrigues(rotation)
+    camera = (-turn.T @ translation).ravel()
+    projected, _ = cv2.projectPoints(objects, rotation, translation, matrix, distortion)
+    error = float(np.sqrt(np.square(projected.reshape(-1, 2) - images).sum(axis=1).mean()))
+    middle = np.array(SQUARES, np.float64) * SQUARE_MM / 2
+    angle = math.degrees(math.acos(min(1.0, abs(float(turn[2, 2])))))  # tahtanın dikiyle bakış yönü arasındaki açı
+    return Place(float(camera[0] - middle[0]), float(camera[1] - middle[1]), float(-camera[2]), angle, error)
+
+
+def drone_name(drone_id: object) -> str:
+    """Hello'daki drone adı, dosya adına güvenli; yoksa "drone"."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", str(drone_id or "drone"))
+
+
+def file_for(drone: str, size: tuple[int, int]) -> Path:
+    """Drone'un bu görüntü boyundaki kalibrasyon dosyası: kalibrasyon/<drone>_<genişlik>x<yükseklik>.json."""
+    return FOLDER / f"{drone}_{size[0]}x{size[1]}.json"
+
+
+def load(path: Path) -> tuple[Floats, Floats]:
+    """Kalibrasyon dosyası (to_json'un yazdığı): 3 × 3 kamera matrisi ve bozulma (k1, k2, p1, p2, k3)."""
+    content = json.loads(path.read_text(encoding="utf-8"))
+    matrix = np.array([[content["fx"], 0.0, content["cx"]], [0.0, content["fy"], content["cy"]], [0.0, 0.0, 1.0]])
+    return matrix, np.asarray(content["distortion"], np.float64)
 
 
 def report(result: Calibration, name: str, candidates: int) -> str:
@@ -314,8 +369,8 @@ def main(argv: list[str] | None = None) -> int:
     print(report(result, name, len(candidates)))
     if args.yaz:
         hello = next((event for event in recs[0].events if event.get("type") == "hello"), {})
-        drone = re.sub(r"[^A-Za-z0-9_-]", "_", str(hello.get("drone_id") or "drone"))  # dosya adına güvenli
-        target = FOLDER / f"{drone}_{size[0]}x{size[1]}.json"
+        drone = drone_name(hello.get("drone_id"))
+        target = file_for(drone, size)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(to_json(result, name, drone), encoding="utf-8")
         print(f"yazıldı: {target}")

@@ -22,15 +22,23 @@ import time
 from collections import deque
 from collections.abc import Iterator
 from types import TracebackType
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 from kasif import protocol
 from kasif.source import Assembler, Frame
 
-if TYPE_CHECKING:  # kasif.recorder bu modülü kullanıyor; burada yalnız tür adı gerekiyor
-    from kasif.recorder import Recorder
-
 log = logging.getLogger(__name__)
+
+
+class Sink(Protocol):
+    """Köprüden geleni yazan: kayıt cihazı (kasif.recorder) ya da onu açıp kapatan anahtar (kasif.capture)."""
+
+    def message(self, message: dict[str, Any], t_pc: float) -> None: ...
+
+    def clock(self, sample: protocol.ClockSample) -> None: ...
+
+    def packet(self, header: protocol.VideoHeader, payload: bytes, t_pc: float) -> None: ...
+
 
 CONNECT_TIMEOUT_S = 2.0
 VIDEO_SILENCE_S = 5.0  # bu kadar kare gelmezse video yeniden bağlanır; köprü DJI'ın dinleyicisini o zaman tazeler
@@ -73,7 +81,7 @@ class LiveSource:
         *,
         key: bytes,
         retry_s: float = 1.0,
-        recorder: Recorder | None = None,
+        recorder: Sink | None = None,
     ) -> None:
         """key: köprüyle ortak gizli anahtar (config.bridge_key). recorder: köprüden gelen her şeyin yazılacağı kayıt;
         kaynak kapandıktan sonra çağıran kapatır."""

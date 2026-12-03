@@ -44,12 +44,13 @@ Benzetme: gözlük numarası ölçmek. Mercek görüntüyü ne kadar büyütüyo
 4. **Drone'u ve odayı hazırla:**
    - Drone açık, motorlar kapalı; istersen pervaneleri çıkar. Gimbal düz (0°); kamera kipine dokunma. Kumanda ve
      telefon bağlı, köprü açık; dizüstü telefonun erişim noktasında.
-   - Kumandayı (telefon takılı) önizlemeyi görebileceğin yere koy. Dikey eğiklik için gimbal tekerleği kullanılacak.
+   - Dizüstünde çekim penceresini aç ([CEKIM](CEKIM.md)): `.venv\Scripts\python scripts\cekim.py <telefonun IP'si>`.
+     Önizleme, gimbal düğmeleri ve kayıt düğmeleri orada. Dizüstünü önizlemeyi görebileceğin yere koy.
    - Oda aydınlık; ışık yandan gelsin. Tahtaya senin ve drone'un gölgesi düşmesin, lamba yansımasın.
    - Tahtanın önünde ~2 × 2 m boş yer. Yere iki bant: tahtadan 0,7 m ve 1,3 m.
-5. **İki kayıt al:** önce yakın, sonra uzak (6. adım). Komut her biri için
-   `.venv\Scripts\python scripts\kaydet.py <telefonun IP'si> --seconds 300`; duruşlar bitince durdurulur. İki ayrı
-   kayıt: biri bozulursa yalnız o yinelenir.
+5. **İki kayıt al:** önce yakın, sonra uzak (6. adım). Her kayıt pencerede "Kaydı başlat" düğmesiyle başlar,
+   duruşlar bitince "Kaydı bitir" düğmesiyle biter. İki ayrı kayıt: biri bozulursa yalnız o yinelenir. Kayıt
+   sürerken pencere hangi bölgede ve hangi eğiklikte duran görünüm toplandığını gösterir.
 6. **Drone'u gezdir.** Kurallar:
    - Drone'u gövdesinden iki elle tut; kamera başlığına ve gimbale dokunma.
    - Her duruşta 2 s kımıldama ("bir bin, iki bin"); dirseklerini gövdene daya. Sonra yavaşça sonrakine geç. Araç
@@ -59,11 +60,12 @@ Benzetme: gözlük numarası ölçmek. Mercek görüntüyü ne kadar büyütüyo
    - Gimbal kamerayı hep düz tutar: drone'u elle yukarı aşağı eğmek ya da yana yatırmak kamerayı eğmez. Bu yüzden:
      - **sol kenar geride:** drone'u sağa kaydır ve tahtaya doğru döndür (kamera gövdeyle döner); sağ kenar için
        sola;
-     - **üst kenar geride:** drone'u tahtanın altına indir, kamerayı gimbal tekerleğiyle yukarı çevir; alt kenar için
-       drone'u yukarı kaldır, kamerayı aşağı çevir;
+     - **üst kenar geride:** drone'u tahtanın altına indir, kamerayı pencerenin düğmesiyle yukarı çevir (+20°); alt
+       kenar için drone'u yukarı kaldır, kamerayı aşağı çevir (−45°);
      - tahtayı görüntüde yan yatırmak olmaz; gerekmiyor.
    - 45° için yana kayma tahtaya uzaklığın ~0,7 katı: 0,7 m'de ~0,5 m, 1,3 m'de ~0,9 m.
-   - 1.0'ın çekiminde gimbal −53° ile +56° arasında eğdirilmişti; yukarı çevirmek bu drone'da oluyor.
+   - 1.0'ın çekiminde gimbal −53° ile +56° arasında eğdirilmişti. 2.0'ın köprüsü yukarıyı +20°'de sınırlıyor
+     (`DroneLink.kt`); 2026-12-03 çekimi +20°'yle yapıldı ve yetti.
 
    **Kayıt 1, yakın (0,7 m).** Mercek bozulması kenarlarda görünür. Gimbal 0°, drone tahtanın karşısında:
    - **1:** tahta görüntünün ortasında.
@@ -237,7 +239,8 @@ kesiştirilir; 2 × 2 alt örnek ve hafif bulanıklık var, gerçek bir kamera g
 
 **2026-12-03 çekimi: geçerli.** Mini 3, 1280 × 720, kamera `VIDEO_NORMAL`.
 - Kâğıt (6 × 9 kare, kare 30 mm) düz bir yüzeye bantlıydı, drone elde gezdirildi.
-- Gimbal PC'deki çekim penceresinden eğildi: geçici araç, depo dışında (`data\araclar\kalibrasyon_kaydi.py`).
+- Gimbal PC'deki çekim penceresinden eğildi; kayıtlarda −47° ile +20° arasında (yukarıda köprünün sınırı). Pencere o
+  gün depo dışında geçici bir araçtı; aynı gün testleriyle depoya alındı ([CEKIM](CEKIM.md)).
 - Kayıtlar: `20261203_144650_834` (yakın, tahta ortanca 0,84 m) ve `20261203_145752_099` (uzak, ortanca 1,45 m).
 
 | | Kayıt 1, yakın | Kayıt 2, uzak | İkisi birlikte (dosyadaki) |
@@ -269,7 +272,7 @@ kesiştirilir; 2 × 2 alt örnek ve hafif bulanıklık var, gerçek bir kamera g
   gereksiz (Faz 3, madde 6'da karar).
 - **Çekimden dersler** (sahibinin deneyimi; ayrıntı "Bilinen sınırlar"da):
   - 1,3 m'de eğik tahta zor sezildi; çoğu görünüm için yaklaşmak ve drone'u indirmek gerekti.
-  - Yukarıdan bakış (−45°) zor kabul edildi, büyük olasılıkla ışık yüzünden. Alttan bakış (+45°) ve yatay eğiklik
+  - Yukarıdan bakış (−45°) zor kabul edildi, büyük olasılıkla ışık yüzünden. Alttan bakış (+20°) ve yatay eğiklik
     sorunsuzdu.
   - Öteki adımlar kolaydı.
 
@@ -366,15 +369,16 @@ Nasıl anlaşıldı (2026-12-03):
   Eğik tahtada sınır daha yakın: 2026-12-03'te 1,3 m'de eğik görünümler zor sezildi. Uzak kayıt için ~1,0–1,2 m;
   daha uzağı için daha büyük tahta (A3).
 - **Eğik bakışın yönü** (sahibinin deneyimi, 2026-12-03):
-  - **Sorunsuz:** yatay eğiklik (drone yana kayık ve tahtaya dönük) ve alttan bakış (gimbal +45°, drone tahtanın
-    altında).
+  - **Sorunsuz:** yatay eğiklik (drone yana kayık ve tahtaya dönük) ve alttan bakış (gimbal +20°, drone tahtanın
+    altında). Düğmede +45° yazıyordu; köprü yukarıyı +20°'de sınırlıyor, kayıtlarda en çok +20° var.
   - **Zor:** yukarıdan bakış (gimbal −45°, drone tahtanın üstünde). Büyük olasılıkla ışığın açısından: tavan ışığı o
     açıda lazer yazıcı mürekkebinde parlıyor, siyah kareler griye dönüp okunmuyor. Kollar yukarıdayken titreme de
     katkı yapabilir. Zor da olsa yakın kayıtta 271 duran görünüm toplandı.
   - Önlem: yukarıdan bakarken tavan ışığını kapatıp ışığı yandan vermek; ya da mat baskı (mürekkep püskürtmeli
     yazıcı).
   - Verideki ayrıntı: uzak kayıtta alttan bakışla hiç duran görünüm yok, yakın kayıtta 204 var. Bu açıdan değil
-    uzaklıktan (bir önceki madde: 1,3 m'de eğik tahta zor seziliyor).
+    uzaklıktan (bir önceki madde: 1,3 m'de eğik tahta zor seziliyor). Kamera en çok 20° yukarı baktığı için alttan
+    eğik görünümde tahta görüntünün üst yarısına kayar; uzakta bu da zorlaştırmış olabilir.
   Uzak sahne için daha büyük tahta gerekmez: odak uzaklığı merceğin özelliğidir, sahnenin uzaklığına bağlı değil.
   Odaklamanın küçük etkisi kalkış tahtasıyla ölçek testinde ve Nested'in uçuştaki tahmininde görülür.
 - **Tahta kodda sabit:** 6 × 9 kare, kare 30 mm. 1.0'ın tahtasıyla (5 × 7, 28 mm) çekilmiş kayıt için araç
