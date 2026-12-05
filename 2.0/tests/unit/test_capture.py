@@ -105,8 +105,11 @@ def test_calibration_file_is_found_by_drone_and_size(tmp_path: Path, monkeypatch
     path = calibration.file_for(calibration.drone_name("mini3/01"), (1280, 720))
     assert path == tmp_path / "mini3_01_1280x720.json"
     assert calibration.drone_name(None) == "drone"
+    assert calibration.find("mini3/01", (1280, 720)) is None  # dosya yok: motor Nested'in kamerasıyla çalışır
     content = {"fx": 963.0, "fy": 961.1, "cx": 642.4, "cy": 370.7, "distortion": [0.035, 0.012, 0.0018, 0.0001, -0.08]}
     path.write_text(json.dumps(content), encoding="utf-8")
+    assert calibration.find("mini3/01", (1280, 720)) == path
+    assert calibration.find("mini3/01", (640, 480)) is None  # başka boyun kalibrasyonu yok
     matrix, distortion = calibration.load(path)
     assert matrix.tolist() == [[963.0, 0.0, 642.4], [0.0, 961.1, 370.7], [0.0, 0.0, 1.0]]
     assert distortion.tolist() == content["distortion"]

@@ -268,8 +268,12 @@ kesiştirilir; 2 × 2 alt örnek ve hafif bulanıklık var, gerçek bir kamera g
   - 31 Ekim uçuşunun kenarları (7) bu kalibrasyonla tam düzleşiyor: 0,79'dan 0,31 px'e; en düz, bozulmanın 1,0 katında.
   - 27 Kasım'ın ekran kenarları her tahtada olduğu gibi daha zayıf bozulma istiyor (0,1–0,2 katı). Üç ayrı tahta aynı
     ~7–9 px'i bulduğuna göre ayrılık büyük olasılıkla o kayıttaki kenarlardan; açık soru.
-- **Bozulma küçük:** kenarda ~7 px, Nested'in girişinde (504 px) ~3 px. Kareleri düzeltme adımı büyük olasılıkla
-  gereksiz (Faz 3, madde 6'da karar).
+- **Bozulma küçük:** kenarda ~7 px, Nested'in girişinde (504 px) ~3 px. Kareleri düzeltme adımı gereksiz (Faz 3,
+  madde 6, 2026-12-05): bozulması giderilmiş karelerle Nested'in sonucu belirgin değişmedi ([MOTOR](MOTOR.md),
+  "Kamera bilgisi verilirse").
+- **Nested'e nasıl verilir** (2026-12-05, sahibinin kararı): kalibrasyon Nested'in bulduğu kameranın yerine geçmez;
+  onun odağını ±%10'a kırpar. Normal bakışta Nested'in odağı kalibrasyondan en çok %4 sapıyor, yere dik bakışta %42.
+  Dosya `calibration.find(drone adı, görüntü boyu)` ile bulunur ([MOTOR](MOTOR.md), "Kamera bilgisi verilirse").
 - **Çekimden dersler** (sahibinin deneyimi; ayrıntı "Bilinen sınırlar"da):
   - 1,3 m'de eğik tahta zor sezildi; çoğu görünüm için yaklaşmak ve drone'u indirmek gerekti.
   - Yukarıdan bakış (−45°) zor kabul edildi, büyük olasılıkla ışık yüzünden. Alttan bakış (+20°) ve yatay eğiklik

@@ -76,11 +76,48 @@ parametre kalırsa ya da dosyada modelde karşılığı olmayan anahtar varsa y�
    uzaklığıyla metreye çevirir (derinlik × odak / 300). Göreli derinlik ve pozların ötelemesi metrik olana ölçeklenir.
 3. **Son işleme:** pozlar pencereden kameraya (w2c) gelir; kameradan pencereye (c2w) çevrilip ilk kareye göre yazılır.
 
-**Kamera bilgisi verilirse:** metrik ölçek odağa bağlı olduğu için bilinen odak, Nested'in bulduğu odak yerine
-metrik ölçeklemeye verilir. DA3 kamerayı kendi girişinde ancak pozla birlikte alıyor; poz bilinmediği için başka bir
-yol yok. Kalite testinde bu TUM'da işe yaramadı: derinlik hatası arttı ve duvarlar kalınlaştı. Çünkü Nested pozları
-kendi kamerasıyla buluyor; başka bir kamera yalnız ölçeğe verilince ikisi birbirini tutmuyor ([KALITE_TESTI](KALITE_TESTI.md)).
-Varsayılan: kamera bilgisi verilmez. Mini 3'ün kalibrasyonuyla Faz 3'te yeniden bakılacak.
+**Kamera bilgisi verilirse (kırpma; sahibinin kararı, 2026-12-05):** Nested'in bulduğu kamera kalır; yalnız odağı
+(fx, fy aynı çarpanla) bilinen odağın 1/1,1 ile 1,1 katı arasına çekilir (`CLAMP`, oranda ±%10); merkez Nested'in.
+Kırpılan kamera metrik ölçeklemeye ve sonuca gider. Mini 3'ün kalibrasyonu `calibration.find(drone adı, görüntü boyu)`
+ile bulunur; dosya yoksa kamera bilgisi verilmez.
+
+- **Neden bilinen kamera Nested'inkinin yerine geçmiyor:** Nested pozu ve derinliğin biçimini kendi bulduğu kamerayla
+  hesaplıyor. Başka bir kamerayla geri izdüşürülünce yüzeyler üst üste oturmuyor, duvarlar kalınlaşıyor. Benzetme:
+  haritayı bir cetvelle çizip başka bir cetvelle ölçeklemek. Kamera bilgisi yalnız Nested çok yanıldığında kazandırıyor:
+  yere dik bakışta görüntüde kaçış çizgisi yok, Nested odağı %42 büyük buluyor.
+- **Eşik neden ±%10:** normal bakışta (TUM, ETH3D, oda uçuşu) Nested'in odağı kalibrasyondan en çok %4 sapıyor, yere
+  dik bakışta %42. Arada geniş ve güvenli bir bant var: eşik normal bakışa hiç dokunmuyor, dik bakışı yakalıyor.
+- **Kırpma ölçeği düzeltmez.** Yalnız odağın yanlışlığını sınırlar. Yere dik bakışta kırpılan odak gerçeğinden %10 büyük
+  kalıyor; bu, metrik dalın derinliği kısa bulma eğilimini (orada %14) rastlantıyla kısmen dengeliyor. Ölçeği asıl ToF
+  düzeltecek ([karar 0011](../karar/0011-kare-secimi-ve-saglamlik.md)); ToF gelince kırpmaya yeniden bakılacak.
+- **Neden kırpma, geçiş değil:** sapma eşiği aşınca bilinen kamerayı koymak da (geçiş) aynı sonucu veriyor, ama sınırda
+  odak birden %10 sıçrar; komşu pencerelerin ölçeği tutmaz. Kırpma süreklidir.
+- **DA3'ün kamera girişi:** `net.da3(x, extrinsics, intrinsics, ...)`; poz (dış parametre) verilmezse iç parametre hiç
+  okunmuyor (`cam_enc` bir kare için konum, yön ve görüş açısını tek işarette birleştirir). Nested'in kendi pozuyla
+  iki geçiş denendi (ikinci geçişte poz ve bilinen kamera koşul): belirgin kazanç yok, 3 kare 1,04 s (bütçe ≤ 0,7 s).
+
+Ölçüm (2026-12-05; 6 karelik pencere, uçuşta ve yere dik bakışta 3; betikler `data\araclar\kalibrasyon_20261205\`):
+
+| Veri | Nested'in odak sapması | Hiç verilmez | Her zaman verilir | Kırpma (±%10) |
+|---|---|---|---|---|
+| TUM fr1 desk, 360, fr2 desk (bozulması giderilmiş): derinlik hatası, duvar kalınlığı | +%2–4 | %6,9; 2,95 cm | %8,3; 3,54 cm | hiç verilmezle aynı |
+| ETH3D (6 dizi): ölçek hatası, duvar kalınlığı | ±%3 | %9,8; 5,2 cm | %8,2; 8,5 cm | hiç verilmezle aynı |
+| 31 Ekim oda uçuşu (3 kare): duvar kalınlığı | −%1 | 2,00 cm | 2,13 cm | 2,00 cm |
+| C, yere dik (tahtaya göre): derinlik hatası, derinlik oranı | +%42 | %24,4; 1,22 | %13,6; 0,86 | %6,3; 0,94 |
+| TUM fr3 long_office_household (bozulmasız, kamera kesin): derinlik hatası, duvar kalınlığı | −%0,6 | %7,8; 3,63 cm | %7,2; 3,83 cm | hiç verilmezle aynı |
+| TUM fr3 nostructure_notexture_far (dokusuz düzlem, 2 pencere): derinlik hatası | −%31,5 | %56,2 | %36,0 | %41,9 |
+
+- **Kalibrasyonun etkisi Nested'in odağının hangi yöne saptığına bağlı.** Odağı büyük bulduğunda (TUM fr1, fr2:
+  +%2–4) kalibrasyon derinliği kısaltıp kötüleştiriyor; küçük bulduğunda (fr3, ETH3D) uzatıp biraz iyileştiriyor.
+  ±%4 içinde fark 1–2 puan; metrik dalın kendi kısalığından (ToF düzeltecek) küçük. Nested yalnız iki yerde çok
+  yanılıyor: yere dik bakışta (+%42) ve dokusuz düzlemde (−%31). Kırpma ikisinde de devreye giriyor.
+- Uzak düz sahnelerde (fr3 structure_texture_far, nostructure_texture_far) Nested ölçeği 2,5–3,3 kat yanlış buluyor;
+  kamera bilgisi bunu değiştirmiyor. Başka bir sınır: veri testinde izlenecek.
+
+**Mercek bozulması:** Mini 3'te ön işlemeye düzeltme gerekmiyor. Bozulma 504 px'lik girişte köşede ~3 px; etkisi küçük
+ve karışık (uçuşta 3 karede yön artığı 0,45° → 0,35°, 6 karede kalınlık 1,79 → 1,85 cm; yere dik bakışta değişmiyor).
+TUM fr1 ve fr2'nin kareleri ise belirgin bozuk; Nested giderilmiş karelerde daha iyi (fr1 360: derinlik hatası
+%9,1 → %6,8). Veri setlerinde bunlar düzeltilip verilmeli (DURUM, "Sıradaki işler" 6).
 
 **Pencerenin biçimi değişince** (kare sayısı ya da boy) PyTorch'un elindeki boş bellek parçaları bırakılır. Eski boyda
 kalan parçalar yeni pencereye uymuyor ama kartta yer tutuyor: TUM'un büyük karelerinden sonra uçuşun 6 karesi 1,25 s
@@ -218,6 +255,8 @@ tetiklendiği için yeniden başlatılan süreçte aynı pencere yine hata verir
 - **`engine.scale_intrinsics(K, source, target)`:** kamera bilgisini görüntünün boyundan işlenen boya çevirir.
 - **`engine.relative(poses)`:** pozları ilk karenin kamerasına göre yazar.
 - **`NestedEngine.run(window)`:** bir pencereyi işler. **`available_gb()`:** pencereler için kullanılabilir bellek.
+- **`nested.clamped(own, known)`:** Nested'in kamerası, odağı bilinenin ±`CLAMP`'ı içine çekilmiş (yukarıda).
+- **`calibration.find(drone_id, size)`:** drone'un bu görüntü boyundaki kalibrasyon dosyası ya da None.
 - **`nested._load(folder, precision, device)`:** modeli kurar ve yükler; adım adım süreleri (`LoadTimes`) verir.
 - **`nested._empty_parameters()`:** model kurulurken parametreleri değersiz açar; yalnız yüklemede kullanılır.
 - **`EngineProcess(spec, warmup=warmup_window()).run(window)`:** pencereyi motor sürecine yollar; çökmede ve
@@ -234,6 +273,7 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 |---|---|---|
 | `engine.WIDTH` | 504 | İşlenen genişlik (DA3'ün varsayılanı) |
 | `nested.REFERENCE` | `saddle_balanced` | Pencerenin dayanak karesini seçme yolu (DA3'ün varsayılanı) |
+| `nested.CLAMP` | 0,10 | Kamera bilgisi verilince Nested'in odağının bilinen odaktan en çok sapması (oranda) |
 | `engine_process.TIMEOUT_S` | 60 s | Bundan uzun süren pencere takılma sayılır |
 | `engine_process.START_TIMEOUT_S` | 180 s | Süreç bu sürede hazır olmazsa başlatma başarısız |
 | `sizer.BASE_GB`, `FRAME_GB` | 3,65; 0,54 GB | Bellek kuralı (504 × 280) |
@@ -267,9 +307,12 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 - **`tests/unit/test_sizer.py`:** bellek kuralı (6,94 GB'ta payla 5, paysız 6; 6,49 GB'ta 4 ve 5 kare); üst üste iki yavaş pencere
   küçültür, arada iyi pencere sayacı sıfırlar; en küçük boy. Donanımsız, sahte motorla: taşma taklidiyle yavaşlayan
   9 karelik pencere, bellek kuralının sığdırdığı 6 kareye iner ve orada kalır.
+- **`tests/unit/test_camera_clamp.py`:** kırpma: bandın içindeki odak kalır, dışındaki sınıra çekilir; fx ve fy aynı
+  çarpanla, merkez Nested'in; girdi değişmez.
 - **`tests/integration/test_nested.py` (ekran kartı, gerçek ağırlık):** uçuşun 1280 × 720 kareleriyle biçimler (derinlik
   sonlu ve artı; ilk poz birim; dönmeler dik); 3 karelik pencerenin p95'i ≤ 0,7 s ve bellek ≤ 7 GB, kamera bilgisiyle
-  de bilgisiz de; verilen kamera kullanılır ve derinlik odakla orantılı değişir.
+  de bilgisiz de; verilen kamera Nested'in odağını ±%10'a kırpar (bandın içi, %43 büyük, %33 küçük) ve derinlik
+  odakla orantılı değişir.
 - **`tests/integration/test_engine_process_nested.py` (ekran kartı):** çökmeden sonra yeniden başlama ≤ 10 s (kalırsa
   ileti kurulumu ve ısınmayı ayırır) ve ısınmış motorda ilk pencere ikincisi kadar hızlı; bellek kuralının seçtiği boy
   taşmıyor; test kartta yer tutup 6 karelik pencereyi taşırınca (bellek kuralına göre 2 GB) pencere en az iki kare
@@ -288,8 +331,9 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 
 - **Süreler ortama bağlı:** öteki uygulamalar kartı kullanınca 3 karelik pencere bütçenin sınırına geliyor. Uçuşta
   hareketli duvar kâğıdı ve tarayıcı kapalı olmalı; ileride arayüz bunu denetleyip uyarabilir.
-- **Kamera bilgisi ölçeği düzeltmiyor:** TUM'da kötüleştirdi (yukarıda). Mini 3'ün kalibrasyonuyla Faz 3'te yeniden
-  denenecek; ölçeği asıl düzeltecek olan ToF (karar 0011).
+- **Kamera bilgisi ölçeği düzeltmiyor:** kırpma yalnız Nested'in odak yanlışlığını ±%10'la sınırlar (yukarıda);
+  metrik dalın kısa bulma eğilimi (TUM'da %3–9, yere dik bakışta %14) kalır. Ölçeği asıl ToF düzeltecek (karar 0011);
+  ToF gelince kırpmaya yeniden bakılacak.
 - **Bellek kuralının sayıları bu karta ve 504 × 280'e göre:** başka kartta ya da boyda yeniden ölçülmeli; ölçülene
   kadar çalışırken süreye bakan kural korur.
 - **Pencere kendiliğinden büyümüyor:** taşmanın nedeni geçse de boy küçük kalır; yeniden başlatmak gerekir.

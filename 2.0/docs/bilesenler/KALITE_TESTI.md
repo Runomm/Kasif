@@ -72,7 +72,9 @@ net, bulanık ve ikizli, bulanık ve tek.
 ### Yapılandırmalar
 
 TUM'da her dizi için pencere boyları (3, 4, 6, 8), 6 kare + kamera bilgisi (TUM'un kalibrasyonu), 4 kare + yavaş
-kareler; 360'ta ayrıca 25° ve 40° adım; uçuşta pencere boyları; `--fp32` ile masada 3 ve 4 karede fp32 (ilk 12 pencere).
+kareler; 360'ta ayrıca 25° ve 40° adım; uçuşta pencere boyları ve 3 kare + Mini 3'ün kalibrasyonu (2026-12-05'ten;
+31 Ekim kaydında drone adı yok, dosya `MINI3` ile bulunur); `--fp32` ile masada 3 ve 4 karede fp32 (ilk 12 pencere).
+Kamera bilgisi 2026-12-05'ten beri kırpmayla kullanılır (MOTOR.md, "Kamera bilgisi verilirse").
 
 ## Sonuçlar (2026-12-01)
 
@@ -363,6 +365,16 @@ Bilinen kamera işe yaramadı: derinlik hatası arttı, duvarlar kalınlaştı. 
 buluyor ve bu, metrik dalının derinliği yakın bulma eğilimini kısmen dengeliyor. Pozları da kendi kamerasıyla buluyor;
 başka bir kamera yalnız ölçeğe verilince ikisi birbirini tutmuyor. Süre iki durumda aynı. **Varsayılan: kamera
 bilgisi verilmez**; Mini 3'ün kalibrasyonuyla Faz 3'te yeniden bakılır.
+
+2026-12-05'te yeniden bakıldı (Faz 3, madde 6; sayılar MOTOR.md'de, "Kamera bilgisi verilirse"):
+
+- Bu sonuç mercek bozulmasından değil: TUM fr1 ve fr2'nin kareleri ve derinliği bozulması giderilerek verilince de
+  kalibrasyon derinlik hatasını artırıyor (%6,9'a karşı %8,3) ve duvarları kalınlaştırıyor. Bozulmayı gidermek
+  Nested'i ayrıca iyileştiriyor (fr1 360: %9,1 → %6,8).
+- ETH3D'de (bozulmasız, kamera kesin) de duvarlar kalınlaşıyor (5,2'ye karşı 8,5 cm).
+- Kamera bilgisi yalnız Nested çok yanıldığında kazandırıyor: Mini 3 yere dik bakarken odağı %42 büyük buluyor.
+- Karar (sahibinin, 2026-12-05): kamera bilgisi Nested'in kamerasının yerine geçmez, odağı ±%10'a kırpar. "n6 kamera"
+  ve "uçuş n3 kamera" yapılandırmaları bununla çalışır.
 
 ### Metrik ölçek
 

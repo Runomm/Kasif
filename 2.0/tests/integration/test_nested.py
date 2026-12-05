@@ -9,7 +9,7 @@ import torch
 
 from kasif import config
 from kasif.engine import Floats, Image, Result, Window
-from kasif.nested import NestedEngine
+from kasif.nested import CLAMP, NestedEngine
 
 pytestmark = [pytest.mark.integration, pytest.mark.gpu, pytest.mark.slow]
 
@@ -76,17 +76,27 @@ def test_budget_without_camera_information(
 
 
 def test_budget_with_camera_information(engine: NestedEngine, frames: list[Image], record_property: Property) -> None:
-    """Kalibrasyon yok (Faz 3); kamera bilgisi olarak Nested'in ilk pencerede bulduğu kamera, görüntünün boyuna
-    çevrilerek verilir. Bilinen kamera kullanılmalı ve süre bütçede kalmalı."""
+    """Kamera bilgisiyle de süre bütçede kalır. Mini 3'ün kalibrasyonu yerine Nested'in ilk pencerede bulduğu kamera,
+    görüntünün boyuna çevrilerek verilir: süre kameranın değerine bağlı değil."""
     found = engine.run(Window(frames[:3], [0, 1, 2])).intrinsics[0]
     known = np.diag([1280 / 504, 720 / 280, 1.0]) @ found
-    results = run_windows(engine, frames, known)
-    assert np.allclose(results[0].intrinsics, found, rtol=1e-2)  # bf16'da yuvarlanabilir
-    seconds = [r.seconds for r in results]
+    seconds = [r.seconds for r in run_windows(engine, frames, known)]
     record_property("kamerayla_p95_s", round(float(np.percentile(seconds, 95)), 3))
     assert np.percentile(seconds, 95) <= BUDGET_S, seconds
-    # Metrik ölçek odakla orantılı (DA3: derinlik × odak / 300): derinlik, odakların oranıyla değişmeli
+
+
+@pytest.mark.parametrize("factor", [1.03, 0.7, 1.5])  # bandın içi; Nested'in odağı +%43 (yere dik bakış gibi); −%33
+def test_focal_is_clamped_around_the_known_camera(engine: NestedEngine, frames: list[Image], factor: float) -> None:
+    """Bilinen kamera Nested'in kamerasının yerine geçmez: Nested'in odağı bilinenin ±%10'u içindeyse kalır, dışındaysa
+    sınıra çekilir; merkez Nested'in (CLAMP; MOTOR.md, "Kamera bilgisi verilirse"). Metrik ölçek odakla orantılı
+    (DA3: derinlik × odak / 300): derinlik odakların oranıyla değişir."""
     unknown = engine.run(Window(frames[3:6], [3, 4, 5]))
+    known = np.diag([1280 / 504, 720 / 280, 1.0]) @ unknown.intrinsics[0]
+    known[:2, :2] *= factor
     given = engine.run(Window(frames[3:6], [3, 4, 5], known))
-    expected = focal(given.intrinsics) / focal(unknown.intrinsics)
-    assert float(np.median(given.depth / unknown.depth)) == pytest.approx(expected, rel=0.05)
+    own, reference = unknown.intrinsics[:, 0, 0], factor * unknown.intrinsics[0, 0, 0]
+    expected = reference * np.clip(own / reference, 1 / (1 + CLAMP), 1 + CLAMP)
+    assert given.intrinsics[:, 0, 0] == pytest.approx(expected, rel=1e-2)  # bf16'da yuvarlanabilir
+    assert given.intrinsics[:, :2, 2] == pytest.approx(unknown.intrinsics[:, :2, 2], rel=1e-2)
+    ratio = focal(given.intrinsics) / focal(unknown.intrinsics)
+    assert float(np.median(given.depth / unknown.depth)) == pytest.approx(ratio, rel=0.05)

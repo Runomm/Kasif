@@ -122,4 +122,7 @@ devam edebilmeli.
 - **GPU süre testleri:** başka uygulamalar (Wallpaper Engine, tarayıcı) ekran kartını kullanırken ya da ekran tümleşik
   karta geçince tam kapının süre ve bellek testleri kalabilir (DURUM, "Sıradaki işler" 1).
 - **`grep -P`** bu bilgisayarın yerel ayarında çalışmıyor.
+- **Arka plan işini durdurmak:** yalnız alt süreci (ör. `curl`) değil, onu çalıştıran betiği de durdur; birkaç saniye
+  sonra yeniden denetle. 3 Aralık'ta betik `curl`'ü 15 s sonra yeniden başlattı ve indirme, "durduruldu" yazılmasına
+  rağmen sürdü.
 - **Kayıtlardaki GPS:** koordinat hiçbir yere yazılmaz; yalnız başlangıca göre metre (gizlilik).

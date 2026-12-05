@@ -286,6 +286,13 @@ def file_for(drone: str, size: tuple[int, int]) -> Path:
     return FOLDER / f"{drone}_{size[0]}x{size[1]}.json"
 
 
+def find(drone_id: object, size: tuple[int, int]) -> Path | None:
+    """Drone'un (hello'daki adı) bu görüntü boyundaki kalibrasyon dosyası; yoksa None: motor o zaman Nested'in kendi
+    kamerasıyla çalışır."""
+    path = file_for(drone_name(drone_id), size)
+    return path if path.exists() else None
+
+
 def load(path: Path) -> tuple[Floats, Floats]:
     """Kalibrasyon dosyası (to_json'un yazdığı): 3 × 3 kamera matrisi ve bozulma (k1, k2, p1, p2, k3)."""
     content = json.loads(path.read_text(encoding="utf-8"))

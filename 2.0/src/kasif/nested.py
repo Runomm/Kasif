@@ -7,9 +7,11 @@ Model bir kez yüklenir ve ekran kartında kalır. Bir pencere için:
    uzaklığıyla metreye çevirir; göreli derinlik ve pozların öteleme kısmı metrik olana ölçeklenir.
 3. Son işleme: pozlar kameradan pencereye (c2w) çevrilir ve ilk kareye göre yazılır.
 
-Kamera bilgisi (kalibrasyon) verilirse Nested'in bulduğu kamera yerine o kullanılır: metrik ölçek odak uzaklığına
-bağlı olduğu için bilinen odak, ölçeği düzeltir. DA3 kamera bilgisini kendi girişinde ancak pozla birlikte alıyor;
-poz bilinmediği için bilinen kamera metrik ölçekleme adımına verilir.
+Kamera bilgisi (kalibrasyon) verilirse Nested'in bulduğu kamera kalır, yalnız odağı bilinen odağın ±%10'u içine
+kırpılır (CLAMP; ölçüm ve gerekçe: MOTOR.md, "Kamera bilgisi verilirse"). Nested pozu ve derinliğin biçimini kendi
+kamerasıyla bulur; başka bir kamera konunca yüzeyler üst üste oturmuyor. Kırpma yalnız Nested çok yanıldığında (yere
+dik bakışta odağı %42 büyük) devreye girer. DA3 kamera bilgisini kendi girişinde ancak pozla birlikte alıyor; poz
+bilinmediği için kırpılan kamera metrik ölçekleme adımına verilir.
 
 Duyarlık: "bf16" ana gövdenin (DINOv2) doğrusal ve evrişim katmanlarını bf16'ya çevirir ve bf16 hesaplar; başlıklar
 fp32 kalır, çünkü DA3 onları autocast'siz çalıştırıyor. "fp32" hiçbir şeyi çevirmez (ağırlık 6,8 GB; 8 GB'lık kart
@@ -39,6 +41,9 @@ MEAN = (0.485, 0.456, 0.406)  # ImageNet; DA3 böyle eğitilmiş
 STD = (0.229, 0.224, 0.225)
 REFERENCE = "saddle_balanced"  # pencerenin dayanak karesini seçme yolu (DA3'ün varsayılanı)
 PRECISIONS = ("bf16", "fp32")
+CLAMP = 0.10  # bilinen kamera verilince Nested'in odağı bilinenin 1/1,1 ile 1,1 katı arasında tutulur (oranda ±%10).
+# Ölçüm (2026-12-05): normal bakışta Nested'in odağı kalibrasyondan en çok %4 sapıyor, yere dik bakışta %42; arada
+# geniş, güvenli bir bant var. Kırpma ölçeği düzeltmez; asıl düzeltme ToF (karar 0011); ToF gelince yeniden bakılır.
 
 
 @dataclass(frozen=True)
@@ -139,13 +144,25 @@ class NestedEngine:
         net = self.net
         if known is None:
             return net(x, None, None, [], False, False, REFERENCE)
-        # Nested'in kendi forward'ıyla aynı adımlar; yalnız metrik ölçeklemeden önce bilinen kamera konur
+        # Nested'in kendi forward'ıyla aynı adımlar; yalnız metrik ölçeklemeden önce odak bilinene göre kırpılır
         out = net.da3(x, None, None, [], False, False, REFERENCE)
-        out.intrinsics = known.to(out.intrinsics.dtype)
+        out.intrinsics = clamped(out.intrinsics, known)
         metric = net.da3_metric(x)
         out = net._apply_metric_scaling(out, metric)
         out = net._apply_depth_alignment(out, metric)
         return net._handle_sky_regions(out, metric)
+
+
+def clamped(own: torch.Tensor, known: torch.Tensor, limit: float = CLAMP) -> torch.Tensor:
+    """Nested'in kamerası (..., 3, 3); odağı (fx, fy) kare kare bilinen odağın 1/(1 + limit) ile 1 + limit katı arasına
+    çekilmiş, merkezi kendi. İkisi aynı çarpanla ölçeklenir: en-boy oranı Nested'inki kalır."""
+    with torch.autocast(own.device.type, enabled=False):
+        result = own.float().clone()
+        ratio = result[..., 0, 0] / known[..., 0, 0].float()
+        factor = ratio.clamp(1 / (1 + limit), 1 + limit) / ratio
+        result[..., 0, 0] *= factor
+        result[..., 1, 1] *= factor
+    return result.to(own.dtype)
 
 
 def _load(folder: Path, precision: str, device: torch.device) -> tuple[Any, LoadTimes]:

@@ -26,8 +26,8 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from kasif import config, evaluation, recording, tum
-from kasif.engine import Engine, Floats, Floats32, Image, Result, Window
+from kasif import calibration, config, evaluation, recording, tum
+from kasif.engine import Engine, Floats, Floats32, Image, Result, Window, scale_intrinsics
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,8 @@ HEIGHT_SPAN_MS = 500.0  # telemetrideki yükseklik, karenin ±0,5 s çevresinin 
 TUM_SEQUENCES = {"masa": "rgbd_dataset_freiburg1_desk", "360": "rgbd_dataset_freiburg1_360"}
 FLIGHT = "20261031_000429_514"  # oda taraması denemesinin uçuşu
 CACHE = Path("nested_deneme/1031_oda/onbellek.npz")  # kayıtlar klasörünün üstüne göre
+MINI3 = ("mini3-01", (1280, 720))  # uçuşun drone'u ve kayıttaki görüntü boyu: kalibrasyon dosyası bunlarla bulunur.
+# 31 Ekim kaydında drone adı yok (eski köprü); drone aynı.
 QUICK_LIMIT = 4  # --hizli: her yapılandırmada en çok bu kadar pencere
 
 
@@ -364,8 +366,8 @@ def run_all(
     make_engine: Callable[[str], Engine], data: Path, quick: bool = False, fp32: bool = False
 ) -> dict[str, list[Score]]:
     """Bütün yapılandırmalar: TUM'da pencere boyları, kamera bilgisi, kare seçici ("yavaş": yalnız bakış 30°/s'den
-    yavaş dönerken çekilmiş kareler; sürekli yavaş dönüşün taklidi), bakış adımları; uçuşta pencere boyları; istenirse
-    fp32 karşılaştırması. make_engine(duyarlık) motoru kurar."""
+    yavaş dönerken çekilmiş kareler; sürekli yavaş dönüşün taklidi), bakış adımları; uçuşta pencere boyları ve Mini 3'ün
+    kalibrasyonuyla 3 kare; istenirse fp32 karşılaştırması. make_engine(duyarlık) motoru kurar."""
     limit = QUICK_LIMIT if quick else None
     results: dict[str, list[Score]] = {}
     engine = make_engine("bf16")
@@ -400,6 +402,11 @@ def run_all(
         keys = list(range(len(flight)))
         for size in SIZES:
             results[f"uçuş n{size}"] = evaluate(engine, flight, keys, size, limit=limit)
+        found = calibration.find(*MINI3)
+        if found is not None:  # önbellekteki kareler küçültülmüş: kamera onların boyuna çevrilir
+            height, width = flight.image(0).shape[:2]
+            camera = scale_intrinsics(calibration.load(found)[0], MINI3[1], (width, height))
+            results["uçuş n3 kamera"] = evaluate(engine, flight, keys, 3, intrinsics=camera, limit=limit)
     else:
         log.warning("uçuşun önbelleği ya da kaydı yok, atlandı: %s", cache)
     engine.close()

@@ -234,8 +234,8 @@ class Capture:
 
     def _find_camera(self, size: tuple[int, int]) -> None:
         assert self.switch.hello is not None
-        path = calibration.file_for(calibration.drone_name(self.switch.hello.get("drone_id")), size)
-        if path.exists():
+        path = calibration.find(self.switch.hello.get("drone_id"), size)
+        if path is not None:
             self.watch.camera, self.calibration_file = calibration.load(path), path
         self._camera_known = True
 

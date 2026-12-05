@@ -184,6 +184,7 @@ def test_run_all_covers_every_configuration(tmp_path: Path, recording_maker, enc
         "masa n4 yavaş",
         "360 n6 adım40",
         "uçuş n3",
+        "uçuş n3 kamera",  # Mini 3'ün kalibrasyonu (depodaki kalibrasyon/mini3-01_1280x720.json)
         "masa n3 fp32",
         "masa n4 fp32",
     }

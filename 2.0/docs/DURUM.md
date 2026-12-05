@@ -15,8 +15,8 @@
     `kalibrasyon\mini3-01_1280x720.json`.
   - Çekim penceresi (`scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)): gimbal düğmeleri, kayıt, tahta denetimi,
     canlı konum, ToF ve barometre, uçuş kipi.
-  - Veri testi (`scripts\veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)): diskte ETH3D'nin 8, TUM'un 4
-    dizisi; kalan 10 TUM dizisi (~9 GB) sahibinin uzun vakti olunca indirilecek.
+  - Veri testi (`scripts\veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)): diskte ETH3D'nin 8, TUM'un 14
+    dizisi (paket 1'in TUM'u 2026-12-05'te tamamlandı; EuRoC sonra).
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
@@ -70,9 +70,11 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      2 GB aşacak kadar (bugün 2,02 GB). Gerçek taşma: pencere 4,7 kat yavaş, kartın gücü ~45 W; pencere 6'dan 4'e
      iniyor (iki koşuda aynı). Küçülmenin mantığı ayrıca sahte motorla, donanımsız sınanıyor (`test_sizer.py`;
      sahibinin isteği).
-2. [ ] **Madde 6: Mini 3'ün kalibrasyonu Nested'e** (küçük; ölçümle kanıtlı): yere dik bakışta Nested odağı %42
-   yanlış buluyor; kalibrasyon verilince derinlik ölçeği tutarlı (±%1) ama %14 kısa (Faz 3, madde 3 ve 6). Kamera
-   bilgisi kareler motora gitmeden verilir; motorun arayüzü değişmez (madde 6'daki not).
+2. [x] **Madde 6: Mini 3'ün kalibrasyonu Nested'e** (küçük; ölçümle kanıtlı). Bitti 2026-12-05 (ikinci hesap):
+   dört yol ölçüldü (madde 6, "Dört yolun ölçümü"; fr3 dahil); sahibi (b) kırpmayı seçti. Kalibrasyon Nested'in
+   kamerasının yerine geçmez, odağını ±%10'a kırpar (`nested.clamped`, `CLAMP` = 0,10). `calibration.find` (çekim
+   penceresi de onu kullanıyor), kalite testine "uçuş n3 kamera"; testler (`test_camera_clamp.py`, `test_nested.py`'nin
+   kamera testleri, `test_capture.py`, `test_quality.py`); MOTOR, KALIBRASYON, KALITE_TESTI. Tam kapı geçti.
 3. [ ] **Karanlık ve az ışık: dayanıklılık testi, kare seçiciye parlaklık sınırı** (sahibinin isteği, 2026-12-05):
    - Bulgu: ETH3D einstein_global_light_changes_1'de ışık sönüyor, karelerin parlaklığı 0–2 (255 üzerinden);
      Nested'in yer hatası 140 cm'ye, ölçeği 0,28'e çıktı. Kare seçici netliği ~0 olan kareyi "düz duvar" sayıp kabul
@@ -86,14 +88,30 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      indirmeden önce boyutlarıyla onay.
    - Sonuç: kare seçiciye payıyla bir parlaklık sınırı (ör. ortalama parlaklık ya da karanlık piksel oranı); SECICI
      belgesine ve testine. 4. maddedeki karanlık kare denetimi bu sınırla yapılır.
+   - **2026-12-05 (ikinci hesap), yarım:** sahibi planı onayladı. Ekran kartı ve bellek sahibinin başka işinde olduğu
+     için testler koşulmadı; yalnız ruff (temiz). Yazılanlar:
+     - `kasif.darkness`: ışık doğrusal uzayda kısılır; `karanlik` ve `kazanc` (gürültülü) kipleri.
+     - Veri testine `--karart KİP [--kat ...]`; her katta anahtar karelerin parlaklığı (`brightness_<kip>_k<kat>`).
+     - `tum.load(undistort=True)`: TUM fr1/fr2'nin bozulması giderilir; veri testi böyle okur (madde 6'daki bulgu).
+     - Seçicide `brightness`, `DARK_MEAN` (geçici 10) ve "karanlık" reddi; karanlık kare zayıf kare olarak da gitmez
+       (sahibinin onayını bekliyor: "Sahibin kararını bekleyenler").
+     - Testler: `test_darkness.py`, `test_selector.py`'ye 2, `test_tum.py`'ye 1, `test_datasets.py`'ye 1; VERI_TESTI ve
+       SECICI.
+     - ETH3D'nin altı karanlık dizisi indi (sahibinin onayıyla; madde 9).
+   - **Sıradaki adım** (ekran kartı boşalınca): tam kapı (2. işle birlikte); `veri_testi.py --karart karanlik` ve
+     `--karart kazanc` (TUM fr1 giderilmiş, fr2, fr3 ve ETH3D); bozulmanın başladığı kattan `DARK_MEAN`; karanlık
+     dizilerde seçicinin reddettiği doğrulanır (kayıt değil, TUM biçimi: seçiciyi doğrudan sınayan küçük bir betik);
+     sonuç VERI_TESTI ve SECICI'ye; commit.
 4. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
    arka plan (6 kare, sıçramada bölme), ortak kare denetimi, birini çıkar, hız, dikey, yatay ve yön denetimleri, yeni
    parça ve telemetri köprüsü, poz grafiği; karanlık kare 3. maddenin sınırıyla elenir. Veri testiyle ölçülür (TUM,
    ETH3D); sonra D kaydının başa dönüş hatası (gerçek değer: yatayda 2,5 cm, dikeyde 6,7 cm).
 5. [ ] **Madde 2: tahtanın duruşunu ölçen bileşen:** `data\araclar\analiz_20261204\` betiklerinden ürün koduna
    (testleri ve belgesiyle); C, D ve E kayıtlarının çözümlemesi onunla yinelenir.
-6. [ ] **Madde 9: veri setleri:** kalan 10 TUM dizisi (sahibi kütüphanede uzun vakti olunca; komut madde 9'da); tam
-   veri testi ve sonuçları (VERI_TESTI'ye); EuRoC okuyucusu (dosya boyutları ETH'nin sayfası açılınca, onayla).
+6. [ ] **Madde 9: veri setleri:** TUM'un 12 dizisinin hepsi ve EuRoC'un iki Vicon odası (6 dizi) indi (2026-12-05;
+   madde 9); tam veri testi ve sonuçları (VERI_TESTI'ye); EuRoC okuyucusu (ASL biçimi: cam0, gerçek konum, kamera
+   `sensor.yaml`'da, bozulmalı; makine salonu gerekirse sonra, 12,7 GB). TUM fr1 ve fr2'nin kareleri mercek bozulmalı: veri testi ve kalite testi onları
+   düzeltip vermeli (Nested giderilmiş karelerde daha iyi; madde 6, "Dört yolun ölçümü"); fr3 ve ETH3D düzeltilmiş.
 7. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
    odada OPTI'de konum tutma (ölçülünce yeniden başlamanın eşiğine yeniden bakılır: KALITE, "Eşiklere notlar");
    madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış).
@@ -228,6 +246,39 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
    - **Kamera bilgisi verilmeli** (2026-12-04, C): yere dik bakışta Nested odak uzaklığını %42 büyük buldu (504
      px'lik girişte 538 px; gerçeği 379). TUM'da fark %2'ydi; dik bakışta görüntüde kaçış çizgisi yok. Kalibrasyon
      verilince derinlik ölçeğinin dağılımı ±%1'e indi (madde 3).
+   - **Dört yolun ölçümü** (2026-12-05, ikinci hesap; 6 karelik pencere, uçuşta ve C'de 3; betikler ve sonuçlar
+     `data\araclar\kalibrasyon_20261205\`). Yollar: (c) hiç verilmez; (a) her zaman (bugünkü `_forward`: bilinen
+     kamera ölçeklemeye ve sonuca); (b) yalnız Nested'in odağı çok saparsa: geçiş (>%10 sapınca bilinen) ya da
+     kırpma (odak bilinenin ±%10'u içine); (d) modele girdi. DA3 iç parametreyi yalnız pozla birlikte alıyor
+     (`cam_enc`: konum, yön ve görüş açısı bir karede tek işaret; poz yoksa iç parametre okunmuyor); bu yüzden (d) iki
+     geçişle denendi: Nested'in kendi pozu ve bilinen kamera ikinci geçişte koşul.
+     - TUM (fr1 desk, 360, fr2 desk; bozulması giderilmiş): derinlik hatası (c) %6,9, (a) %8,3, (d) %8,3; duvar
+       kalınlığı 2,95 / 3,54 / 3,30 cm. Ham karelerde de aynı sıra ((c) %8,5, (a) %9,9): Faz 2'nin "kalibrasyon zarar
+       etti" sonucu bozulmadan değil. Nested'in odağı kalibrasyondan %2–4 büyük; bu, metrik dalın derinliği kısa bulma
+       eğilimini kısmen dengeliyor.
+     - ETH3D (6 dizi; bozulmasız, kamera kesin, derinliksiz): ölçek hatası (c) %9,8, (a) %8,2, (d) %6,4; duvar
+       kalınlığı 5,2 / 8,5 / 8,4 cm. Nested'in odağı ±%3 içinde.
+     - 31 Ekim oda uçuşu (3 kare): odak sapması −%1; gimbale göre yön ve dikey hareket aynı; kalınlık (c) 2,00,
+       (a) 2,13, (d) 2,22 cm.
+     - C (yere dik): odak sapması +%42; derinlik hatası (c) %24,4, (a) %13,6, (b) geçiş %13,5, (b) kırpma %6,3, (d)
+       %12,8; kalınlık 0,59 / 0,42 / 0,42 / 0,46 / 0,42 cm. Kırpmanın %6'sı kısmen rastlantı: metrik dalın %14'lük
+       kısalığını odağın %10 uzun kalması dengeliyor; ölçeği asıl ToF düzeltecek (karar 0011).
+     - (b) geçiş ve kırpma TUM, ETH3D ve uçuşta (c) ile aynı (yalnız ETH3D ceiling_1'in 2 penceresi ve bozulması
+       giderilmiş uçuşun 6 penceresi sınırı aştı). (d) 3 karede 1,04 s: bütçeyi (≤ 0,7 s) aşıyor.
+     - Neden: Nested pozu ve derinliğin biçimini kendi kamerasıyla buluyor; başka bir kamerayla geri izdüşürülünce
+       yüzeyler üst üste oturmuyor ("iki cetvel"). Kamera yalnız Nested çok yanıldığında (dik bakış) kazandırıyor.
+     - Mercek bozulması: Mini 3'te etkisi küçük ve karışık (uçuşta 3 karede yön artığı 0,45° → 0,35°, 6 karede
+       kalınlık 1,79 → 1,85 cm; C'de değişmiyor): ön işlemeye düzeltme gerekmiyor. TUM fr1 ve fr2'de belirgin: Nested
+       giderilmiş karelerde iyi (fr1 360: %9,1 → %6,8); veri testi bunları düzeltmeli ("Sıradaki işler" 6).
+     - TUM fr3 (bozulmasız, kamera kesin; 5 dizi): long_office_household'da Nested'in odağı −%0,6; derinlik hatası
+       (c) %7,8, (a) %7,2, (d) %7,1; kalınlık 3,63 / 3,83 / 3,55 cm; kırpma (c) ile aynı. Dokusuz düzlemde
+       (nostructure_notexture_far, 2 pencere) odak −%31,5: (c) %56, (a) %36, kırpma %42. Uzak düz sahnelerde
+       (structure_texture_far, nostructure_texture_far) Nested ölçeği 2,5–3,3 kat yanlış; kamera değiştirmiyor.
+       Kalibrasyonun etkisinin yönü Nested'in odak hatasının yönüne bağlı (büyükse kalibrasyon kötüleştiriyor,
+       küçükse biraz iyileştiriyor); ±%4 içinde fark 1–2 puan. Sahibinin fr1 kuşkusu: bozulmayı gidermek Nested'i
+       iyileştiriyor, ama fr1/fr2'deki zararın nedeni bozulma değil, Nested'in odağının orada büyük kalması.
+     - Seçilen yol (sahibinin kararı, 2026-12-05): (b) kırpma; uygulandı ("Sıradaki işler" 2). fr3 de bunu
+       destekliyor: kırpma iki yöndeki büyük yanılgıyı (yere dik +%42, dokusuz −%31) sınırlıyor.
 7. [ ] **Köprü karesi denemesi** ve sıçrama eşiklerinin (25°, 45°, son 3 kare) veri setleri ve yeni uçuşlarla
    yeniden ölçülmesi. 2026-12-03'ten: önce veri setleriyle (TUM fr1 rpy, 360, room; ETH3D camera_shake; EuRoC);
    yetmezse uçuş istenir.
@@ -257,10 +308,53 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
        - eth3d/repetitive: 680 112 829 bayt, `ecd5a0a32e7a674f9bfa06e20fcbd8cd2bff88f2f221ebc208c6f0ec5ddd90ce`
        - tum/freiburg1_room: 782 381 450 bayt, `5ace47a1d2e53696bc939a84999293a04a7226958e848a609666691fd3cc38da`
        - tum/freiburg1_desk2: 349 445 005 bayt, `a569e4cb453a3cd9285bc985fcb109e65f055c75b33a4b155acd9a68d96b77d2`
-   - **Kalanlar** (sahibi çıkacağı için 2026-12-03 20:34'te durduruldu; sahibi kütüphanede uzun vakti olunca):
-     TUM fr1 floor (yarım: 587 583 488 bayt, kaldığı yerden sürer), fr1 xyz, rpy; fr2 desk, large_with_loop; fr3
-     long_office_household, structure_texture_far, nostructure_texture_far, nostructure_notexture_far,
-     walking_xyz (~9 GB). Komut, Git Bash'te: `bash /c/Projects/DroneHaritalama/2.0/data/araclar/veri_indir.sh`.
+       - tum/freiburg1_floor: 734 599 281 bayt, `16f8e7f13e0fc3983711b5d9db8ee663c73a5e29225b64dbe5ccaa9257e082bb`
+       - tum/freiburg1_xyz: 448 204 271 bayt, `a0236d97b8c30cd93b653656d2b6c293ff7c982a4130ef2a1a8beecdb124ef98`
+       - tum/freiburg1_rpy: 410 268 381 bayt, `78103722a25873dbbb4de027eaa8c810a6382100691f02b6cf95c3adc91c4ac1`
+       - tum/freiburg2_desk: 1 893 351 095 bayt, `1a0756d72510a26e26e2a02bf0b6c69c2796619fca531e176fc2e5110173807c`
+       - tum/freiburg2_large_with_loop: 2 854 319 051 bayt,
+         `03e3dbd0ca859440d0547918a5cb2ab95af002ef505833e6de393a5edb84aa1d`
+       - tum/freiburg3_long_office_household: 1 483 556 251 bayt,
+         `c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c`
+       - tum/freiburg3_structure_texture_far: 520 806 553 bayt,
+         `3f58c707f54c93b68fecd77293630e96a76d7b0f2703eb8ad9cff45ba4bbb81a`
+       - tum/freiburg3_nostructure_texture_far: 211 008 272 bayt,
+         `e4a921052d342fd52fac74509bb75f65149acbda3d31b25f36402041625fdba9`
+       - tum/freiburg3_nostructure_notexture_far: 194 031 752 bayt,
+         `223fa14e7c8ed4dc2ee7f4992ef28cdea317b3ebb4e7e25d8b84e51ac0f8f608`
+       - tum/freiburg3_walking_xyz: 527 550 055 bayt, `1459e9488ac0e61a2ec80dfbc35cfb77942f6d8eabded1c8d26a70be650d0e1d`
+       - ETH3D'nin karanlık dizileri (2026-12-05, sahibinin onayıyla; 3. iş; betik `data\araclar\karanlik_indir.sh`):
+         - eth3d/sofa_dark_2: 55 847 312 bayt, `ea1ee8816c62c593623fcbf9e6ebf429611a83b879d906bc8e73916eb3a4d233`
+         - eth3d/kidnap_dark: 112 871 805 bayt, `da8aa4b4c3ca574ad7b60145c770bbc46e3ec7ed0e7f75d366f4a0e35e4f3d62`
+         - eth3d/plant_dark: 226 716 095 bayt, `46f64152e1e4af5d01889e22efe93b68817a2a95070cbc339f47250359183dda`
+         - eth3d/sofa_dark_3: 241 444 228 bayt, `74dd6c18b2fcd4b86b94b08649c992c07c6565437d625f5a2e6dfac99c352edb`
+         - eth3d/sofa_dark_1: 326 236 588 bayt, `32ba828cd929c1ba98cdcdde3e1d6c5437a63b1b32b2afb9aa3ab0e499bb4d5a`
+         - eth3d/einstein_dark: 407 849 403 bayt, `99be77b15a29b501c366657f5cae3d6981772765b7dd091d4fd83498546c50f3`
+         - eth3d/einstein_flashlight (sahne yalnız elde tutulan bir fenerle aydınlık; sahibinin isteği):
+           584 311 811 bayt, `c631bdd75ebb8ae2fedae6d60399290b5aaed036ccf5d48f94cfec0cec3e0c92`. Betik aynı, dizi adı
+           argüman: `bash karanlik_indir.sh einstein_flashlight`.
+   - **EuRoC'un yeri** (2026-12-05): eski sunucu (robotics.ethz.ch) kapalı, ASL'nin sayfası başka sayfaya yönlendiriyor.
+     Dosyalar ETH Research Collection'da (DOI 10.3929/ethz-b-000690084); dizi dizi değil, paket hâlinde. Paketler
+     (boyutlar kaydın arayüzünden, `server/api/core/bundles/063c4c7c-e88a-4d83-bb3a-eec4da733511/bitstreams`):
+     machine_hall.zip 12 683 729 426 bayt (MH_01–05), vicon_room1.zip 6 042 263 426 (V1_01–03), vicon_room2.zip
+     6 013 384 949 (V2_01–03), calibration_datasets.zip 4 416 030 888, euroc_mav_dataset.pdf 368 358. Sunucu yarım
+     kalanı sürdürmeye izin veriyor (Accept-Ranges). Listedeki 8 dizi için üç paket gerekiyor: 24,7 GB (tahmin ~12 GB
+     idi). Sahibinin kararı (2026-12-05): iki Vicon odası (12,1 GB; iç mekân, Vicon'la mm doğruluğunda gerçek konum)
+     ve belge; makine salonu gerekirse sonra. İndirme 20:47'de başladı (`data\araclar\euroc_indir.sh`; yarım kalırsa
+     aynı komut kaldığı yerden sürer: `bash /c/Projects/DroneHaritalama/2.0/data/araclar/euroc_indir.sh`). Paketler
+     `data\veri_setleri\euroc\` altına açılır; içteki dizi zip'leri de açılır. EuRoC ASL biçiminde: veri testi onu
+     görmez (`rgb.txt` yok), okuyucusu 6. işte.
+     - **İndi** (20:47–20:59, ~20 MB/s): euroc/vicon_room1: 6 042 263 426 bayt,
+       `fe73c27be6dc8ac00493b78b750d36b144daf49eea7fdf3163e934527c1b5297`; euroc/vicon_room2: 6 013 384 949 bayt,
+       `6daf2cbc2de9a6bc4e02866c99ed01c29a5c7c164756f06c4f72656192977cfc`; belge `euroc_mav_dataset.pdf` (368 358 bayt).
+     - Dizi başına (`euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0\`): cam0 ve cam1 (iki kamera), imu0, vicon0,
+       state_groundtruth_estimate0 (gerçek konum), pointcloud0 (odanın lazer taraması: Faz 4'te haritanın doğruluğu
+       için), body.yaml. cam0 kare sayıları: V1_01 2912, V1_02 1710, V1_03 2149, V2_01 2280, V2_02 2348, V2_03 1922.
+     - Her dizinin yanında aynı verinin ROS biçimi (`.bag`, toplam ~9,9 GB) de var; okuyucu kullanmayacak. Yer
+       gerekirse silinebilir (sahibinin kararı). macOS'un ekleri (`__MACOSX`, `.DS_Store`) zararsız.
+   - **Paket 1'in TUM'u tamam** (2026-12-05, sahibinin onayıyla 19:43–19:49; ~10 MB/s): 3 Aralık'taki indirme 20:34'te
+     durmamış, fr1 floor, xyz, rpy ve fr2 desk'i de indirmiş, fr2 large_with_loop'ta (21:07) kalmıştı; o ve fr3'ün 5
+     dizisi şimdi indi. Komut, Git Bash'te: `bash /c/Projects/DroneHaritalama/2.0/data/araclar/veri_indir.sh`.
      Biten diziyi atlar, yarımı sürdürür; günlük `data\veri_setleri\indirme.log`. Bitince tam veri testi:
      `.venv\Scripts\python scripts\veri_testi.py` (~20–40 dakika tahmin), sonuç VERI_TESTI'ye ve buraya.
    - **Veri testi** (2026-12-03): `kasif.datasets`, `scripts/veri_testi.py`; TUM okuyucusu TUM biçimindeki her
@@ -303,6 +397,11 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   dayanağı, drone'un bu sürede DJI'ın konum tutmasıyla yerinde durması. İç mekânda konumu yalnız alt kameralar (OPTI)
   tutar ve düz zeminde kayabilir; iç mekândaki OPTI ölçümü ("Sıradaki işler" 7) yapılınca eşiğe yeniden bakılacak
   (KALITE, "Eşiklere notlar").
+- **Kamera bilgisi: (b) kırpma ±%10** ("Sıradaki işler" 2, madde 6). Kalibrasyon Nested'in kamerasının yerine geçmez,
+  odağını kırpar. Sahibinin istediği gerekçeler belgede (MOTOR, "Kamera bilgisi verilirse"): eşik neden ±%10 (normal
+  bakışta sapma en çok %4, yere dik bakışta %42; arada geniş, güvenli bir bant); kırpma ölçeği düzeltmez, asıl
+  düzeltme ToF (karar 0011); ToF gelince kırpmaya yeniden bakılacak.
+- **Kalan TUM dizileri indirildi** (~3,2 GB; madde 9). AGENTS'a tuzak: arka plan işini durdururken betiği de durdur.
 
 ## Sahibin kararları (2026-12-03)
 
@@ -347,9 +446,13 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
-- **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM ve ETH3D onaylandı (2026-12-03); ETH3D'nin hepsi ve
-  TUM'un 2 dizisi indi, 10 TUM dizisi (~9 GB) sahibi kütüphanedeyken indirilecek. EuRoC (8 dizi, ~12 GB) için
-  onay sonra; liste madde 9'da.
+- **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM ve ETH3D'nin hepsi indi (2026-12-05). EuRoC (8 dizi,
+  ~12 GB) için onay sonra; liste madde 9'da.
+- **Karanlıkta seçici susar ("Sıradaki işler" 3; onay bekliyor):** karar 0011'in "asla susmama" kuralına bir ayrık.
+  Vakit geldikten 2 s sonra iyi kare yoksa zayıf kare gönderilir; ama karanlık kare zayıf kare olarak da gitmez,
+  çünkü içinde bilgi yok ve Nested'e gitse bozuk poz döner (ETH3D'de yer hatası 140 cm). Karanlıkta seçici susar,
+  nedeni sayaçta ("karanlık"); sistemin karanlığı bilip uyarması Faz 6'nın emniyet denetçisinde. Kodda böyle
+  yazıldı; sahibi istemezse karanlık kare yeniden zayıf kare olabilir.
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
   pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
 - **Köprünün gimbal sınırı (soru):** köprü gimbali −90…+20°'ye sınırlıyor (`DroneLink.kt`, 1.0'dan gelen sınır;
@@ -481,3 +584,6 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle sırayla çalışmaya geçildi (iki şerit kullanılmadı: kullanım sınırı yüzünden iki hesap sırayla çalışacak). DURUM'a "Devir" tablosu ve tek sıralı "Sıradaki işler"; AGENTS'a "Oturumlar ve hesaplar arası geçiş" (başlarken, bitirirken) ve "Bu bilgisayarda bilinen tuzaklar". Eski dallar ve çalışma kopyası tarih için kalıyor (sahibinin kararı). 4–5 Aralık'ın işi üç commit'te, sahibinin isteğiyle ("temiz bir geçiş için ne gerekiyorsa yap") `main`'e birleştirildi. |
 | 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle karanlık ve az ışık dayanıklılık testi "Sıradaki işler"e 3. madde olarak eklendi: karartma katları ve sensör gürültüsüyle TUM ve ETH3D'de ölçüm, ETH3D'nin karanlık dizileri (onayla), sonuçta kare seçiciye parlaklık sınırı. Zincir 4. maddeye kaydı. |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Devir alındı: `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (uygulama oturumu Faz 0'ın eski klasöründe açtı; "Git"). Hızlı kapı geçti (340 test, %96,67). Sahibinin isteğiyle DURUM'un Git düzeltmesi commit'lendi (`a476888`). "Sıradaki işler" 1: yeniden başlama adım adım ölçüldü (soğuk 14,5 s, sıcak 8,6–9,1 s; fark diskten okumada). Büyük pencerede bellek kuralının 8 kareden sonra geçersiz olduğu, yavaşlamanın hesaptan geldiği bulundu (kartın gücü). Taşma testi kartta yer tutarak taşmayı kendisi kuruyor (bellek kuralından, bugün 2,02 GB; pencere 6'dan 4'e). Küçülme ayrıca sahte motorla sınanıyor. MOTOR.md, `sizer`'ın açıklaması. Tam kapı geçti: 351 test, kapsam %98,91. Ölçüm betikleri `data\araclar\motor_20261205\`. Sahibinin kararı: yeniden başlamanın eşiği ≤ 10 s kalıyor, hızlandırma Faz 6'da; dayanağı (DJI'ın konum tutması; iç mekânda OPTI ölçülünce yeniden bakılacak) KALITE'de, "Eşiklere notlar". 1. iş sahibinin isteğiyle commit'lendi. |
+| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | "Sıradaki işler" 2: DA3'ün kamera girişi incelendi (iç parametre yalnız pozla birlikte); dört yol TUM (ham ve bozulması giderilmiş), ETH3D, 31 Ekim uçuşu ve C'de ölçüldü (madde 6). Sahibi (b) kırpmayı seçti; motorda kırpma, `calibration.find`, kalite testine "uçuş n3 kamera", testler (koşulmadı: sahibinin ekran kartı ve belleği başka işte), MOTOR, KALIBRASYON, KALITE_TESTI. İndirme düzeltmesi (3 Aralık'taki indirme 20:34'te durmamıştı) ve sahibinin onayıyla kalan 6 TUM dizisi indi (~3,2 GB). AGENTS'a tuzak (arka plan işini durdururken betiği de durdur). Yalnız ruff çalıştı (temiz). Commit yok; 2. iş kapı ve fr3 ölçümünden sonra kapanacak. |
+| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Ekran kartı sahibinin başka işinde: sahibinin isteğiyle ekran kartı istemeyen işe geçildi. "Sıradaki işler" 3 (karanlık ve az ışık; sahibinin onayıyla): `kasif.darkness` (karanlık ve kazanç kipleri), veri testine `--karart`, TUM fr1/fr2'nin bozulmasının giderilmesi (`tum.load(undistort=True)`), seçiciye parlaklık ve "karanlık" reddi (karanlık kare zayıf kare de olmaz; onay bekliyor), testler (koşulmadı), VERI_TESTI, SECICI. ETH3D'nin altı karanlık dizisi indi (1,37 GB; betik `data\araclar\karanlik_indir.sh`). PyAV'ın YUV → gri çevirisinin siyahı 0'a açtığı denendi. Yalnız ruff (temiz). Commit yok. |
+| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
