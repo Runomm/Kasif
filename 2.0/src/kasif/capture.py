@@ -54,9 +54,35 @@ HELP = """Gimbal düğmeleri kamerayı o açıya çevirir; köprü hareketi ~1 s
 sayı, o bölgedeki duran bakış. Köşeler yeşilse tahta duruyor, sarıysa kıpırdıyor.
 Eğik: tahtanın hangi kenarı kameradan daha uzakta kalmış. Kalibrasyon için dört yön de gerekir.
 Konum: kameranın tahtaya göre yeri (X sağa, Y aşağı, tahtaya dik uzaklık); drone'un kalibrasyon dosyası gerekir.
+Yükseklik: ToF aşağıdaki ilk yüzeye (DJI kullanmıyorsa yok), barometre kalkış noktasına göre.
+Konumlama: DJI'ın uçuş kipi (Tripod = Cine), uydu sayısı, GPS sinyali (0–5). Güçlü GPS'te drone konumu GPS'le
+tutar; OPTI (görüntüyle tutma) yalnız GPS zayıfken.
 Sayılar yol göstermek için; asıl ölçüm kayıttan yapılır.
 
 Çekim adımları: docs/bilesenler/KALIBRASYON.md ("Nasıl yapılır") ve CEKIM.md."""
+
+
+def height_line(sample: protocol.Telemetry | None) -> str:
+    """Yükseklik satırı: ToF (aşağıdaki ilk yüzeye; DJI ToF'u kullanmıyorsa köprü boş yollar) ve barometrik
+    yükseklik (kalkış noktasına göre). Uçuşta yüksekliği ayarlamak için (sahibinin isteği, 2026-12-04)."""
+    if sample is None:
+        return "Yükseklik: telemetri yok"
+    return f"Yükseklik: ToF {_metres(sample.tof)} · barometre {_metres(sample.altitude)} (kalkışa göre)"
+
+
+def positioning_line(sample: protocol.Telemetry | None) -> str:
+    """Konumlama satırı: DJI'ın uçuş kipi (köprü DJI'ın yazısını yollar; Cine kipi "Tripod"), uydu sayısı ve GPS
+    sinyal seviyesi. Güçlü GPS'te DJI konumu GPS'le tutar, OPTI (görüntüyle tutma) yalnız GPS zayıfken: dışarıdaki
+    ölçümün hangi kipte yapıldığı görünsün (sahibinin sorusu, 2026-12-04)."""
+    if sample is None:
+        return "Konumlama: telemetri yok"
+    mode, sats, level = (sample.raw.get(key) for key in ("mode", "sats", "gps_level"))
+    shown = ["?" if value is None else str(value) for value in (mode, sats, level)]
+    return f"Konumlama: kip {shown[0]} · {shown[1]} uydu · GPS sinyali {shown[2]}"
+
+
+def _metres(value: float | None) -> str:
+    return "yok" if value is None else f"{value:.1f} m".replace(".", ",")
 
 
 class RecordingSwitch:
@@ -258,6 +284,8 @@ class Capture:
         else:
             lines.append(f"Köprü: bağlanıyor ({self.host})… Telefonda köprü açık, dizüstü telefonun ağında mı?")
         lines.append(self._gimbal_line())
+        lines.append(height_line(self.source.last_telemetry))
+        lines.append(positioning_line(self.source.last_telemetry))
         rec = self.switch.recorder
         if rec is not None and self.started is not None:
             seconds = int(time.monotonic() - self.started)

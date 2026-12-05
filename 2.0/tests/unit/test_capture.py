@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from kasif import calibration, protocol, recording
-from kasif.capture import BoardWatch, RecordingSwitch
+from kasif.capture import BoardWatch, RecordingSwitch, height_line, positioning_line
 
 T0 = 1_700_000_000_000
 
@@ -110,3 +110,22 @@ def test_calibration_file_is_found_by_drone_and_size(tmp_path: Path, monkeypatch
     matrix, distortion = calibration.load(path)
     assert matrix.tolist() == [[963.0, 0.0, 642.4], [0.0, 961.1, 370.7], [0.0, 0.0, 1.0]]
     assert distortion.tolist() == content["distortion"]
+
+
+def test_height_line_shows_tof_and_barometer() -> None:
+    """Uçuşta yüksekliği ayarlamak için ToF ve barometrik yükseklik; DJI ToF'u kullanmıyorsa ya da telemetri yoksa bunu
+    yazar."""
+    both = protocol.telemetry({"type": "telem", "t": T0, "alt": 1.43, "tof": 1.2})
+    assert height_line(both) == "Yükseklik: ToF 1,2 m · barometre 1,4 m (kalkışa göre)"
+    without = protocol.telemetry({"type": "telem", "t": T0, "alt": -0.3, "tof": None})
+    assert height_line(without) == "Yükseklik: ToF yok · barometre -0,3 m (kalkışa göre)"
+    assert height_line(None) == "Yükseklik: telemetri yok"
+
+
+def test_positioning_line_shows_mode_and_satellites() -> None:
+    """Dışarıdaki ölçümün hangi kipte yapıldığı: uçuş kipi, uydu sayısı ve GPS sinyali; bilinmeyen değer "?"."""
+    sample = protocol.telemetry({"type": "telem", "t": T0, "mode": "Tripod", "sats": 29, "gps_level": 5})
+    assert positioning_line(sample) == "Konumlama: kip Tripod · 29 uydu · GPS sinyali 5"
+    bare = protocol.telemetry({"type": "telem", "t": T0})
+    assert positioning_line(bare) == "Konumlama: kip ? · ? uydu · GPS sinyali ?"
+    assert positioning_line(None) == "Konumlama: telemetri yok"

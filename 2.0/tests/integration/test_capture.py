@@ -47,7 +47,7 @@ def test_capture_records_watches_and_places(
     with FakeBridge(rec) as bridge:
         session = Capture("127.0.0.1", bridge.control_port, bridge.key, tmp_path / "kayitlar")
         try:
-            assert session.status()[3] == "Tahta: görüntü bekleniyor"
+            assert session.status()[5] == "Tahta: görüntü bekleniyor"
             wait_for(lambda: session.view is not None and len(session.view[1].ids) == 40)
             path = session.start()
             session.gimbal(20.0)
@@ -67,12 +67,14 @@ def test_capture_records_watches_and_places(
             session.close()
     assert lines[0] == "Köprü: bağlı (127.0.0.1)"
     assert lines[1].endswith("son komut +20°: kabul edildi")
-    assert recording_lines[2].startswith("KAYIT · ")
-    assert recording_lines[4].startswith("Eğik (geride kalan): sol kenar – · sağ kenar – · üst kenar – · alt kenar –")
-    assert lines[2].startswith(f"Kayıt bitti: {path.name}")
-    assert lines[3].startswith("Tahta: 40 köşe")
-    assert lines[4].startswith("Konum: X +0,0 · Y +0,0 · uzaklık 45,0 cm")
-    assert lines[4].endswith("Sıfıra göre: ΔX +0,0 · ΔY +0,0 · Δuzaklık +0,0 cm")
+    assert lines[2] == "Yükseklik: ToF yok · barometre yok (kalkışa göre)"  # yapay kayıtta ikisi de yok
+    assert lines[3] == "Konumlama: kip ? · ? uydu · GPS sinyali ?"
+    assert recording_lines[4].startswith("KAYIT · ")
+    assert recording_lines[6].startswith("Eğik (geride kalan): sol kenar – · sağ kenar – · üst kenar – · alt kenar –")
+    assert lines[4].startswith(f"Kayıt bitti: {path.name}")
+    assert lines[5].startswith("Tahta: 40 köşe")
+    assert lines[6].startswith("Konum: X +0,0 · Y +0,0 · uzaklık 45,0 cm")
+    assert lines[6].endswith("Sıfıra göre: ΔX +0,0 · ΔY +0,0 · Δuzaklık +0,0 cm")
     assert session.calibration_file == calibration.FOLDER / "sahte_640x360.json"
     assert session.watch.cells[1, 1] >= 3  # tahta görüntünün ortasında
     assert picture is not None
@@ -95,8 +97,10 @@ def test_without_calibration_the_place_is_not_shown(tmp_path: Path, monkeypatch:
         session.close()
     assert lines[0].startswith("Köprü: bağlanıyor (127.0.0.1)")
     assert lines[1] == "Gimbal: bilinmiyor · son komut +0°: yollanamadı (köprü bağlı değil)"
-    assert lines[2] == "Kayıt: yok"
-    assert lines[4] == "Konum: kalibrasyon dosyası aranmadı; kameranın tahtaya göre yeri gösterilmiyor"
+    assert lines[2] == "Yükseklik: telemetri yok"
+    assert lines[3] == "Konumlama: telemetri yok"
+    assert lines[4] == "Kayıt: yok"
+    assert lines[6] == "Konum: kalibrasyon dosyası aranmadı; kameranın tahtaya göre yeri gösterilmiyor"
     assert session.picture() is None
 
 

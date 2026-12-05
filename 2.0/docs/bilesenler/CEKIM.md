@@ -41,6 +41,8 @@ pencerenin düğmeleri ──► gimbal komutu (köprüye) · kaydı başlat, bi
 |---|---|
 | Köprü | Bağlı mı; değilse olası neden (telefonda köprü açık mı, dizüstü telefonun ağında mı) |
 | Gimbal | Telemetrideki açı; son komut ve köprünün yanıtı (kabul, ret, yanıt bekleniyor, yollanamadı) |
+| Yükseklik | ToF (aşağıdaki ilk yüzeye; DJI ToF'u kullanmıyorsa "yok") ve barometrik yükseklik (kalkış noktasına göre), m. Uçuşta yüksekliği ayarlamak için (sahibinin isteği, 2026-12-04) |
+| Konumlama | DJI'ın uçuş kipi (köprü DJI'ın yazısını yollar; Cine kipi "Tripod"), uydu sayısı, GPS sinyali (0–5). Güçlü GPS'te drone konumu GPS'le tutar, OPTI (görüntüyle tutma) yalnız GPS zayıfken (sahibinin sorusu, 2026-12-04) |
 | Kayıt | Süre, kare sayısı, klasör; bitince özeti (süre, kare, duran bakış) |
 | Tahta | Görünen köşe sayısı; tahta duruyor mu, kıpırdıyor mu |
 | Eğik | Yalnız kayıtta: dört kenarın her biri için "bu kenar geride" görünümü yeterince toplandı mı |
@@ -136,7 +138,7 @@ Tahta kodda sabit: 6 × 9 kare, kare 30 mm, `DICT_5X5_100` ([KALIBRASYON](KALIBR
 
 ## Testler
 
-`tests/unit/test_capture.py` (5 test) ve `tests/integration/test_capture.py` (4 test), birlikte ~7 s. Tahta, yeri
+`tests/unit/test_capture.py` (7 test) ve `tests/integration/test_capture.py` (4 test), birlikte ~7 s. Tahta, yeri
 bilinen bozulmasız bir kameradan çizilir (`tests/conftest.py`, `BoardCamera`); denetim o yeri bulmalı.
 
 Birim:
@@ -148,6 +150,8 @@ Birim:
 - Kameranın yeri: tahtanın ortasının 20 mm sağında, 10 mm yukarısında, 450 mm önünde dik bakan kamera 1 mm içinde
   bulunur. 35° eğik bakışta açı 0,5° içinde, yer 2 mm içinde. Kalibrasyon ya da tahta yoksa yer yok.
 - Kalibrasyon dosyası drone'un adıyla ve görüntü boyuyla bulunur; okunan değerler yazılanlarla aynı.
+- Yükseklik satırı: ToF ve barometre; ToF ya da telemetri yoksa bunu yazar.
+- Konumlama satırı: kip, uydu, GPS sinyali; bilinmeyen değer "?", telemetri yoksa bunu yazar.
 
 Entegrasyon (sahte köprü bir kaydı yayınlar; [SAHTE_KOPRU](SAHTE_KOPRU.md)):
 - Tam akış: tahta görülür, kayıt başlar, gimbal komutu kabul edilir, duran bakışlar sayılır, uzaklık 45,0 cm bulunur,
