@@ -370,10 +370,12 @@ Nasıl anlaşıldı (2026-12-03):
   daha uzağı için daha büyük tahta (A3).
 - **Eğik bakışın yönü** (sahibinin deneyimi, 2026-12-03):
   - **Sorunsuz:** yatay eğiklik (drone yana kayık ve tahtaya dönük) ve alttan bakış (gimbal +20°, drone tahtanın
-    altında). Düğmede +45° yazıyordu; köprü yukarıyı +20°'de sınırlıyor, kayıtlarda en çok +20° var.
-  - **Zor:** yukarıdan bakış (gimbal −45°, drone tahtanın üstünde). Büyük olasılıkla ışığın açısından: tavan ışığı o
-    açıda lazer yazıcı mürekkebinde parlıyor, siyah kareler griye dönüp okunmuyor. Kollar yukarıdayken titreme de
-    katkı yapabilir. Zor da olsa yakın kayıtta 271 duran görünüm toplandı.
+    altında). Düğmede +45° yazıyordu; köprü yukarıyı +20°'de sınırlıyor, kayıtlarda en çok +20° var. Kolaylığın
+    büyük bir nedeni bu: kamera az yukarı baktığı için tahta daha karşıdan, daha az eğik göründü.
+  - **Zor:** yukarıdan bakış (gimbal −45°, drone tahtanın üstünde). İki olası neden: açı alttan bakışınkinin iki katı
+    kadardı (−45°'ye karşı +20°; iki yön eşit açıda denenmedi) ve ışık: tavan ışığı o açıda lazer yazıcı
+    mürekkebinde parlıyor, siyah kareler griye dönüp okunmuyor. Kollar yukarıdayken titreme de katkı yapabilir. Zor
+    da olsa yakın kayıtta 271 duran görünüm toplandı.
   - Önlem: yukarıdan bakarken tavan ışığını kapatıp ışığı yandan vermek; ya da mat baskı (mürekkep püskürtmeli
     yazıcı).
   - Verideki ayrıntı: uzak kayıtta alttan bakışla hiç duran görünüm yok, yakın kayıtta 204 var. Bu açıdan değil

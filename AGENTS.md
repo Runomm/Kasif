@@ -14,7 +14,8 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 
 ## Önce oku (sırayla)
 
-1. [2.0/docs/DURUM.md](2.0/docs/DURUM.md): şu anki faz, sıradaki işler, sahibin kararını bekleyenler, oturum günlüğü.
+1. [2.0/docs/DURUM.md](2.0/docs/DURUM.md): şu anki faz, "Devir" (son geçiş), "Sıradaki işler", sahibin kararını
+   bekleyenler, son günlük. Eskisi [2.0/docs/GECMIS.md](2.0/docs/GECMIS.md)'de; gerektikçe bakılır.
 2. [2.0/docs/PLAN.md](2.0/docs/PLAN.md): amaç, ilkeler, mimari, fazlar.
 3. [2.0/docs/karar/](2.0/docs/karar/): alınmış kararlar ve gerekçeleri. Bir kararı değiştirmeden önce sahibine sor.
 4. [2.0/docs/KALITE.md](2.0/docs/KALITE.md): ISO/IEC 25010:2023 hedefleri, test düzeyleri, "bitti" tanımı.
@@ -75,12 +76,50 @@ Claude Code bir oturumu `.claude\worktrees\<ad>` altında, ayrı bir git çalı�
   `2.0\kasif.local.toml` oluştur; `[paths]` altına şu iki satırı yaz:
   `models = "C:/Projects/DroneHaritalama/2.0/models"` ve
   `recordings = "C:/Projects/DroneHaritalama/2.0/data/kayitlar"`.
+- Çalışma kopyasında `.venv` yok; komutlar asıl klasörün ortamıyla çalışır. Ör. çalışma kopyasının `2.0`'ında:
+  `C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python scripts\kalite.py`.
+- Köprüye bağlanacaksan asıl klasörün `2.0\kasif.local.toml`'undaki `[bridge] key` satırını kendi
+  `kasif.local.toml`'una kopyala; anahtarı ekrana yazdırma.
 - Hangi dalın nerede olduğu, DURUM.md'nin "Git" bölümünde yazar.
 
-## Oturum sonunda
+## Oturumlar ve hesaplar arası geçiş
 
-1. [2.0/docs/DURUM.md](2.0/docs/DURUM.md)'yi güncelle: faz ve işlerin durumu, sahibin kararını bekleyenler,
-   günlüğe bir satır (tarih, model, ne yapıldı).
-2. Kalite kapısı geçmeden bir işi "bitti" diye işaretleme.
-3. Yarım kalan iş varsa nerede kaldığını ve sıradaki adımı DURUM.md'ye yaz. Sonraki oturum, başka bir model ya da
-   bağlamı sıfırlanmış sen, yalnız depoyu okuyarak devam edebilmeli.
+İş birden çok Claude hesabı ve oturumu arasında sırayla sürer (sahibinin kararı, 2026-12-05); aynı anda tek oturum
+çalışır. Bir oturumun bildiği her şey, oturum bitmeden depoya geçer: hafıza yalnız depodadır. Her geçiş DURUM.md'nin
+"Devir" tablosuna bir satır ekler.
+
+**Başlarken:**
+1. Oturumu yalnız asıl klasörde aç: `C:\Projects\DroneHaritalama`. Bir çalışma kopyasının ya da `1.0`, `2.0`
+   klasörünün içinde açma: iç içe çalışma kopyası oluşur (1.0'da oldu, karışıklığın nedenlerinden biriydi).
+2. Bu dosyayı ve [2.0/docs/DURUM.md](2.0/docs/DURUM.md)'yi oku: "Devir" tablosunun son satırı ve "Sıradaki işler".
+3. Çalışma kopyan `main`'in son hâlinden açılmış olmalı: `git log -1 --oneline` ile `git log -1 --oneline main` aynı
+   olmalı. Eski bir oturuma dönüyorsan önce `git merge main` ile güncel `main`'i kendi dalına al.
+4. `2.0\kasif.local.toml`'u kur (yukarıda, "Çalışma kopyaları") ve hızlı kapıyı çalıştır (`scripts\kalite.py --hizli`).
+5. "Devir" tablosunun son satırına çalışma kopyanın ve dalının adını yaz.
+
+**Bitirirken** (kullanım sınırı yaklaşınca da, işi yarıda bırakırken de):
+1. DURUM.md: yaptıkların; yarım kalan işin tam yeri ve bir sonraki adım; "Sıradaki işler"; sahibin kararını
+   bekleyenler; günlüğe bir satır (tarih, model ve hesap, ne yapıldı).
+2. Depo dışına yazdığın betiklerin ve sonuçların yerini DURUM'a yaz. Oturumun geçici klasöründekileri
+   `2.0\data\araclar\`a taşı; geçici klasör silinebilir.
+3. Kalite kapısı geçmeden bir işi "bitti" diye işaretleme.
+4. Sahibinin onayıyla commit ve `main`'e birleştirme (önce güncel `main`'i al, çakışmayı çöz, kapıyı geçir). GitHub'a
+   gönderme ayrıca onayla. Commit'lenmemiş bir şey bırakma.
+5. Arka planda çalışan işi durdur: indirme, çekim penceresi, GPU işi. Köprüye bağlı kalma.
+6. "Devir" tablosuna giden oturumun satırını yaz: geçişte `main`'in hâli ve sıradaki adım.
+
+Sonraki oturum (başka bir model, başka bir hesap ya da bağlamı sıfırlanmış sen) yalnız depoyu okuyarak kaldığın yerden
+devam edebilmeli.
+
+## Bu bilgisayarda bilinen tuzaklar
+
+- **Bash aracında ters eğik çizgi:** heredoc'ta `\\` tek `\` olarak gider; Python kaynağında `\v`, `\a`, `\t`
+  denetim karakterine döner (bir kez belgeye görünmez karakter girdi). Ters eğik çizgili betiği dosya aracıyla yaz ve
+  çalıştır; sonra değişen dosyalarda denetim karakteri ara.
+- **Satır sonları:** DURUM, SOZLUK, KAYIT gibi bazı belgeler CRLF, çoğu dosya LF. Düzenlerken satır sonunu koru.
+- **Asıl klasöre yazma:** çalışma kopyasındaki oturumun dosya araçları asıl klasöre (ör. `2.0\data`) yazamaz; oraya
+  kabukla ya da Python'la yazılır.
+- **GPU süre testleri:** başka uygulamalar (Wallpaper Engine, tarayıcı) ekran kartını kullanırken ya da ekran tümleşik
+  karta geçince tam kapının süre ve bellek testleri kalabilir (DURUM, "Sıradaki işler" 1).
+- **`grep -P`** bu bilgisayarın yerel ayarında çalışmıyor.
+- **Kayıtlardaki GPS:** koordinat hiçbir yere yazılmaz; yalnız başlangıca göre metre (gizlilik).

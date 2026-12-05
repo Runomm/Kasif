@@ -4,8 +4,8 @@
   (3 kare) ve bakış sıçramasına karşı önlemler 2026-12-02'de sahibinin kararıyla eklendi
 - **Bağlam:** Faz 2'den önce eski bir uçuşla (31 Ekim, 12 dakika) tam oda taraması denendi. Haritada aynı duvar
   1,4 m ayrık çizildi. Neden tek bir kare çıktı (k55): drone dönerken çekilmiş, bulanık, ve penceresinde o yöne bakan
-  başka kare yok. Bu ve sonraki ölçümler sahibiyle dört turda tartışıldı; ayrıntılar [DURUM](../DURUM.md)'un
-  "Hatırlatmalar" bölümünde. Bulgular:
+  başka kare yok. Bu ve sonraki ölçümler sahibiyle dört turda tartışıldı; ayrıntılar [GECMIS](../GECMIS.md)'in
+  "Kapanmış hatırlatmalar" bölümünde (2026-12-05'e kadar DURUM'daydı). Bulgular:
   - Bulanık kare ancak penceresinde aynı yere net bakan bir "ikizi" yoksa zarar veriyor; bulanıklığın derecesi
     belirleyici değil.
   - Netlik ölçüsü kenar sayar: düz duvarı bulanık sanır, dönüşte de güvenilmez. Ayıran, bakışın dönüş hızı.

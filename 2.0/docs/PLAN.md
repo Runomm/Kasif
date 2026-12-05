@@ -163,7 +163,7 @@ Temkinli sıra; her adım kendi raporu ve kapısıyla:
 | 0. Temel | İskelet, sanal ortam, kalite çerçevesi, belgeler | Kalite kapısı ve ortam testi geçer |
 | 1. Kaynak ve kayıt | Köprü kodunun 2.0'a kopyalanıp baştan sona incelenmesi; canlı köprü ve kayıt oynatmanın aynı arayüzle sunulması; zaman hizalama; kamera kalibrasyon aracı | Sözleşme testleri geçer; gecikme, kayıp ve saat eşitlemesi ölçülmüş; kalibrasyon aracı sentetik testlerle doğrulanmış |
 | 2. Nested motoru | İlk iş kalite testi: pencere boyu, 16 bit sayılar, adım boyu (kayıtlar ve TUM RGB-D); GPU süreci, pencere, ısınma, sağlık izleme; bellek taşmasını sezip pencereyi küçültme; ön ve son işleme GPU'da; kamera bilgisi isteğe bağlı girdi (verilmezse Nested kendisi bulur); telemetri sınırları; testler için sahte motor | Kalite testi raporlanmış; hız ve bellek bütçesi tutar, kamera bilgisiyle de bilgisiz de; bellek taşmasında toparlanır |
-| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor) ve tahtayla ölçek testi; kare seçici; pencere zinciri ve sağlamlık denetimleri; bakış sıçramasına karşı önlemler (sıçrama kuralı, arka planda bölme, yeni parça ve telemetri köprüsü; köprü karesi denemesi; eşiklerin yeniden ölçülmesi); IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; başa dönüş hatası ve veri setlerinde konum hatası ölçülmüş (taban çizgisi) |
+| 3. Konum | İlk iş kamera kalibrasyonu (çekim ve rapor) ve tahtayla ölçek testi; kare seçici; pencere zinciri ve sağlamlık denetimleri; bakış sıçramasına karşı önlemler (sıçrama kuralı, arka planda bölme, yeni parça ve telemetri köprüsü; köprü karesi denemesi; eşiklerin yeniden ölçülmesi); IMU (koşullu), poz grafiği; kalkış tahtasının ölçü aleti olarak doğrulanması; TUM RGB-D, EuRoC, TartanAir V2 | Kalibrasyon raporu; veri setlerinde konum hatası ölçülmüş (taban çizgisi). Kendi uçuşumuzda başa dönüş hatası uçuşlar başlayınca (sahibinin kararı, 2026-12-03) |
 | 4. Harita | 4a–4c; zayıf (sarı) bölgeler | Her alt adımın raporu; harita doğruluğu ölçülmüş |
 | 5. Döngü kapama | 5a–5b; yer tanıma, doğrulama, poz grafiği | Döngüden sonra hata düşer; yanlış döngü testi geçer |
 | 6. Sistem ve uçuş | TensorRT dönüşümü (öneri: faz başında); canlı izleme; emniyet denetçisi; sade arayüz; otomatik fark kalibrasyonu; her mesajın imzalanması (ilk uçuş komutundan önce, faz başında); pilot uyarıları (yavaş dön, gimbal de; harita geride, bu yöne yeniden bak); DJI'ın kendi refleksleriyle uyum (zemine yakın alçalırken iniş, altta beliren cisimde yükselme); test uçuşları | 25010 değerlendirme raporu |
@@ -183,7 +183,7 @@ doğrulandı. Tahta basılamadığı için çekim ve rapor Faz 3'ün ilk işi ol
 birikmesin, iş baştan yapılmasın. Neden birikmiyor:
 
 - **Faz 2'nin ölçüleri kalibrasyona bağlı değil:** hız, bellek ve toparlanma ölçülüyor. Nested kamerayı kendisi de
-  buluyor; 2026-11-29 denemesinde dönüşleri telemetriyle ~1° içinde buldu ([DURUM](DURUM.md)).
+  buluyor; 2026-11-29 denemesinde dönüşleri telemetriyle ~1° içinde buldu ([GECMIS](GECMIS.md)).
 - **Hata, pencereler art arda eklenince birikir:** bu Faz 3'te, pencere zinciriyle başlar. Kalibrasyon ondan önce
   yapılır. Doğruluk ölçümleri de Faz 3'te başlar.
 - **Kayıtlar etkilenmez:** kalibrasyon kayda değil, işlerken uygulanır. Eski kayıtlar da Faz 2'de alınacaklar da
@@ -196,6 +196,10 @@ birikmesin, iş baştan yapılmasın. Neden birikmiyor:
 
 ## Ölçüm ve gerçek değer
 
+- **Önce veri setleri (sahibinin kararı, 2026-12-03):** testler önce açık veri setlerinde, otomatik çalışır. Uçuş
+  yalnız veri setleri yetmezse istenir; uçuş isteyen işler biriktirilip bir uçuş gününde toplu yapılır. Veriyle
+  doğrulanamayanlar: Mini 3'e özgü davranış (video sıkıştırması, gimbal ve telemetri zamanlaması, ToF, DJI'ın konum
+  tutması) ve uçtan uca sistem ve emniyet (Faz 6). Elimizdeki kayıtlar gerçek Mini 3 görüntüsü olarak kullanılır.
 - **Kalkış tahtası ölçü aleti olarak:** sisteme girdi değildir; yalnız biz ölçeriz. Drone, rotadan önce ve sonra
   tahtanın üstünde birkaç saniye havada durur. Tahtanın ölçtüğü iki konum arasındaki fark gerçek değerdir.
   Kullanmadan önce dört testle doğrulanır:
@@ -208,8 +212,10 @@ birikmesin, iş baştan yapılmasın. Neden birikmiyor:
 - **Veri setleri:** TUM RGB-D (gerçek iç mekân; poz ve derinlik ölçülmüş), EuRoC MAV (gerçek dron uçuşları;
   görüntüler gri tonlu) ve TartanAir V2 (benzetim; IMU gürültü modeli, doluluk haritası). İndirmeden önce boyutlarıyla
   onay alınır. TUM RGB-D'den 1–2 dizi Faz 2'nin kalite testinde de kullanılır. TartanAir V2'nin görüntülerinde hareket
-  bulanıklığı yok; bulanıklık eşikleri gerçek kameralı verilerle ayarlanır.
-- **Kendi uçuşlarımız:** başa dönüşlü rotalar.
+  bulanıklığı yok; bulanıklık eşikleri gerçek kameralı verilerle ayarlanır. 2026-12-03'te eklendi: ETH3D SLAM
+  (sallantı, ışık değişimi, tekrar eden doku, kaybolup yeniden bulunma dizileri) ve ICL-NUIM (benzetim; gerçek
+  yüzey modeliyle harita doğruluğu).
+- **Kendi uçuşlarımız:** başa dönüşlü rotalar; veri setleri yetmeyince ya da Mini 3'e özgü bir şey ölçülecekse.
 - **ToF yüksekliği (sahibinin kararı, 2026-12-01):** ölçüm referansıdır, gerektiğinde harita girdisidir. Yer
   yüksekliğini kaymadan ölçer. Canlıda, geçerliyse hep kullanılır: asıl işi ölçek düzeltmesi (son geçerli ölçümlerin
   ortancası, yalnız altta zemin varken). Ayrıca yükseklik çapasıdır (zemin z = 0, dikey kayma birikmez), emniyete
