@@ -122,21 +122,50 @@ Benzetme: mutfak ile salon. Aşçı (motor süreci) yemeği (pencereyi) pişirir
 bellek taşması) salon (ana süreç: arayüz, kayıt, harita) açık kalır; yeni aşçı çağrılır.
 
 - **Başlama:** `spawn` ile yeni bir Python süreci açılır (Windows'ta tek yol; CUDA da çatallanmış süreçte çalışmaz).
-  Süreç motoru kurar, ısınır ve "hazır" der: kurulum ve ısınma süresi, kullanılabilir bellek. Ölçüm: 6,4 s
-  (ısınma 1,3 s dahil).
+  Süreç motoru kurar, ısınır ve "hazır" der: kurulum ve ısınma süresi, kullanılabilir bellek. Ölçüm: 2026-12-01'de
+  6,4 s (ısınma 1,3 s dahil); 2026-12-05'te ilk başlama 14,5 s (aşağıda, "Başlamanın süresi").
 - **Isınma:** yeni başlamış motorda ilk pencere ekran kartının hesap çekirdeklerini yükler ve iki kat sürer
   (3 kare 1,27 s, sonrakiler 0,61 s). Bu yüzden süreç "hazır" demeden önce bir ısınma penceresi işler
   (`warmup_window`: drone'un karesi boyunda üç siyah kare; içerik önemsiz). Isınamayan motor "kurulamadı" sayılır.
   Çöküp yeniden başlayan motorun ilk penceresi de böylece bütçede kalır: ölçümde 0,61 s, ikincisi 0,60 s.
 - **Pencere:** boruyla yollanır; yanıt "sonuç" ya da "hata"dır.
 - **Motorun hatası** (Python istisnası; ör. bellek hatası): süreç sürer, o pencere için `EngineError`.
-- **Çökme** (süreç öldü): yeniden başlatılır, o pencere için `EngineError`. Ölçüm: yeniden başlama 6,5 s, ısınma
-  dahil (KALITE.md'nin hedefi ≤ 10 s).
+- **Çökme** (süreç öldü): yeniden başlatılır, o pencere için `EngineError`. Ölçüm, ısınma dahil: 2026-12-01'de
+  6,5 s; 2026-12-05'te 8,6–9,1 s (KALITE.md'nin hedefi ≤ 10 s; aşağıda, "Başlamanın süresi").
 - **Takılma** (60 s yanıt yok): süreç öldürülür, yeniden başlatılır, o pencere için `EngineError`. Taşan pencereler
   ölçümde 15 s'ye kadar sürdü; 60 s takılma demektir.
 - Pencere yeniden denenmez: karar çağırana aittir, çünkü aynı pencere aynı hatayı yineleyebilir.
 - **Sağlık** (`Health`): işlenen pencere, hata, çökme, takılma ve yeniden başlama sayıları; son başlamanın, kurulumun
   ve ısınmanın süresi; kullanılabilir bellek.
+
+**Başlamanın süresi, adım adım** (2026-12-05; prizde, "En iyi performans" kipinde, ekranı tümleşik kart sürüyor).
+Motor süreci bir kez başlatıldı, sonra testteki gibi öldürülüp arka arkaya üç kez yeniden başlatıldı. Adımları motor
+süreci kendisi ölçtü:
+
+| Adım | İlk başlama (soğuk) | Yeniden başlama (sıcak, 3 kez) |
+|---|---|---|
+| Sürecin açılması (Python, ana modül) | 0,34 s | 0,33 s |
+| torch'un içe aktarılması | 2,35 s | 2,21–2,39 s |
+| CUDA'nın başlaması | 0,83 s | 0,77–0,79 s |
+| DA3'ün içe aktarılması, dosyanın açılması, modelin kurulması | 0,67 s | 0,38–0,42 s |
+| Yerleşme: dosyanın okunması, bf16'ya çevirme, karta taşıma | 7,89 s | 3,50–3,91 s |
+| Isınma | 2,35 s | 1,35–1,40 s |
+| **Toplam** | **14,5 s** | **8,6–9,1 s** |
+
+- **Soğukla sıcak arasındaki ~5,5 s diskten okumadan, ekran kartından değil.** safetensors dosyayı belleğe eşler;
+  değerler ancak dokunulunca, yerleşmede okunur. Dosya Windows'un önbelleğindeyse bellekten, değilse diskten gelir:
+  yerleşme +4,2 s. Isınmanın +1 s'si büyük olasılıkla CUDA kütüphanelerinin ilk okunması. CUDA'nın başlaması iki
+  durumda aynı.
+- Disk hızlı: 6,76 GB'lık dosya önbelleksiz 1,4 s'de okunuyor (4,7 GB/s); belleğe eşlenmiş dosyanın sayfa sayfa
+  okunması ise ~3 s (2,3 GB/s). Ayrıntılı ölçümde karta taşıma ~2,1 s, bf16'ya çevirme ~0,5 s.
+- Sıcak yeniden başlamanın ~4,3 s'si ekran kartında (CUDA 0,8; karta taşıma ~2,1; ısınma 1,4), ~2,7 s'si sürecin
+  açılması ve torch'un içe aktarılması.
+- Çökmeden sonraki başlama sıcaktır: dosya az önce okundu. Hedef (≤ 10 s) bunda ~1 s payla tutuyor. Dosya
+  önbellekten düştüyse (bellek darlığı) ya da kartı ve işlemciyi başka uygulamalar kullanıyorsa süre 10 s'yi aşar:
+  2026-12-03'te 11,2 s, 2026-12-05 sabahı iki kez 13,2 s (yükleme 11 s). 2026-12-01'in 6,5 s'si adım adım
+  ölçülmemişti; aradaki farkın nedeni bilinmiyor.
+- Eşiğin dayanağı (drone'u yeniden başlama sırasında DJI'ın konum tutması yerinde tutar) ve ne zaman yeniden
+  bakılacağı: [KALITE](../KALITE.md), "Eşiklere notlar".
 
 ### Pencere boyu seçici
 
@@ -147,10 +176,30 @@ Bu laptopta sınır hesap değil, bellek. İki kural:
   4 kare (paysız 5). Sınandı: bu boyda pencereler taşmıyor (4 kare 0,81–0,84 s).
 - **Çalışırken (`observe`):** kare başına süre, görülen en iyi sürenin 1,3 katını üst üste iki pencerede aşarsa taşma
   sayılır; pencere bir kare küçülür ve uyarı verilir. Tek bir yavaş pencere küçültmez. Benzetme: tıka basa dolu bir
-  çantaya zorla bir şey daha sokmak yerine bir eşyayı çıkarmak. Sınandı: 10 karelik pencere (9–11 s) 6 pencerede 8
-  kareye indi.
+  çantaya zorla bir şey daha sokmak yerine bir eşyayı çıkarmak. Sınandı: 2026-12-01'de 10 karelik pencere (9–11 s)
+  6 pencerede 8 kareye indi; 2026-12-05'ten beri test taşmayı kartta yer tutarak kendisi kuruyor (aşağıda).
 - Pencere kendiliğinden büyümez. Taşmanın nedeni (öteki uygulamalar) geçince boy, yeni bir başlangıçla geri gelir.
 - En küçük boy 2: tek karede poz yok.
+
+**Büyük pencerede bellek ve süre** (2026-12-05; ekranı tümleşik kart sürüyor, kullanılabilir bellek 6,91 GB):
+
+- Bellek kuralı (3,65 + 0,54 GB × kare) 8 kareye kadar geçerli. Sonrasında tepe bellek kare başına yalnız ~0,07 GB
+  artıyor (ayrılan: 8 kare 5,93; 12 kare 6,20; 15 kare 6,40 GB; 2026-11-30'daki ölçümle aynı). Kartın tamamı
+  8 karede ~7,9 GB'ta doluyor.
+- Kare başına süre taşmadan da artıyor (3 kareye göre): 8 kare 1,1; 10 kare 1,2–1,3; 13 kare 1,4–1,5; 14 kare 1,8;
+  15 kare 2,0; 16 kare 1,7 kat. Kart bu sırada hesaplıyor, beklemiyor: gücü 56–80 W, kullanımı %90'ın üstünde
+  (taşmada güç ~30–45 W'a iniyor). Nedeni büyük olasılıkla karelerin birbirine baktığı dikkat katmanları: hesapları
+  kare sayısının karesiyle büyür.
+- Bu yüzden süre kuralı küçük pencerede güvenilir; 8 kareden büyük pencerede taşmayı hesabın artışından ayıramaz
+  (8 karede bile tek bir pencere 1,34 kat sürdü). Canlı katman 3, arka plan 6 kare (karar 0011): bu boylarda kare
+  başına süre en çok %5 artıyor.
+- 1 Aralık'ta 10 kare taşıyordu (2,6–3,9 kat; güç ~30 W), bugün taşmıyor. O gün ekranı ekran kartı sürüyordu;
+  kullanılabilir bellek ise yalnız 0,4 GB azdı (6,49 GB). Taşmanın şiddeti boş bellekten çok kartı başka kimin
+  kullandığına bağlı görünüyor (doğrulanmadı).
+
+**Yerini doldurarak taşma** (2026-12-05): test kartta yer tutunca (öteki uygulamaların taklidi) 6 karelik pencere
+gerçekten taşıyor. Bellek kuralına göre aşım 1,0 GB'ta pencere %10 yavaş; 1,5 GB'ta 2,1–2,3 kat; 2,0 GB'ta 3,5 kat
+yavaş ve kartın gücü ~80 W'tan ~45 W'a iniyor. Kural gerçek taşmayı ~1–1,5 GB erken gösteriyor: pay bırakıyor.
 
 ### Sahte motor
 
@@ -216,20 +265,22 @@ ayara eklenecek. Kodda, gerekçeleriyle:
   hazır olan süreç hata verir; ısınma "hazır"dan önce yapılır, ısınamayan süreç hazır olmaz; iki kez kapatma;
   süreç içindeki döngü sahte bir boruyla aynı süreçte.
 - **`tests/unit/test_sizer.py`:** bellek kuralı (6,94 GB'ta payla 5, paysız 6; 6,49 GB'ta 4 ve 5 kare); üst üste iki yavaş pencere
-  küçültür, arada iyi pencere sayacı sıfırlar; en küçük boy.
+  küçültür, arada iyi pencere sayacı sıfırlar; en küçük boy. Donanımsız, sahte motorla: taşma taklidiyle yavaşlayan
+  9 karelik pencere, bellek kuralının sığdırdığı 6 kareye iner ve orada kalır.
 - **`tests/integration/test_nested.py` (ekran kartı, gerçek ağırlık):** uçuşun 1280 × 720 kareleriyle biçimler (derinlik
   sonlu ve artı; ilk poz birim; dönmeler dik); 3 karelik pencerenin p95'i ≤ 0,7 s ve bellek ≤ 7 GB, kamera bilgisiyle
   de bilgisiz de; verilen kamera kullanılır ve derinlik odakla orantılı değişir.
-- **`tests/integration/test_engine_process_nested.py` (ekran kartı):** çökmeden sonra yeniden başlama ≤ 10 s ve
-  ısınmış motorda ilk pencere ikincisi kadar hızlı; bellek kuralının seçtiği boy taşmıyor; 10 karelik pencere
-  küçülüyor.
+- **`tests/integration/test_engine_process_nested.py` (ekran kartı):** çökmeden sonra yeniden başlama ≤ 10 s (kalırsa
+  ileti kurulumu ve ısınmayı ayırır) ve ısınmış motorda ilk pencere ikincisi kadar hızlı; bellek kuralının seçtiği boy
+  taşmıyor; test kartta yer tutup 6 karelik pencereyi taşırınca (bellek kuralına göre 2 GB) pencere en az iki kare
+  küçülüyor. Tutulan yer kuraldan hesaplanır: sonuç ekranı hangi kartın sürdüğüne bağlı değil.
 
 ## 25010
 
 - **Performans verimliliği (zaman davranışı, kaynak kullanımı):** 3 karelik pencere p95 0,59–0,70 s (hedef ≤ 0,7 s);
   tepe bellek 4,4 GB ayrılan, 5,2 GB tutulan (hedef ≤ 7 GB). Sınır öteki uygulamalar kartı kullanınca zorlanıyor.
-- **Güvenilirlik (hata toleransı, kurtarılabilirlik):** çöken ya da takılan motor ısınmasıyla 6,5 s'de yeniden
-  başlıyor (hedef ≤ 10 s); istasyon ayakta kalıyor. Bellek taşmasında pencere küçülüyor.
+- **Güvenilirlik (hata toleransı, kurtarılabilirlik):** çöken ya da takılan motor ısınmasıyla 8,6–9,1 s'de yeniden
+  başlıyor (2026-12-05; hedef ≤ 10 s); istasyon ayakta kalıyor. Bellek taşmasında pencere küçülüyor.
 - **Bakım kolaylığı (değiştirilebilirlik, test edilebilirlik):** motor arayüzü başka bir modelin takılmasına izin
   veriyor; sahte motor her parçanın kesin sınanmasını sağlıyor.
 
@@ -242,3 +293,7 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 - **Bellek kuralının sayıları bu karta ve 504 × 280'e göre:** başka kartta ya da boyda yeniden ölçülmeli; ölçülene
   kadar çalışırken süreye bakan kural korur.
 - **Pencere kendiliğinden büyümüyor:** taşmanın nedeni geçse de boy küçük kalır; yeniden başlatmak gerekir.
+- **Yeniden başlamanın payı dar:** sıcak yeniden başlama 8,6–9,1 s (hedef ≤ 10 s). Ağırlık dosyası Windows'un
+  önbelleğinden düşerse ya da kartı ve işlemciyi başka uygulamalar kullanırsa 11–14,5 s.
+- **Süre kuralı küçük pencerede güvenilir:** 8 kareden büyük pencerede kare başına süre taşmadan da artıyor (hesap);
+  kural taşmayı bundan ayıramaz. Canlı (3) ve arka plan (6 kare) katmanı için sorun değil.

@@ -22,6 +22,20 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
 | Esneklik | uyarlanabilirlik, ölçeklenebilirlik, kurulabilirlik, değiştirilebilirlik | Parçalar değişebilir; kurulum tekrarlanabilir | Derinlik motoru arayüzü (Nested yerine başka model); kilit dosyasıyla sıfırdan kurulum; dış mekânda harita boyutu | Arayüz testleri geçer; README ile kurulum çalışır | Entegrasyon | 0, 2, 4 |
 | Emniyet | işletim kısıtı, risk tanımlama, güvenli durma, tehlike uyarısı, güvenli entegrasyon | Tehlikede durur ve uyarır | Düşük güvende, gecikmede, bağlantı kaybında ve IMU şüphesinde dur ve uyar; hız ve irtifa sınırı | Her tetik hata enjeksiyonuyla denenmiş | Sistem | 6 |
 
+## Eşiklere notlar
+
+- **GPU süreci çökünce yeniden başlama ≤ 10 s** (Güvenilirlik; sahibinin kararı, 2026-12-05: eşik kalıyor).
+  Dayanağı: yeniden başlama sırasında drone durur ve DJI'ın konum tutmasıyla yerinde kalır. Ölçüm (2026-12-05):
+  çökmeden sonraki (sıcak) yeniden başlama 8,6–9,1 s, ilk (soğuk) başlama 14,5 s ([MOTOR](bilesenler/MOTOR.md),
+  "Başlamanın süresi").
+  - Konum tutma yalnız dışarıda ölçüldü (2026-12-04, GPS'li, 1 m'de): yatayda std 0,9 cm. O ölçümde drone desenli
+    kalkış tahtasının üstündeydi; alçakta konumu orada da büyük olasılıkla alt kameralar tuttu (GPS'in bildirdiği konum
+    35 cm oynadı).
+  - İç mekânda konumu yalnız alt kameralar (OPTI) tutar; düz, desensiz zeminde ve az ışıkta kayabilir. İç mekândaki
+    OPTI ölçümü (DURUM, "Sıradaki işler" 7) yapılınca bu eşiğe yeniden bakılır.
+  - Hızlandırma (torch'u önceden açmış, bekleyen yedek süreç; ağırlığın karta daha hızlı taşınması) Faz 6'da
+    düşünülecek.
+
 ## Uygulanmayan alt özellikler
 
 - **İnkâr edilemezlik:** sistemin tek operatörü var ve imzalı işlem yok. Olay günlüğü, hesap verebilirliği karşılar.

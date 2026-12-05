@@ -52,15 +52,24 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
 
-1. [ ] **Kapının iki GPU testi ortama bağlı** (küçük; güvenilir kapı her işin ön koşulu):
-   - `test_process_restarts_after_a_crash`: yeniden başlama 13,2 s, sınır 10 s (KALITE.md); modelin yüklenmesi 11 s
-     sürdü. 2026-12-03'te bir kez 11,2 s'de kalmış, yinelenince geçmişti; 2026-12-05'te iki kez kaldı.
-   - `test_overflowing_window_shrinks`: 10 karelik pencere artık taşmıyor (0,235 s/kare; 1 Aralık'ta 0,52–0,78).
-     Ekranı tümleşik kart sürüyor (`nvidia-smi`: display_active Disabled, 0 MiB kullanılan); kartta ~1,3 GB daha boş
-     yer var. Testin "10 kare taşar" varsayımı makinenin o anki hâline bağlı.
-   - Kod hatası değil, testlerin ortamdan bağımsız olmaması; öbür 348 test geçiyor (kapsam %98,97). Öneri: taşmayı
-     boş belleğe göre seçilen pencere boyuyla kesin kılmak; yeniden başlamanın süresini ölçüp ölçütü (≤ 10 s) sahibiyle
-     yeniden konuşmak.
+1. [x] **Kapının iki GPU testi ortama bağlı** (küçük; güvenilir kapı her işin ön koşulu). Bitti 2026-12-05 (ikinci
+   hesap): ölçüldü; taşma testi ortamdan bağımsız oldu; tam kapı geçti (351 test, kapsam %98,91). Yeniden başlamanın
+   eşiği (≤ 10 s) kalıyor (sahibinin kararı; dayanağı KALITE'de, "Eşiklere notlar"). Sayılar MOTOR.md'de:
+   "Başlamanın süresi", "Büyük pencerede bellek ve süre", "Yerini doldurarak taşma". Ölçüm betikleri ve sonuçları
+   `data\araclar\motor_20261205\` (git dışı).
+   - **Yeniden başlama** (`test_process_restarts_after_a_crash`; kalışlar: 2026-12-03 11,2 s, 2026-12-05 sabahı iki
+     kez 13,2 s): adım adım ölçüldü. İlk başlama (soğuk) 14,5 s, çökmeden sonraki (sıcak) 8,6–9,1 s. Sahibinin
+     soğuk-sıcak denemesine göre fark diskten okumada (ağırlık dosyası önbellekte değilse yerleşme +4,2 s), ekran
+     kartında değil. Sıcakta hedef (≤ 10 s) ~1 s payla tutuyor; kalışlar büyük olasılıkla kısmen soğuk başlama ya da
+     makineyi kullanan başka uygulamalar. Testin iletisi artık kurulumu ve ısınmayı ayırıyor.
+   - **Taşma** (`test_overflowing_window_shrinks`): 10 kare artık taşmıyor, çünkü bu kartta büyük pencere taşmıyor.
+     Bellek kuralı (kare başına 0,54 GB) 8 kareye kadar geçerli, sonrasında bellek az büyüyor; kare başına süre ise
+     hesaptan artıyor (kartın gücü 56–80 W: kart beklemiyor, hesaplıyor). Sahibinin önerisi (pencere boyunu bellek
+     kuralından hesaplamak) bu yüzden kesin taşma vermedi: 15 kareyle geçerdi, ama taşmadan değil hesaptan. Bunun
+     yerine test, öteki uygulamalar gibi kartta yer tutuyor: bellek kuralına göre 6 karelik pencere kalan belleği
+     2 GB aşacak kadar (bugün 2,02 GB). Gerçek taşma: pencere 4,7 kat yavaş, kartın gücü ~45 W; pencere 6'dan 4'e
+     iniyor (iki koşuda aynı). Küçülmenin mantığı ayrıca sahte motorla, donanımsız sınanıyor (`test_sizer.py`;
+     sahibinin isteği).
 2. [ ] **Madde 6: Mini 3'ün kalibrasyonu Nested'e** (küçük; ölçümle kanıtlı): yere dik bakışta Nested odağı %42
    yanlış buluyor; kalibrasyon verilince derinlik ölçeği tutarlı (±%1) ama %14 kısa (Faz 3, madde 3 ve 6). Kamera
    bilgisi kareler motora gitmeden verilir; motorun arayüzü değişmez (madde 6'daki not).
@@ -86,7 +95,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 6. [ ] **Madde 9: veri setleri:** kalan 10 TUM dizisi (sahibi kütüphanede uzun vakti olunca; komut madde 9'da); tam
    veri testi ve sonuçları (VERI_TESTI'ye); EuRoC okuyucusu (dosya boyutları ETH'nin sayfası açılınca, onayla).
 7. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
-   odada OPTI'de konum tutma; madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış).
+   odada OPTI'de konum tutma (ölçülünce yeniden başlamanın eşiğine yeniden bakılır: KALITE, "Eşiklere notlar");
+   madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış).
 8. [ ] Madde 7 (köprü karesi, eşikler), 8 (IMU, koşullu), 10 (taban çizgisi), 11 (Faz 3 raporu, sunum, kapı).
 
 ## Fazlar
@@ -288,6 +298,11 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 - **1.0:** bizi ilgilendirmiyor; yalnız eski hatalardan ders çıkarmak için duruyor.
 - **Karanlık ortam testi:** ETH3D'deki karanlık kare bulgusu üzerine görüntüler bilerek karartılıp sistemin nereye
   kadar dayandığı ölçülecek; sonuca göre kare seçiciye parlaklık sınırı eklenecek ("Sıradaki işler" 3).
+- **Yeniden başlamanın eşiği ≤ 10 s kalıyor** ("Sıradaki işler" 1; sıcak yeniden başlama 8,6–9,1 s). Hızlandırma
+  (bekleyen yedek süreç, ağırlığın karta daha hızlı taşınması) Faz 6'da düşünülecek. Sahibinin notu: eşiğin
+  dayanağı, drone'un bu sürede DJI'ın konum tutmasıyla yerinde durması. İç mekânda konumu yalnız alt kameralar (OPTI)
+  tutar ve düz zeminde kayabilir; iç mekândaki OPTI ölçümü ("Sıradaki işler" 7) yapılınca eşiğe yeniden bakılacak
+  (KALITE, "Eşiklere notlar").
 
 ## Sahibin kararları (2026-12-03)
 
@@ -465,3 +480,4 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-05 | Claude (Opus 5.5), Şerit A | Tam kapı: stil, biçim, tip temiz; 348 test geçti, kapsam %98,97; iki GPU testi kaldı ve yinelenince de kaldı (yeniden başlama 13,2 s > 10 s; 10 karelik pencere artık taşmıyor, çünkü ekranı tümleşik kart sürüyor ve ekran kartının belleği boş). Kod değişikliğiyle ilgisiz; Şerit B'nin ilk işi olarak "İki model birlikte"ye yazıldı. Commit yok. |
 | 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle sırayla çalışmaya geçildi (iki şerit kullanılmadı: kullanım sınırı yüzünden iki hesap sırayla çalışacak). DURUM'a "Devir" tablosu ve tek sıralı "Sıradaki işler"; AGENTS'a "Oturumlar ve hesaplar arası geçiş" (başlarken, bitirirken) ve "Bu bilgisayarda bilinen tuzaklar". Eski dallar ve çalışma kopyası tarih için kalıyor (sahibinin kararı). 4–5 Aralık'ın işi üç commit'te, sahibinin isteğiyle ("temiz bir geçiş için ne gerekiyorsa yap") `main`'e birleştirildi. |
 | 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle karanlık ve az ışık dayanıklılık testi "Sıradaki işler"e 3. madde olarak eklendi: karartma katları ve sensör gürültüsüyle TUM ve ETH3D'de ölçüm, ETH3D'nin karanlık dizileri (onayla), sonuçta kare seçiciye parlaklık sınırı. Zincir 4. maddeye kaydı. |
+| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Devir alındı: `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (uygulama oturumu Faz 0'ın eski klasöründe açtı; "Git"). Hızlı kapı geçti (340 test, %96,67). Sahibinin isteğiyle DURUM'un Git düzeltmesi commit'lendi (`a476888`). "Sıradaki işler" 1: yeniden başlama adım adım ölçüldü (soğuk 14,5 s, sıcak 8,6–9,1 s; fark diskten okumada). Büyük pencerede bellek kuralının 8 kareden sonra geçersiz olduğu, yavaşlamanın hesaptan geldiği bulundu (kartın gücü). Taşma testi kartta yer tutarak taşmayı kendisi kuruyor (bellek kuralından, bugün 2,02 GB; pencere 6'dan 4'e). Küçülme ayrıca sahte motorla sınanıyor. MOTOR.md, `sizer`'ın açıklaması. Tam kapı geçti: 351 test, kapsam %98,91. Ölçüm betikleri `data\araclar\motor_20261205\`. Sahibinin kararı: yeniden başlamanın eşiği ≤ 10 s kalıyor, hızlandırma Faz 6'da; dayanağı (DJI'ın konum tutması; iç mekânda OPTI ölçülünce yeniden bakılacak) KALITE'de, "Eşiklere notlar". 1. iş sahibinin isteğiyle commit'lendi. |

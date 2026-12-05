@@ -1,9 +1,9 @@
 """Pencere boyunu belleğe ve süreye göre seçmek (docs/bilesenler/MOTOR.md; DURUM, pencere boyu ölçümü).
 
 Bu laptopta sınır hesap değil, bellek. 504 × 280'lik karelerde PyTorch'un tuttuğu bellek ≈ 3,65 GB + kare başına
-0,54 GB (2026-12-01 ölçümü). Isınmış motorda kullanılabilir bellek 6,49 GB: 5 kare sığar. Kart dolunca Windows
-fazlasını sistem belleğine taşır: pencere bozulmaz ama yavaşlar; 6–7 karede kare başına %10–20, 8 karede 1,7 kat,
-daha büyükte düzensizce 2–4 kat. İki kural:
+0,54 GB (2026-12-01 ölçümü; 8 kareye kadar geçerli). Isınmış motorda kullanılabilir bellek 6,49 GB: 5 kare sığar. Kart
+dolunca Windows fazlasını sistem belleğine taşır: pencere bozulmaz ama yavaşlar; ekranı ekran kartı sürerken 6–7
+karede kare başına %10–20, 8 karede 1,7 kat, daha büyükte düzensizce 2–4 kat. İki kural:
 - Başlarken: kullanılabilir belleğe (motorun tuttuğu + kartta boş kalan) sığan en büyük boy seçilir; öteki uygulamalar
   için pay bırakılır, istenen boydan büyük olmaz.
 - Çalışırken: kare başına süre, görülen en iyi sürenin slow katını strikes pencere üst üste aşarsa taşma sayılır;
