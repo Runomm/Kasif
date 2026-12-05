@@ -29,11 +29,12 @@
 - **Asıl klasör:** `C:\Projects\DroneHaritalama`, `main` dalında. Her oturumun işi kendi dalında commit'lenir ve
   sahibinin onayıyla `main`'e birleştirilir: `main` her zaman son hâldir, yeni oturum oradan başlar. GitHub'a gönderim
   ayrıca onaylanır. Eski commit'lerin hikâyesi [GECMIS.md](GECMIS.md)'de, kesin kimlikler `git log`'da.
-- **Etkin çalışma kopyası:** "Devir" tablosunun son satırında yazar.
+- **Etkin çalışma kopyası:** "Devir" tablosunun son satırında yazar. `.claude\worktrees\sleepy-newton-1d052f`
+  klasörünün adı Faz 0'dan kalma ama kendisi eski değil: 2026-12-05'ten beri ikinci hesabın etkin çalışma kopyası
+  (dal `claude/kasif-project-continuation-feb56e`); uygulama oturumu orada açtı.
 - **Eski, tarih için kalanlar** (sahibinin kararı, 2026-12-05; silinmez, içlerinde çalışılmaz; hepsi `main`'in
   geçmişinde var):
-  - Faz 0'dan kalma `.claude\worktrees\sleepy-newton-1d052f` (ayrık HEAD, `6a87c9e`) ve dalı
-    `claude/sleepy-newton-1d052f`;
+  - Faz 0'ın geçmişi: dal `claude/sleepy-newton-1d052f` (`6a87c9e`);
   - 1.0 döneminin 24 yerel dalı (`feat/*`, `fix/*`) ve GitHub'daki `claude/desktop-hud-motor-camera`.
 - **Git dışı:** `2.0\.venv`, `2.0\models`, `2.0\data`, `2.0\kurulum.log`, `2.0\kasif.local.toml`.
 
@@ -45,7 +46,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 
 | Tarih | Giden oturum (hesap) | Gelen oturum (hesap) | Geçişte `main` | Not |
 |---|---|---|---|---|
-| 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | İkinci hesabın yeni oturumu; çalışma kopyasını ve dalını buraya yazar | Bu dalın son commit'i (`git log -1 main`) | "Sıradaki işler" 1'den başlar |
+| 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | `c3e8677` | "Sıradaki işler" 1'den başlar. Uygulama bu oturumu Faz 0'ın eski çalışma kopyasının klasöründe açtı (yukarıda, "Git") |
 
 ## Sıradaki işler (sırayla)
 
