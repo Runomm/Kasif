@@ -45,7 +45,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 
 | Tarih | Giden oturum (hesap) | Gelen oturum (hesap) | Geçişte `main` | Not |
 |---|---|---|---|---|
-| 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | İkinci hesabın yeni oturumu; çalışma kopyasını ve dalını buraya yazar | Bu dalın son commit'i ("Depoya düzen ve sırayla devir") | "Sıradaki işler" 1'den başlar |
+| 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | İkinci hesabın yeni oturumu; çalışma kopyasını ve dalını buraya yazar | Bu dalın son commit'i (`git log -1 main`) | "Sıradaki işler" 1'den başlar |
 
 ## Sıradaki işler (sırayla)
 
@@ -63,18 +63,30 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 2. [ ] **Madde 6: Mini 3'ün kalibrasyonu Nested'e** (küçük; ölçümle kanıtlı): yere dik bakışta Nested odağı %42
    yanlış buluyor; kalibrasyon verilince derinlik ölçeği tutarlı (±%1) ama %14 kısa (Faz 3, madde 3 ve 6). Kamera
    bilgisi kareler motora gitmeden verilir; motorun arayüzü değişmez (madde 6'daki not).
-3. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
+3. [ ] **Karanlık ve az ışık: dayanıklılık testi, kare seçiciye parlaklık sınırı** (sahibinin isteği, 2026-12-05):
+   - Bulgu: ETH3D einstein_global_light_changes_1'de ışık sönüyor, karelerin parlaklığı 0–2 (255 üzerinden);
+     Nested'in yer hatası 140 cm'ye, ölçeği 0,28'e çıktı. Kare seçici netliği ~0 olan kareyi "düz duvar" sayıp kabul
+     ediyor; karanlık kareyi de kabul eder. Veri testinin ilk gerçek kazancı: uçuşta çıkabilecek bir sorun uçmadan
+     yakalandı.
+   - Test: veri testine bir karartma seçeneği. Kareler bilerek karartılır (doğrusal ışıkta 1; 0,5; 0,25; 0,12; 0,06;
+     0,03 kat) ve isteğe bağlı sensör gürültüsü eklenir: karanlıkta kamera kazancı artırır, görüntü kararmaktan çok
+     karıncalanır (Mini 3'ün kendi pozlaması da böyle yapar). TUM ve ETH3D'de hangi kattan sonra yer hatası, ölçek ve
+     derinlik bozuluyor, ölçülür.
+   - Gerçek karanlık veri: ETH3D'nin karanlık dizileri (einstein_dark, sofa_dark_1–3, plant_dark, kidnap_dark);
+     indirmeden önce boyutlarıyla onay.
+   - Sonuç: kare seçiciye payıyla bir parlaklık sınırı (ör. ortalama parlaklık ya da karanlık piksel oranı); SECICI
+     belgesine ve testine. 4. maddedeki karanlık kare denetimi bu sınırla yapılır.
+4. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
    arka plan (6 kare, sıçramada bölme), ortak kare denetimi, birini çıkar, hız, dikey, yatay ve yön denetimleri, yeni
-   parça ve telemetri köprüsü, poz grafiği. Karanlık kare denetimi de: ETH3D einstein_global_light_changes_1'de
-   parlaklık 0–2, kare seçici bu kareleri kabul ediyor. Veri testiyle ölçülür (TUM, ETH3D); sonra D kaydının başa dönüş
-   hatası (gerçek değer: yatayda 2,5 cm, dikeyde 6,7 cm).
-4. [ ] **Madde 2: tahtanın duruşunu ölçen bileşen:** `data\araclar\analiz_20261204\` betiklerinden ürün koduna
+   parça ve telemetri köprüsü, poz grafiği; karanlık kare 3. maddenin sınırıyla elenir. Veri testiyle ölçülür (TUM,
+   ETH3D); sonra D kaydının başa dönüş hatası (gerçek değer: yatayda 2,5 cm, dikeyde 6,7 cm).
+5. [ ] **Madde 2: tahtanın duruşunu ölçen bileşen:** `data\araclar\analiz_20261204\` betiklerinden ürün koduna
    (testleri ve belgesiyle); C, D ve E kayıtlarının çözümlemesi onunla yinelenir.
-5. [ ] **Madde 9: veri setleri:** kalan 10 TUM dizisi (sahibi kütüphanede uzun vakti olunca; komut madde 9'da); tam
+6. [ ] **Madde 9: veri setleri:** kalan 10 TUM dizisi (sahibi kütüphanede uzun vakti olunca; komut madde 9'da); tam
    veri testi ve sonuçları (VERI_TESTI'ye); EuRoC okuyucusu (dosya boyutları ETH'nin sayfası açılınca, onayla).
-6. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
+7. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
    odada OPTI'de konum tutma; madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış).
-7. [ ] Madde 7 (köprü karesi, eşikler), 8 (IMU, koşullu), 10 (taban çizgisi), 11 (Faz 3 raporu, sunum, kapı).
+8. [ ] Madde 7 (köprü karesi, eşikler), 8 (IMU, koşullu), 10 (taban çizgisi), 11 (Faz 3 raporu, sunum, kapı).
 
 ## Fazlar
 
@@ -273,6 +285,8 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   Claude'un önerdiği iki şeritli eşzamanlı çalışma bu yüzden kullanılmadı.
 - **Eski dallar ve çalışma kopyası kalıyor:** geçmiş hakkında bilgi verdikleri için silinmez (Git bölümü).
 - **1.0:** bizi ilgilendirmiyor; yalnız eski hatalardan ders çıkarmak için duruyor.
+- **Karanlık ortam testi:** ETH3D'deki karanlık kare bulgusu üzerine görüntüler bilerek karartılıp sistemin nereye
+  kadar dayandığı ölçülecek; sonuca göre kare seçiciye parlaklık sınırı eklenecek ("Sıradaki işler" 3).
 
 ## Sahibin kararları (2026-12-03)
 
@@ -449,3 +463,4 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-05 | Claude (Opus 5.5), Şerit A | Sahibinin isteğiyle depoya düzen ve ikinci modele hazırlık: DURUM ikiye bölündü (975 satır: DURUM 416, yeni GECMIS 621; hiçbir satır kaybolmadı, taşınan bölümlere giden iki bağlantı düzeltildi). DURUM'a "İki model birlikte" (iş bölümü önerisi: A veri ve ölçüm, B konum çekirdeği), AGENTS'a "Birden çok model aynı anda" (şerit, dal, GPU kilidi `data/GPU_KILIDI.txt`, köprü, ortak veri) ve çalışma kopyası notları (ortamın yolu, köprü anahtarı) eklendi. Silinebilecek eski dallar ve çalışma kopyası bekleyenlere yazıldı. Commit yok. |
 | 2026-12-05 | Claude (Opus 5.5), Şerit A | Tam kapı: stil, biçim, tip temiz; 348 test geçti, kapsam %98,97; iki GPU testi kaldı ve yinelenince de kaldı (yeniden başlama 13,2 s > 10 s; 10 karelik pencere artık taşmıyor, çünkü ekranı tümleşik kart sürüyor ve ekran kartının belleği boş). Kod değişikliğiyle ilgisiz; Şerit B'nin ilk işi olarak "İki model birlikte"ye yazıldı. Commit yok. |
 | 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle sırayla çalışmaya geçildi (iki şerit kullanılmadı: kullanım sınırı yüzünden iki hesap sırayla çalışacak). DURUM'a "Devir" tablosu ve tek sıralı "Sıradaki işler"; AGENTS'a "Oturumlar ve hesaplar arası geçiş" (başlarken, bitirirken) ve "Bu bilgisayarda bilinen tuzaklar". Eski dallar ve çalışma kopyası tarih için kalıyor (sahibinin kararı). 4–5 Aralık'ın işi üç commit'te, sahibinin isteğiyle ("temiz bir geçiş için ne gerekiyorsa yap") `main`'e birleştirildi. |
+| 2026-12-05 | Claude (Opus 5.5), ilk hesap | Sahibinin isteğiyle karanlık ve az ışık dayanıklılık testi "Sıradaki işler"e 3. madde olarak eklendi: karartma katları ve sensör gürültüsüyle TUM ve ETH3D'de ölçüm, ETH3D'nin karanlık dizileri (onayla), sonuçta kare seçiciye parlaklık sınırı. Zincir 4. maddeye kaydı. |
