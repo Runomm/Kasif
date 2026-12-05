@@ -182,21 +182,29 @@ def quaternion_z(degrees: float) -> list[float]:
     return [0.0, 0.0, float(np.sin(half)), float(np.cos(half))]
 
 
-def make_tum_sequence(folder: Path, frames: int = 5, gap_after: float | None = None) -> Path:
+def make_tum_sequence(
+    folder: Path,
+    frames: int = 5,
+    gap_after: float | None = None,
+    depth: bool = True,
+    calibration: tuple[float, float, float, float] | None = None,
+) -> Path:
     """Yapay bir TUM dizisi (kasif.tum): 10 Hz renkli kare (mavi), yanında 5 ms sonra derinlik (k. karede k + 1 metre;
-    son karede derinlik yok) ve 100 Hz gerçek konum. gap_after verilirse o andan sonra gerçek konumda 0,2 s boşluk."""
+    son karede derinlik yok) ve 100 Hz gerçek konum. gap_after verilirse o andan sonra gerçek konumda 0,2 s boşluk.
+    ETH3D'nin tek kameralı indirmesi gibisi için: depth=False (derinlik yok), calibration (fx, fy, cx, cy)."""
     (folder / "rgb").mkdir(parents=True)
-    (folder / "depth").mkdir()
-    rgb, depth = ["# color images", "# timestamp filename"], ["# depth maps"]
+    rgb, depths = ["# color images", "# timestamp filename"], ["# depth maps"]
+    if depth:
+        (folder / "depth").mkdir()
     for k in range(frames):
         t = 100.0 + 0.1 * k
         blue = np.zeros((6, 8, 3), np.uint8)
         blue[..., 0] = 255  # OpenCV BGR: mavi
         cv2.imwrite(str(folder / "rgb" / f"{t:.6f}.png"), blue)
         rgb.append(f"{t:.6f} rgb/{t:.6f}.png")
-        if k < frames - 1:
+        if depth and k < frames - 1:
             cv2.imwrite(str(folder / "depth" / f"{t:.6f}.png"), np.full((6, 8), 5000 * (k + 1), np.uint16))
-            depth.append(f"{t + 0.005:.6f} depth/{t:.6f}.png")
+            depths.append(f"{t + 0.005:.6f} depth/{t:.6f}.png")
     truth = ["# ground truth trajectory"]
     for t in np.arange(99.95, 100.0 + 0.1 * frames + 0.05, 0.01):
         if gap_after is not None and gap_after < t < gap_after + 0.2:
@@ -204,7 +212,10 @@ def make_tum_sequence(folder: Path, frames: int = 5, gap_after: float | None = N
         x = t - 100.0
         truth.append(" ".join(f"{v:.6f}" for v in [t, x, 0.0, 0.0, *quaternion_z(TUM_YAW_DEG_S * x)]))
     (folder / "rgb.txt").write_text("\n".join(rgb) + "\n", encoding="utf-8")
-    (folder / "depth.txt").write_text("\n".join(depth) + "\n", encoding="utf-8")
+    if depth:
+        (folder / "depth.txt").write_text("\n".join(depths) + "\n", encoding="utf-8")
+    if calibration is not None:
+        (folder / "calibration.txt").write_text(" ".join(str(v) for v in calibration) + "\n", encoding="utf-8")
     (folder / "groundtruth.txt").write_text("\n".join(truth) + "\n", encoding="utf-8")
     return folder
 

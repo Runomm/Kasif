@@ -35,6 +35,9 @@ Canlı katmanın pencere boyunu sahibi bu sonuçlara bakarak seçti: 3 kare (202
 ### Veriler
 
 - **TUM okuyucu** (`tum`): `rgb.txt`, `depth.txt`, `groundtruth.txt` listeleri okunur. Derinlik PNG'si / 5000 = metre.
+  TUM biçimindeki her dizi okunur: TUM RGB-D ve ETH3D SLAM ([VERI_TESTI](VERI_TESTI.md)). Kamera matrisi ETH3D'de
+  `calibration.txt`'ten, TUM'da klasörün adındaki Freiburg numarasından (1, 2, 3); bilinmiyorsa yok. Derinliği
+  olmayan dizide (ETH3D'nin tek kameralı indirmesi) derinlik ölçüsü yok.
   Karenin anındaki gerçek poz iki ölçüm arasından ara değerlenir: konum doğrusal, yön küresel (slerp). İki ölçüm
   arası 50 ms'den uzunsa poz bilinmiyor. Derinlik en yakın 20 ms içinde değilse yok.
 - **Anahtar kareler:** gerçek pozdan seçilir: bakış son anahtar kareden 15° döndüğünde ya da kamera 0,3 m gittiğinde
@@ -406,7 +409,8 @@ kuralının gerekliliğini gösteriyor.
 
 ## Önemli işlevler
 
-- **`tum.load(folder)`, `Sequence.image/depth_image/pose(i)`:** TUM dizisi; `tum.pose_at(truth, t)` ara değerleme.
+- **`tum.load(folder)`, `Sequence.image/depth_image/pose(i)`:** TUM biçiminde dizi; `tum.pose_at(truth, t)` ara
+  değerleme; `tum.intrinsics(folder)` kamera matrisi.
 - **`evaluation.relative_errors`, `step_errors`, `best_scale`, `depth_errors`, `thickness`, `shared_consistency`,
   `align_rotations`:** ölçüler (yukarıdaki tablo).
 - **`evaluation.select_keyframes(poses, step_deg, move_m)`, `windows(count, size, shared)`:** anahtar kareler ve
@@ -433,7 +437,8 @@ Veri yolları `paths.recordings`'in üstündeki klasörden türetilir.
 ## Testler
 
 - **`tests/unit/test_tum.py`:** yapay bir TUM dizisiyle listeler, renk sırası, derinliğin eşleşmesi, pozun ara
-  değerlenmesi, boşluk, dördeyler (kısa yol), bozuk dosyalar.
+  değerlenmesi, boşluk, dördeyler (kısa yol), bozuk dosyalar; kamera matrisi `calibration.txt`'ten ya da Freiburg
+  numarasından, derinliksiz dizi.
 - **`tests/unit/test_evaluation.py`:** açılar; ilk kareye göre hata ve ölçek; adım hatası pencereyle büyümez; derinlik
   hatası ölçeği şekilden ayırır; kalınlık tutarlı pencerede ~0, bir kare yanlışsa büyür, örtüşme yoksa bilinmiyor;
   ortak kareler; anahtar kare seçimi; pencereler; gimbalden kamera yönü; ortak dönmenin bulunması.

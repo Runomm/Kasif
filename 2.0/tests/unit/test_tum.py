@@ -50,6 +50,21 @@ def test_quaternions(quaternion) -> None:
     assert evaluation.angle(tum.quaternion_matrix(tum.slerp(a, near, 0.5))) == pytest.approx(0.005, abs=1e-4)
 
 
+def test_camera_from_calibration_file_or_freiburg_number(tmp_path: Path, tum_maker) -> None:
+    """ETH3D: calibration.txt'ten, derinlik yok. TUM RGB-D: klasörün adındaki Freiburg numarasından. Bilinmiyorsa None
+    (Nested kamerayı kendisi bulur)."""
+    eth3d = tum.load(tum_maker(tmp_path / "sofa_1", depth=False, calibration=(726.3, 726.4, 354.6, 186.5)))
+    assert eth3d.intrinsics is not None
+    assert eth3d.intrinsics.tolist() == [[726.3, 0.0, 354.6], [0.0, 726.4, 186.5], [0.0, 0.0, 1.0]]
+    assert eth3d.depth == []
+    assert eth3d.depth_image(0) is None
+    assert eth3d.pose(2) is not None
+    freiburg2 = tum.load(tum_maker(tmp_path / "rgbd_dataset_freiburg2_desk"))
+    assert freiburg2.intrinsics is not None
+    assert freiburg2.intrinsics[0].tolist() == [520.9, 0.0, 325.1]
+    assert tum.load(tum_maker(tmp_path / "s")).intrinsics is None
+
+
 def test_bad_files(tmp_path: Path, tum_maker) -> None:
     folder = tum_maker(tmp_path / "s")
     (folder / "groundtruth.txt").write_text("1 2 3 4 5 6 7\n", encoding="utf-8")
@@ -63,3 +78,6 @@ def test_bad_files(tmp_path: Path, tum_maker) -> None:
     (other / sequence.depth[0][1]).unlink()
     with pytest.raises(ValueError, match="okunamadı"):
         sequence.depth_image(0)
+    (other / "calibration.txt").write_text("726 726 354\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="dört sayı"):
+        tum.load(other)

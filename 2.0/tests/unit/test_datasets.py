@@ -1,0 +1,85 @@
+"""Veri testi (kasif.datasets): dizilerin bulunması, her dizide pencerelerin ölçülmesi ve sonucun yazılması. Diziler
+conftest.make_tum_sequence'la yapay; motor sahte (kasif.fake_engine)."""
+
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from kasif import config, datasets, quality
+from kasif.engine import Engine
+from kasif.fake_engine import FakeEngine, Orbit
+
+
+def make_data(root: Path, tum_maker) -> None:
+    """veri_setleri: bir TUM dizisi, bir ETH3D dizisi (derinliksiz, calibration.txt'li) ve yarım bir klasör."""
+    tum_maker(root / "tum" / "rgbd_dataset_freiburg1_desk", frames=12)
+    tum_maker(root / "eth3d" / "sofa_1", frames=12, depth=False, calibration=(726.3, 726.3, 354.6, 186.5))
+    (root / "tum" / "yarim").mkdir()
+    (root / "tum" / "yarim" / "rgb.txt").write_text("", encoding="utf-8")  # gerçek konum yok: dizi sayılmaz
+
+
+def test_find_lists_sequences_by_set(tmp_path: Path, tum_maker) -> None:
+    make_data(tmp_path, tum_maker)
+    (tmp_path / "beni_oku.txt").write_text("klasör değil", encoding="utf-8")
+    found = datasets.find(tmp_path)
+    assert [name for name, _ in found] == ["eth3d/sofa_1", "tum/freiburg1_desk"]
+    assert found[1][1] == tmp_path / "tum" / "rgbd_dataset_freiburg1_desk"
+    assert datasets.find(tmp_path / "yok") == []
+
+
+def test_run_measures_every_sequence(tmp_path: Path, tum_maker) -> None:
+    """Her dizi ve her pencere boyu için pencereler ölçülür; derinliği olmayan dizide derinlik ölçüsü yok, gerçek
+    konum varsa yer hatası var. Hızlı denemede pencere sayısı sınırlı; dizi seçilebilir."""
+    make_data(tmp_path, tum_maker)
+    built: list[str] = []
+
+    def make_engine(precision: str) -> Engine:
+        built.append(precision)
+        return FakeEngine(Orbit())
+
+    results, info = datasets.run(make_engine, tmp_path, sizes=(3, 4))
+    assert built == ["bf16"]
+    assert set(results) == {"eth3d/sofa_1 n3", "eth3d/sofa_1 n4", "tum/freiburg1_desk n3", "tum/freiburg1_desk n4"}
+    assert info["eth3d/sofa_1"]["frames"] == 12
+    assert info["eth3d/sofa_1"]["camera"] == 1.0
+    assert info["tum/freiburg1_desk"]["duration_s"] == pytest.approx(1.1)
+    assert info["tum/freiburg1_desk"]["keyframes"] >= 3
+    tum_summary = quality.summarize(results["tum/freiburg1_desk n3"])
+    eth3d_summary = quality.summarize(results["eth3d/sofa_1 n3"])
+    assert tum_summary["windows"] >= 1
+    assert not math.isnan(tum_summary["depth_rel"])
+    assert math.isnan(eth3d_summary["depth_rel"])
+    assert not math.isnan(eth3d_summary["position_m"])
+    quick, _ = datasets.run(make_engine, tmp_path, quick=True, only=["eth3d"])
+    assert set(quick) == {"eth3d/sofa_1 n3"}
+    assert len(quick["eth3d/sofa_1 n3"]) <= quality.QUICK_LIMIT
+
+
+def test_run_without_data_does_not_start_the_engine(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    def make_engine(precision: str) -> Engine:
+        raise AssertionError("motor kurulmamalı")
+
+    assert datasets.run(make_engine, tmp_path / "yok") == ({}, {})
+    assert "dizi bulunamadı" in caplog.text
+
+
+def test_main_writes_the_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    monkeypatch.setattr(datasets.config, "load", lambda: config.Paths(tmp_path / "m", tmp_path / "data" / "kayitlar"))
+    calls: list[tuple[object, ...]] = []
+    score = quality.Score(ids=[0, 1, 2], seconds=0.5, peak_gb=4.0, scale=1.0, position_m=0.02)
+
+    def fake_run(make_engine, root, sizes, quick, only):
+        calls.append((root, tuple(sizes), quick, tuple(only)))
+        return {"tum/freiburg1_desk n3": [score]}, {"tum/freiburg1_desk": {"frames": 12.0}}
+
+    monkeypatch.setattr(datasets, "run", fake_run)
+    assert datasets.main(["--hizli", "--dizi", "tum", "--boy", "3", "6"]) == 0
+    assert calls == [(tmp_path / "data" / "veri_setleri", (3, 6), True, ("tum",))]
+    written = list((tmp_path / "data" / "veri_testi").glob("*/sonuc.json"))
+    assert len(written) == 1
+    content = json.loads(written[0].read_text(encoding="utf-8"))
+    assert content["sequences"]["tum/freiburg1_desk"]["frames"] == 12.0
+    assert content["results"]["tum/freiburg1_desk n3"]["summary"]["position_m"] == pytest.approx(0.02)
+    assert "tum/freiburg1_desk n3" in capsys.readouterr().out

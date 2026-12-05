@@ -1,0 +1,124 @@
+# Veri testi (`kasif.datasets`, `scripts/veri_testi.py`)
+
+## Ne için
+
+Sahibinin kararı (2026-12-03): testler önce açık veri setleriyle ve otomatik yapılır; uçuş yalnız veri setleri
+yetmezse istenir. Veri testi, diskteki her veri seti dizisinde canlı katmanın penceresini (3 kare) gerçek konuma göre
+ölçer. Tek komut bütün dizileri gezer, her dizi için bir satır yazar.
+
+Faz 3'te üç işe yarar:
+- **Taban çizgisinin veri seti yarısı** (madde 10): pencerenin yer ve yön hatası, komşu pencerelerin tutarlılığı.
+- **Ölçek testi** (madde 3): Nested'in metrik ölçeği gerçek yola göre ("ölçek" sütunu).
+- **Sağlamlık:** sallantı, ışık değişimi, dokusuz yüzey, kaybolup yeniden bulunma gibi zor dizilerde ne oluyor.
+
+Pencere zinciri (madde 5) gelince zincirin konum hatası da buraya eklenecek. Faz 4'te haritanın doğruluğu, Faz 5'te
+döngü kapama aynı dizilerde ölçülecek.
+
+```
+veri_setleri/<küme>/<dizi> ──► tum.load (TUM biçimi) ──► anahtar kareler (gerçek pozdan: 15° ya da 0,3 m)
+   ──► 3 karelik pencereler (2 kare ortak) ──► Nested ──► ölçüler (kalite testininkiler) ──► tablo, sonuc.json
+```
+
+Benzetme: kalite testi (KALITE_TESTI) aynı yolda bir arabayı farklı ayarlarla sürmekti; veri testi aynı ayarla bütün
+yollarda sürmek.
+
+## Girdi ve çıktı
+
+- **Girdi:** `data\veri_setleri\` altındaki diziler (git dışı). Her biri TUM biçiminde: `rgb.txt`, `groundtruth.txt`;
+  varsa `depth.txt` (TUM RGB-D) ve `calibration.txt` (ETH3D).
+
+| Küme | Klasör | İçerik | Kamera matrisi |
+|---|---|---|---|
+| TUM RGB-D | `tum\rgbd_dataset_freiburgN_…` | Renkli kare 640 × 480, 30 Hz; Kinect derinliği; hareket yakalamayla ölçülmüş konum | Freiburg numarasından |
+| ETH3D SLAM | `eth3d\<dizi>` | Renkli kare 739 × 458, ~27 Hz, bozulması giderilmiş; hareket yakalamayla ölçülmüş konum; derinlik yok (tek kameralı indirme) | `calibration.txt` |
+
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]`.
+  - `--hizli`: her dizide en çok 4 pencere (deneme).
+  - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
+  - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
+- **Çıktı:** ekrana tablo; `data\veri_testi\<zaman>\sonuc.json`:
+  - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0);
+  - `results`: "dizi nN" başına özet (ortancalar), ikiz grupları ve pencerelerin tek tek ölçüleri.
+- **Ölçüler** kalite testininkiler ([KALITE_TESTI](KALITE_TESTI.md), "Ölçüler"):
+  - yer (cm) ve yön (°) hatası, karelerin penceredeki ilk kareye göre;
+  - adım hatası: ardışık iki kare arasındaki hareketin hatası;
+  - ölçek: Nested'in yer değişimlerini gerçeğe oturtan çarpan. 1: Nested'in ölçeği doğru; 1,15: Nested yolu %13 kısa
+    buluyor;
+  - derinlik hatası ve şekli (yalnız derinliği olan dizilerde), duvar kalınlığı;
+  - ortak kare tutarlılığı (komşu pencerelerin ortak iki karesinin göreli pozu), odak uzaklığı, süre ve bellek.
+
+## Nasıl çalışır
+
+- **Dizilerin bulunması** (`find`): `veri_setleri` altındaki her küme klasöründe, içinde `rgb.txt` ve
+  `groundtruth.txt` olan her alt klasör bir dizidir. Adı "küme/dizi"; TUM'un uzun öneki (`rgbd_dataset_`) atılır.
+  İndirmesi yarım kalmış, arşivi açılmamış klasör dizi sayılmaz.
+- **Okuyucu** (`kasif.tum`): TUM RGB-D ve ETH3D aynı biçimi kullanır. Kamera matrisi ETH3D'de `calibration.txt`'ten,
+  TUM'da Freiburg numarasından. Gerçek poz iki kümede de kameradan dünyaya: ETH3D'nin belgesi bunu açıkça söylüyor,
+  TUM'unki kameranın yerini ve yönünü veriyor; ilk sonuçlar iki kümede de cm düzeyinde tuttu.
+- **Anahtar kareler, pencereler ve ölçüler** kalite testininkiler (`kasif.quality`); aynı ölçü iki yerde ayrı
+  hesaplanmasın. Fark: kalite testi iki TUM dizisinde birçok yapılandırmayı dener, veri testi bütün dizilerde tek
+  yapılandırmayı (canlı katman).
+- **Motor** bir kez kurulur ve bütün dizilerde kullanılır (Nested'in yüklenmesi ~10 s).
+
+Seçilmeyenler:
+- **Her küme için ayrı okuyucu:** TUM ve ETH3D aynı biçimde, tek okuyucu yeter. EuRoC (ASL biçimi) gelince kendi
+  okuyucusu yazılır.
+- **Her dizide kamera bilgisi vermek:** Faz 2'de TUM'da kamera bilgisi yarar vermedi; varsayılan, Nested'in kamerayı
+  kendisi bulması. Kamera matrisi yine okunur ve kaydedilir; kamera bilgisiyle deneme ayrı bir yapılandırma olur.
+
+## Önemli işlevler
+
+- **`datasets.find(root)`:** veri setlerindeki diziler, ada göre sıralı.
+- **`datasets.run(make_engine, root, sizes, quick, only)`:** seçilen dizilerde her pencere boyunu ölçer; sonuç ve dizi
+  bilgisi.
+- **`datasets.main(argv)`:** komut satırı; sonucun yazılması.
+- **`tum.load(folder)`, `tum.intrinsics(folder)`:** TUM biçimindeki dizi; kamera matrisi.
+
+## Ayarlar
+
+| Ad | Değer | Etkisi |
+|---|---|---|
+| `datasets.SIZES` | 3 | Pencere boyu (canlı katman, sahibinin kararı 2026-12-02); `--boy` ile değişir |
+| `quality.STEP_DEG`, `quality.MOVE_M` | 15°, 0,3 m | Anahtar karenin seçimi |
+| `quality.SHARED` | 2 | Komşu pencerelerin ortak karesi (karar 0011) |
+| `quality.QUICK_LIMIT` | 4 | `--hizli`'da dizi başına pencere |
+| `paths.recordings` ([AYARLAR](AYARLAR.md)) | `data/kayitlar` | Üst klasörü veri klasörü; veri setleri `veri_setleri`'nde, sonuçlar `veri_testi`'nde |
+
+## Hata durumları
+
+- **Hiç dizi yok:** uyarı; motor kurulmaz, sonuç boş.
+- **Bozuk `groundtruth.txt`** (8 sütun değil) **ya da `calibration.txt`** (4 sayı değil): `ValueError`, dizinin adıyla.
+- **Okunamayan görüntü:** `ValueError` ("okunamadı").
+- **Gerçek pozu bilinmeyen kare** (ölçümlerin dışında ya da 50 ms'den uzun boşlukta): anahtar kare seçilmez.
+
+## Testler
+
+`tests/unit/test_datasets.py` (4 test) ve `tests/unit/test_tum.py`'ye eklenenler; diziler yapay, motor sahte:
+- Diziler bulunur (TUM ve ETH3D); yarım klasör ve küme dışı dosya sayılmaz; olmayan klasörde liste boş.
+- Her dizide ve her boyda pencereler ölçülür; derinliksiz dizide derinlik ölçüsü yok, yer hatası var; hızlı denemede
+  pencere sayısı sınırlı; dizi seçilebiliyor.
+- Veri yokken motor kurulmaz.
+- Komut satırı: seçenekler ölçüme geçer, `sonuc.json` yazılır, tablo basılır.
+- Okuyucu: kamera matrisi `calibration.txt`'ten ya da Freiburg numarasından; bilinmeyen kamera; bozuk
+  `calibration.txt`.
+
+Gerçek veriyle ilk deneme 2026-12-03'te (hızlı, beş dizi): okuyucu, motor ve ölçüler uçtan uca çalıştı. TUM'un
+sayıları Faz 2'ninkilerle aynı (masa: yer 2,8 cm, derinlik hatası 0,082).
+
+## 25010
+
+- **İşlevsel uygunluk (doğruluk):** ölçüler gerçek konuma göre; birçok ortamda (oda, masa, sallantı, ışık değişimi,
+  dokusuz yüzey).
+- **Bakım yapılabilirlik (test edilebilirlik):** her yeni bileşen (pencere zinciri, harita) aynı dizilerde tek komutla
+  ölçülür; sonuçlar sürümler arasında karşılaştırılabilir.
+- **Performans verimliliği:** süre ve bellek her dizide kaydedilir.
+
+## Bilinen sınırlar
+
+- **Ölçüler pencere düzeyinde:** pencere zinciri henüz yok (madde 5); uzun yoldaki kayma ölçülmüyor.
+- **Derinlik yalnız TUM'da:** Kinect'in derinliği kusurlu bir hakem (kenarlarda ve parlak yüzeylerde boşluk).
+- **Mercek bozulması:** TUM Freiburg 1 ve 2'ninki yok sayılıyor.
+- **Anahtar kareler gerçek pozdan seçiliyor:** canlıda kare seçici telemetriyle seçiyor. Kural aynı ama telemetri
+  gürültülü; gerçek kare seçiciyle zincir madde 5'te.
+- **Mini 3'e özgü olan veri setlerinde yok:** DJI'ın video sıkıştırması, gimbal ve telemetri zamanlaması, ToF. Bunlar
+  kendi kayıtlarımızla ve uçuşla doğrulanır.

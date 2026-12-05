@@ -348,14 +348,15 @@ def table(results: dict[str, list[Score]]) -> str:
         ("seconds_p95", "süre p95", "{:.2f}"),
         ("peak_gb", "GB", "{:.2f}"),
     )
-    lines = ["yapılandırma".ljust(20) + "".join(c[1].rjust(10) for c in columns)]
+    width = max([20, *(len(name) + 1 for name in results)])  # veri testinin dizi adları uzun
+    lines = ["yapılandırma".ljust(width) + "".join(c[1].rjust(10) for c in columns)]
     for name, scores in results.items():
         summary = summarize(scores)
         cells = []
         for column in columns:
             value = summary[column[0]] * (column[3] if len(column) > 3 else 1)
             cells.append(("—" if math.isnan(value) else column[2].format(value)).rjust(10))
-        lines.append(name.ljust(20) + "".join(cells))
+        lines.append(name.ljust(width) + "".join(cells))
     return "\n".join(lines)
 
 
@@ -381,7 +382,8 @@ def run_all(
         log.info("%s: %d kare, %d anahtar kare", short, len(source), len(keys))
         for size in SIZES:
             results[f"{short} n{size}"] = evaluate(engine, source, keys, size, limit=limit)
-        results[f"{short} n6 kamera"] = evaluate(engine, source, keys, 6, intrinsics=tum.FR1_INTRINSICS, limit=limit)
+        camera = source.sequence.intrinsics
+        results[f"{short} n6 kamera"] = evaluate(engine, source, keys, 6, intrinsics=camera, limit=limit)
         calm = [p if (v := source.speed(i)) is not None and v < BLUR_DEG_S else None for i, p in enumerate(poses)]
         slow = evaluation.select_keyframes(calm, STEP_DEG, MOVE_M)
         log.info("%s: yavaş dönüşte %d anahtar kare", short, len(slow))

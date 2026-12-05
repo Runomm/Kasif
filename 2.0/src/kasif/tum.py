@@ -1,15 +1,20 @@
-"""TUM RGB-D veri seti: renkli kare, derinlik ve hareket yakalamayla ölçülmüş konum (docs/bilesenler/KALITE_TESTI.md).
+"""TUM biçimindeki veri setleri: renkli kare, derinlik ve hareket yakalamayla ölçülmüş konum
+(docs/bilesenler/KALITE_TESTI.md). TUM RGB-D ve ETH3D SLAM aynı biçimi kullanır (docs/bilesenler/VERI_TESTI.md).
 
-Dosya biçimi (cvg.cit.tum.de, "file formats"):
-- rgb.txt, depth.txt: "zaman dosya" satırları; # ile başlayan satır açıklamadır.
-- groundtruth.txt: "zaman tx ty tz qx qy qz qw" (100 Hz); kameranın dünyadaki yeri ve yönü, yani kameradan dünyaya.
+Dosya biçimi (cvg.cit.tum.de, "file formats"; eth3d.net, "SLAM documentation"):
+- rgb.txt, depth.txt: "zaman dosya" satırları; # ile başlayan satır açıklamadır. ETH3D'nin tek kameralı (mono)
+  indirmesinde derinlik yok.
+- groundtruth.txt: "zaman tx ty tz qx qy qz qw"; kameranın dünyadaki yeri ve yönü, yani kameradan dünyaya.
 - Derinlik 16 bitlik PNG: değer / 5000 = metre, 0 = ölçüm yok. Derinlik renkli kareyle hizalanmış olarak veriliyor.
+- calibration.txt (yalnız ETH3D): "fx fy cx cy"; görüntülerin bozulması giderilmiş.
 
-Freiburg 1 dizilerinin kamerası 640 × 480: fx 517,3, fy 516,5, cx 318,6, cy 255,3. Merceğin bozulması küçük ve yok
-sayılır; bu, kamera bilgisi verilen denemede küçük bir hata payı bırakır."""
+TUM RGB-D'nin kamerası Freiburg numarasıyla bilinir (aşağıdaki tablo). Freiburg 1 ve 2'nin merceğinde bozulma var ve
+yok sayılır (TUM da düzeltmesiz kullanımı öneriyor); bu, kamera bilgisi verilen denemede küçük bir hata payı bırakır.
+Freiburg 3'ün görüntülerinin bozulması giderilmiş."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +23,11 @@ import numpy as np
 
 from kasif.engine import Floats, Floats32, Image
 
-FR1_INTRINSICS = np.array([[517.3, 0.0, 318.6], [0.0, 516.5, 255.3], [0.0, 0.0, 1.0]])
+INTRINSICS = {  # TUM RGB-D'nin renkli kamerası, Freiburg numarasına göre: fx, fy, cx, cy (640 × 480)
+    1: (517.3, 516.5, 318.6, 255.3),
+    2: (520.9, 521.0, 325.1, 249.7),
+    3: (535.4, 539.2, 320.1, 247.6),
+}
 DEPTH_SCALE = 5000.0  # PNG değeri / 5000 = metre
 DEPTH_MATCH_S = 0.02  # renkli kareye en yakın derinlik bundan uzaksa o karenin derinliği yok sayılır
 TRUTH_GAP_S = 0.05  # gerçek konumda bundan uzun boşluk varsa arası kestirilmez
@@ -26,12 +35,13 @@ TRUTH_GAP_S = 0.05  # gerçek konumda bundan uzun boşluk varsa arası kestirilm
 
 @dataclass(frozen=True)
 class Sequence:
-    """Bir TUM dizisi. Kareler zaman sırasında; index rgb listesindeki sıradır."""
+    """TUM biçiminde bir dizi. Kareler zaman sırasında; index rgb listesindeki sıradır."""
 
     folder: Path
     rgb: list[tuple[float, str]]
-    depth: list[tuple[float, str]]
+    depth: list[tuple[float, str]]  # derinlik yoksa boş
     truth: Floats  # (M, 8): zaman, tx, ty, tz, qx, qy, qz, qw
+    intrinsics: Floats | None = None  # kamera matrisi (3 × 3); bilinmiyorsa None, Nested kendisi bulur
 
     def time(self, index: int) -> float:
         return self.rgb[index][0]
@@ -44,7 +54,9 @@ class Sequence:
         return np.asarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), dtype=np.uint8)
 
     def depth_image(self, index: int) -> Floats32 | None:
-        """index'inci renkli kareye en yakın derinlik, metre (0: ölçüm yok); yeterince yakını yoksa None."""
+        """index'inci renkli kareye en yakın derinlik, metre (0: ölçüm yok); derinlik ya da yakını yoksa None."""
+        if not self.depth:
+            return None
         times = np.array([t for t, _ in self.depth])
         nearest = int(np.argmin(np.abs(times - self.time(index))))
         if abs(times[nearest] - self.time(index)) > DEPTH_MATCH_S:
@@ -66,7 +78,26 @@ def load(folder: Path) -> Sequence:
     truth = np.array([[float(v) for v in line.split()] for line in _lines(folder / "groundtruth.txt")])
     if truth.ndim != 2 or truth.shape[1] != 8:
         raise ValueError(f"{folder.name}: groundtruth.txt 8 sütunlu olmalı")
-    return Sequence(folder, _pairs(folder / "rgb.txt"), _pairs(folder / "depth.txt"), truth)
+    depth = _pairs(folder / "depth.txt") if (folder / "depth.txt").exists() else []
+    return Sequence(folder, _pairs(folder / "rgb.txt"), depth, truth, intrinsics(folder))
+
+
+def intrinsics(folder: Path) -> Floats | None:
+    """Kamera matrisi: calibration.txt'ten (ETH3D) ya da klasörün adındaki Freiburg numarasından (TUM RGB-D, ör.
+    rgbd_dataset_freiburg2_desk); ikisi de yoksa None."""
+    calibration = folder / "calibration.txt"
+    if calibration.exists():
+        lines = _lines(calibration)
+        values = [float(v) for v in lines[0].split()] if lines else []
+        if len(values) != 4:
+            raise ValueError(f"{folder.name}: calibration.txt dört sayı olmalı (fx fy cx cy)")
+        fx, fy, cx, cy = values
+    else:
+        found = re.search(r"freiburg(\d)", folder.name)
+        if found is None or int(found.group(1)) not in INTRINSICS:
+            return None
+        fx, fy, cx, cy = INTRINSICS[int(found.group(1))]
+    return np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]])
 
 
 def pose_at(truth: Floats, t: float) -> Floats | None:
