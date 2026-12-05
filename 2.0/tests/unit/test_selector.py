@@ -6,13 +6,24 @@ import cv2
 import numpy as np
 import pytest
 
-from kasif.selector import CLIMB_M, MOVE_M, SILENCE_MS, STEP_DEG, TURN_DPS, Selector, sharpness
+from kasif.selector import (
+    CLIMB_M,
+    DARK_MEAN,
+    MOVE_M,
+    SILENCE_MS,
+    STEP_DEG,
+    TURN_DPS,
+    Selector,
+    brightness,
+    sharpness,
+)
 from kasif.source import Frame
 
 FPS = 30.0
 TEXTURE = np.random.default_rng(0).integers(0, 256, (180, 320, 3), dtype=np.uint8)
 BLURRED = cv2.GaussianBlur(TEXTURE, (0, 0), 4)
 FLAT = np.full((180, 320, 3), 128, np.uint8)
+DARK = (TEXTURE // 40).astype(np.uint8)  # dokulu ama ortalaması ~3: ışık sönmüş
 
 
 def frame(
@@ -166,3 +177,19 @@ def test_sharpness_needs_an_image() -> None:
     with pytest.raises(ValueError, match="görüntüsü yok"):
         sharpness(frame(0, 0.0, usable=False))
     assert sharpness(frame(0, 0.0)) > sharpness(frame(0, 0.0, image=BLURRED)) > sharpness(frame(0, 0.0, image=FLAT))
+
+
+def test_dark_frames_are_rejected_and_never_sent_as_weak_keyframes() -> None:
+    """Işık 1–5 s arası söner. Karanlık kareler reddedilir; 2 s geçse de zayıf anahtar kare olarak gitmez (içinde bilgi
+    yok, Nested'e gitse bozuk poz döner). Işık gelince ilk iyi kare alınır."""
+    frames = [frame(i, 10.0 * i / FPS, image=DARK if 1.0 <= i / FPS < 5.0 else TEXTURE) for i in range(int(6 * FPS))]
+    keys, selector = run(frames)
+    assert [k.frame.t / 1000 >= 5.0 for k in keys] == [False, True]
+    assert not any(k.weak for k in keys)
+    assert selector.rejected["karanlık"] > 0
+
+
+def test_brightness_is_the_mean_of_the_small_gray_image() -> None:
+    assert brightness(np.zeros((180, 320), np.uint8)) == 0.0
+    assert brightness(np.full((720, 1280), 128, np.uint8)) == pytest.approx(128.0)
+    assert brightness(cv2.cvtColor(DARK, cv2.COLOR_RGB2GRAY)) < DARK_MEAN

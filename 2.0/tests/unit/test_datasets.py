@@ -57,6 +57,21 @@ def test_run_measures_every_sequence(tmp_path: Path, tum_maker) -> None:
     assert len(quick["eth3d/sofa_1 n3"]) <= quality.QUICK_LIMIT
 
 
+def test_run_darkens_every_sequence_at_every_factor(tmp_path: Path, tum_maker) -> None:
+    """--karart: her dizi her katta ölçülür; dizinin bilgisinde her katın parlaklığı (seçicinin ölçüsü) var ve ışık
+    kısıldıkça azalır."""
+    make_data(tmp_path, tum_maker)
+
+    def make_engine(precision: str) -> Engine:
+        return FakeEngine(Orbit())
+
+    results, info = datasets.run(make_engine, tmp_path, only=["tum"], darken="karanlik", factors=(1.0, 0.25))
+    assert set(results) == {"tum/freiburg1_desk karanlik k1 n3", "tum/freiburg1_desk karanlik k0.25 n3"}
+    sequence = info["tum/freiburg1_desk"]
+    assert 0 < sequence["brightness_karanlik_k0.25"] < sequence["brightness_karanlik_k1"]
+    assert not math.isnan(quality.summarize(results["tum/freiburg1_desk karanlik k0.25 n3"])["depth_rel"])
+
+
 def test_run_without_data_does_not_start_the_engine(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     def make_engine(precision: str) -> Engine:
         raise AssertionError("motor kurulmamalı")
@@ -70,13 +85,14 @@ def test_main_writes_the_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     calls: list[tuple[object, ...]] = []
     score = quality.Score(ids=[0, 1, 2], seconds=0.5, peak_gb=4.0, scale=1.0, position_m=0.02)
 
-    def fake_run(make_engine, root, sizes, quick, only):
-        calls.append((root, tuple(sizes), quick, tuple(only)))
+    def fake_run(make_engine, root, sizes, quick, only, darken, factors):
+        calls.append((root, tuple(sizes), quick, tuple(only), darken, tuple(factors)))
         return {"tum/freiburg1_desk n3": [score]}, {"tum/freiburg1_desk": {"frames": 12.0}}
 
     monkeypatch.setattr(datasets, "run", fake_run)
-    assert datasets.main(["--hizli", "--dizi", "tum", "--boy", "3", "6"]) == 0
-    assert calls == [(tmp_path / "data" / "veri_setleri", (3, 6), True, ("tum",))]
+    argv = ["--hizli", "--dizi", "tum", "--boy", "3", "6", "--karart", "kazanc", "--kat", "0.5", "0.25"]
+    assert datasets.main(argv) == 0
+    assert calls == [(tmp_path / "data" / "veri_setleri", (3, 6), True, ("tum",), "kazanc", (0.5, 0.25))]
     written = list((tmp_path / "data" / "veri_testi").glob("*/sonuc.json"))
     assert len(written) == 1
     content = json.loads(written[0].read_text(encoding="utf-8"))

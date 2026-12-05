@@ -65,6 +65,29 @@ def test_camera_from_calibration_file_or_freiburg_number(tmp_path: Path, tum_mak
     assert tum.load(tum_maker(tmp_path / "s")).intrinsics is None
 
 
+def test_freiburg_1_and_2_are_read_undistorted_on_request(tmp_path: Path, tum_maker) -> None:
+    """Freiburg 1 ve 2'nin merceğinde bozulma var: undistort ile kare ve derinlik aynı haritayla düzeltilir, kamera
+    yenisidir (kırpılmış: kenarda boşluk yok, boy aynı). fr3 ve ETH3D zaten düzeltilmiş: etkisiz."""
+    folder = tum_maker(tmp_path / "rgbd_dataset_freiburg1_desk")
+    raw, plain = tum.load(folder), tum.load(folder, undistort=True)
+    assert raw.maps is None
+    assert plain.maps is not None
+    assert raw.intrinsics is not None
+    assert plain.intrinsics is not None
+    scaled = raw.intrinsics[0, 0] * 8 / tum.SIZE[0]  # INTRINSICS 640 × 480 içindir; yapay kare 8 × 6
+    assert plain.intrinsics[0, 0] == pytest.approx(scaled, rel=0.2)
+    image = plain.image(0)
+    assert image.shape == (6, 8, 3)
+    assert image[3, 4].tolist() == [0, 0, 255]  # ortada mavi kalır
+    depth = plain.depth_image(1)
+    assert depth is not None
+    assert depth.shape == (6, 8)
+    assert np.allclose(depth[1:-1, 1:-1], 2.0)  # en yakın komşu: ölçülmüş değerler karışmaz
+    assert tum.load(tum_maker(tmp_path / "rgbd_dataset_freiburg3_office"), undistort=True).maps is None
+    eth3d = tum_maker(tmp_path / "sofa_1", depth=False, calibration=(726.3, 726.4, 354.6, 186.5))
+    assert tum.load(eth3d, undistort=True).maps is None
+
+
 def test_bad_files(tmp_path: Path, tum_maker) -> None:
     folder = tum_maker(tmp_path / "s")
     (folder / "groundtruth.txt").write_text("1 2 3 4 5 6 7\n", encoding="utf-8")

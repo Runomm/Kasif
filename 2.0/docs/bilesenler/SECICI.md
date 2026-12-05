@@ -45,7 +45,8 @@ flowchart LR
    süre, o anın dönüş hızıdır. Karenin dönüş hızı, ±0,15 s çevresindeki en yüksek değerdir (karar 0011).
 2. **Vakit:** son anahtar kareden beri bakış 15° döndü ya da drone yatayda 0,4 m (hızın tümlevi), dikeyde 0,3 m
    (barometrik yükseklik) yer değiştirdi. İlk kare için vakit hep gelmiştir.
-3. **İyi kare:** kullanılabilir, açıları biliniyor (±0,15 s'de telemetri boşluğu yok) ve bakış 30°/s'den yavaş dönüyor.
+3. **İyi kare:** kullanılabilir, açıları biliniyor (±0,15 s'de telemetri boşluğu yok), bakış 30°/s'den yavaş dönüyor
+   ve karanlık değil (küçültülmüş gri görüntünün ortalaması `DARK_MEAN`'in üstünde; aşağıda, "Karanlık kare").
    Netlik düşükse (son iyi anahtar karelerin ortancasının yarısının altı) fiziksel nedeni aranır:
    - **yakın:** sahne 0,5 m'den yakın;
    - **yakında hızlı:** hızın sahnenin uzaklığına bölümü, bakışta bir açısal hız yaratır. Bu 30°/s'yi aşarsa dönüşle aynı
@@ -56,13 +57,23 @@ flowchart LR
    iyi kareden 5°'den uzağa giderse beklenmez; yavaş dönüşte adım böylece 20°'yi geçmez (sıçrama kuralı, karar 0011).
    Dönüşte reddedilen karenin yerine böylece dönüş bitince gelen ilk iyi kare geçer.
 5. **Asla susmama:** vakit geldikten 2 s sonra hâlâ iyi kare yoksa, o zamandan beri gelen kullanılabilir karelerin en
-   yavaş dönerken çekileni "zayıf" anahtar kare olur.
+   yavaş dönerken çekileni "zayıf" anahtar kare olur. Karanlık kare bunun dışında: zayıf kare olarak da gitmez.
 6. **Adım:** seçici bakış sıçramasını önleyemez (drone hızlı döndüyse aradaki kareler bulanıktır). Sıçramanın büyüklüğünü
    anahtar karede bildirir; pencere kurulurken sıçrama kuralı uygulanır.
 
 **Netlik ölçüsü:** 320 piksel genişliğe küçültülmüş gri görüntüde Laplace varyansı, yani kenarların keskinliği. Tek
 başına reddetmez: 31 Ekim'deki keskin düz duvarlarda (k36, k86, k94) bulanık karelerinki kadar düşüktü (karar 0011).
 Yalnız vakit gelmiş karelerde ölçülür (~1 ms).
+
+**Karanlık kare** (2026-12-05; DURUM, "Sıradaki işler" 3): netlikle aynı küçültülmüş gri görüntünün ortalaması (0–255)
+`DARK_MEAN`'in altındaysa kare "karanlık" sayılır ve reddedilir. Bulgu: ETH3D'nin ışığı sönen dizisinde karelerin
+parlaklığı 0–2'ye iniyor, Nested'in yer hatası 140 cm'ye çıkıyor; seçici o kareleri "düz duvar" sayıp kabul ediyordu.
+- **Zayıf kare de olmaz:** "asla susmama" kuralı hareketin bulandırdığı kare için; o karede yine bilgi var. Karanlık
+  karede bilgi yok, Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık").
+- **Eşik geçici (10):** karartma ölçümüyle ayarlanacak ([VERI_TESTI](VERI_TESTI.md), "Karanlık ve az ışık"): veri
+  setlerinin ışığı kısılır; yer hatası, ölçek ve derinliğin bozulmaya başladığı kattaki parlaklık, payıyla eşik olur.
+- **Ölçek:** PyAV, drone'un YUV karesini gri görüntüye çevirirken siyahı 0'a, beyazı 255'e açıyor (2026-12-05'te
+  denendi); veri setinin RGB karesi de aynı ölçekte. Eşik iki yerde aynı anlama gelir.
 
 **Seçilmeyenler:**
 - **Netliğe sabit eşik:** düz duvarı bulanık sanar; dönüşte de güvenilmez (k55'in dönüşündeki bulanık kareler duran
@@ -77,6 +88,7 @@ Yalnız vakit gelmiş karelerde ölçülür (~1 ms).
 - **`Selector._decide`:** bir karenin kararı: dönüş hızı, vakit (`_trigger`), iyi mi (`_judge`, `_cause`), seçim ya da
   zayıf kare (`_emit`).
 - **`sharpness(frame)`:** netlik.
+- **`brightness(gray)`:** parlaklık (küçültülmüş gri görüntünün ortalaması); veri testi de bunu kullanır.
 
 ## Ayarlar
 
@@ -95,6 +107,7 @@ Yok; sabitler kodda (karar 0011'in başlangıç değerleri; veriyle ayarlanacak)
 | `SHARP_RATIO`, `SHARP_MEMORY` | 0,5; 5 | Netlik, son 5 iyi anahtar karenin ortancasının yarısının altındaysa "düşük" |
 | `SHARP_WIDTH` | 320 px | Netlik bu genişlikte ölçülür |
 | `DOWN_DEG` | −60° | Kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı ToF'tan bulunur |
+| `DARK_MEAN` | 10 (geçici) | Parlaklık (0–255) bundan düşükse kare karanlık; karartma ölçümüyle ayarlanacak |
 
 Karar 0011'in ilk yazımında "yeni anahtar kare 15° / 0,4 m / 0,3 m" vardı; iki uzunluğun yönü yazılmamıştı.
 2026-12-02'de netleştirildi: yatayda 0,4 m, dikeyde 0,3 m. Dikey kural gerekli, çünkü hız telemetrisi yavaş yükselişi
@@ -113,7 +126,8 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 
 ## Testler
 
-`tests/unit/test_selector.py`, 12 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık ya da düz.
+`tests/unit/test_selector.py`, 14 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
+karanlık.
 
 - 10°/s'lik yavaş dönüş: her 15°'de bir anahtar kare, hiçbiri zayıf değil, hiçbir kare reddedilmiyor.
 - 60°/s'lik dönüş: dönüşteki kareler reddediliyor; yerine dönüş bitip 0,15 s geçince gelen ilk iyi kare alınıyor; adım
@@ -126,6 +140,9 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 - Yatayda 0,4 m ve dikeyde 0,3 m'de vakit geliyor.
 - Bekleyişteki iyi karelerin en neti seçiliyor.
 - Netlik: dokulu > bulanık > düz; görüntüsüz karede hata.
+- Işık 1–5 s arası sönünce: karanlık kareler reddediliyor, zayıf kare olarak da gitmiyor; ışık gelince ilk iyi kare
+  alınıyor.
+- Parlaklık: küçültülmüş gri görüntünün ortalaması; karanlık kare `DARK_MEAN`'in altında.
 
 ## Gerçek kayıtta (2026-12-02)
 
@@ -154,7 +171,10 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 ## Bilinen sınırlar
 
 - **Eşikler veriyle ayarlanmadı:** `SHARP_RATIO` ve netlik ölçüsü TUM RGB-D ve kendi kayıtlarımızla ayarlanacak
-  (karar 0011).
+  (karar 0011); `DARK_MEAN` karartma ölçümüyle.
+- **Kazançla gelen gürültü yakalanmıyor:** kamera az ışıkta kazancı artırınca kare kararmaz, karıncalanır; parlaklık
+  sınırı bunu görmez. Karartma ölçümü gürültünün Nested'i bozduğunu gösterirse başka bir ölçü gerekir (görüntüdeki
+  gürültü ya da telemetriden ISO; köprü pozlamayı şimdilik okumuyor).
 - **Yatay yer değiştirme kaba:** telemetri hızının tümlevi; DJI 0,1 m/s'nin altını 0 okuyor, yavaş kayma görünmüyor.
   İleride Nested'in bulduğu yer değişimi kullanılabilir.
 - **Barometre kayar** (dakikada 0,2–0,3 m'ye kadar): uzun havada durmada dikey kural ara sıra anahtar kare getirebilir;

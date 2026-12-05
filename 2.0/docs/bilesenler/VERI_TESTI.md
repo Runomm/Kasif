@@ -29,16 +29,20 @@ yollarda sürmek.
 
 | Küme | Klasör | İçerik | Kamera matrisi |
 |---|---|---|---|
-| TUM RGB-D | `tum\rgbd_dataset_freiburgN_…` | Renkli kare 640 × 480, 30 Hz; Kinect derinliği; hareket yakalamayla ölçülmüş konum | Freiburg numarasından |
-| ETH3D SLAM | `eth3d\<dizi>` | Renkli kare 739 × 458, ~27 Hz, bozulması giderilmiş; hareket yakalamayla ölçülmüş konum; derinlik yok (tek kameralı indirme) | `calibration.txt` |
+| TUM RGB-D | `tum\rgbd_dataset_freiburgN_…` | Renkli kare 640 × 480, 30 Hz; Kinect derinliği; hareket yakalamayla ölçülmüş konum. fr1 ve fr2'nin kareleri bozulması giderilerek okunur | Freiburg numarasından (bozulma giderilince yeni kamera) |
+| ETH3D SLAM | `eth3d\<dizi>` | Renkli kare 739 × 458, ~27 Hz, bozulması giderilmiş; hareket yakalamayla ölçülmüş konum; derinlik yok (tek kameralı indirme). Karanlık diziler (`*_dark`): ışık kapalı, renkli kare neredeyse siyah | `calibration.txt` |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
+  - `--karart karanlik|kazanc`: her dizi, ışık kısılarak her katta yeniden ölçülür (aşağıda, "Karanlık ve az ışık").
+  - `--kat`: ışığın katları, doğrusal ışıkta; varsayılan 1; 0,5; 0,25; 0,12; 0,06; 0,03.
 - **Çıktı:** ekrana tablo; `data\veri_testi\<zaman>\sonuc.json`:
-  - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0);
-  - `results`: "dizi nN" başına özet (ortancalar), ikiz grupları ve pencerelerin tek tek ölçüleri.
+  - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0); karartmada her
+    katın anahtar kare parlaklığı (`brightness_<kip>_k<kat>`, 0–255, kare seçicinin ölçüsü);
+  - `results`: "dizi nN" (karartmada "dizi kip kK nN") başına özet (ortancalar), ikiz grupları ve pencerelerin tek tek
+    ölçüleri.
 - **Ölçüler** kalite testininkiler ([KALITE_TESTI](KALITE_TESTI.md), "Ölçüler"):
   - yer (cm) ve yön (°) hatası, karelerin penceredeki ilk kareye göre;
   - adım hatası: ardışık iki kare arasındaki hareketin hatası;
@@ -59,6 +63,32 @@ yollarda sürmek.
   hesaplanmasın. Fark: kalite testi iki TUM dizisinde birçok yapılandırmayı dener, veri testi bütün dizilerde tek
   yapılandırmayı (canlı katman).
 - **Motor** bir kez kurulur ve bütün dizilerde kullanılır (Nested'in yüklenmesi ~10 s).
+- **Mercek bozulması** (`tum.load(folder, undistort=True)`): TUM fr1 ve fr2'nin merceği bozuk. Kare ve Kinect derinliği
+  aynı haritayla düzeltilir; yeni kamera görüntüyü biraz kırpar (kenarda boşluk kalmaz, boy aynı). Nested düzeltilmiş
+  karelerde daha iyi: fr1 360'ta derinlik hatası %9,1'den %6,8'e (2026-12-05; [MOTOR](MOTOR.md), "Kamera bilgisi
+  verilirse"). Kalite testi Faz 2'yle karşılaştırılabilsin diye düzeltmesiz okur.
+
+### Karanlık ve az ışık (`kasif.darkness`; sahibinin isteği, 2026-12-05)
+
+Uçuşta çıkabilecek az ışığın Nested'i nereden bozduğu uçmadan ölçülür; sonuç kare seçicinin karanlık sınırını verir
+([SECICI](SECICI.md), `DARK_MEAN`). Bulgu: ETH3D einstein_global_light_changes_1'de ışık sönünce karelerin parlaklığı
+0–2'ye iniyor, Nested'in yer hatası 140 cm'ye çıkıyor.
+
+- **Işık doğrusal uzayda kısılır.** Benzetme: odadaki lambayı kısmak. Kare sRGB'den doğrusal ışığa çevrilir, katla
+  çarpılır, geri çevrilir. sRGB değerini yarıya indirmek ışığı yarıya indirmek değildir: kameranın eğrisi doğrusal
+  değil.
+- **İki kip:**
+  - `karanlik`: kamera pozlamayı değiştirmez; kare kararır.
+  - `kazanc`: kamera kazancı (ISO) artırıp parlaklığı geri getirir, Mini 3'ün kendi pozlaması gibi. Kare kararmaz ama
+    karıncalanır. Işık azalınca sensöre düşen foton azalır; fotonun kendi rastgeleliği ve okuma gürültüsü öne çıkar,
+    kazanç ikisini de büyütür. Yalnız aradaki fark eklenir: özgün karede olağan ışığın gürültüsü zaten var.
+- **Gerçek değer ve anahtar kareler aynı kalır;** yalnız kareler değişir. Her karenin gürültüsü kendi tohumundan: aynı
+  kare her okunuşta aynı.
+- **Her katta anahtar karelerin parlaklığı** kare seçicinin ölçüsüyle yazılır (küçültülmüş gri görüntünün ortalaması).
+  Yer hatasının, ölçeğin ve derinliğin bozulmaya başladığı kattaki parlaklık, payıyla seçicinin sınırı olur.
+- **Gerçek karanlık veri:** ETH3D'nin altı karanlık dizisi (einstein_dark, sofa_dark_1–3, plant_dark, kidnap_dark;
+  2026-12-05'te indi). ETH3D'nin sayfasına göre bu dizilerde renkli kamera neredeyse hiçbir şey göstermiyor: bunlar
+  bir eğri çizmeye değil, seçicinin karanlık kareyi gerçekten reddettiğini doğrulamaya yarar.
 
 Seçilmeyenler:
 - **Her küme için ayrı okuyucu:** TUM ve ETH3D aynı biçimde, tek okuyucu yeter. EuRoC (ASL biçimi) gelince kendi
@@ -69,10 +99,14 @@ Seçilmeyenler:
 ## Önemli işlevler
 
 - **`datasets.find(root)`:** veri setlerindeki diziler, ada göre sıralı.
-- **`datasets.run(make_engine, root, sizes, quick, only)`:** seçilen dizilerde her pencere boyunu ölçer; sonuç ve dizi
-  bilgisi.
+- **`datasets.run(make_engine, root, sizes, quick, only, darken, factors)`:** seçilen dizilerde her pencere boyunu
+  (karartmada her katta) ölçer; sonuç ve dizi bilgisi.
+- **`datasets.mean_brightness(source, keys)`:** anahtar karelerin ortalama parlaklığı (seçicinin ölçüsü).
 - **`datasets.main(argv)`:** komut satırı; sonucun yazılması.
-- **`tum.load(folder)`, `tum.intrinsics(folder)`:** TUM biçimindeki dizi; kamera matrisi.
+- **`tum.load(folder, undistort)`, `tum.intrinsics(folder)`:** TUM biçimindeki dizi (fr1 ve fr2 istenirse bozulması
+  giderilmiş); kamera matrisi.
+- **`darkness.darken(image, factor, mode, rng)`, `darkness.Darkened(source, factor, mode)`:** karartılmış kare;
+  karartılmış kaynak.
 
 ## Ayarlar
 
@@ -82,6 +116,9 @@ Seçilmeyenler:
 | `quality.STEP_DEG`, `quality.MOVE_M` | 15°, 0,3 m | Anahtar karenin seçimi |
 | `quality.SHARED` | 2 | Komşu pencerelerin ortak karesi (karar 0011) |
 | `quality.QUICK_LIMIT` | 4 | `--hizli`'da dizi başına pencere |
+| `darkness.FACTORS` | 1; 0,5; 0,25; 0,12; 0,06; 0,03 | Işığın katları (doğrusal ışıkta; sahibinin listesi) |
+| `darkness.FULL_WELL`, `READ_NOISE` | 4000, 3 elektron | Kazanç kipinde gürültünün büyüklüğü (yaklaşık) |
+| `datasets.BRIGHTNESS_SAMPLE` | 50 | Parlaklığın ölçüldüğü en çok anahtar kare |
 | `paths.recordings` ([AYARLAR](AYARLAR.md)) | `data/kayitlar` | Üst klasörü veri klasörü; veri setleri `veri_setleri`'nde, sonuçlar `veri_testi`'nde |
 
 ## Hata durumları
@@ -93,14 +130,19 @@ Seçilmeyenler:
 
 ## Testler
 
-`tests/unit/test_datasets.py` (4 test) ve `tests/unit/test_tum.py`'ye eklenenler; diziler yapay, motor sahte:
+`tests/unit/test_datasets.py` (5 test) ve `tests/unit/test_tum.py`'ye eklenenler; diziler yapay, motor sahte:
 - Diziler bulunur (TUM ve ETH3D); yarım klasör ve küme dışı dosya sayılmaz; olmayan klasörde liste boş.
 - Her dizide ve her boyda pencereler ölçülür; derinliksiz dizide derinlik ölçüsü yok, yer hatası var; hızlı denemede
   pencere sayısı sınırlı; dizi seçilebiliyor.
 - Veri yokken motor kurulmaz.
 - Komut satırı: seçenekler ölçüme geçer, `sonuc.json` yazılır, tablo basılır.
 - Okuyucu: kamera matrisi `calibration.txt`'ten ya da Freiburg numarasından; bilinmeyen kamera; bozuk
-  `calibration.txt`.
+  `calibration.txt`; fr1 ve fr2 istenince bozulması giderilmiş okunur (boy aynı, derinlik karışmaz), fr3 ve ETH3D
+  değişmez.
+- Karartma: her dizi her katta ölçülür, parlaklık ışıkla azalır (`test_datasets.py`).
+- `tests/unit/test_darkness.py`: sRGB'nin gidiş-dönüşü kesin; kat 1'de kare değişmez; karanlık kipinde doğrusal ışık
+  katla küçülür; kazanç kipinde parlaklık kalır, gürültü ışık azaldıkça artar; bozuk kat ve kip; karartılmış kaynak
+  tekrarlanabilir ve gerçek değeri korur.
 
 Gerçek veriyle ilk deneme 2026-12-03'te (hızlı, beş dizi): okuyucu, motor ve ölçüler uçtan uca çalıştı. TUM'un
 sayıları Faz 2'ninkilerle aynı (masa: yer 2,8 cm, derinlik hatası 0,082).
@@ -117,7 +159,11 @@ sayıları Faz 2'ninkilerle aynı (masa: yer 2,8 cm, derinlik hatası 0,082).
 
 - **Ölçüler pencere düzeyinde:** pencere zinciri henüz yok (madde 5); uzun yoldaki kayma ölçülmüyor.
 - **Derinlik yalnız TUM'da:** Kinect'in derinliği kusurlu bir hakem (kenarlarda ve parlak yüzeylerde boşluk).
-- **Mercek bozulması:** TUM Freiburg 1 ve 2'ninki yok sayılıyor.
+- **Mercek bozulması:** TUM Freiburg 1 ve 2'ninki 2026-12-05'ten beri gideriliyor; o günden önceki veri testi
+  sonuçları düzeltmesiz.
+- **Karartma yaklaşık:** sensörün sayıları (`FULL_WELL`, `READ_NOISE`) tahmin; video sıkıştırması ve renk süzgeci
+  taklit edilmiyor. Kazanç kipinde parlaklık değişmediği için seçicinin parlaklık sınırı bu durumu yakalamaz: kazançla
+  gelen gürültü Nested'i bozuyorsa başka bir ölçü (gürültü, telemetriden ISO) gerekir.
 - **Anahtar kareler gerçek pozdan seçiliyor:** canlıda kare seçici telemetriyle seçiyor. Kural aynı ama telemetri
   gürültülü; gerçek kare seçiciyle zincir madde 5'te.
 - **Mini 3'e özgü olan veri setlerinde yok:** DJI'ın video sıkıştırması, gimbal ve telemetri zamanlaması, ToF. Bunlar

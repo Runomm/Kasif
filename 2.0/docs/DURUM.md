@@ -47,6 +47,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | Tarih | Giden oturum (hesap) | Gelen oturum (hesap) | Geçişte `main` | Not |
 |---|---|---|---|---|
 | 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | `c3e8677` | "Sıradaki işler" 1'den başlar. Uygulama bu oturumu Faz 0'ın eski çalışma kopyasının klasöründe açtı (yukarıda, "Git") |
+| 2026-12-05 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `c3e8677`; iş dalda (1. ve 2. iş, 3. işin kodu commit'li). `main`'e birleştirme sahibinin onayıyla | 3. iş: `DARK_MEAN`'i karartma özetinden seç ("Sıradaki işler" 3), sonra 5. işin planı (sahibine sorulmadı) |
 
 ## Sıradaki işler (sırayla)
 
@@ -98,7 +99,14 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      - Testler: `test_darkness.py`, `test_selector.py`'ye 2, `test_tum.py`'ye 1, `test_datasets.py`'ye 1; VERI_TESTI ve
        SECICI.
      - ETH3D'nin altı karanlık dizisi indi (sahibinin onayıyla; madde 9).
-   - **Sıradaki adım** (ekran kartı boşalınca): tam kapı (2. işle birlikte); `veri_testi.py --karart karanlik` ve
+   - **2026-12-05 gece, kullanım sınırında yarım kaldı:** tam kapı geçti (366 test, %98,94; 3. işin kodu dahil). Karartma
+     ölçüldü (5 dizi, 6 kat, iki kip): sonuçlar `data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç);
+     özet `data\araclar\karanlik_20261205\karartma_ozet.txt` (betik aynı klasörde). İlk bakış: karanlık kipte sofa_1
+     parlaklık 13'te (kat 0,12) yön hatası iki katına çıkıyor, 5'te (0,03) yer 10 cm; fr1 360 parlaklık 18'de bile
+     sağlam. Kazanç kipinde fr1 360'ın derinlik hatası 0,03'te %6,6 → %9,6. Gerçek karanlık dizilerin parlaklığı
+     0,5–0,6 (hepsi reddedilir); `parlaklik.json` aynı klasörde. **Sıradaki adım:** özeti bütün dizilerde oku,
+     `DARK_MEAN`'i payla seç (ilk bakışta ~15), SECICI ve VERI_TESTI'ye sonuç, hızlı kapı, commit.
+   - Eski not (ekran kartı boşalınca yapılacaklar): tam kapı (2. işle birlikte); `veri_testi.py --karart karanlik` ve
      `--karart kazanc` (TUM fr1 giderilmiş, fr2, fr3 ve ETH3D); bozulmanın başladığı kattan `DARK_MEAN`; karanlık
      dizilerde seçicinin reddettiği doğrulanır (kayıt değil, TUM biçimi: seçiciyi doğrudan sınayan küçük bir betik);
      sonuç VERI_TESTI ve SECICI'ye; commit.

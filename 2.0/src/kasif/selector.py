@@ -6,11 +6,14 @@ alır. Titreme çok uzun sürerse yine de bir poz alır ve "bulanık olabilir" d
 
 - Vakit: kamera son anahtar kareden beri 15° başka yere bakıyor ya da drone yatayda 0,4 m, dikeyde 0,3 m yer
   değiştirdi.
-- İyi kare: çekildiği anın ±0,15 s çevresinde bakış 30°/s'den yavaş dönüyordu ve açıları biliniyor. Netliği düşükse
-  fiziksel nedeni aranır (0,5 m'den yakın sahne ya da yakında hızlı gidiş); neden yoksa (düz duvar) iyidir.
+- İyi kare: çekildiği anın ±0,15 s çevresinde bakış 30°/s'den yavaş dönüyordu, açıları biliniyor ve karanlık değil.
+  Netliği düşükse fiziksel nedeni aranır (0,5 m'den yakın sahne ya da yakında hızlı gidiş); neden yoksa (düz duvar)
+  iyidir.
 - Seçim: vakit geldikten sonraki ilk iyi kareden başlayıp 0,4 s içinde gelen iyi karelerin en neti. Dönüşte reddedilen
   karenin yerine böylece dönüş bitince gelen ilk iyi kare geçer.
-- Asla susmama: vakit geldikten 2 s sonra hâlâ iyi kare yoksa eldekilerin en iyisi "zayıf" anahtar kare olur."""
+- Asla susmama: vakit geldikten 2 s sonra hâlâ iyi kare yoksa eldekilerin en iyisi "zayıf" anahtar kare olur. Karanlık
+  kare bunun dışında: içinde bilgi yok, Nested'e gitse bozuk poz döner (ETH3D'de yer hatası 140 cm). Karanlıkta seçici
+  susar; nedeni sayaçta ("karanlık")."""
 
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 
 from kasif.engine import Floats
 from kasif.evaluation import camera_rotation
@@ -38,6 +42,10 @@ SHARP_RATIO = 0.5  # netlik, son iyi anahtar karelerin ortancasının yarısın�
 SHARP_MEMORY = 5  # ortanca için son kaç iyi anahtar kare; 3'ten azsa netliğe bakılmaz
 SHARP_WIDTH = 320  # netlik bu genişliğe küçültülmüş gri görüntüde ölçülür
 DOWN_DEG = -60.0  # kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı ToF'tan bulunur
+DARK_MEAN = 10.0  # küçültülmüş gri görüntünün ortalaması (0–255) bundan düşükse kare karanlık. Geçici değer:
+# karartma ölçümüyle ayarlanacak (DURUM, "Sıradaki işler" 3). ETH3D'de Nested'i bozan karanlık kareler 0–2'deydi.
+
+Gray = npt.NDArray[np.uint8]
 
 
 @dataclass(frozen=True)
@@ -63,15 +71,31 @@ class _Entry:
     sharpness: float = math.nan
 
 
+def shrink(gray: Gray) -> Gray:
+    """Netliğin ve parlaklığın ölçüldüğü küçültülmüş gri görüntü (SHARP_WIDTH genişlikte)."""
+    height = max(1, round(gray.shape[0] * SHARP_WIDTH / gray.shape[1]))
+    return np.asarray(cv2.resize(gray, (SHARP_WIDTH, height), interpolation=cv2.INTER_AREA), dtype=np.uint8)
+
+
+def _small(frame: Frame) -> Gray:
+    if frame.image is None:
+        raise ValueError(f"kare {frame.index}: görüntüsü yok")
+    return shrink(np.asarray(frame.image.to_ndarray(format="gray"), dtype=np.uint8))
+
+
+def _laplace(small: Gray) -> float:
+    return float(cv2.Laplacian(small, cv2.CV_64F).var())
+
+
 def sharpness(frame: Frame) -> float:
     """Netlik: küçültülmüş gri görüntüde Laplace varyansı (kenarların keskinliği). Düz duvarda da düşüktür; bu yüzden
     tek başına reddetmez (karar 0011)."""
-    if frame.image is None:
-        raise ValueError(f"kare {frame.index}: görüntüsü yok")
-    gray = frame.image.to_ndarray(format="gray")
-    height = max(1, round(gray.shape[0] * SHARP_WIDTH / gray.shape[1]))
-    small = cv2.resize(gray, (SHARP_WIDTH, height), interpolation=cv2.INTER_AREA)
-    return float(cv2.Laplacian(small, cv2.CV_64F).var())
+    return _laplace(_small(frame))
+
+
+def brightness(gray: Gray) -> float:
+    """Parlaklık: küçültülmüş gri görüntünün ortalaması (0–255). Seçici ve veri testi aynı ölçüyü kullanır."""
+    return float(shrink(gray).mean())
 
 
 def _angle(a: Floats, b: Floats) -> float:
@@ -145,13 +169,14 @@ class Selector:
             if reason is None:
                 return out
             self._due = (entry.frame.t, reason)
-        self._fallback.append(entry)
         why = self._judge(entry)
+        if why != "karanlık":  # karanlık kare zayıf kare olarak da gitmez: içinde bilgi yok
+            self._fallback.append(entry)
         if why is None:
             self._candidates.append(entry)
         else:
             self.rejected[why] += 1
-            if not self._candidates and entry.frame.t - self._due[0] >= SILENCE_MS:
+            if not self._candidates and self._fallback and entry.frame.t - self._due[0] >= SILENCE_MS:
                 best = min(self._fallback, key=lambda e: e.turn)
                 if math.isnan(best.sharpness):
                     best.sharpness = sharpness(best.frame)
@@ -175,7 +200,10 @@ class Selector:
         """Kare iyi mi: iyiyse None, değilse reddin nedeni."""
         if entry.turn > TURN_DPS:
             return "dönüş"
-        entry.sharpness = sharpness(entry.frame)
+        small = _small(entry.frame)
+        if float(small.mean()) < DARK_MEAN:
+            return "karanlık"
+        entry.sharpness = _laplace(small)
         if len(self._sharp) >= 3 and entry.sharpness < SHARP_RATIO * float(np.median(self._sharp)):
             return self._cause(entry)
         return None
