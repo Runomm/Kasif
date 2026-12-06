@@ -69,12 +69,17 @@ Yalnız vakit gelmiş karelerde ölçülür (~1 ms).
 `DARK_MEAN`'in altındaysa kare "karanlık" sayılır ve reddedilir. Bulgu: ETH3D'nin ışığı sönen dizisinde karelerin
 parlaklığı 0–2'ye iniyor, Nested'in yer hatası 140 cm'ye çıkıyor; seçici o kareleri "düz duvar" sayıp kabul ediyordu.
 - **Zayıf kare de olmaz:** "asla susmama" kuralı hareketin bulandırdığı kare için; o karede yine bilgi var. Karanlık
-  karede bilgi yok, Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık").
-- **Eşik 15** (karartma ölçümü, 2026-12-05; [VERI_TESTI](VERI_TESTI.md), "Karanlık ve az ışık: sonuç"): veri
-  setlerinin ışığı kısıldı. ETH3D sofa_1'de parlaklık 13'te yön hatası 1,7 kat, ölçek %10 kayık; 5'te yer hatası 2,7
-  kat. Öteki dört dizi en karanlık katta (16–18) bile sağlam. Eşik ikisinin arasında. Gerçek karanlık dizilerin
-  hepsi (0,5–0,6) altında kalıyor; ışığı sönen dizinin %77'si ve fenerle aydınlatılan dizinin %85'i de. Olağan
-  dizilerin (sofa_1, table_3) hiçbir karesi 20'nin altında değil.
+  karede bilgi yok, Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık"). Sahibi bu
+  ayrığı son rötuşa bıraktı (6 faz bittikten sonra düşünülecek; DURUM); kod şimdilik böyle.
+- **Eşik 25** (2026-12-06; [VERI_TESTI](VERI_TESTI.md), "Karanlık ve az ışık: sonuç"). Pencerenin parlaklığına göre
+  Nested'in yer hatası, gerçek karanlık karelerde (ETH3D'nin ışığı değişen ve fenerle aydınlatılan dizileri) ve
+  aydınlık dizilerin karartılmış karelerinde: 10'un altında çöküyor (gerçekte 15–97 cm), 10–15'te hafif bozuluyor,
+  15'ten yukarı sağlam. Sahibinin istediği pay ("20 ya da 25'in altını kabul etmesin"): 25, hafif bozulmanın
+  başladığı yerin 10 üstü. 2026-12-05'te önce 15 seçilmişti.
+- **Ne kadar karanlıkta susar:** kendi dokuz uçuş kaydımızda (gece lambalı odalar, dış mekân) hiçbir kare 30'un altında
+  değil; en karanlığı 37, ortancalar 90–130. Ortancası 100 olan bir oda için seçici, ışık ~4 durak (~16 kat) azalınca
+  susar. Mini 3 az ışıkta önce kazancı (ISO) artırıp karenin parlaklığını korur; parlaklık ancak bundan sonra düşer.
+  En ufak kararmada susmaz. Gerçek karanlık dizilerin hepsi (0,5–0,6) eşiğin altında.
 - **Ölçek:** PyAV, drone'un YUV karesini gri görüntüye çevirirken siyahı 0'a, beyazı 255'e açıyor (2026-12-05'te
   denendi); veri setinin RGB karesi de aynı ölçekte. Eşik iki yerde aynı anlama gelir.
 
@@ -110,7 +115,7 @@ Yok; sabitler kodda (karar 0011'in başlangıç değerleri; veriyle ayarlanacak)
 | `SHARP_RATIO`, `SHARP_MEMORY` | 0,5; 5 | Netlik, son 5 iyi anahtar karenin ortancasının yarısının altındaysa "düşük" |
 | `SHARP_WIDTH` | 320 px | Netlik bu genişlikte ölçülür |
 | `DOWN_DEG` | −60° | Kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı ToF'tan bulunur |
-| `DARK_MEAN` | 15 | Parlaklık (0–255) bundan düşükse kare karanlık (karartma ölçümü, 2026-12-05) |
+| `DARK_MEAN` | 25 | Parlaklık (0–255) bundan düşükse kare karanlık (ölçüm ve sahibinin istediği pay, 2026-12-06) |
 
 Karar 0011'in ilk yazımında "yeni anahtar kare 15° / 0,4 m / 0,3 m" vardı; iki uzunluğun yönü yazılmamıştı.
 2026-12-02'de netleştirildi: yatayda 0,4 m, dikeyde 0,3 m. Dikey kural gerekli, çünkü hız telemetrisi yavaş yükselişi

@@ -90,7 +90,7 @@ Uçuşta çıkabilecek az ışığın Nested'i nereden bozduğu uçmadan ölçü
   2026-12-05'te indi). ETH3D'nin sayfasına göre bu dizilerde renkli kamera neredeyse hiçbir şey göstermiyor: bunlar
   bir eğri çizmeye değil, seçicinin karanlık kareyi gerçekten reddettiğini doğrulamaya yarar.
 
-### Karanlık ve az ışık: sonuç (2026-12-05)
+### Karanlık ve az ışık: sonuç (2026-12-05, 2026-12-06)
 
 Beş dizi (TUM fr1 360, fr2 desk, fr3 long_office_household; ETH3D sofa_1, table_3), 3 karelik pencere, altı kat. Sonuç
 `data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç); özet ve betikler
@@ -108,10 +108,36 @@ Beş dizi (TUM fr1 360, fr2 desk, fr3 long_office_household; ETH3D sofa_1, table
 
 - sofa_1 en az ışıklı dizi; parlaklık 13'te yön hatası 0,72°'den 1,22°'ye çıkıyor, ölçek %10 kayıyor; 5'te yer hatası
   2,7 kat. Öteki diziler en karanlık katta (16–18) bile sağlam: yer hatası en çok %35, derinlik hatası en çok %9 arttı.
-- Seçicinin eşiği bu yüzden 15 ([SECICI](SECICI.md), `DARK_MEAN`): bozulan 13 ile sağlam 16 arasında.
-- Gerçek karanlık dizilerin parlaklığı (her 3. kare): einstein_dark, sofa_dark_1–3, plant_dark 0,5–0,6 (hepsi
-  15'in altında); kidnap_dark %84'ü; einstein_global_light_changes_1 %77'si; einstein_flashlight %85'i. Olağan
-  diziler sofa_1 ve table_3'ün hiçbir karesi 20'nin altında değil (ortanca 42 ve 84).
+- Gerçek karanlık dizilerin parlaklığı (her 3. kare): einstein_dark, sofa_dark_1–3, plant_dark 0,5–0,6;
+  kidnap_dark'ın %84'ü, einstein_global_light_changes_1'in %77'si, einstein_flashlight'ın %85'i 15'in altında.
+  Olağan diziler sofa_1 ve table_3'ün hiçbir karesi 20'nin altında değil (ortanca 42 ve 84).
+
+**Gerçek karanlık kareler ve taklidi** (2026-12-06, sahibinin isteği: "gerçek karanlık karelerde parazit de olur"):
+
+- **Gürültü:** ETH3D'nin gerçek karanlık ve loş karelerinde gürültü (Immerkær'in kestirimi) 0,34–0,67; aydınlık
+  karelerinde 0,5–0,9 (255 üzerinden). ETH3D'nin kamerası karanlıkta kazancı artırmıyor: kare kararıyor ama
+  karıncalanmıyor. Taklit ızgarasında (tam beyazın elektronu W, okuma gürültüsü r, en çok kazanç G) gerçeği tutan
+  kazançsız ve az gürültülü olan (W 16 000, r 3, G 1: 0,54–0,94); kazançlılar 4–40 kat gürültülü. Yani bu kamera
+  için `karanlik` kipi gerçeğin taklidi.
+- **Nested, pencerenin parlaklığına göre** (yer hatasının ortancası, cm; gerçek: `data\veri_testi\20261206_182616\`):
+
+| Parlaklık | Gerçek: ışığı değişen dizi | Gerçek: fener dizisi | Taklit: sofa_1 | Taklit: table_3 | Taklit: fr1 360 |
+|---|---|---|---|---|---|
+| 0–5 | 97,1 | 15,1 | 13,8 | — | — |
+| 5–10 | 95,7 | 19,7 | 6,1 | 11,3 (2 pencere) | — |
+| 10–15 | 3,8 | 4,0 (2) | 5,1 | 2,5 | 4,4 |
+| 15–20 | 4,0 | 4,8 (2) | 4,6 | 2,3 | 2,9 |
+| 20–25 | 3,2 | 4,4 | 3,4 | 2,0 | 3,1 |
+| 60'ın üstü (aydınlık) | — | — | 6,5 (4) | 1,9 | 2,6 |
+
+  Gerçek ve taklit aynı yeri gösteriyor: 10'un altında çöküş (gerçek kareler taklitten de kötü: ışığı değişen dizide
+  ~1 m), 10–15'te hafif bozulma, 15'ten yukarı sağlam. kidnap_dark (hepsi 0–5): 159 cm.
+- **Seçicinin eşiği 25** ([SECICI](SECICI.md), `DARK_MEAN`): hafif bozulmanın başladığı 15'in 10 üstü (sahibinin
+  istediği pay). Kendi dokuz uçuş kaydımızda (`kendi_parlaklik.json`) hiçbir kare 30'un altında değil, en karanlığı 37.
+- **Mini 3 farklı olabilir:** otomatik ISO'lu kamera az ışıkta önce kazancı artırır, parlaklığı korur ve karıncalanır;
+  bunun taklidi `kazanc` kipi. Gürültünün miktarı ve H.264'ün onu nasıl yumuşattığı bilinmiyor. Mini 3'ün gerçek bir
+  loş kaydıyla (uçuş gerekmez: drone masada, ışık adım adım kısılır) ayarlanırsa taklit, gerçek karanlık uçuşların
+  yerine geçebilir (DURUM, "Sıradaki işler" 7).
 
 **Kazanç kipi** (parlaklık geri gelir, gürültü artar): parlaklık her katta aynı kalıyor, seçicinin sınırı bu durumu
 görmez. Nested dayanıklı: en düşük katta (0,03; 5 durak az ışık) derinlik hatası %20–45 arttı (fr1 360 %6,6 → %9,6;

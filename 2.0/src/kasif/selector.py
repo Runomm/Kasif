@@ -42,9 +42,9 @@ SHARP_RATIO = 0.5  # netlik, son iyi anahtar karelerin ortancasının yarısın�
 SHARP_MEMORY = 5  # ortanca için son kaç iyi anahtar kare; 3'ten azsa netliğe bakılmaz
 SHARP_WIDTH = 320  # netlik bu genişliğe küçültülmüş gri görüntüde ölçülür
 DOWN_DEG = -60.0  # kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı ToF'tan bulunur
-DARK_MEAN = 15.0  # küçültülmüş gri görüntünün ortalaması (0–255) bundan düşükse kare karanlık. Karartma ölçümü
-# (2026-12-05; VERI_TESTI): ETH3D sofa_1'de 13'te yön hatası 1,7 kat, 5'te yer hatası 2,7 kat; öteki dizilerde 16'da
-# sağlam. Gerçek karanlık dizilerin kareleri 0,5–0,6'da; olağan dizilerin hiçbir karesi 20'nin altında değil.
+DARK_MEAN = 25.0  # küçültülmüş gri görüntünün ortalaması (0–255) bundan düşükse kare karanlık. Ölçüm (2026-12-06;
+# VERI_TESTI, "Karanlık ve az ışık: sonuç"): Nested gerçek ve taklit karanlık karelerde 10'un altında çöküyor, 10–15'te
+# hafif bozuluyor, 15'ten yukarı sağlam. Sahibinin istediği pay: 25. Kendi uçuşlarımızda hiçbir kare 30'un altında yok.
 
 Gray = npt.NDArray[np.uint8]
 

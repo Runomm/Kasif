@@ -83,17 +83,21 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      Nested'in yer hatası 140 cm'ye çıkıyordu; seçici o kareleri "düz duvar" sayıp kabul ediyordu.
    - Yapılanlar: `kasif.darkness` (ışık doğrusal uzayda kısılır; `karanlik` ve `kazanc` kipleri), veri testine
      `--karart KİP [--kat ...]` (her katta anahtar karelerin parlaklığı), `tum.load(undistort=True)` (TUM fr1/fr2'nin
-     bozulması giderilir; veri testi böyle okur), seçicide `brightness` ve "karanlık" reddi (`DARK_MEAN` = 15);
+     bozulması giderilir; veri testi böyle okur), seçicide `brightness` ve "karanlık" reddi (`DARK_MEAN` = 25);
      testler; VERI_TESTI ve SECICI. ETH3D'nin altı karanlık dizisi indi.
-   - Sonuç (VERI_TESTI, "Karanlık ve az ışık: sonuç"): karanlık kipte Nested parlaklık 16'ya kadar sağlam; en az ışıklı
-     dizide (sofa_1) 13'te bozulma başlıyor (yön hatası 1,7 kat, ölçek %10), 5'te yer hatası 2,7 kat. Eşik 15. Gerçek
-     karanlık dizilerin hepsi altında kalıyor; olağan dizilerin hiçbir karesi 20'nin altında değil. Kazanç kipinde
-     Nested dayanıklı (5 durak az ışıkta derinlik hatası %20–45 arttı, yer hatası değişmedi); şimdilik gürültü ölçüsü
-     gerekmiyor.
-   - Açık: karanlıkta seçicinin susması sahibinin onayını bekliyor ("Sahibin kararını bekleyenler"); Mini 3'ün gerçek
-     az ışıklı kaydıyla doğrulama (uçuş günü).
-   - Sonuçlar: `data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç); özet, parlaklık taraması ve
-     betikler `data\araclar\karanlik_20261205\`.
+   - Sonuç (VERI_TESTI, "Karanlık ve az ışık: sonuç"): Nested, pencerenin parlaklığına göre gerçek karanlık karelerde
+     (ETH3D'nin ışığı değişen ve fener dizileri) ve karartılmış aydınlık karelerde aynı davranıyor: 10'un altında
+     çöküş (gerçekte 15–97 cm), 10–15'te hafif bozulma, 15'ten yukarı sağlam. Eşik 25 (sahibinin istediği pay;
+     2026-12-05'te önce 15 seçilmişti). Kendi dokuz uçuş kaydımızda hiçbir kare 30'un altında değil (en karanlığı 37):
+     seçici en ufak kararmada susmaz, ışık ~4 durak azalınca susar. Kazanç kipinde Nested dayanıklı (5 durak az ışıkta
+     derinlik hatası %20–45 arttı, yer hatası değişmedi).
+   - Gerçek karanlığın taklidi (sahibinin sorusu): ETH3D'nin gerçek karanlık kareleri gürültülü değil (gürültü 0,3–0,7;
+     kamerası kazancı artırmıyor); `karanlik` kipi onu tutuyor. Mini 3'ün otomatik ISO'su az ışıkta kazancı artırır:
+     onun taklidi `kazanc` kipi, gürültünün miktarı Mini 3'ün gerçek loş kaydıyla ayarlanmalı ("Sıradaki işler" 7).
+   - Karanlık kare zayıf kare olarak da gitmiyor (seçici karanlıkta susuyor): sahibi bunu son rötuşa bıraktı
+     ("Son rötuş", aşağıda). Kod şimdilik böyle.
+   - Sonuçlar: `data\veri_testi\20261205_232726\` (karanlık), `…_235609\` (kazanç), `20261206_182616\` (gerçek loş
+     diziler); özetler, gürültü ve parlaklık taramaları, betikler `data\araclar\karanlik_20261205\`.
 4. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
    arka plan (6 kare, sıçramada bölme), ortak kare denetimi, birini çıkar, hız, dikey, yatay ve yön denetimleri, yeni
    parça ve telemetri köprüsü, poz grafiği; karanlık kare 3. maddenin sınırıyla elenir. Veri testiyle ölçülür (TUM,
@@ -106,7 +110,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    düzeltip vermeli (Nested giderilmiş karelerde daha iyi; madde 6, "Dört yolun ölçümü"); fr3 ve ETH3D düzeltilmiş.
 7. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
    odada OPTI'de konum tutma (ölçülünce yeniden başlamanın eşiğine yeniden bakılır: KALITE, "Eşiklere notlar");
-   madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış).
+   madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış); Mini 3'ün loş kaydı (uçuş gerekmez: drone masada,
+   oda ışığı adım adım kısılır; kazanç kipinin gürültüsü ve H.264 onunla ayarlanır, VERI_TESTI).
 8. [ ] Madde 7 (köprü karesi, eşikler), 8 (IMU, koşullu), 10 (taban çizgisi), 11 (Faz 3 raporu, sunum, kapı).
 
 ## Fazlar
@@ -438,13 +443,8 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
-- **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM ve ETH3D'nin hepsi indi (2026-12-05). EuRoC (8 dizi,
-  ~12 GB) için onay sonra; liste madde 9'da.
-- **Karanlıkta seçici susar ("Sıradaki işler" 3; onay bekliyor):** karar 0011'in "asla susmama" kuralına bir ayrık.
-  Vakit geldikten 2 s sonra iyi kare yoksa zayıf kare gönderilir; ama karanlık kare zayıf kare olarak da gitmez,
-  çünkü içinde bilgi yok ve Nested'e gitse bozuk poz döner (ETH3D'de yer hatası 140 cm). Karanlıkta seçici susar,
-  nedeni sayaçta ("karanlık"); sistemin karanlığı bilip uyarması Faz 6'nın emniyet denetçisinde. Kodda böyle
-  yazıldı; sahibi istemezse karanlık kare yeniden zayıf kare olabilir.
+- **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM'un, ETH3D'nin hepsi ve EuRoC'un iki Vicon odası indi
+  (2026-12-05). EuRoC'un makine salonu (12,7 GB) gerekirse sonra; liste madde 9'da.
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
   pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
 - **Köprünün gimbal sınırı (soru):** köprü gimbali −90…+20°'ye sınırlıyor (`DroneLink.kt`, 1.0'dan gelen sınır;
@@ -463,6 +463,15 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   - Saat farkını kullanacak bileşenler var: kayıt cihazı, ölçüm aracı, gecikme telafisi (KAYNAK.md'de listeli).
 
   Sahibi aksini söylemezse böyle kalıyor.
+
+## Son rötuş (6 faz bittikten sonra)
+
+Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşünülecek.
+
+- **Karanlık kare ve zayıf kare** ("Sıradaki işler" 3): karar 0011'in "asla susmama" kuralına göre vakit geldikten 2 s
+  sonra iyi kare yoksa zayıf kare gönderilir; ama karanlık kare (parlaklık < 25) zayıf kare olarak da gitmez, çünkü
+  içinde bilgi yok ve Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık"). Kod
+  şimdilik böyle; sistemin karanlığı bilip uyarması Faz 6'nın emniyet denetçisinde.
 
 ## Hatırlatmalar
 
@@ -579,4 +588,5 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | "Sıradaki işler" 2: DA3'ün kamera girişi incelendi (iç parametre yalnız pozla birlikte); dört yol TUM (ham ve bozulması giderilmiş), ETH3D, 31 Ekim uçuşu ve C'de ölçüldü (madde 6). Sahibi (b) kırpmayı seçti; motorda kırpma, `calibration.find`, kalite testine "uçuş n3 kamera", testler (koşulmadı: sahibinin ekran kartı ve belleği başka işte), MOTOR, KALIBRASYON, KALITE_TESTI. İndirme düzeltmesi (3 Aralık'taki indirme 20:34'te durmamıştı) ve sahibinin onayıyla kalan 6 TUM dizisi indi (~3,2 GB). AGENTS'a tuzak (arka plan işini durdururken betiği de durdur). Yalnız ruff çalıştı (temiz). Commit yok; 2. iş kapı ve fr3 ölçümünden sonra kapanacak. |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Ekran kartı sahibinin başka işinde: sahibinin isteğiyle ekran kartı istemeyen işe geçildi. "Sıradaki işler" 3 (karanlık ve az ışık; sahibinin onayıyla): `kasif.darkness` (karanlık ve kazanç kipleri), veri testine `--karart`, TUM fr1/fr2'nin bozulmasının giderilmesi (`tum.load(undistort=True)`), seçiciye parlaklık ve "karanlık" reddi (karanlık kare zayıf kare de olmaz; onay bekliyor), testler (koşulmadı), VERI_TESTI, SECICI. ETH3D'nin altı karanlık dizisi indi (1,37 GB; betik `data\araclar\karanlik_indir.sh`). PyAV'ın YUV → gri çevirisinin siyahı 0'a açtığı denendi. Yalnız ruff (temiz). Commit yok. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Ekran kartı boşalınca: tam kapı (mypy'de bir tip hatası ve bir test düzeltildi; 366 test, %98,94), fr3'te kamera ölçümü (kırpma kararını destekliyor), 2. iş commit'lendi (`f7e964d`). Karartma ölçüldü (5 dizi, 6 kat, iki kip); ETH3D'nin karanlık dizilerinin parlaklığı tarandı; `DARK_MEAN` = 15; 3. iş bitti (VERI_TESTI, SECICI). Kullanım sınırında 3. işin kodu `d4e62da`'da commit'lenmişti. |
+| 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle karanlık eşiği yeniden: gerçek loş ETH3D dizilerinde Nested (pencere parlaklığına göre; taklitle aynı: 10'un altı çöküş, 10–15 hafif, 15 üstü sağlam), gerçek karanlık karelerin gürültüsü (gürültüsüz; `karanlik` kipi tutuyor, Mini 3 için `kazanc` kipi ve loş kayıtla ayar önerisi), kendi dokuz uçuşumuzun parlaklığı (hiçbir kare 30'un altında değil). `DARK_MEAN` = 25 (sahibinin istediği pay). Karanlık-zayıf kare konusu son rötuşa (sahibinin kararı). |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
