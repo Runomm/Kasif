@@ -70,8 +70,11 @@ Yalnız vakit gelmiş karelerde ölçülür (~1 ms).
 parlaklığı 0–2'ye iniyor, Nested'in yer hatası 140 cm'ye çıkıyor; seçici o kareleri "düz duvar" sayıp kabul ediyordu.
 - **Zayıf kare de olmaz:** "asla susmama" kuralı hareketin bulandırdığı kare için; o karede yine bilgi var. Karanlık
   karede bilgi yok, Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık").
-- **Eşik geçici (10):** karartma ölçümüyle ayarlanacak ([VERI_TESTI](VERI_TESTI.md), "Karanlık ve az ışık"): veri
-  setlerinin ışığı kısılır; yer hatası, ölçek ve derinliğin bozulmaya başladığı kattaki parlaklık, payıyla eşik olur.
+- **Eşik 15** (karartma ölçümü, 2026-12-05; [VERI_TESTI](VERI_TESTI.md), "Karanlık ve az ışık: sonuç"): veri
+  setlerinin ışığı kısıldı. ETH3D sofa_1'de parlaklık 13'te yön hatası 1,7 kat, ölçek %10 kayık; 5'te yer hatası 2,7
+  kat. Öteki dört dizi en karanlık katta (16–18) bile sağlam. Eşik ikisinin arasında. Gerçek karanlık dizilerin
+  hepsi (0,5–0,6) altında kalıyor; ışığı sönen dizinin %77'si ve fenerle aydınlatılan dizinin %85'i de. Olağan
+  dizilerin (sofa_1, table_3) hiçbir karesi 20'nin altında değil.
 - **Ölçek:** PyAV, drone'un YUV karesini gri görüntüye çevirirken siyahı 0'a, beyazı 255'e açıyor (2026-12-05'te
   denendi); veri setinin RGB karesi de aynı ölçekte. Eşik iki yerde aynı anlama gelir.
 
@@ -107,7 +110,7 @@ Yok; sabitler kodda (karar 0011'in başlangıç değerleri; veriyle ayarlanacak)
 | `SHARP_RATIO`, `SHARP_MEMORY` | 0,5; 5 | Netlik, son 5 iyi anahtar karenin ortancasının yarısının altındaysa "düşük" |
 | `SHARP_WIDTH` | 320 px | Netlik bu genişlikte ölçülür |
 | `DOWN_DEG` | −60° | Kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı ToF'tan bulunur |
-| `DARK_MEAN` | 10 (geçici) | Parlaklık (0–255) bundan düşükse kare karanlık; karartma ölçümüyle ayarlanacak |
+| `DARK_MEAN` | 15 | Parlaklık (0–255) bundan düşükse kare karanlık (karartma ölçümü, 2026-12-05) |
 
 Karar 0011'in ilk yazımında "yeni anahtar kare 15° / 0,4 m / 0,3 m" vardı; iki uzunluğun yönü yazılmamıştı.
 2026-12-02'de netleştirildi: yatayda 0,4 m, dikeyde 0,3 m. Dikey kural gerekli, çünkü hız telemetrisi yavaş yükselişi
@@ -171,10 +174,12 @@ karanlık.
 ## Bilinen sınırlar
 
 - **Eşikler veriyle ayarlanmadı:** `SHARP_RATIO` ve netlik ölçüsü TUM RGB-D ve kendi kayıtlarımızla ayarlanacak
-  (karar 0011); `DARK_MEAN` karartma ölçümüyle.
+  (karar 0011). `DARK_MEAN` yapay karartmayla ölçüldü; Mini 3'ün kendi az ışıklı kaydıyla doğrulanmadı.
 - **Kazançla gelen gürültü yakalanmıyor:** kamera az ışıkta kazancı artırınca kare kararmaz, karıncalanır; parlaklık
-  sınırı bunu görmez. Karartma ölçümü gürültünün Nested'i bozduğunu gösterirse başka bir ölçü gerekir (görüntüdeki
-  gürültü ya da telemetriden ISO; köprü pozlamayı şimdilik okumuyor).
+  sınırı bunu görmez. Ölçümde (yapay gürültü) Nested buna dayanıklı çıktı: 5 durak az ışıkta derinlik hatası %20–45
+  arttı, yer hatası hemen değişmedi. Şimdilik ayrı bir ölçü gerekmiyor; video sıkıştırması gürültüyle birlikte taklit
+  edilmedi. Mini 3'ün gerçek az ışıklı kaydı geldiğinde yeniden bakılır (gerekirse görüntüdeki gürültü ya da
+  telemetriden ISO; köprü pozlamayı şimdilik okumuyor).
 - **Yatay yer değiştirme kaba:** telemetri hızının tümlevi; DJI 0,1 m/s'nin altını 0 okuyor, yavaş kayma görünmüyor.
   İleride Nested'in bulduğu yer değişimi kullanılabilir.
 - **Barometre kayar** (dakikada 0,2–0,3 m'ye kadar): uzun havada durmada dikey kural ara sıra anahtar kare getirebilir;

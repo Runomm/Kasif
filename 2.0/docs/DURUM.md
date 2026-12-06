@@ -48,6 +48,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 |---|---|---|---|---|
 | 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | `c3e8677` | "Sıradaki işler" 1'den başlar. Uygulama bu oturumu Faz 0'ın eski çalışma kopyasının klasöründe açtı (yukarıda, "Git") |
 | 2026-12-05 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `c3e8677`; iş dalda (1. ve 2. iş, 3. işin kodu commit'li). `main`'e birleştirme sahibinin onayıyla | 3. iş: `DARK_MEAN`'i karartma özetinden seç ("Sıradaki işler" 3), sonra 5. işin planı (sahibine sorulmadı) |
+| 2026-12-06 | Aynı oturum (`sleepy-newton-1d052f`) öbür hesapla sürdü | — | `main` hâlâ `c3e8677`; dalda 3. iş bitti | `main`'e birleştirme sahibinin onayını bekliyor; sonra "Sıradaki işler" 4 |
 
 ## Sıradaki işler (sırayla)
 
@@ -76,40 +77,23 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    kamerasının yerine geçmez, odağını ±%10'a kırpar (`nested.clamped`, `CLAMP` = 0,10). `calibration.find` (çekim
    penceresi de onu kullanıyor), kalite testine "uçuş n3 kamera"; testler (`test_camera_clamp.py`, `test_nested.py`'nin
    kamera testleri, `test_capture.py`, `test_quality.py`); MOTOR, KALIBRASYON, KALITE_TESTI. Tam kapı geçti.
-3. [ ] **Karanlık ve az ışık: dayanıklılık testi, kare seçiciye parlaklık sınırı** (sahibinin isteği, 2026-12-05):
-   - Bulgu: ETH3D einstein_global_light_changes_1'de ışık sönüyor, karelerin parlaklığı 0–2 (255 üzerinden);
-     Nested'in yer hatası 140 cm'ye, ölçeği 0,28'e çıktı. Kare seçici netliği ~0 olan kareyi "düz duvar" sayıp kabul
-     ediyor; karanlık kareyi de kabul eder. Veri testinin ilk gerçek kazancı: uçuşta çıkabilecek bir sorun uçmadan
-     yakalandı.
-   - Test: veri testine bir karartma seçeneği. Kareler bilerek karartılır (doğrusal ışıkta 1; 0,5; 0,25; 0,12; 0,06;
-     0,03 kat) ve isteğe bağlı sensör gürültüsü eklenir: karanlıkta kamera kazancı artırır, görüntü kararmaktan çok
-     karıncalanır (Mini 3'ün kendi pozlaması da böyle yapar). TUM ve ETH3D'de hangi kattan sonra yer hatası, ölçek ve
-     derinlik bozuluyor, ölçülür.
-   - Gerçek karanlık veri: ETH3D'nin karanlık dizileri (einstein_dark, sofa_dark_1–3, plant_dark, kidnap_dark);
-     indirmeden önce boyutlarıyla onay.
-   - Sonuç: kare seçiciye payıyla bir parlaklık sınırı (ör. ortalama parlaklık ya da karanlık piksel oranı); SECICI
-     belgesine ve testine. 4. maddedeki karanlık kare denetimi bu sınırla yapılır.
-   - **2026-12-05 (ikinci hesap), yarım:** sahibi planı onayladı. Ekran kartı ve bellek sahibinin başka işinde olduğu
-     için testler koşulmadı; yalnız ruff (temiz). Yazılanlar:
-     - `kasif.darkness`: ışık doğrusal uzayda kısılır; `karanlik` ve `kazanc` (gürültülü) kipleri.
-     - Veri testine `--karart KİP [--kat ...]`; her katta anahtar karelerin parlaklığı (`brightness_<kip>_k<kat>`).
-     - `tum.load(undistort=True)`: TUM fr1/fr2'nin bozulması giderilir; veri testi böyle okur (madde 6'daki bulgu).
-     - Seçicide `brightness`, `DARK_MEAN` (geçici 10) ve "karanlık" reddi; karanlık kare zayıf kare olarak da gitmez
-       (sahibinin onayını bekliyor: "Sahibin kararını bekleyenler").
-     - Testler: `test_darkness.py`, `test_selector.py`'ye 2, `test_tum.py`'ye 1, `test_datasets.py`'ye 1; VERI_TESTI ve
-       SECICI.
-     - ETH3D'nin altı karanlık dizisi indi (sahibinin onayıyla; madde 9).
-   - **2026-12-05 gece, kullanım sınırında yarım kaldı:** tam kapı geçti (366 test, %98,94; 3. işin kodu dahil). Karartma
-     ölçüldü (5 dizi, 6 kat, iki kip): sonuçlar `data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç);
-     özet `data\araclar\karanlik_20261205\karartma_ozet.txt` (betik aynı klasörde). İlk bakış: karanlık kipte sofa_1
-     parlaklık 13'te (kat 0,12) yön hatası iki katına çıkıyor, 5'te (0,03) yer 10 cm; fr1 360 parlaklık 18'de bile
-     sağlam. Kazanç kipinde fr1 360'ın derinlik hatası 0,03'te %6,6 → %9,6. Gerçek karanlık dizilerin parlaklığı
-     0,5–0,6 (hepsi reddedilir); `parlaklik.json` aynı klasörde. **Sıradaki adım:** özeti bütün dizilerde oku,
-     `DARK_MEAN`'i payla seç (ilk bakışta ~15), SECICI ve VERI_TESTI'ye sonuç, hızlı kapı, commit.
-   - Eski not (ekran kartı boşalınca yapılacaklar): tam kapı (2. işle birlikte); `veri_testi.py --karart karanlik` ve
-     `--karart kazanc` (TUM fr1 giderilmiş, fr2, fr3 ve ETH3D); bozulmanın başladığı kattan `DARK_MEAN`; karanlık
-     dizilerde seçicinin reddettiği doğrulanır (kayıt değil, TUM biçimi: seçiciyi doğrudan sınayan küçük bir betik);
-     sonuç VERI_TESTI ve SECICI'ye; commit.
+3. [x] **Karanlık ve az ışık: dayanıklılık testi, kare seçiciye parlaklık sınırı** (sahibinin isteği, 2026-12-05).
+   Bitti 2026-12-06:
+   - Çıkış noktası: ETH3D einstein_global_light_changes_1'de ışık sönünce parlaklık 0–2'ye (255 üzerinden) iniyor,
+     Nested'in yer hatası 140 cm'ye çıkıyordu; seçici o kareleri "düz duvar" sayıp kabul ediyordu.
+   - Yapılanlar: `kasif.darkness` (ışık doğrusal uzayda kısılır; `karanlik` ve `kazanc` kipleri), veri testine
+     `--karart KİP [--kat ...]` (her katta anahtar karelerin parlaklığı), `tum.load(undistort=True)` (TUM fr1/fr2'nin
+     bozulması giderilir; veri testi böyle okur), seçicide `brightness` ve "karanlık" reddi (`DARK_MEAN` = 15);
+     testler; VERI_TESTI ve SECICI. ETH3D'nin altı karanlık dizisi indi.
+   - Sonuç (VERI_TESTI, "Karanlık ve az ışık: sonuç"): karanlık kipte Nested parlaklık 16'ya kadar sağlam; en az ışıklı
+     dizide (sofa_1) 13'te bozulma başlıyor (yön hatası 1,7 kat, ölçek %10), 5'te yer hatası 2,7 kat. Eşik 15. Gerçek
+     karanlık dizilerin hepsi altında kalıyor; olağan dizilerin hiçbir karesi 20'nin altında değil. Kazanç kipinde
+     Nested dayanıklı (5 durak az ışıkta derinlik hatası %20–45 arttı, yer hatası değişmedi); şimdilik gürültü ölçüsü
+     gerekmiyor.
+   - Açık: karanlıkta seçicinin susması sahibinin onayını bekliyor ("Sahibin kararını bekleyenler"); Mini 3'ün gerçek
+     az ışıklı kaydıyla doğrulama (uçuş günü).
+   - Sonuçlar: `data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç); özet, parlaklık taraması ve
+     betikler `data\araclar\karanlik_20261205\`.
 4. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
    arka plan (6 kare, sıçramada bölme), ortak kare denetimi, birini çıkar, hız, dikey, yatay ve yön denetimleri, yeni
    parça ve telemetri köprüsü, poz grafiği; karanlık kare 3. maddenin sınırıyla elenir. Veri testiyle ölçülür (TUM,
@@ -594,4 +578,5 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Devir alındı: `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (uygulama oturumu Faz 0'ın eski klasöründe açtı; "Git"). Hızlı kapı geçti (340 test, %96,67). Sahibinin isteğiyle DURUM'un Git düzeltmesi commit'lendi (`a476888`). "Sıradaki işler" 1: yeniden başlama adım adım ölçüldü (soğuk 14,5 s, sıcak 8,6–9,1 s; fark diskten okumada). Büyük pencerede bellek kuralının 8 kareden sonra geçersiz olduğu, yavaşlamanın hesaptan geldiği bulundu (kartın gücü). Taşma testi kartta yer tutarak taşmayı kendisi kuruyor (bellek kuralından, bugün 2,02 GB; pencere 6'dan 4'e). Küçülme ayrıca sahte motorla sınanıyor. MOTOR.md, `sizer`'ın açıklaması. Tam kapı geçti: 351 test, kapsam %98,91. Ölçüm betikleri `data\araclar\motor_20261205\`. Sahibinin kararı: yeniden başlamanın eşiği ≤ 10 s kalıyor, hızlandırma Faz 6'da; dayanağı (DJI'ın konum tutması; iç mekânda OPTI ölçülünce yeniden bakılacak) KALITE'de, "Eşiklere notlar". 1. iş sahibinin isteğiyle commit'lendi. |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | "Sıradaki işler" 2: DA3'ün kamera girişi incelendi (iç parametre yalnız pozla birlikte); dört yol TUM (ham ve bozulması giderilmiş), ETH3D, 31 Ekim uçuşu ve C'de ölçüldü (madde 6). Sahibi (b) kırpmayı seçti; motorda kırpma, `calibration.find`, kalite testine "uçuş n3 kamera", testler (koşulmadı: sahibinin ekran kartı ve belleği başka işte), MOTOR, KALIBRASYON, KALITE_TESTI. İndirme düzeltmesi (3 Aralık'taki indirme 20:34'te durmamıştı) ve sahibinin onayıyla kalan 6 TUM dizisi indi (~3,2 GB). AGENTS'a tuzak (arka plan işini durdururken betiği de durdur). Yalnız ruff çalıştı (temiz). Commit yok; 2. iş kapı ve fr3 ölçümünden sonra kapanacak. |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Ekran kartı sahibinin başka işinde: sahibinin isteğiyle ekran kartı istemeyen işe geçildi. "Sıradaki işler" 3 (karanlık ve az ışık; sahibinin onayıyla): `kasif.darkness` (karanlık ve kazanç kipleri), veri testine `--karart`, TUM fr1/fr2'nin bozulmasının giderilmesi (`tum.load(undistort=True)`), seçiciye parlaklık ve "karanlık" reddi (karanlık kare zayıf kare de olmaz; onay bekliyor), testler (koşulmadı), VERI_TESTI, SECICI. ETH3D'nin altı karanlık dizisi indi (1,37 GB; betik `data\araclar\karanlik_indir.sh`). PyAV'ın YUV → gri çevirisinin siyahı 0'a açtığı denendi. Yalnız ruff (temiz). Commit yok. |
+| 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Ekran kartı boşalınca: tam kapı (mypy'de bir tip hatası ve bir test düzeltildi; 366 test, %98,94), fr3'te kamera ölçümü (kırpma kararını destekliyor), 2. iş commit'lendi (`f7e964d`). Karartma ölçüldü (5 dizi, 6 kat, iki kip); ETH3D'nin karanlık dizilerinin parlaklığı tarandı; `DARK_MEAN` = 15; 3. iş bitti (VERI_TESTI, SECICI). Kullanım sınırında 3. işin kodu `d4e62da`'da commit'lenmişti. |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |

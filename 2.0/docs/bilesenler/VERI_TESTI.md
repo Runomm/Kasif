@@ -90,6 +90,34 @@ Uçuşta çıkabilecek az ışığın Nested'i nereden bozduğu uçmadan ölçü
   2026-12-05'te indi). ETH3D'nin sayfasına göre bu dizilerde renkli kamera neredeyse hiçbir şey göstermiyor: bunlar
   bir eğri çizmeye değil, seçicinin karanlık kareyi gerçekten reddettiğini doğrulamaya yarar.
 
+### Karanlık ve az ışık: sonuç (2026-12-05)
+
+Beş dizi (TUM fr1 360, fr2 desk, fr3 long_office_household; ETH3D sofa_1, table_3), 3 karelik pencere, altı kat. Sonuç
+`data\veri_testi\20261205_232726\` (karanlık) ve `…_235609\` (kazanç); özet ve betikler
+`data\araclar\karanlik_20261205\`.
+
+**Karanlık kip** (kare kararır): her katta anahtar karelerin parlaklığı ve yer hatası (cm).
+
+| Kat | sofa_1 | table_3 | fr1 360 | fr2 desk | fr3 office |
+|---|---|---|---|---|---|
+| 1 | 46; 3,8 | 101; 1,8 | 118; 2,7 | 112; 2,0 | 116; 2,6 |
+| 0,25 | 21; 4,0 | 51; 2,0 | 61; 2,7 | 57; 1,9 | 59; 2,5 |
+| 0,12 | 13; 5,6 | 35; 2,1 | 41; 2,8 | 38; 1,8 | 40; 2,7 |
+| 0,06 | 8; 5,7 | 24; 2,4 | 28; 2,9 | 26; 2,0 | 27; 3,0 |
+| 0,03 | 5; 10,2 | 16; 2,2 | 18; 3,3 | 16; 2,1 | 17; 3,5 |
+
+- sofa_1 en az ışıklı dizi; parlaklık 13'te yön hatası 0,72°'den 1,22°'ye çıkıyor, ölçek %10 kayıyor; 5'te yer hatası
+  2,7 kat. Öteki diziler en karanlık katta (16–18) bile sağlam: yer hatası en çok %35, derinlik hatası en çok %9 arttı.
+- Seçicinin eşiği bu yüzden 15 ([SECICI](SECICI.md), `DARK_MEAN`): bozulan 13 ile sağlam 16 arasında.
+- Gerçek karanlık dizilerin parlaklığı (her 3. kare): einstein_dark, sofa_dark_1–3, plant_dark 0,5–0,6 (hepsi
+  15'in altında); kidnap_dark %84'ü; einstein_global_light_changes_1 %77'si; einstein_flashlight %85'i. Olağan
+  diziler sofa_1 ve table_3'ün hiçbir karesi 20'nin altında değil (ortanca 42 ve 84).
+
+**Kazanç kipi** (parlaklık geri gelir, gürültü artar): parlaklık her katta aynı kalıyor, seçicinin sınırı bu durumu
+görmez. Nested dayanıklı: en düşük katta (0,03; 5 durak az ışık) derinlik hatası %20–45 arttı (fr1 360 %6,6 → %9,6;
+fr2 desk %8,4 → %10,1; fr3 office %7,8 → %10,0), yer hatası hemen değişmedi. Gürültü taklidi yaklaşık; video
+sıkıştırması yok.
+
 Seçilmeyenler:
 - **Her küme için ayrı okuyucu:** TUM ve ETH3D aynı biçimde, tek okuyucu yeter. EuRoC (ASL biçimi) gelince kendi
   okuyucusu yazılır.
@@ -162,8 +190,8 @@ sayıları Faz 2'ninkilerle aynı (masa: yer 2,8 cm, derinlik hatası 0,082).
 - **Mercek bozulması:** TUM Freiburg 1 ve 2'ninki 2026-12-05'ten beri gideriliyor; o günden önceki veri testi
   sonuçları düzeltmesiz.
 - **Karartma yaklaşık:** sensörün sayıları (`FULL_WELL`, `READ_NOISE`) tahmin; video sıkıştırması ve renk süzgeci
-  taklit edilmiyor. Kazanç kipinde parlaklık değişmediği için seçicinin parlaklık sınırı bu durumu yakalamaz: kazançla
-  gelen gürültü Nested'i bozuyorsa başka bir ölçü (gürültü, telemetriden ISO) gerekir.
+  taklit edilmiyor. Kazanç kipinde parlaklık değişmediği için seçicinin parlaklık sınırı bu durumu yakalamaz; ölçümde
+  Nested gürültüye dayanıklı çıktı, Mini 3'ün gerçek az ışıklı kaydıyla yeniden bakılacak.
 - **Anahtar kareler gerçek pozdan seçiliyor:** canlıda kare seçici telemetriyle seçiyor. Kural aynı ama telemetri
   gürültülü; gerçek kare seçiciyle zincir madde 5'te.
 - **Mini 3'e özgü olan veri setlerinde yok:** DJI'ın video sıkıştırması, gimbal ve telemetri zamanlaması, ToF. Bunlar
