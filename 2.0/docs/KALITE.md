@@ -36,6 +36,13 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   - Hızlandırma (torch'u önceden açmış, bekleyen yedek süreç; ağırlığın karta daha hızlı taşınması) Faz 6'da
     düşünülecek.
 
+- **Konumun taban çizgisi** (İşlevsel uygunluk; Faz 3'te bağlandı, 2026-12-07): TUM'un masa, oda ve ofis dizilerinde yolun konum hatası (ATE) ortancası 7,1 cm (yol ortancası 8,7 m), Nested'in ölçeği düzeltilince 4,8 cm, 1 m'de kayma %4,9; ETH3D'de 14,6 cm; EuRoC'un drone uçuşlarında 53,7 cm (yol ~72 m, ölçek 1,18). Tablo VERI_TESTI'de, "Zincir: sonuç". Kendi
+  uçuşumuzda (D) başa dönüş hatası 36 m'de yatayda 1,86 m, dikeyde 22 cm (tahtaya göre). Eşik ToF'la ölçek
+  düzeltmesinden (Faz 4a) ve döngü kapamadan (Faz 5) sonra bu sayılara göre konur ([ZINCIR](bilesenler/ZINCIR.md),
+  "Ölçüm").
+- **Pencere süresi veri setlerinde:** 4:3 kareler 504 × 378'e küçülüyor (Mini 3'ün 16:9 karesi 504 × 280); süre
+  ortancası 0,65–0,80 s. Bütçe (≤ 0,7 s) Mini 3'ün karesi için ve orada tutuyor (`test_nested.py`).
+
 ## Uygulanmayan alt özellikler
 
 - **İnkâr edilemezlik:** sistemin tek operatörü var ve imzalı işlem yok. Olay günlüğü, hesap verebilirliği karşılar.

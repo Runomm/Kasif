@@ -11,7 +11,8 @@ Faz 3'te üç işe yarar:
 - **Ölçek testi** (madde 3): Nested'in metrik ölçeği gerçek yola göre ("ölçek" sütunu).
 - **Sağlamlık:** sallantı, ışık değişimi, dokusuz yüzey, kaybolup yeniden bulunma gibi zor dizilerde ne oluyor.
 
-Pencere zinciri (madde 5) gelince zincirin konum hatası da buraya eklenecek. Faz 4'te haritanın doğruluğu, Faz 5'te
+2026-12-06'dan beri pencere zinciri de ölçülüyor (`--zincir`; [ZINCIR](ZINCIR.md)): yolun bütününde konum hatası
+(ATE), kayma, sağlamlık denetimlerinin hükümleri. Faz 3'ün taban çizgisi budur. Faz 4'te haritanın doğruluğu, Faz 5'te
 döngü kapama aynı dizilerde ölçülecek.
 
 ```
@@ -24,20 +25,23 @@ yollarda sürmek.
 
 ## Girdi ve çıktı
 
-- **Girdi:** `data\veri_setleri\` altındaki diziler (git dışı). Her biri TUM biçiminde: `rgb.txt`, `groundtruth.txt`;
-  varsa `depth.txt` (TUM RGB-D) ve `calibration.txt` (ETH3D).
+- **Girdi:** `data\veri_setleri\` altındaki diziler (git dışı). TUM biçiminde olanlar: `rgb.txt`, `groundtruth.txt`;
+  varsa `depth.txt` (TUM RGB-D) ve `calibration.txt` (ETH3D). EuRoC kendi biçiminde (`kasif.euroc`).
 
 | Küme | Klasör | İçerik | Kamera matrisi |
 |---|---|---|---|
 | TUM RGB-D | `tum\rgbd_dataset_freiburgN_…` | Renkli kare 640 × 480, 30 Hz; Kinect derinliği; hareket yakalamayla ölçülmüş konum. fr1 ve fr2'nin kareleri bozulması giderilerek okunur | Freiburg numarasından (bozulma giderilince yeni kamera) |
 | ETH3D SLAM | `eth3d\<dizi>` | Renkli kare 739 × 458, ~27 Hz, bozulması giderilmiş; hareket yakalamayla ölçülmüş konum; derinlik yok (tek kameralı indirme). Karanlık diziler (`*_dark`): ışık kapalı, renkli kare neredeyse siyah | `calibration.txt` |
+| EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; IMU ve odanın lazer taraması da var (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
   - `--karart karanlik|kazanc`: her dizi, ışık kısılarak her katta yeniden ölçülür (aşağıda, "Karanlık ve az ışık").
   - `--kat`: ışığın katları, doğrusal ışıkta; varsayılan 1; 0,5; 0,25; 0,12; 0,06; 0,03.
+  - `--zincir`: pencereler yerine canlı katmanın zinciri (aşağıda, "Zincir"); sonuç `zincir.json`. `--hizli` ile her
+    dizide en çok 12 anahtar kare.
 - **Çıktı:** ekrana tablo; `data\veri_testi\<zaman>\sonuc.json`:
   - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0); karartmada her
     katın anahtar kare parlaklığı (`brightness_<kip>_k<kat>`, 0–255, kare seçicinin ölçüsü);
@@ -55,7 +59,13 @@ yollarda sürmek.
 
 - **Dizilerin bulunması** (`find`): `veri_setleri` altındaki her küme klasöründe, içinde `rgb.txt` ve
   `groundtruth.txt` olan her alt klasör bir dizidir. Adı "küme/dizi"; TUM'un uzun öneki (`rgbd_dataset_`) atılır.
-  İndirmesi yarım kalmış, arşivi açılmamış klasör dizi sayılmaz.
+  İndirmesi yarım kalmış, arşivi açılmamış klasör dizi sayılmaz. EuRoC'un dizileri paketlerin içinde, üç klasöre kadar
+  derinde aranır (`mav0/state_groundtruth_estimate0/data.csv`); macOS'un ekleri (`__MACOSX`) atlanır.
+- **EuRoC okuyucusu** (`kasif.euroc`): kameranın gerçek pozu gövdeninkinden (Vicon, 200 Hz) ve kameranın gövdeye göre
+  yerinden (`T_BS`) bulunur; dizi `tum.Sequence` olarak verilir. Kare bozulması giderilerek okunur. OpenCV'nin "her
+  piksel geçerli" kamerası güçlü fıçı bozulmasında kare piksel değil (yatayda 356, dikeyde 418 px; görüntü dikeyde
+  gerilirdi): iki odaktan büyüğü ikisine de verilir (418 px; kenarda geçersiz piksel %0,008). Aynı düzeltme TUM fr1 ve
+  fr2'de odağı %0,7 değiştiriyor.
 - **Okuyucu** (`kasif.tum`): TUM RGB-D ve ETH3D aynı biçimi kullanır. Kamera matrisi ETH3D'de `calibration.txt`'ten,
   TUM'da Freiburg numarasından. Gerçek poz iki kümede de kameradan dünyaya: ETH3D'nin belgesi bunu açıkça söylüyor,
   TUM'unki kameranın yerini ve yönünü veriyor; ilk sonuçlar iki kümede de cm düzeyinde tuttu.
@@ -67,6 +77,29 @@ yollarda sürmek.
   aynı haritayla düzeltilir; yeni kamera görüntüyü biraz kırpar (kenarda boşluk kalmaz, boy aynı). Nested düzeltilmiş
   karelerde daha iyi: fr1 360'ta derinlik hatası %9,1'den %6,8'e (2026-12-05; [MOTOR](MOTOR.md), "Kamera bilgisi
   verilirse"). Kalite testi Faz 2'yle karşılaştırılabilsin diye düzeltmesiz okur.
+
+### Zincir (`--zincir`; 2026-12-06)
+
+Pencereler yerine canlı katmanın zinciri ([ZINCIR](ZINCIR.md)) ölçülür: anahtar kareler (gerçek pozdan, 15° ya da
+0,3 m) sırayla zincire eklenir.
+- **Telemetri gerçek yoldan üretilir** (sahibinin 2026-12-03 kararı): gimbalin yerine gerçek yön (kusursuz gimbal);
+  yer değişimi DJI'ınki gibi kaba: hız 10 Hz'te, her bileşen 0,1 m/s adımına yuvarlanır, tümlevi alınır (`telemetry`).
+  Barometre ve ToF yalnız EuRoC'ta (dünyasının z'si yukarı; `heights`): barometre gerçek yükseklik artı dakikada
+  0,24 m kayma, ToF gerçek yükseklik (zemin düz sayılır); ikisi de 0,1 m adımlı. TUM ve ETH3D'nin dünyası yerçekimine
+  hizalı değil: dikey denetim yok.
+- **Karanlık anahtar kare** (parlaklık < 25) zincire girmez: canlıda seçici onu almaz. Sayısı yazılır.
+- **Kamera bilgisi verilir:** Nested'in odağı kırpılır (canlıdaki gibi).
+- **Ölçüler** (`chain_score`):
+  - ATE: yolun konum hatası; her parça kendi başına, katı hizalamayla (Umeyama). Ölçek hatası içindedir.
+  - Ölçek ve ölçekli ATE: parça gerçeğe ölçekle oturtulunca; ölçek, Nested'in yol uzunluğu hatası (ToF'un
+    düzelteceği), ölçekli ATE kalan şekil hatası.
+  - Güvenilir ATE: şüpheli kareler dışarıda (denetimler kötü kareyi ayırıyor mu).
+  - Köprülü ATE: parça köprüleriyle ilk parçanın koordinatına konan kareler tek seferde hizalanınca.
+  - Kayma: 1 m'lik yolda (gerçek yola göre) göreli konumun hatası, yolun yüzdesi; ve yön hatası. Ortanca.
+  - Parça, yalnız kalan kare (1–2 karelik parça: kendiliğinden doğru oturur, ölçüye girmez), hükümler (şüpheli,
+    yeniden ölçülmüş, suçlanan), pencerenin süresi.
+  - Kare başına: ortak kare farkı, yön farkı, dikey fark, adımın hatası (en yeni çapaya göre göreli pozun gerçekten
+    farkı), hizalanmış konum hatası; denetimlerin ayarı bunlardan.
 
 ### Karanlık ve az ışık (`kasif.darkness`; sahibinin isteği, 2026-12-05)
 
@@ -150,11 +183,63 @@ Seçilmeyenler:
 - **Her dizide kamera bilgisi vermek:** Faz 2'de TUM'da kamera bilgisi yarar vermedi; varsayılan, Nested'in kamerayı
   kendisi bulması. Kamera matrisi yine okunur ve kaydedilir; kamera bilgisiyle deneme ayrı bir yapılandırma olur.
 
+### Zincir: sonuç (2026-12-07)
+
+Son kodla bütün diziler (`data\veri_testi\20261207_son\zincir.json`). ATE: her parça kendi başına, katı hizalamayla; ölçek:
+gerçeğe oturan çarpan (1,10: Nested yolu %9 kısa buluyor); ölçekli ATE: ölçek düzeltilince; kayma: 1 m'lik yolda; köprülü
+ATE: parçalar telemetriyle bağlanınca. 1–2 karelik parçalar ölçüye girmez.
+
+| Dizi | Anahtar kare (karanlık) | Parça | Yol (m) | ATE (cm) | Ölçek | Ölçekli ATE (cm) | Kayma (%/m) | Kayma (°/m) | Köprülü ATE (cm) | Şüpheli / yeniden / suçlanan |
+|---|---|---|---|---|---|---|---|---|---|---|
+| eth3d/camera_shake_1 | 38 (0) | 1 | 3,4 | 3,8 | 1,004 | 3,8 | 5,0 | 2,45 | 3,8 | 2 / 0 / 1 |
+| eth3d/ceiling_1 | 76 (24) | 8 | 28,5 | 46,0 | 0,875 | 25,3 | 17,4 | 2,08 | 191,3 | 11 / 2 / 2 |
+| eth3d/einstein_dark | 0 (65) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/einstein_flashlight | 3 (46) | 1 | 0,6 | 0,8 | 0,969 | 0,2 | — | — | 0,8 | 0 / 0 / 0 |
+| eth3d/einstein_global_light_changes_1 | 1 (43) | 1 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/kidnap_1 | 34 (0) | 2 | 9,3 | 15,6 | 1,128 | 5,8 | 9,7 | 1,22 | 124,5 | 0 / 0 / 0 |
+| eth3d/kidnap_dark | 0 (21) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/large_loop_1 | 24 (15) | 1 | 10,2 | 10,0 | 0,987 | 9,8 | 5,6 | 1,03 | 10,0 | 1 / 1 / 1 |
+| eth3d/plant_dark | 0 (44) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/repetitive | 41 (20) | 3 | 11,4 | 32,8 | 0,715 | 26,1 | 27,3 | 3,10 | 44,5 | 11 / 2 / 0 |
+| eth3d/sofa_1 | 48 (0) | 2 | 14,9 | 14,6 | 1,107 | 7,5 | 7,4 | 1,41 | 60,4 | 0 / 0 / 0 |
+| eth3d/sofa_dark_1 | 0 (102) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/sofa_dark_2 | 0 (21) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/sofa_dark_3 | 0 (81) | 0 | 0,0 | — | — | — | — | — | — | 0 / 0 / 0 |
+| eth3d/table_3 | 34 (0) | 1 | 12,3 | 6,8 | 1,031 | 5,2 | 3,7 | 1,92 | 6,8 | 0 / 0 / 0 |
+| euroc/V1_01_easy | 192 (0) | 1 | 54,0 | 40,5 | 1,153 | 32,6 | 14,1 | 1,37 | 40,5 | 0 / 0 / 0 |
+| euroc/V1_02_medium | 235 (0) | 1 | 73,0 | 47,4 | 1,146 | 42,3 | 18,1 | 0,64 | 47,4 | 0 / 0 / 0 |
+| euroc/V1_03_difficult | 247 (0) | 1 | 71,3 | 43,5 | 1,235 | 33,8 | 19,4 | 0,73 | 43,5 | 0 / 0 / 0 |
+| euroc/V2_01_easy | 123 (0) | 1 | 32,7 | 62,0 | 1,303 | 30,1 | 15,4 | 0,75 | 62,0 | 0 / 0 / 0 |
+| euroc/V2_02_medium | 277 (0) | 1 | 79,4 | 62,6 | 1,208 | 52,1 | 20,4 | 0,67 | 62,6 | 0 / 0 / 0 |
+| euroc/V2_03_difficult | 284 (0) | 2 | 82,6 | 60,0 | 1,130 | 43,3 | 23,6 | 0,77 | 73,5 | 2 / 0 / 1 |
+| tum/freiburg1_360 | 70 (0) | 1 | 6,0 | 5,6 | 1,131 | 5,1 | 6,2 | 2,84 | 5,6 | 0 / 0 / 0 |
+| tum/freiburg1_desk | 35 (0) | 1 | 8,8 | 6,4 | 1,056 | 4,4 | 4,6 | 1,44 | 6,4 | 0 / 0 / 0 |
+| tum/freiburg1_desk2 | 43 (0) | 1 | 8,7 | 7,8 | 1,074 | 4,0 | 6,6 | 1,57 | 7,8 | 0 / 0 / 0 |
+| tum/freiburg1_floor | 44 (0) | 1 | 10,8 | 46,9 | 0,636 | 10,6 | 20,6 | 1,44 | 46,9 | 0 / 1 / 1 |
+| tum/freiburg1_room | 92 (0) | 1 | 15,1 | 11,5 | 1,050 | 10,5 | 5,3 | 1,83 | 11,5 | 0 / 0 / 0 |
+| tum/freiburg1_rpy | 38 (0) | 1 | 1,3 | 3,4 | 0,758 | 3,0 | 7,4 | 6,72 | 3,4 | 0 / 0 / 0 |
+| tum/freiburg1_xyz | 17 (0) | 1 | 4,8 | 1,4 | 1,064 | 0,8 | 1,0 | 0,52 | 1,4 | 0 / 0 / 0 |
+| tum/freiburg2_desk | 48 (0) | 1 | 15,6 | 13,2 | 1,065 | 7,6 | 4,1 | 0,58 | 13,2 | 0 / 0 / 0 |
+| tum/freiburg2_large_with_loop | 50 (0) | 2 | 9,6 | 23,3 | 1,241 | 12,4 | 19,4 | 1,52 | 157,5 | 1 / 2 / 1 |
+| tum/freiburg3_long_office_household | 75 (0) | 1 | 21,2 | 15,4 | 1,009 | 15,3 | 4,6 | 0,71 | 15,4 | 0 / 0 / 0 |
+| tum/freiburg3_nostructure_notexture_far | 10 (0) | 1 | 2,7 | 8,1 | 1,086 | 4,4 | 9,4 | 0,89 | 8,1 | 0 / 0 / 0 |
+| tum/freiburg3_nostructure_texture_far | 15 (0) | 1 | 4,3 | 89,7 | 3,143 | 7,0 | 68,8 | 1,08 | 89,7 | 0 / 0 / 0 |
+| tum/freiburg3_structure_texture_far | 20 (0) | 1 | 5,7 | 94,3 | 2,497 | 2,9 | 59,1 | 0,68 | 94,3 | 0 / 0 / 0 |
+| tum/freiburg3_walking_xyz | 15 (0) | 1 | 4,3 | 5,6 | 1,145 | 4,5 | 6,8 | 0,82 | 5,6 | 0 / 0 / 0 |
+
+Küme özetleri ve yorum: [ZINCIR](ZINCIR.md), "Ölçüm". Denetimler ve D uçuşu da orada.
+
 ## Önemli işlevler
 
 - **`datasets.find(root)`:** veri setlerindeki diziler, ada göre sıralı.
 - **`datasets.run(make_engine, root, sizes, quick, only, darken, factors)`:** seçilen dizilerde her pencere boyunu
   (karartmada her katta) ölçer; sonuç ve dizi bilgisi.
+- **`datasets.chains(make_engine, root, quick, only)`:** seçilen dizilerde zincir; `chain_score` ölçüleri;
+  `chain_table` ekrandaki tablo.
+- **`datasets.telemetry(sequence, times)`, `datasets.heights(pose, seconds)`:** gerçek yoldan kaba yer değişimi;
+  barometre ve ToF.
+- **`euroc.load(folder)`, `euroc.camera_truth(body, body_camera)`:** EuRoC dizisi; gövdenin gerçek pozundan kameranınki.
+- **`evaluation.umeyama`, `evaluation.trajectory_errors`, `evaluation.drift_errors`:** hizalama, ATE, kayma.
 - **`datasets.mean_brightness(source, keys)`:** anahtar karelerin ortalama parlaklığı (seçicinin ölçüsü).
 - **`datasets.main(argv)`:** komut satırı; sonucun yazılması.
 - **`tum.load(folder, undistort)`, `tum.intrinsics(folder)`:** TUM biçimindeki dizi (fr1 ve fr2 istenirse bozulması
@@ -184,7 +269,8 @@ Seçilmeyenler:
 
 ## Testler
 
-`tests/unit/test_datasets.py` (5 test) ve `tests/unit/test_tum.py`'ye eklenenler; diziler yapay, motor sahte:
+`tests/unit/test_datasets.py` (9 test), `tests/unit/test_euroc.py` (5 test) ve `tests/unit/test_tum.py`'ye
+eklenenler; diziler yapay, motor sahte:
 - Diziler bulunur (TUM ve ETH3D); yarım klasör ve küme dışı dosya sayılmaz; olmayan klasörde liste boş.
 - Her dizide ve her boyda pencereler ölçülür; derinliksiz dizide derinlik ölçüsü yok, yer hatası var; hızlı denemede
   pencere sayısı sınırlı; dizi seçilebiliyor.
@@ -194,6 +280,11 @@ Seçilmeyenler:
   `calibration.txt`; fr1 ve fr2 istenince bozulması giderilmiş okunur (boy aynı, derinlik karışmaz), fr3 ve ETH3D
   değişmez.
 - Karartma: her dizi her katta ölçülür, parlaklık ışıkla azalır (`test_datasets.py`).
+- Zincir: sahte motor gerçek pozları verince ATE ve kayma 0, ölçek 1, tek parça; kare başına ölçüler; hızlı deneme;
+  karanlık anahtar kare zincire girmez; 1–2 karelik parçalar ölçüye girmez; komut satırı `zincir.json` yazar.
+- EuRoC: dördeyin çevirisi (her dal), kameranın pozu gövdeninki çarpı `T_BS`, dizinin okunması (zaman, kamera,
+  bozulma haritası, poz), paketin içindeki dizinin bulunması (`__MACOSX` atlanır), eksik anahtar hatası.
+- Değerlendirme (`test_evaluation.py`): bilinen benzerlik dönüşümü Umeyama'yla bulunur; %10 kısa yolda kayma %10.
 - `tests/unit/test_darkness.py`: sRGB'nin gidiş-dönüşü kesin; kat 1'de kare değişmez; karanlık kipinde doğrusal ışık
   katla küçülür; kazanç kipinde parlaklık kalır, gürültü ışık azaldıkça artar; bozuk kat ve kip; karartılmış kaynak
   tekrarlanabilir ve gerçek değeri korur.

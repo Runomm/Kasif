@@ -1,16 +1,19 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-05, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-07, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
-- **Fazlar:** 0, 1 ve 2 bitti; raporları ve sunumları `raporlar\` altında, hepsi `main`'de ve GitHub'da. Faz 3 (konum)
-  sürüyor: kalibrasyon (madde 1) ve kare seçici (madde 4) bitti.
+- **Fazlar:** 0, 1 ve 2 bitti; raporları ve sunumları `raporlar\` altında, hepsi `main`'de ve GitHub'da. Faz 3'ün
+  (konum) işleri bitti (2026-12-07): rapor [FAZ3.md](raporlar/FAZ3.md), sunum `raporlar\FAZ3.pdf`, tam kapı geçti.
+  Kapanışı, ertelenen işlerin yeri ve `main`'e birleştirme sahibinin onayını bekliyor (aşağıda, "Sahibin kararını
+  bekleyenler").
 - **Çalışma düzeni (2026-12-05'ten):** iş iki Claude hesabı arasında sırayla sürer; aynı anda tek oturum çalışır.
   Geçişler aşağıda, "Devir"; kurallar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Hafıza yalnız depoda.
 - **Faz 3'te son durum:**
+  - Pencere zinciri (`kasif.chain`, [ZINCIR](bilesenler/ZINCIR.md)) ve taban çizgisi (2026-12-07): TUM'un masa, oda ve ofis dizilerinde yolun konum hatası (ATE) ortancası 7,1 cm (yol ortancası 8,7 m), Nested'in ölçeği düzeltilince 4,8 cm, 1 m'de kayma %4,9; ETH3D'de 14,6 cm; EuRoC'un drone uçuşlarında 53,7 cm (yol ~72 m, ölçek 1,18). Tablo VERI_TESTI'de, "Zincir: sonuç".
   - Kalibrasyon 2026-12-03'te yeniden çekildi: odak 963,0 px, hata 0,18 px; dosya
     `kalibrasyon\mini3-01_1280x720.json`.
   - Çekim penceresi (`scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)): gimbal düğmeleri, kayıt, tahta denetimi,
@@ -20,7 +23,7 @@
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
-- **Sıradaki:** aşağıda, "Sıradaki işler" (sırayla; ilki kapının iki GPU testi).
+- **Sıradaki:** sahibinin Faz 3 kararları, sonra Faz 4a (aşağıda, "Sıradaki işler").
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -49,6 +52,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-05 | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (ilk hesap) | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | `c3e8677` | "Sıradaki işler" 1'den başlar. Uygulama bu oturumu Faz 0'ın eski çalışma kopyasının klasöründe açtı (yukarıda, "Git") |
 | 2026-12-05 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `c3e8677`; iş dalda (1. ve 2. iş, 3. işin kodu commit'li). `main`'e birleştirme sahibinin onayıyla | 3. iş: `DARK_MEAN`'i karartma özetinden seç ("Sıradaki işler" 3), sonra 5. işin planı (sahibine sorulmadı) |
 | 2026-12-06 | Aynı oturum (`sleepy-newton-1d052f`) öbür hesapla sürdü | — | `main` hâlâ `c3e8677`; dalda 3. iş bitti | `main`'e birleştirme sahibinin onayını bekliyor; sonra "Sıradaki işler" 4 |
+| 2026-12-07 | Aynı oturum (`sleepy-newton-1d052f`); 2026-12-06 20:38'de kullanım sınırında durdu, 03:00'te sürdü | — | `main` hâlâ `c3e8677`; Faz 3'ün işleri dalda (dalın son commit'i (git log)) | Sahibinin Faz 3 kararları (kapanış, ertelenenler, `main`), sonra Faz 4a |
 
 ## Sıradaki işler (sırayla)
 
@@ -98,21 +102,33 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      ("Son rötuş", aşağıda). Kod şimdilik böyle.
    - Sonuçlar: `data\veri_testi\20261205_232726\` (karanlık), `…_235609\` (kazanç), `20261206_182616\` (gerçek loş
      diziler); özetler, gürültü ve parlaklık taramaları, betikler `data\araclar\karanlik_20261205\`.
-4. [ ] **Madde 5: pencere zinciri ve sağlamlık** (büyük; Faz 3'ün çekirdeği): canlı katman (3 kare, sıçrama kuralı),
-   arka plan (6 kare, sıçramada bölme), ortak kare denetimi, birini çıkar, hız, dikey, yatay ve yön denetimleri, yeni
-   parça ve telemetri köprüsü, poz grafiği; karanlık kare 3. maddenin sınırıyla elenir. Veri testiyle ölçülür (TUM,
-   ETH3D); sonra D kaydının başa dönüş hatası (gerçek değer: yatayda 2,5 cm, dikeyde 6,7 cm).
-5. [ ] **Madde 2: tahtanın duruşunu ölçen bileşen:** `data\araclar\analiz_20261204\` betiklerinden ürün koduna
-   (testleri ve belgesiyle); C, D ve E kayıtlarının çözümlemesi onunla yinelenir.
-6. [ ] **Madde 9: veri setleri:** TUM'un 12 dizisinin hepsi ve EuRoC'un iki Vicon odası (6 dizi) indi (2026-12-05;
-   madde 9); tam veri testi ve sonuçları (VERI_TESTI'ye); EuRoC okuyucusu (ASL biçimi: cam0, gerçek konum, kamera
-   `sensor.yaml`'da, bozulmalı; makine salonu gerekirse sonra, 12,7 GB). TUM fr1 ve fr2'nin kareleri mercek bozulmalı: veri testi ve kalite testi onları
-   düzeltip vermeli (Nested giderilmiş karelerde daha iyi; madde 6, "Dört yolun ölçümü"); fr3 ve ETH3D düzeltilmiş.
+4. [x] **Madde 5: pencere zinciri ve sağlamlık.** Bitti 2026-12-07 ([ZINCIR](bilesenler/ZINCIR.md)): `kasif.chain`
+   (canlı katman: sıçrama kuralı, iki çapadan yer, ortak kare, yön ve dikey denetimleri, birini çıkar, şüpheli kare,
+   parça köprüsü); seçicinin anahtar karesine kaba yer değişimi (`Keyframe.moved`); veri testine `--zincir` (ATE,
+   kayma, hükümler; telemetri gerçek yoldan). Ölçümle bulunan bir hata düzeltildi: şüpheli kare son 3'e sayılmıyordu,
+   eski bir çapa havuzda takılı kalıp her pencereyi bozuyordu (ETH3D large_loop). Sonuç madde 10'da. D'nin başa
+   dönüşü: 36 m'de yatayda 1,86 m (DJI'ın kaba ölçümü 1,36 m). Yapılmayanlar (öneriler "Sahibin kararını
+   bekleyenler"de): arka plan katmanı, poz grafiği, hız ve yatay denetim. Betikler ve sonuçlar:
+   `data\araclar\zincir_20261206\`, `data\analiz\zincir\`, `data\veri_testi\`.
+5. [x] **Madde 2: tahtanın duruşunu ölçen bileşen.** Bitti 2026-12-06: `kasif.board`, `scripts\tahta_olc.py`
+   ([TAHTA](bilesenler/TAHTA.md)); 3 test. C ve D'nin sayıları bileşenle yeniden üretildi (C: durma yatayda std 0,9 cm,
+   dikeyde 4,6 cm, ToF − tahta −2,3 cm; D: başa dönüş 2,5 cm, +6,7 cm). E kaydı yok (uçuş sahibinin). Sonuçlar
+   `data\analiz\tahta\`.
+6. [x] **Madde 9: veri setleri.** Bitti 2026-12-07: EuRoC okuyucusu (`kasif.euroc`; 5 test; bozulma giderilince
+   pikseller kare: OpenCV'nin seçtiği kamera yatayda 356, dikeyde 418 px idi, görüntü dikeyde gerilirdi; TUM fr1/fr2'de
+   aynı düzeltme odağı %0,7 değiştiriyor); bütün diziler (TUM 14, ETH3D 15, EuRoC 6) zincirle ölçüldü
+   ([VERI_TESTI](bilesenler/VERI_TESTI.md), "Zincir: sonuç"). Pencere kipinde (3 kare) bütün diziler ayrıca koşulmadı:
+   taban çizgisi zincirle. EuRoC'un makine salonu gerekirse sonra (12,7 GB).
 7. [ ] **Sahibiyle, onun vakti olunca:** E uçuşu (tahtanın üstünde yanlamasına kaydırma; hareketten ölçek, madde 3);
    odada OPTI'de konum tutma (ölçülünce yeniden başlamanın eşiğine yeniden bakılır: KALITE, "Eşiklere notlar");
    madde 2'nin masa denemeleri (kaydırma, menzil, aşağı bakış); Mini 3'ün loş kaydı (uçuş gerekmez: drone masada,
    oda ışığı adım adım kısılır; kazanç kipinin gürültüsü ve H.264 onunla ayarlanır, VERI_TESTI).
-8. [ ] Madde 7 (köprü karesi, eşikler), 8 (IMU, koşullu), 10 (taban çizgisi), 11 (Faz 3 raporu, sunum, kapı).
+8. [x] Madde 7 (köprü karesi ve eşikler veriyle ölçüldü; kural değişikliği sahibinin), 8 (IMU: koşul doğmadı), 10
+   (taban çizgisi), 11 (Faz 3 raporu, sunum, tam kapı). Bitti 2026-12-07.
+9. [ ] **Sahibinin Faz 3 kararları** (aşağıda, "Sahibin kararını bekleyenler"): kapanış ve ertelenenlerin yeri, köprü
+   karesi, şüpheli kare, eşikler, `main`'e birleştirme ve GitHub.
+10. [ ] **Faz 4a** (sahibinin onayıyla): alt haritalı TSDF; ilk iş ToF'la ölçek ve yükseklik çapası (zemin
+    haritadan; karar 0011); pencere boyu (3, 6) ile haritanın ayrıntısı (Hatırlatmalar).
 
 ## Fazlar
 
@@ -121,7 +137,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 0. Temel | Bitti; GitHub'da | [FAZ0.md](raporlar/FAZ0.md), [FAZ0.pdf](raporlar/FAZ0.pdf) |
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
 | 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
-| 3. Konum | Başladı (2026-12-02); kare seçici ve kalibrasyon bitti (2026-12-03) | — |
+| 3. Konum | İşleri bitti (2026-12-07); kapanış sahibinin onayını bekliyor | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
 | 4. Harita (4a–4c) | Bekliyor | — |
 | 5. Döngü kapama (5a–5b) | Bekliyor | — |
 | 6. Sistem ve uçuş | Bekliyor | — |
@@ -209,6 +225,8 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
      −47° ile +20° arasında; düğmedeki +45° yanıltıcıydı. KALIBRASYON düzeltildi.
    - Sonra (Claude): tahtanın duruşunu ölçen bileşen (testleri ve belgesiyle), kayıtların çözümlemesi, dört
      denemenin raporu. DJI'ın konum tutması ve madde 3 (ölçek, ToF) uçuş ister; sahibinin kararı.
+   - **Bileşen bitti** (2026-12-06; [TAHTA](bilesenler/TAHTA.md)): C ve D'nin sayılarını yeniden üretti. Dört fiziksel
+     deneme ve E uçuşu sahibinin vaktine.
 3. [ ] **Tahtayla ölçek testi:** Nested'in metrik ölçeği tahtaya göre (Faz 2'de TUM'da %5–10 kısa); ToF'la ölçek
    düzeltmesinin sınanması (karar 0011).
    - 2026-12-03'ten (sahibinin kararı): önce veri setlerinde, gerçek yola göre ölçek hatası. ToF düzeltmesi gerçek
@@ -231,9 +249,9 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
      zincirinden verilecek (madde 5).
    - Karar 0011'deki "15° / 0,4 m / 0,3 m" Claude'un 30 Kasım'daki eşik tablosundan; uzunlukların yönü hiçbir yerde
      yazılmamıştı. 2026-12-02'de karar 0011'de netleştirildi: yatayda 0,4 m, dikeyde 0,3 m.
-5. [ ] **Pencere zinciri ve sağlamlık:** canlı katman (3 kare, sıçrama kuralı), arka plan (6 kare, sıçramada bölme),
-   ortak kare denetimi, birini çıkar, hız / dikey / yatay / yön denetimleri, yeni parça ve telemetri köprüsü, poz
-   grafiği.
+5. [x] **Pencere zinciri ve sağlamlık** (2026-12-06/07; [ZINCIR](bilesenler/ZINCIR.md)): canlı katman (3 kare,
+   sıçrama kuralı), ortak kare, yön ve dikey denetimleri, birini çıkar, yeni parça ve telemetri köprüsü. Arka plan
+   katmanı, poz grafiği, hız ve yatay denetim yapılmadı (öneriler "Sahibin kararını bekleyenler"de).
 6. [ ] **Kamera bilgisi yeniden:** Mini 3'ün kalibrasyonuyla (Faz 2'de TUM'un kalibrasyonu zararlıydı).
    - Bozulma düzeltmesi (PLAN'daki "tek olası ek iş") büyük olasılıkla gerekmiyor: düzeltilmiş tahminle bozulma
      küçük, Nested'in 504 px'lik girişinde kenarda 1–3,5 px. Temiz çekimden sonra kesinleşir. 2 Aralık'taki "büyük"
@@ -276,12 +294,13 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
        iyileştiriyor, ama fr1/fr2'deki zararın nedeni bozulma değil, Nested'in odağının orada büyük kalması.
      - Seçilen yol (sahibinin kararı, 2026-12-05): (b) kırpma; uygulandı ("Sıradaki işler" 2). fr3 de bunu
        destekliyor: kırpma iki yöndeki büyük yanılgıyı (yere dik +%42, dokusuz −%31) sınırlıyor.
-7. [ ] **Köprü karesi denemesi** ve sıçrama eşiklerinin (25°, 45°, son 3 kare) veri setleri ve yeni uçuşlarla
-   yeniden ölçülmesi. 2026-12-03'ten: önce veri setleriyle (TUM fr1 rpy, 360, room; ETH3D camera_shake; EuRoC);
-   yetmezse uçuş istenir.
-8. [ ] **IMU** (koşullu).
-9. [ ] **Veri setleri** (sahibinin kararıyla öne alındı, 2026-12-03: testler önce veriyle, otomatik; uçuş yalnız
-   veri yetmezse). İndirmeden önce boyutlarıyla onay.
+7. [x] **Köprü karesi denemesi ve sıçrama eşikleri** (2026-12-06, veri setleriyle; ZINCIR, "Ölçüm"): sınır 45° ile
+   70° arasında tutarlı fark yok; hızlı dönüşte çekilen kareler atılınca zincir 2–15 parçaya bölünüyor, bütün yol aynı
+   ya da daha kötü: köprü karesi konumu bozmuyor. Kuralın değişmesi sahibinin kararı.
+8. [x] **IMU** (koşullu): koşul doğmadı; gimbal ve telemetri yetti.
+9. [x] **Veri setleri** (sahibinin kararıyla öne alındı, 2026-12-03: testler önce veriyle, otomatik; uçuş yalnız
+   veri yetmezse). İndirmeden önce boyutlarıyla onay. Bitti 2026-12-07: EuRoC okuyucusu, bütün dizilerde zincir
+   (VERI_TESTI, "Zincir: sonuç").
    - **Paket 1 (Faz 3):** ~26 GB arşiv. Sahibinin onayı (2026-12-03): önce TUM ve ETH3D, EuRoC sonra. Arşiv
      açılınca silinir, SHA-256 değeri aşağıda.
      - TUM RGB-D, 12 dizi, 10,8 GB: fr1 room, desk2, floor, xyz, rpy; fr2 desk, large_with_loop; fr3
@@ -368,14 +387,16 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
      `scripts/veri_testi.py`: bütün dizilerde konum hatası, ölçek ve sağlamlık, JSON ve özet; kapıda küçük bir alt
      küme. Telemetriye dayanan denetimler için gerçek yoldan telemetri üretilir (DJI'ın adımlarıyla: hız
      0,1 m/s, ToF 0,1 m).
-10. [ ] **Taban çizgisi:** veri setlerinde konum hatası (sahibinin 2026-12-03 kararıyla asıl ölçü). Kendi
-    uçuşumuzda başa dönüş hatası (tahtayla) uçuşlar başlayınca; uçuş isteyen işler bir uçuş gününde toplu yapılır.
+10. [x] **Taban çizgisi** (2026-12-07): TUM'un masa, oda ve ofis dizilerinde yolun konum hatası (ATE) ortancası 7,1 cm (yol ortancası 8,7 m), Nested'in ölçeği düzeltilince 4,8 cm, 1 m'de kayma %4,9; ETH3D'de 14,6 cm; EuRoC'un drone uçuşlarında 53,7 cm (yol ~72 m, ölçek 1,18). Tablo VERI_TESTI'de, "Zincir: sonuç". Kendi uçuşumuzda (D) başa dönüş: 36 m'de yatayda 1,86 m,
+    dikeyde 22 cm hata (tahtaya göre; DJI'ın kaba ölçümü 1,36 m). Önceki tanım: veri setlerinde konum hatası (sahibinin
+    2026-12-03 kararıyla asıl ölçü); kendi uçuşumuzda başa dönüş hatası (tahtayla).
    - **İlk başa dönüş kaydı** (2026-12-04, D, `20261204_165344_682`): 186 s; DJI'ın hızlarına göre 38,9 m yol,
      başlangıçtan en çok 13,5 m; kamera 109 s ileri baktı, 2,2 m'de. Tahtaya göre drone başladığı yerin 2,5 cm
      yanına, 6,7 cm yukarısına döndü: zincirin başa dönüş hatası buna göre ölçülecek. Karşılaştırma: GPS'in bulduğu
      79 cm hatalı; DJI'ın hızlarının toplamı yatayda 135 cm (yolun %3,5'i), dikeyde 55 cm; barometre +17 cm, ToF
      +8 cm (gerçek +6,7 cm).
-11. [ ] **Faz 3 raporu, PDF sunumu ve kalite kapısı.**
+11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
+    `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
 ## Sahibin kararları (2026-12-05)
 
@@ -443,10 +464,25 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
+- **Faz 3'ün kapanışı** (2026-12-07; sahibinin isteğiyle, "faz 3 bitene kadar durma, sorularını not et", otonom
+  çalışırken toplananlar; ayrıntı [FAZ3.md](raporlar/FAZ3.md), "Plandan sapmalar"):
+  1. **Kapanış ve ertelenenlerin yeri** (öneri): arka plan katmanı (6 kare) Faz 4a'da harita ayrıntısı ölçülünce; poz
+     grafiği Faz 5'te (döngü kapama); ToF'la ölçek düzeltmesi Faz 4a'nın ilk işi (zeminin yüksekliği haritadan); hız
+     ve yatay denetim Faz 6'da (köprü kumanda çubuklarını ve DJI'ın konum kaynağını okuyunca).
+  2. **`main`'e birleştirme ve GitHub'a gönderim** (dal `main`'in önünde; dalın son commit'i (git log)).
+  3. **Köprü karesi:** veri setleri hızlı dönüşte çekilen karelerin zinciri bozmadığını gösterdi (atılınca zincir
+     parçalanıyor, bütün yol aynı ya da daha kötü). Öneri: hızlı dönüşte 15°'de bir kare zincire köprü olarak girsin,
+     haritaya girmesin. Karar 0011'in kuralı değişir.
+  4. **Şüpheli kare ve harita:** karar 0011'e göre birini çıkar'ı geçemeyen kare çizilmez; zincir onu kaydediyor ama
+     çapa yapmıyor. Faz 4 böyle uygular; sahibi sarı çizilmesini isterse değişir.
+  5. **Denetimlerin eşikleri:** ortak kare 10 cm / 3°, yön 5° (ilk değer 3°; 3°'de yanlış alarm iki kat), dikey 15 cm (veriyle başlangıç değerleri).
+  6. **Sıçrama sınırı 45° kalsın mı** (70° ile fark yok, 45° temkinli).
+  7. **Kalkış tahtasının dört fiziksel denemesi ve E uçuşu:** sahibinin vaktine ("Sıradaki işler" 7).
 - **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM'un, ETH3D'nin hepsi ve EuRoC'un iki Vicon odası indi
   (2026-12-05). EuRoC'un makine salonu (12,7 GB) gerekirse sonra; liste madde 9'da.
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
-  pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez.
+  pencerede önce birini çıkar, suçlu yeni kareyse yeni kare haritaya girmez. 2026-12-07: ikincisi zincirde uygulandı
+  (şüpheli kare çapa olmaz, haritaya girmez; yukarıda 4); birincisi 6 karelik arka plan katmanıyla birlikte.
 - **Köprünün gimbal sınırı (soru):** köprü gimbali −90…+20°'ye sınırlıyor (`DroneLink.kt`, 1.0'dan gelen sınır;
   1.0'ın kalibrasyon çekiminde gimbal +56°'ye çıkmıştı). Kalibrasyon +20°'yle yetti; kalkış tahtası denemeleri 0°
   ve −90° istiyor. Yukarı bakan çekimler gerekirse sınır yükseltilir; köprü yeniden derlenip telefona kurulur.
@@ -590,3 +626,5 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Ekran kartı boşalınca: tam kapı (mypy'de bir tip hatası ve bir test düzeltildi; 366 test, %98,94), fr3'te kamera ölçümü (kırpma kararını destekliyor), 2. iş commit'lendi (`f7e964d`). Karartma ölçüldü (5 dizi, 6 kat, iki kip); ETH3D'nin karanlık dizilerinin parlaklığı tarandı; `DARK_MEAN` = 15; 3. iş bitti (VERI_TESTI, SECICI). Kullanım sınırında 3. işin kodu `d4e62da`'da commit'lenmişti. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle karanlık eşiği yeniden: gerçek loş ETH3D dizilerinde Nested (pencere parlaklığına göre; taklitle aynı: 10'un altı çöküş, 10–15 hafif, 15 üstü sağlam), gerçek karanlık karelerin gürültüsü (gürültüsüz; `karanlik` kipi tutuyor, Mini 3 için `kazanc` kipi ve loş kayıtla ayar önerisi), kendi dokuz uçuşumuzun parlaklığı (hiçbir kare 30'un altında değil). `DARK_MEAN` = 25 (sahibinin istediği pay). Karanlık-zayıf kare konusu son rötuşa (sahibinin kararı). |
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
+| 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle ("faz 3 bitene kadar durma, sorularını not et") 4. iş: pencere zinciri (`kasif.chain`: sıçrama kuralı, iki çapadan yer, ortak kare, yön ve dikey denetimleri, birini çıkar, şüpheli kare, parça köprüsü), veri testine `--zincir` (ATE, kayma, hükümler; telemetri gerçek yoldan), EuRoC okuyucusu (`kasif.euroc`; bozulma giderilince pikseller kare), seçicinin anahtar karesine kaba yer değişimi, tahta bileşeni (`kasif.board`, `scripts\tahta_olc.py`; C ve D'nin sayıları yeniden üretildi), sıçrama eşiği ve köprü karesi deneyi, D'nin başa dönüşü (36 m'de 1,86 m). Ölçümle bulunan hata düzeltildi: şüpheli kare son 3'e sayılmıyordu. 20:38'de kullanım sınırında durdu; commit yok. |
+| 2026-12-07 | Claude (Opus 5.5), aynı oturum | 03:00'te sürdü: son kodla bütün dizilerde zincir (taban çizgisi), belgeler (ZINCIR, TAHTA, VERI_TESTI, SOZLUK), Faz 3 raporu ve PDF sunumu, tam kapı (geçti: 397 test, kapsam %98,80). Commit: dalın son commit'i (git log). Sahibinin kararını bekleyenler: Faz 3'ün kapanışı, ertelenenler, köprü karesi, `main`. |

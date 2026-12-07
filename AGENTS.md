@@ -126,3 +126,6 @@ devam edebilmeli.
   sonra yeniden denetle. 3 Aralık'ta betik `curl`'ü 15 s sonra yeniden başlattı ve indirme, "durduruldu" yazılmasına
   rağmen sürdü.
 - **Kayıtlardaki GPS:** koordinat hiçbir yere yazılmaz; yalnız başlangıca göre metre (gizlilik).
+- **Ekran kartında tek Nested:** iki ölçüm aynı anda çalışırsa iki model (~2 × 3,6 GB) ve pencereleri 8 GB'ı aşar,
+  süreler ve sonuçlar bozulur. Uzun ölçümleri sıraya koy: öncekinin bitişini bekleyen bir arka plan komutu
+  (`until grep -q "sonuç:" <günlük>; do sleep 5; done; <sonraki>`). Kullanım sınırında oturum dursa da sıra sürer.

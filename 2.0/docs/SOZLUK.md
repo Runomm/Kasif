@@ -10,11 +10,13 @@ Projede geçen terimler, basit anlatımla.
 | Annex-B | H.264 videonun bayt düzeni: her birim `00 00 00 01` başlangıç koduyla başlar. Köprü videoyu bu düzende yollar. |
 | ANS | Ataletsel navigasyon: ivme ve dönüş algılayıcılarından (IMU) konum ve yön bulmak. |
 | Ara değerleme | İki ölçümün arasındaki bir anın değerini ikisinden hesaplamak. Örnek: gimbal 100. ms'de −30°, 200. ms'de −32° ise 150. ms'de −31°. |
+| ATE | Yolun konum hatası (absolute trajectory error): kestirilen yol gerçeğine en iyi oturtulunca kalan konum farklarının karelerinin ortalamasının kökü. Faz 3'ün taban çizgisinin ölçüsü ([ZINCIR](bilesenler/ZINCIR.md)). |
 | Bakış sıçraması | Ardışık iki anahtar kare arasında kameranın baktığı yönün büyük farkı (gimbalden bilinir). Pencerede iki ölçüsü var: adım (ardışık iki kare arası en büyük açı) ve kapsam (en uzak iki kare arası açı). Uçuşta çöküşlerin hepsi adım 25°'yi ve kapsam 45°'yi birlikte aşınca çıktı ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Bakış sıçramasına karşı önlem"). Sıçrama kuralı (karar 0011): canlı pencerenin çapaları son 3 anahtar kareden, yeni kareye ve birbirine 45°'den yakın olanlardan seçilir; yoksa pencere 2 kareyle kurulur ya da yeni kare yeni bir parça başlatır. |
 | B-kare | Hem önceki hem sonraki kareye dayanan kare. Çözücü onu göstermek için sonrakini bekler, bu da gecikme demektir. Drone'un akışında B-kare yok. |
 | Bekçi (watchdog) | Belli bir süre sinyal gelmezse sistemi güvenli duruma geçiren zamanlayıcı. Köprüde: 500 ms çubuk mesajı gelmezse drone havada durur. |
 | bf16, FP16 | Yarım hassasiyetli sayılar. Bellek yarıya iner, ekran kartı daha hızlı hesaplar. Nested'in ana gövdesi bf16 çalışır; kalite testinde doğruluğu fp32'yle aynı çıktı. |
 | Birim testi | Bir parçayı tek başına, saniyeler içinde deneyen test. |
+| Birini çıkar | Bir denetim tutmayınca suçlu kareyi bulmak: kareler sırayla dışarıda bırakılıp pencere yeniden ölçülür. Hangisi çıkınca her şey tutuyorsa suçlu odur (karar 0011; [ZINCIR](bilesenler/ZINCIR.md)). |
 | ChArUco | Satranç tahtası ile ArUco işaretlerinin birleşimi: beyaz karelerde numaralı işaretler var. Satranç köşeleri kesin bulunur, işaretler her köşenin hangisi olduğunu söyler; tahtanın bir kısmı görünse de yeter. Kalibrasyonda ve kalkış tahtasında kullanılır. |
 | CUDA | NVIDIA ekran kartında hesap yapmayı sağlayan yazılım katmanı. |
 | Çapa (kare) | Canlı katmanın penceresinde yeni karenin yanına konan, yeri haritada zaten bilinen önceki anahtar kareler. Yeni kare onlara göre yerleşir; çapalar birbirini tutmazsa pencere şüphelidir ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Canlı katman düzeni"). |
@@ -29,6 +31,7 @@ Projede geçen terimler, basit anlatımla.
 | Entegrasyon testi | Gerçek parçaları birlikte, kısa gerçek verilerle deneyen test. |
 | ESDF | Engel mesafesi haritası. Her küpte "en yakın engel X m uzakta" bilgisi bulunur; güvenlik küreleri buradan gelir. |
 | ETH3D SLAM | ETH Zürich'in veri seti: elde tutulan bir kamerayla çekilmiş 61 eğitim dizisi; konum hareket yakalamayla ölçülmüş. Zor durumlar için diziler içeriyor: sallantı, ışık değişimi, karanlık, tekrar eden doku, kameranın kaybolup yeniden bulunması. TUM RGB-D ile aynı dosya biçimini kullanır ([VERI_TESTI](bilesenler/VERI_TESTI.md)). |
+| EuRoC MAV | ETH Zürich'in drone veri seti: gerçek bir drone'un iki Vicon odasında ve bir makine salonunda uçuşu; kamera, IMU ve Vicon'la mm doğruluğunda gerçek konum ([VERI_TESTI](bilesenler/VERI_TESTI.md)). |
 | Faz ilişkisi (phase correlation) | İki görüntü arasındaki kaymayı bulma yöntemi: görüntüler frekans uzayında karşılaştırılır. Hızlıdır ve pikselin altında doğruluk verir. Ölçüm aracı kameranın dönüşünü böyle izler. |
 | FFmpeg, PyAV | FFmpeg, video kodlayıp çözen yaygın kütüphane; PyAV, onu Python'dan kullanmanın yolu. 2.0 videoyu PyAV ile çözer. |
 | frame_num (drone'un fişi) | H.264'te her referans kareyle bir artan, I-karede sıfırlanan sayaç. Drone'da 16'da başa sarar. Kodlayıcı onu her karenin içine yazar; atlaması yolda kayıp kare demektir ([KORUMA](bilesenler/KORUMA.md)). |
@@ -68,6 +71,7 @@ Projede geçen terimler, basit anlatımla.
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
 | p95 | Ölçümlerin %95'inin altında kaldığı değer. Ortalamadan farklı olarak ara sıra gelen kötü durumları da gösterir. |
 | Pencere | Nested'e birlikte verilen anahtar kareler (3–8). Arka plan katmanında komşu pencereler 2–3 kare paylaşır (karar 0011). Canlı katmanda pencere en yeni kare ile çapalardan oluşur; boyu 3 kare (sahibinin kararı, 2026-12-02). |
+| Pencere zinciri | Pencereleri birbirine ekleyip uçuşun bütün yolunu çıkaran parça: her yeni anahtar kare, yeri bilinen iki çapa kareyle birlikte motora gider ([ZINCIR](bilesenler/ZINCIR.md)). Zincir sıçramada parçalara bölünür; parçaları telemetri köprüsü bağlar. |
 | Poz | Kameranın konumu ve baktığı yön, birlikte. |
 | Poz grafiği | Anahtar kareleri düğüm, aralarındaki ölçümleri yay kabul eden ağ. Döngü kapamada bütün pozlar birlikte düzeltilir. |
 | RTT | Gidiş-dönüş süresi: bir mesajın karşıya gidip yanıtının dönmesine kadar geçen süre. |
@@ -82,6 +86,7 @@ Projede geçen terimler, basit anlatımla.
 | Sorgu-yanıt (challenge-response) | Parola yollamadan kimlik kanıtlama: biri her seferinde yeni bir soru sorar, öteki ortak anahtarla hesapladığı yanıtı yollar. Kaydedilen eski bir yanıt yeni soruya uymaz. Kâşif'te yanıt HMAC ile hesaplanır. |
 | Sözleşme, sözleşme testi | Sözleşme: iki programın konuşurken uyduğu kurallar (mesaj biçimi, alanlar, birimler). Sözleşme testi: iki tarafın aynı kurallara uyduğunu denetleyen test. |
 | Sysmem Fallback (bellek taşması) | Ekran kartının belleği dolunca Windows'un fazlasını sistem belleğine taşıması. Program çökmez ama yavaşlar (1,5–4 kat). Pencere boyu seçici bunu süreden anlayıp pencereyi küçültür. |
+| Şüpheli kare | Zincirde denetimi tutmayan ve birini çıkar'ın düzeltemediği kare: yerine konur (kaydı tutulur), ama haritaya girmez ve sonraki karelere çapa olmaz (karar 0011) ([ZINCIR](bilesenler/ZINCIR.md)). |
 | Telemetri bekçisi | Telemetrinin fiziksel olarak imkânsız değerlerini (ör. 0,1 s'de 150° dönüş) ayıklayan parça ([SINIRLAR](bilesenler/SINIRLAR.md)). Köprünün bekçisinden (watchdog) ayrı. |
 | Telemetri köprüsü | Büyük bakış sıçramasının iki yanındaki kareleri Nested'siz bağlamak: aradaki dönüş gimbalden, yer değişimi telemetriden (yerinde dönüşte ~0) alınır. Sıçramadan sonraki kareler yeni bir "parça" başlatır; ortak görüş çıkınca döngü kapama parçaları düzeltir (karar 0011). |
 | Titreşim (jitter) | Art arda gelen mesajların arasındaki sürenin düzensizliği. |

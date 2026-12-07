@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 3: Konum</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; line-height: 1.4; background: #2c2c2a; color: #f1efe8; padding: 10px 12px; border-radius: 8px; white-space: pre; overflow: hidden; break-inside: avoid; }
+  pre .y { color: #888780; }
+  pre .k { color: #f0997b; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534ab7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0f6e56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Kâşif 2.0 · Faz 3: Konum</h1>
+<div class="alt">Faz sonu sunumu · 2–7 Aralık 2026 · Markdown kaynağı: <code>2.0/docs/raporlar/FAZ3.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Faz 3 sisteme "nerede olduğunu" öğretti. Faz 2'nin Nested motoru birkaç karenin yalnız birbirine
+  göre yerini veriyordu; Faz 3 bu pencereleri halka halka birbirine ekleyip uçuşun bütün yolunu çıkardı (pencere
+  zinciri) ve bunu gerçek konumu bilinen 35 veri seti dizisinde ölçtü. Yolda kamera yeniden kalibre edildi, motora
+  hangi karenin gideceğini seçen kare seçici yazıldı, karanlığa ve hatalı pencereye karşı denetimler kondu, kalkış
+  tahtası gerçek değer veren bir ölçü aleti oldu. <span class="gecti">Sonuç: kalite kapısı geçti; 397 test, kapsam %98,80.</span> Taban çizgisi: TUM'un masa ve ofis dizilerinde yolun ortalama konum hatası 7,1 cm (Nested'in ölçeği düzeltilince 4,8 cm); kendi uçuşumuzda başa dönüş 36 m'de 1,86 m.
+</div>
+
+<h2>1. Faz 3 sistemin neresinde?</h2>
+<p>Faz 1 drone'un görüntüsünü ve telemetrisini sağlam bir kare akışına, Faz 2 bu karelerden derinlik ve göreli konum
+çıkaran motora çevirmişti. Faz 3 bu ikisinin arasına kare seçiciyi, arkasına pencere zincirini koydu. Yeşil kutular
+Faz 3'ün işi; soluk kutular sonraki fazlarda.</p>
+
+<svg viewBox="0 0 680 250" role="img" aria-label="Faz 3'ün mimarideki yeri">
+  <rect x="10" y="20" width="140" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="80" y="41" text-anchor="middle" class="t" fill="#444441">Kaynak (Faz 1)</text>
+  <text x="80" y="58" text-anchor="middle" class="s" fill="#5f5e5a">30 kare/s + telemetri</text>
+  <line x1="150" y1="45" x2="168" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="170" y="20" width="150" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="245" y="41" text-anchor="middle" class="t" fill="#0f6e56">Kare seçici</text>
+  <text x="245" y="58" text-anchor="middle" class="s" fill="#0f6e56">net, aydınlık, yeni bakış</text>
+  <line x1="320" y1="45" x2="338" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="340" y="20" width="160" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="420" y="41" text-anchor="middle" class="t" fill="#0f6e56">Pencere zinciri</text>
+  <text x="420" y="58" text-anchor="middle" class="s" fill="#0f6e56">çapalar + yeni kare</text>
+  <line x1="500" y1="45" x2="518" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="520" y="20" width="150" height="50" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="595" y="41" text-anchor="middle" class="t" fill="#3c3489">Nested (Faz 2)</text>
+  <text x="595" y="58" text-anchor="middle" class="s" fill="#534ab7">odak ±%10 kırpılır</text>
+  <line x1="420" y1="70" x2="420" y2="98" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="300" y="100" width="240" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="420" y="121" text-anchor="middle" class="t" fill="#0f6e56">Denetimler, birini çıkar</text>
+  <text x="420" y="138" text-anchor="middle" class="s" fill="#0f6e56">ortak kare, yön, dikey; şüpheli kare</text>
+  <line x1="300" y1="125" x2="272" y2="125" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="90" y="100" width="180" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="180" y="121" text-anchor="middle" class="t" fill="#0f6e56">Uçuşun yolu</text>
+  <text x="180" y="138" text-anchor="middle" class="s" fill="#0f6e56">parçalar, telemetri köprüsü</text>
+  <line x1="90" y1="125" x2="62" y2="125" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="10" y="100" width="50" height="50" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="35" y="129" text-anchor="middle" class="xs" fill="#888780">Faz 4</text>
+  <rect x="90" y="185" width="180" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="180" y="206" text-anchor="middle" class="t" fill="#0f6e56">Kalkış tahtası</text>
+  <text x="180" y="223" text-anchor="middle" class="s" fill="#0f6e56">gerçek değer, mm</text>
+  <rect x="300" y="185" width="240" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="420" y="206" text-anchor="middle" class="t" fill="#0f6e56">Veri testi</text>
+  <text x="420" y="223" text-anchor="middle" class="s" fill="#0f6e56">TUM, ETH3D, EuRoC: taban çizgisi</text>
+  <line x1="180" y1="185" x2="180" y2="152" stroke="#0f6e56" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#oky)"/>
+  <line x1="300" y1="210" x2="272" y2="150" stroke="#0f6e56" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#oky)"/>
+</svg>
+
+<div class="kutu basit"><b>Basitçe:</b> Nested bir fotoğraf albümünün birkaç sayfasına bakıp "bu fotoğraflar birbirine
+göre şuradan çekilmiş" diyor. Zincir, sayfaları üst üste bindirerek (her yeni sayfa önceki iki sayfayla birlikte)
+albümün tamamından tek bir yol çıkarıyor. Denetimler, bindirme yerlerinin tutup tutmadığına bakıyor.</div>
+
+<h2 class="sayfa">2. Kamera kalibrasyonu: bükük tahta dersi</h2>
+<p>Kameranın odak uzaklığı ve mercek bozulması, basılı bir ChArUco tahtasının farklı açılardan görüntüleriyle bulunur.
+2 Aralık'taki ilk çekim iyi görünüyordu (hata 0,39 px), ama gerçekte düz olan kenarlar (ekran çerçevesi, oda köşeleri)
+"düzeltilince" büküldü. Bu "çekül denemesi" karton tahtanın ~3 mm kubbeli olduğunu gösterdi: tahta düz sanılınca sahte
+bir bozulma ve %9 uzun bir odak çıkmıştı. 3 Aralık'ta kâğıt düz bir yüzeye bantlanıp yeniden çekildi.</p>
+<table>
+  <tr><th>Ölçü</th><th>Değer</th></tr>
+  <tr><td>Odak uzaklığı (1280 × 720)</td><td>963,0 / 961,1 px (±1,0); yatay görüş 66,6°</td></tr>
+  <tr><td>Hata (yeniden izdüşüm)</td><td>0,18 px; ayrılan görünümlerde 0,19 px</td></tr>
+  <tr><td>Görünüm</td><td>83 kalibrasyon + 20 doğrulama (5072 duran kareden); kapsama %92</td></tr>
+  <tr><td>Tahtanın düzlüğü</td><td>en çok 0,21 mm sapma</td></tr>
+  <tr><td>Bağımsız sınama</td><td>1.0'ın kaydıyla 0,5 px fark; uçuş kenarları kalibrasyonla düzleşiyor</td></tr>
+</table>
+<div class="kutu uyari"><b>Ders:</b> doğrulama görünümleri her görünümde aynı olan hatayı göremez. Bükük tahta bütün
+görünümleri aynı biçimde yanıltır; onu ancak dışarıdan bir ölçü (çekül denemesi) yakalar.</div>
+
+<h2>3. Kamera bilgisi Nested'e: odak ±%10'a kırpılır</h2>
+<p>Nested kameranın odağını kendisi de buluyor. Kalibrasyonu ona nasıl vermeli? Dört yol ölçüldü: (c) hiç vermemek,
+(a) her zaman vermek, (b) Nested çok saparsa vermek ya da odağını kırpmak, (d) modele girdi olarak vermek.</p>
+<table>
+  <tr><th>Veri</th><th>(c) vermemek</th><th>(a) vermek</th><th>(b) kırpma</th><th>(d) girdi</th></tr>
+  <tr><td>TUM (derinlik hatası)</td><td>%6,9</td><td>%8,3</td><td>(c) ile aynı</td><td>%8,3</td></tr>
+  <tr><td>ETH3D (ölçek hatası)</td><td>%9,8</td><td>%8,2</td><td>(c) ile aynı</td><td>%6,4</td></tr>
+  <tr><td>C: yere dik bakış (derinlik hatası)</td><td>%24,4</td><td>%13,6</td><td><b>%6,3</b></td><td>%12,8</td></tr>
+  <tr><td>TUM fr3 dokusuz düzlem</td><td>%56</td><td>%36</td><td>%42</td><td>—</td></tr>
+</table>
+<p>Neden: Nested pozları ve derinliğin biçimini kendi kamerasıyla buluyor; başka bir kamerayla geri izdüşürülünce yüzeyler
+üst üste oturmuyor ("iki cetvel"). Normal bakışta Nested'in odağı en çok %4 sapıyor; yere dik bakışta %42. Sahibinin
+seçimi kırpma: odak bilinenin ±%10'u içinde tutulur; normal bakışta hiçbir şey değişmez, büyük yanılgı sınırlanır.
+Kırpma ölçeği düzeltmez; asıl düzeltme ToF'la gelecek.</p>
+
+<h2 class="sayfa">4. Kare seçici: deklanşöre ne zaman basılır?</h2>
+<p>Kaynak saniyede 30 kare verir; Nested'e saniyede ~1 anahtar kare gider. Kare seçici hangisinin gideceğine karar verir
+(karar 0011). Benzetme: fotoğrafçı. Yeni bir manzara görünce deklanşöre basar, ama elleri titrerken değil.</p>
+<ul>
+  <li><b>Vakit:</b> bakış 15° döndü ya da drone yatayda 0,4 m, dikeyde 0,3 m gitti.</li>
+  <li><b>İyi kare:</b> bakış 30°/s'den yavaş dönüyor, kare karanlık değil; netlik düşükse fiziksel neden aranır (yakın
+  sahne, yakında hızlı gidiş), yoksa (düz duvar) kare iyidir.</li>
+  <li><b>Seçim:</b> 0,4 s içinde gelen iyi karelerin en neti. 2 s iyi kare gelmezse "zayıf" kare.</li>
+</ul>
+<table>
+  <tr><th>31 Ekim oda uçuşu (12 dakika)</th><th>Kare seçici</th><th>Eski seçim</th></tr>
+  <tr><td>Anahtar kare</td><td>101</td><td>102</td></tr>
+  <tr><td>Dönerken alınan</td><td><span class="gecti">0</span></td><td>5 (k55 dahil: haritayı ikiye bölen kare)</td></tr>
+  <tr><td>Zayıf</td><td>0</td><td>—</td></tr>
+  <tr><td>Kare başına süre</td><td>5 ms</td><td>—</td></tr>
+</table>
+
+<h2>5. Karanlık ve az ışık</h2>
+<p>ETH3D'nin ışığı sönen dizisinde Nested'in yer hatası 140 cm'ye çıktı; seçici karanlık kareyi "düz duvar" sayıp
+kabul ediyordu. Gerçek karanlık karelerle ve aydınlık karelerin karartılmasıyla ölçüldü: pencerenin parlaklığı (0–255)
+10'un altındaysa Nested çöküyor (15–97 cm), 10–15'te hafif bozuluyor, 15'ten yukarı sağlam. Seçicinin eşiği 25
+(sahibinin istediği pay). Kendi dokuz uçuşumuzda hiçbir kare 30'un altında değil: seçici ışık ~4 durak azalınca susar.
+Mini 3 az ışıkta önce ISO'yu artırır (kare karıncalanır, kararmaz); Nested bu gürültüye dayanıklı çıktı.</p>
+
+<h2 class="sayfa">6. Pencere zinciri: halka halka bütün yol</h2>
+<svg viewBox="0 0 680 170" role="img" aria-label="Zincirin halkaları">
+  <circle cx="70" cy="70" r="26" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/><text x="70" y="75" text-anchor="middle" class="t" fill="#3c3489">k1</text>
+  <circle cx="170" cy="70" r="26" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/><text x="170" y="75" text-anchor="middle" class="t" fill="#3c3489">k2</text>
+  <circle cx="270" cy="70" r="26" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/><text x="270" y="75" text-anchor="middle" class="t" fill="#0f6e56">k3</text>
+  <circle cx="370" cy="70" r="26" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/><text x="370" y="75" text-anchor="middle" class="t" fill="#0f6e56">k4</text>
+  <circle cx="470" cy="70" r="26" fill="#faeeda" stroke="#ba7517" stroke-width="1.5"/><text x="470" y="75" text-anchor="middle" class="t" fill="#854f0b">k5</text>
+  <rect x="140" y="28" width="360" height="84" rx="14" fill="none" stroke="#ba7517" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="320" y="135" text-anchor="middle" class="s" fill="#854f0b">pencere: çapalar k3, k4 (yeri biliniyor) + yeni kare k5</text>
+  <text x="590" y="62" text-anchor="middle" class="s" fill="#5f5e5a">sıçrama kuralı:</text>
+  <text x="590" y="78" text-anchor="middle" class="s" fill="#5f5e5a">çapalar 45°'den yakın</text>
+  <text x="590" y="94" text-anchor="middle" class="s" fill="#5f5e5a">yoksa yeni parça</text>
+</svg>
+<ol>
+  <li><b>Çapa seçimi (sıçrama kuralı):</b> son 3 anahtar kareden, yeni kareye ve birbirine 45°'den yakın bakan en yeni iki
+  kare. Bakış gimbalden bilinir: kural pencere kurulmadan uygulanır. Çapa yoksa yeni kare yeni bir parça başlatır.</li>
+  <li><b>Yer:</b> Nested üçünün birbirine göre yerini verir. Her çapadan bir kestirim çıkar (çapanın zincirdeki yeri ×
+  penceredeki göreli yer); ikisinin ortalaması yeni karenin yeridir. Ölçek Nested'in metrik ölçeği: pencere zincire
+  uydurulmaz, ölçek hatası birikmez.</li>
+  <li><b>Denetimler:</b> ortak kare (iki kestirim birbirini 10 cm ve 3° içinde tutmalı), yön (dönüş gimbalinkini 5°
+  içinde), dikey (yükselme barometre ya da ToF'la 15 cm içinde; üç tanıktan ikisi).</li>
+  <li><b>Birini çıkar:</b> denetim tutmazsa iki karelik pencereler ölçülür. Çapalar zinciri tutmuyorsa en yeni çapa
+  suçlanır (çapalığı biter); tutuyorsa yeni kare her çapayla ayrı ölçülür: tutarlıysa "yeniden ölçüldü", değilse
+  "şüpheli" (yerine konur, ama haritaya girmez ve çapa olmaz; karar 0011).</li>
+  <li><b>Parça köprüsü:</b> yeni parça önceki parçaya telemetriyle bağlanır: dönüş gimbalden, yer değişimi hızın
+  tümlevinden. Kaba ama sürekli; döngü kapama (Faz 5) düzeltecek.</li>
+</ol>
+<div class="kutu ornek"><b>Örnek (sahte motorla test):</b> bir karenin yeri 50 cm kaydırılırsa kendi penceresinde
+yakalanmaz (pencere kendi içinde tutarlı). O kare çapa olunca ortak kare 50 cm ayrılır; birini çıkar çapaları tek başına
+ölçer, zincirin onları yanlış yere koyduğunu görür, kaydırılmış kareyi suçlar ve yeni kareyi eski çapayla doğru yerine
+koyar.</div>
+
+<h2 class="sayfa">7. Taban çizgisi: veri setlerinde konum hatası</h2>
+<p>Gerçek konumu hareket yakalamayla (TUM, ETH3D) ya da Vicon'la (EuRoC) ölçülmüş 35 dizide anahtar kareler zincire
+eklendi. Telemetri gerçek yoldan üretildi: gimbal gerçek yön, yer değişimi DJI'ınki gibi kaba (hız 0,1 m/s adımla).
+ATE: yolun bütününde ortalama konum hatası (zincir gerçeğe en iyi oturtulduktan sonra). Ölçek: Nested'in yol uzunluğu
+ölçeği (1: doğru; 1,10: Nested yolu %9 kısa buluyor). Kayma: 1 m'lik yolda biriken hata.</p>
+<table>
+  <tr><th>Küme</th><th>Dizi</th><th>Yol (m)</th><th>ATE (cm)</th><th>Ölçek</th><th>Ölçekli ATE (cm)</th><th>Kayma (%/m)</th></tr>
+  <tr><td>TUM: masa, oda, ofis</td><td>8</td><td>8,7 (4,3–21,2)</td><td>7,1 (1,4–15,4)</td><td>1,06 (1,01–1,14)</td><td>4,8 (0,8–15,3)</td><td>4,9 (1,0–6,8)</td></tr>
+  <tr><td>TUM: zor (yer, yerinde dönüş, döngü, uzak düzlem)</td><td>6</td><td>5,0 (1,3–10,8)</td><td>35,1 (3,4–94,3)</td><td>1,16 (0,64–3,14)</td><td>5,7 (2,9–12,4)</td><td>20,0 (7,4–68,8)</td></tr>
+  <tr><td>ETH3D</td><td>7</td><td>11,4 (3,4–28,5)</td><td>14,6 (3,8–46,0)</td><td>1,00 (0,72–1,13)</td><td>7,5 (3,8–26,1)</td><td>7,4 (3,7–27,3)</td></tr>
+  <tr><td>EuRoC (drone)</td><td>6</td><td>72,2 (32,7–82,6)</td><td>53,7 (40,5–62,6)</td><td>1,18 (1,13–1,30)</td><td>38,0 (30,1–52,1)</td><td>18,7 (14,1–23,6)</td></tr>
+</table>
+<p>Parantezdekiler en küçük ve en büyük. Tablonun tamamı VERI_TESTI'de ("Zincir: sonuç"). Karanlık dizilerin
+anahtar karelerinin hepsi seçicinin eşiğinin (25) altında: zincire girmedi (482 kare), seçici gibi susuyor.</p>
+<ul>
+  <li><b>Hatanın çoğu ölçek:</b> Nested yolu çoğu dizide %3–15 kısa buluyor (ölçek 1,03–1,15); ölçek düzeltilince ATE
+  yarıya iniyor. ToF'la ölçek düzeltmesi (karar 0011) bu yüzden Faz 4a'nın ilk işi.</li>
+  <li><b>Zor durumlar:</b> yere bakan kamera (TUM fr1 floor: ölçek 0,63), uzak düz sahne (TUM fr3 far: 2,5–3,1 kat),
+  tekrarlı doku ve tavan (ETH3D repetitive, ceiling). EuRoC'ta drone hızlı ve görüntü gri: kayma 1 m'de %14–24.</li>
+  <li><b>Süre:</b> pencere ortancası 0,68 s, p95 0,80 s (veri setlerinin 4:3
+  karesi 504 × 378'e küçülüyor; Mini 3'ün 16:9 karesinde 504 × 280, bütçe ≤ 0,7 s orada ölçülüyor).</li>
+</ul>
+
+<h2 class="sayfa">8. Denetimler ne yakalıyor?</h2>
+<p>2229 anahtar karede denetimlerin tutmadığı yer: dikey: 1, ortak kare: 29, yön: 8. Hükümler: 2151
+güvenilir, 8 yeniden ölçülmüş, 28 şüpheli,
+42 yeni parça başı.</p>
+<table>
+  <tr><th>Dizi</th><th>ATE, denetimsiz (cm)</th><th>ATE, denetimli (cm)</th><th>Şüpheli kare</th></tr>
+  <tr><td>ETH3D repetitive (tekrarlı doku)</td><td>53,7</td><td>32,8</td><td>11</td></tr>
+  <tr><td>ETH3D ceiling (tavan)</td><td>75,1</td><td>46,0</td><td>11</td></tr>
+  <tr><td>ETH3D large_loop</td><td>10,8</td><td>10,0</td><td>1</td></tr>
+</table>
+<ul>
+  <li><b>Kötü adımlar:</b> 2187 adımın %2,7'sinde yer hatası 20 cm'yi aşıyor. Ortak kare (> 10 cm) bunların %40'ını
+  yakalıyor (yanlış alarm %0,3), yön (> 5°) %12'sini (yanlış alarm 2128 adımda 1). Kaçanların çoğu ölçek ya da yatay
+  yer hatası: pencere kendi içinde tutarlı, denetim göremez. Onları ToF (ölçek) ve döngü kapama düzeltecek.</li>
+  <li><b>Yön eşiği 5°:</b> 3°'de yanlış alarm iki katıydı; ETH3D large_loop'ta karanlıktan sonraki iki iyi kare şüpheli
+  sayıldı, zincir uzak bir çapaya dayandı, yol 30 cm kaydı (5°'de 10 cm).</li>
+  <li><b>Çoğu dizide denetim sonucu değiştirmiyor</b> (nadiren tetikleniyor); Nested'in sürekli yanıldığı sahnede
+  (tekrarlı doku) yanlış yerleri ayırıyor.</li>
+</ul>
+
+<h2 class="sayfa">9. Kendi uçuşumuz: D'de başa dönüş</h2>
+<p>4 Aralık'ın D uçuşu (dış mekân, GPS'li, 186 s): drone tahtanın üstünden kalktı, ~36 m'lik bir tur attı, tahtanın
+üstüne döndü. Kayıt gerçek kare seçiciden ve zincirden geçirildi (Mini 3'ün kalibrasyonu, barometre ve ToF dikey
+denetimde). Gerçek değer tahtadan: tahtanın göründüğü ilk (0,4 s) ve son (187,4 s) anahtar karede kameranın yeri.</p>
+<table>
+  <tr><th>0,4 s → 187,4 s</th><th>Yatayda</th><th>Dikeyde</th></tr>
+  <tr><td>Gerçek (tahta)</td><td>1,8 cm</td><td>+26,3 cm</td></tr>
+  <tr><td>Zincir</td><td>186 cm (yolun %5,2'si)</td><td>+48 cm (hata 22 cm)</td></tr>
+  <tr><td>DJI'ın hızlarının toplamı, barometre</td><td>136 cm</td><td>+30 cm</td></tr>
+  <tr><td>GPS (durma aralıklarında)</td><td>79 cm</td><td>—</td></tr>
+</table>
+<ul>
+  <li>Seçici 96 anahtar kare aldı (73 kare dönüşte reddedildi); zincir 3 parça (gimbal aşağıdan ileriye ve geri
+  dönerken), telemetriyle bağlı; 83 güvenilir, 9 şüpheli kare.</li>
+  <li>Adım başına yön farkı (gimbale göre) ortancası 0,27°: Nested dönüşleri iyi buluyor. Hata yer ve ölçekten: ileri
+  bakarken uzak, açık sahne; yere dik bakarken ölçek (C'de %14).</li>
+  <li>Sondaki inişte dikey denetim Nested'in yükselmesini barometre ve ToF'tan 0,2–0,4 m farklı buldu, kareleri
+  şüpheli saydı: denetim doğru yerde devrede.</li>
+</ul>
+<div class="kutu basit"><b>Basitçe:</b> zincir tek başına, düzeltmesiz, 36 m'de ~2 m kayıyor; DJI'ın kendi kaba
+ölçümünden biraz kötü. Bunu ToF'la ölçek düzeltmesi (Faz 4a) ve başa dönünce başlangıcı tanıyan döngü kapama (Faz 5)
+düzeltecek. Bu sayı, onların ne kadar düzelttiğini ölçmek için taban çizgisi.</div>
+
+<h2>10. Sıçrama eşikleri ve köprü karesi</h2>
+<p>Karar 0011'in eşikleri tek uçuştan çıkmıştı; veri setleriyle yeniden ölçüldü. Bütün yolun hatası (köprülü), cm:</p>
+<table>
+  <tr><th>Dizi</th><th>30° adım, sınır 45°</th><th>30° adım, sınır 70°</th><th>15° adım, hepsi</th><th>15° adım, yalnız yavaş (parça)</th></tr>
+  <tr><td>TUM fr1 desk</td><td>5,4</td><td>4,8</td><td>6,1</td><td>5,0 (2)</td></tr>
+  <tr><td>TUM fr1 desk2</td><td>6,8</td><td>8,7</td><td>7,8</td><td>7,5 (3)</td></tr>
+  <tr><td>TUM fr1 room</td><td>42,0</td><td>46,7</td><td>11,4</td><td>11,2 (6)</td></tr>
+  <tr><td>EuRoC V1_03</td><td>46,2</td><td>45,0</td><td>43,5</td><td>47,4 (8)</td></tr>
+  <tr><td>EuRoC V2_03</td><td>73,0</td><td>73,7</td><td>79,8</td><td>76,6 (15)</td></tr>
+</table>
+<ul>
+  <li><b>Sıçrama sınırı:</b> 45° ile 70° arasında tutarlı fark yok, çöküş yok. 45° kalabilir (temkinli).</li>
+  <li><b>Köprü karesi:</b> veri setlerinde anahtar karelerin çoğu hızlı dönüşte çekilmiş (fr1 360'ta 70'in 65'i).
+  Atılınca zincir 2–15 parçaya bölünüyor, bütün yol aynı ya da daha kötü; tutulunca tek parça. Bulanık olabilecek köprü
+  kareleri konumu bozmuyor: karar 0011'in önerisini destekliyor (karar sahibinin).</li>
+  <li><b>Adım:</b> 30°'lik seyrek anahtar kare fr1 room'da hatayı 11'den 42 cm'ye çıkarıyor; 15° gerekli.</li>
+</ul>
+
+<h2 class="sayfa">11. Kalkış tahtası ölçü aleti olarak</h2>
+<p>Tahta yerde durur; kamera onu görünce kameranın tahtaya göre yeri milimetrelerle bulunur. GPS'in, DJI'ın
+hızlarının, barometrenin, ToF'un ve zincirin söylediği bu cetvelle karşılaştırılır. Bileşen (<code>kasif.board</code>,
+<code>scripts/tahta_olc.py</code>) 4 Aralık'ın geçici betiklerinin sonuçlarını yeniden üretti.</p>
+<table>
+  <tr><th>Kayıt</th><th>Tahta</th><th>Sonuç</th></tr>
+  <tr><td>C: tahtanın üstünde 1 m'de 80 s durma</td><td>2007 karede, hata 0,21 px</td><td>DJI'ın konum tutması:
+  yatayda std 0,9 cm (aralık 8,8 cm), dikeyde std 4,6 cm (aralık 17,1 cm). Aynı sürede GPS'in bildirdiği konum 35 cm
+  oynadı.</td></tr>
+  <tr><td>C: ToF</td><td>2007 kare</td><td>ToF − tahta: ortanca −2,3 cm, |fark| p90 6,0 cm. Barometre ~1 m kayık ama
+  değişimi iyi veriyor (yükselme: tahta 45,6, ToF 42,7, barometre 40,5 cm).</td></tr>
+  <tr><td>D: başa dönüş rotası (38,9 m)</td><td>932 karede, hata 0,19 px</td><td>Drone başladığı yerin 2,5 cm yanına,
+  6,7 cm yukarısına döndü. GPS 79 cm, DJI'ın hızlarının toplamı 135 cm hatalı.</td></tr>
+</table>
+<div class="kutu basit"><b>Basitçe:</b> alçakta drone'u yerinde tutan GPS değil, alt kameralar. Tahta bunu ve ToF'un
+santimetre doğruluğunu ölçtü; karar 0011'in ToF'u ölçek düzeltmesine kullanma fikri bu sayılara dayanıyor.</div>
+
+<h2 class="sayfa">12. Kalite kapısı</h2>
+<table>
+  <tr><th>Adım</th><th>Sonuç</th></tr>
+  <tr><td>Stil (<code>ruff check</code>)</td><td class="gecti">temiz</td></tr>
+  <tr><td>Biçim (<code>ruff format --check</code>)</td><td class="gecti">temiz</td></tr>
+  <tr><td>Tip (<code>mypy --strict</code>, 31 dosya)</td><td class="gecti">temiz</td></tr>
+  <tr><td>Testler (birim, entegrasyon, ekran kartı)</td><td class="gecti">397 test geçti</td></tr>
+  <tr><td>Kapsam</td><td class="gecti">%98,80 (eşik %90)</td></tr>
+</table>
+<p>Yeni testler: zincir 16, EuRoC 5, tahta 3, değerlendirme 2, veri testi 4, seçici 1 ekleme; zincirin gerçek Nested'le
+entegrasyon testi (TUM fr1 desk'in ilk 12 anahtar karesi; gerileme denetimi).</p>
+
+<h2>13. Plandan sapmalar ve açık konular</h2>
+<table>
+  <tr><th>Plandaki</th><th>Durum</th><th>Öneri</th></tr>
+  <tr><td>Arka plan katmanı (6 kare), uçuş sonrası katman</td><td>Yazılmadı: Faz 2'de pencere boyu konumu
+  değiştirmedi</td><td>Faz 4a'da harita ayrıntısı ölçülünce</td></tr>
+  <tr><td>Poz grafiği</td><td>Zincir yerleri ve pencereleri tutuyor; birlikte iyileştirme yok</td><td>Faz 5 (döngü
+  kapama)</td></tr>
+  <tr><td>ToF'la ölçek düzeltmesi</td><td>Ölçek hatası ölçüldü; düzeltme zeminin yüksekliğini ister</td><td>Faz 4a'nın
+  ilk işi</td></tr>
+  <tr><td>Hız ve yatay denetim</td><td>Köprü kumanda çubuklarını ve konum kaynağını okumuyor</td><td>Faz 6</td></tr>
+  <tr><td>IMU (koşullu)</td><td>Koşul doğmadı</td><td>—</td></tr>
+  <tr><td>Tahtanın dört fiziksel denemesi, E uçuşu</td><td>Bileşen hazır; denemeler sahibinin vaktine</td><td>Uçuş
+  gününde</td></tr>
+  <tr><td>TartanAir V2</td><td>Paket 2</td><td>Faz 4</td></tr>
+</table>
+<p><b>Eklenenler:</b> karanlık ve az ışık testi (sahibinin isteği), EuRoC okuyucusu, kapının iki GPU testinin
+düzeltilmesi, seçicinin anahtar karesine kaba yer değişimi.</p>
+<div class="kutu uyari"><b>Ölçümle bulunup düzeltilen hata:</b> şüpheli kare ilk yazımda "son 3 kareye" hiç
+sayılmıyordu. ETH3D large_loop'ta karanlık aralıktan sonra eski bir çapa havuzda takılı kaldı; her yeni pencere ona
+dayandı, bozuldu, şüpheli oldu (24 karenin 14'ü). Karar 0011'in sözü "son 3 anahtar kare": şüpheli kare de sayılır,
+yalnız çapa olamaz. Düzeltildi, testi yazıldı.</div>
+
+<h2 class="sayfa">14. Sahibin kararını bekleyenler</h2>
+<div class="kutu uyari"><b>Karar bekleyenler:</b>
+<ol>
+  <li><b>Faz 3'ün kapanışı</b> ve ertelenen işlerin yeri (bölüm 13): arka plan katmanı ve ToF'la ölçek Faz 4a'ya,
+  poz grafiği Faz 5'e, hız ve yatay denetim Faz 6'ya.</li>
+  <li><b><code>main</code>'e birleştirme ve GitHub'a gönderim.</b></li>
+  <li><b>Köprü karesi:</b> hızlı dönüşte 15°'de bir kare zincire köprü olarak girsin, haritaya girmesin (bölüm 10).</li>
+  <li><b>Şüpheli kare ve harita:</b> karar 0011'e göre çizilmez; zincir onu kaydediyor, çapa yapmıyor.</li>
+  <li><b>Denetimlerin eşikleri:</b> ortak kare 10 cm / 3°, yön 5°, dikey 15 cm (veriyle başlangıç değerleri).</li>
+  <li><b>Sıçrama sınırı 45° kalsın mı</b> (70° ile fark yok).</li>
+  <li><b>Kalkış tahtasının dört fiziksel denemesi ve E uçuşu:</b> vaktine göre.</li>
+</ol></div>
+
+<h2>15. Sonraki faz: Faz 4, harita</h2>
+<ul>
+  <li><b>4a, alt haritalı TSDF:</b> zincirin yerleri ve pencerelerin derinliği haritaya işlenir; zemin z = 0.</li>
+  <li><b>ToF'la ölçek ve yükseklik çapası:</b> zemin haritadan çıkınca Nested'in kamera yüksekliği ToF'la
+  karşılaştırılır (karar 0011); taban çizgisinin ölçek hatası (%3–13) böyle kapanır.</li>
+  <li><b>Pencere boyu ve haritanın ayrıntısı:</b> 3 ve 6 karelik pencerelerle haritanın doğruluğu (sahibinin sorusu).</li>
+  <li><b>4b–4c:</b> boş alan ve engel uzaklığı (ESDF); zayıf (sarı) bölgeler.</li>
+</ul>
+<div class="kutu basit"><b>Basitçe:</b> Faz 3 drone'un nereden geçtiğini çıkardı. Faz 4 geçerken gördüklerini üst
+üste koyup odanın haritasını çizecek.</div>
+
+</body>
+</html>

@@ -174,3 +174,42 @@ def windows(count: int, size: int, shared: int) -> list[list[int]]:
     if starts[-1] != count - size:
         starts.append(count - size)
     return [list(range(start, start + size)) for start in starts]
+
+
+def umeyama(estimate: Floats, truth: Floats, with_scale: bool) -> tuple[Floats, Floats, float]:
+    """estimate'i (N, 3) truth'a (N, 3) oturtan dönme R, öteleme t ve ölçek s: truth ≈ s · R · estimate + t (en küçük
+    kareler; Umeyama 1991). with_scale değilse s = 1: katı hizalama."""
+    mean_estimate, mean_truth = estimate.mean(axis=0), truth.mean(axis=0)
+    centered_estimate, centered_truth = estimate - mean_estimate, truth - mean_truth
+    u, singular, vt = np.linalg.svd(centered_truth.T @ centered_estimate / len(estimate))
+    sign = np.diag([1.0, 1.0, -1.0 if np.linalg.det(u @ vt) < 0 else 1.0])
+    rotation: Floats = u @ sign @ vt
+    variance = float((centered_estimate**2).sum() / len(estimate))
+    scale = float(np.trace(np.diag(singular) @ sign) / variance) if with_scale and variance > 1e-12 else 1.0
+    shift: Floats = mean_truth - scale * rotation @ mean_estimate
+    return rotation, shift, scale
+
+
+def trajectory_errors(estimate: Floats, truth: Floats, with_scale: bool) -> tuple[Floats, float]:
+    """Yolun her noktasındaki konum hatası (m), kestirilen yer (N, 3) gerçeğe oturtulduktan sonra; ve oturtan ölçek
+    (with_scale değilse 1). Hataların karelerinin ortalamasının kökü yolun konum hatasıdır (ATE)."""
+    rotation, shift, scale = umeyama(estimate, truth, with_scale)
+    errors: Floats = np.linalg.norm(scale * estimate @ rotation.T + shift - truth, axis=1)
+    return errors, scale
+
+
+def drift_errors(estimate: Floats, truth: Floats, distance: float) -> tuple[Floats, Floats]:
+    """Kayma: her kareden, gerçek yolun distance metreyi ilk aştığı kareye göreli pozun hatası. Yer hatası yolun
+    yüzdesi, yön hatası derece. Pozlar (N, 4, 4); göreli olduğu için hizalama gerekmez. Yol distance'tan kısaysa ikisi
+    de boş."""
+    path = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(truth[:, :3, 3], axis=0), axis=1))])
+    position, rotation = [], []
+    for i in range(len(truth)):
+        j = int(np.searchsorted(path, path[i] + distance))
+        if j >= len(truth):
+            break
+        est = np.linalg.inv(estimate[i]) @ estimate[j]
+        true = np.linalg.inv(truth[i]) @ truth[j]
+        position.append(100 * float(np.linalg.norm(est[:3, 3] - true[:3, 3])) / (path[j] - path[i]))
+        rotation.append(angle(est[:3, :3].T @ true[:3, :3]))
+    return np.array(position), np.array(rotation)

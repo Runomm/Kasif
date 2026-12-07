@@ -15,7 +15,7 @@ sıçramasının ortasındadır ([KALITE_TESTI](KALITE_TESTI.md), "Bakış sıç
 ```mermaid
 flowchart LR
     kaynak["Kaynak: 30 kare/s"] --> secici["Kare seçici"]
-    secici -- "anahtar kare, ~1/s" --> pencere["Pencere (Faz 3, pencere zinciri)"]
+    secici -- "anahtar kare, ~1/s" --> pencere["Pencere zinciri"]
     pencere --> motor["Ekran kartı süreci, Nested"]
     derinlik["Sahnenin uzaklığı (ileride)"] -.-> secici
 ```
@@ -24,8 +24,8 @@ flowchart LR
 
 - **Girdi:** kaynağın kareleri ([KAYNAK](KAYNAK.md)), sırayla. Kullanılanlar: görüntü, kullanılabilir mi, gimbal açıları
   (bakış), çekildiği andaki hız, yükseklik ve ToF.
-- **İsteğe bağlı girdi:** `distance_m`, sahnenin uzaklığı (m). İleride son pencerenin derinliğinden verilecek; şimdilik
-  yalnız kamera dik aşağı bakarken ToF'tan bulunur.
+- **İsteğe bağlı girdi:** `distance_m`, sahnenin uzaklığı (m): son pencerenin derinliğinden verilir (D kaydının
+  zincirinde böyle: yeni karenin derinliğinin ortancası); verilmezse yalnız kamera dik aşağı bakarken ToF'tan bulunur.
 - **Çıktı:** `Keyframe` listesi. Her anahtar karede:
   - kare;
   - bakış yönü (birim vektör, kuzey-doğu-aşağı);
@@ -33,7 +33,9 @@ flowchart LR
   - netlik;
   - zayıf mı: iyi kare gelmedi, eldekilerin en iyisi alındı (karar 0011: bağlantı karesi olamaz);
   - adım: önceki anahtar kareye bakış açısı, ° (bakış sıçraması; pencere kurulurken kullanılır);
-  - neden: vakti ne getirdi ("ilk", "bakış", "yatay", "dikey").
+  - neden: vakti ne getirdi ("ilk", "bakış", "yatay", "dikey");
+  - kaba yer değişimi (`moved`, m, KDA): başlangıçtan beri; yatayı hızın tümlevi, dikeyi barometreden (yükseklik
+    bilinmiyorsa 0). Pencere zinciri yeni parçayı öncekine bununla bağlar ([ZINCIR](ZINCIR.md), "Parça köprüsü").
 - **Sağlık:** `rejected`, reddedilen karelerin nedenleri ("dönüş", "telemetri yok", "kullanılamaz", "yakın", "yakında
   hızlı").
 - **Gecikme:** bir karenin kararı, ondan 0,15 s sonraki kare görülünce verilir (dönüş hızı ±0,15 s'ye bakıyor). Seçim
@@ -145,7 +147,8 @@ karanlık.
 - Düz duvar (netlik ~0) kabul ediliyor; bulanık kare 0,3 m'de ("yakın") ve 1 m'de 1 m/s ile ("yakında hızlı")
   reddediliyor, 2 m'de hız bilinmezken kabul ediliyor.
 - Kamera dik aşağı bakarken uzaklık ToF'tan bulunuyor.
-- Yatayda 0,4 m ve dikeyde 0,3 m'de vakit geliyor.
+- Yatayda 0,4 m ve dikeyde 0,3 m'de vakit geliyor; anahtar karenin kaba yer değişimi hızın tümlevi ve barometre
+  (yükseklik yoksa dikey 0).
 - Bekleyişteki iyi karelerin en neti seçiliyor.
 - Netlik: dokulu > bulanık > düz; görüntüsüz karede hata.
 - Işık 1–5 s arası sönünce: karanlık kareler reddediliyor, zayıf kare olarak da gitmiyor; ışık gelince ilk iyi kare

@@ -99,14 +99,18 @@ def load(folder: Path, undistort: bool = False) -> Sequence:
     return sequence
 
 
-def undistorted(sequence: Sequence, distortion: tuple[float, ...]) -> Sequence:
+def undistorted(sequence: Sequence, distortion: tuple[float, ...], size: tuple[int, int] = SIZE) -> Sequence:
     """Bozulması giderilmiş dizi. Yeni kamera görüntüyü kırpar (cv2.getOptimalNewCameraMatrix, alpha 0): kenarda
-    boşluk kalmaz, boy aynı. Kamera görüntünün gerçek boyuna ölçeklenir (INTRINSICS 640 × 480 içindir)."""
+    boşluk kalmaz, boy aynı. Yeni kameranın pikselleri kare: OpenCV'nin seçtiği iki odaktan büyüğü ikisine de verilir
+    (EuRoC'un güçlü fıçı bozulmasında OpenCV yatayda 356, dikeyde 418 px seçiyor; Nested kare pikselle eğitilmiş).
+    Büyük odak görüşü biraz daraltır, her piksel geçerli kalır. Kamera görüntünün gerçek boyuna ölçeklenir; size,
+    kameranın bilindiği boy (genişlik, yükseklik; TUM'un INTRINSICS'i 640 × 480 içindir)."""
     assert sequence.intrinsics is not None
     height, width = sequence.image(0).shape[:2]
-    matrix = np.diag([width / SIZE[0], height / SIZE[1], 1.0]) @ sequence.intrinsics
+    matrix = np.diag([width / size[0], height / size[1], 1.0]) @ sequence.intrinsics
     coefficients = np.asarray(distortion, np.float64)
     new, _ = cv2.getOptimalNewCameraMatrix(matrix, coefficients, (width, height), 0)
+    new[0, 0] = new[1, 1] = max(new[0, 0], new[1, 1])
     first, second = cv2.initUndistortRectifyMap(matrix, coefficients, np.eye(3), new, (width, height), cv2.CV_32FC1)
     maps = (np.asarray(first, np.float32), np.asarray(second, np.float32))
     return dataclasses.replace(sequence, intrinsics=np.asarray(new, np.float64), maps=maps)

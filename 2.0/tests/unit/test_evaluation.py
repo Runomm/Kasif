@@ -154,3 +154,35 @@ def test_align_rotations_recovers_the_common_rotation() -> None:
     rotation, residuals = evaluation.align_rotations(estimates, references)
     assert np.allclose(rotation, common)
     assert np.allclose(residuals, 0, atol=1e-5)
+
+
+def test_umeyama_recovers_a_known_similarity() -> None:
+    """Bilinen dönme, öteleme ve ölçekle taşınmış noktalar: hizalama üçünü de bulur; katı hizalamada ölçek 1 ve hata
+    kalır."""
+    points = np.random.default_rng(0).normal(size=(20, 3))
+    rotation = rotation_z(30.0) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+    truth = 1.3 * points @ rotation.T + np.array([1.0, 2.0, 3.0])
+    found, shift, scale = evaluation.umeyama(points, truth, with_scale=True)
+    assert np.allclose(found, rotation)
+    assert np.allclose(shift, [1.0, 2.0, 3.0])
+    assert scale == pytest.approx(1.3)
+    errors, fitted = evaluation.trajectory_errors(points, truth, with_scale=True)
+    assert np.allclose(errors, 0.0, atol=1e-9)
+    assert fitted == pytest.approx(1.3)
+    rigid, one = evaluation.trajectory_errors(points, truth, with_scale=False)
+    assert one == 1.0
+    assert rigid.mean() > 0.1
+
+
+def test_drift_errors_measure_the_relative_motion() -> None:
+    """Düz bir yolda kestirim yolu %10 kısa buluyorsa 1 m'lik her parçada yer hatası yolun %10'u; yön hatası yok. Yol
+    istenen uzunluktan kısaysa ölçü yok."""
+    truth = np.stack([pose(np.eye(3), [0.25 * k, 0.0, 0.0]) for k in range(9)])
+    estimate = truth.copy()
+    estimate[:, :3, 3] *= 0.9
+    position, rotation = evaluation.drift_errors(estimate, truth, 1.0)
+    assert len(position) == 5  # 2 m'lik yolda 1 m'lik parçalar: 0–4, 1–5, ..., 4–8
+    assert np.allclose(position, 10.0)
+    assert np.allclose(rotation, 0.0, atol=1e-6)
+    short, _ = evaluation.drift_errors(estimate, truth, 5.0)
+    assert len(short) == 0

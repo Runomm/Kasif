@@ -60,6 +60,7 @@ class Keyframe:
     weak: bool  # iyi kare gelmedi, eldekilerin en iyisi alındı: bağlantı karesi olamaz (karar 0011)
     step_deg: float  # önceki anahtar kareye bakış açısı; ilkinde 0 (bakış sıçraması)
     reason: str  # vakti getiren: "ilk", "bakış", "yatay", "dikey"
+    moved: Floats  # m, KDA: başlangıçtan beri kaba yer değişimi; yatayı hızın tümlevi, dikeyi barometreden (yoksa 0)
 
 
 @dataclass
@@ -114,6 +115,7 @@ class Selector:
         self._pending: deque[_Entry] = deque()  # kararı verilmemiş kareler
         self._last: Keyframe | None = None
         self._last_moved = np.zeros(2)
+        self._altitude: float | None = None  # ilk bilinen barometrik yükseklik
         self._due: tuple[float, str] | None = None  # vakit geldiyse: anı ve nedeni
         self._candidates: list[_Entry] = []  # vakit geldikten sonraki iyi kareler
         self._fallback: list[_Entry] = []  # vakit geldikten sonraki bütün kullanılabilir kareler (zayıf kare için)
@@ -131,6 +133,8 @@ class Selector:
             step = np.zeros(2) if velocity is None or seconds <= 0 else np.array(velocity[:2]) * seconds
             moved = previous.moved + step
         entry = _Entry(frame, view, speed, np.zeros(2) if moved is None else moved)
+        if self._altitude is None:
+            self._altitude = frame.altitude
         self._window.append(entry)
         self._pending.append(entry)
         out: list[Keyframe] = []
@@ -228,7 +232,10 @@ class Selector:
         assert entry.view is not None  # aday ve yedekler bakışı bilinen kareler
         assert self._due is not None
         step = 0.0 if self._last is None else _angle(self._last.view, entry.view)
-        keyframe = Keyframe(entry.frame, entry.view, entry.turn, entry.sharpness, weak, step, self._due[1])
+        altitude = entry.frame.altitude
+        down = 0.0 if altitude is None or self._altitude is None else self._altitude - altitude
+        moved = np.array([*entry.moved, down])
+        keyframe = Keyframe(entry.frame, entry.view, entry.turn, entry.sharpness, weak, step, self._due[1], moved)
         self._last, self._last_moved = keyframe, entry.moved
         if not weak:
             self._sharp.append(entry.sharpness)

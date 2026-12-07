@@ -160,9 +160,15 @@ def test_translation_and_climb_bring_the_time() -> None:
     keys, _ = run([frame(i, 0.0, velocity=(0.5, 0.0, 0.0)) for i in range(int(3 * FPS))])
     assert [k.reason for k in keys] == ["ilk", "yatay", "yatay", "yatay"]
     assert all(MOVE_M / 0.5 - 1e-9 <= gap <= MOVE_M / 0.5 + 2 / FPS for gap in gaps(keys))
+    for k in keys:  # kaba yer değişimi (zincirin parça köprüsü için): kuzeye hızın tümlevi
+        np.testing.assert_allclose(k.moved, [0.5 * k.frame.t / 1000, 0.0, 0.0], atol=1e-9)
     keys, _ = run([frame(i, 0.0, velocity=None, altitude=1.0 + 0.5 * i / FPS) for i in range(int(2 * FPS))])
     assert [k.reason for k in keys] == ["ilk", "dikey", "dikey", "dikey"]
     assert all(CLIMB_M / 0.5 - 1e-9 <= gap <= CLIMB_M / 0.5 + 2 / FPS for gap in gaps(keys))
+    for k in keys:  # dikey barometreden; KDA'da yukarı eksi
+        np.testing.assert_allclose(k.moved, [0.0, 0.0, -0.5 * k.frame.t / 1000], atol=1e-9)
+    keys, _ = run([frame(i, 0.0, velocity=None, altitude=None) for i in range(int(FPS))])
+    np.testing.assert_allclose(keys[0].moved, [0.0, 0.0, 0.0])  # yükseklik bilinmiyorsa dikey 0
 
 
 def test_the_sharpest_good_frame_of_the_settle_window_is_taken() -> None:
