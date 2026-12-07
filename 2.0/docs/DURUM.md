@@ -134,10 +134,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 10. [ ] **Faz 4a** (sahibinin onayıyla): alt haritalı TSDF; ilk iş ToF'la ölçek ve yükseklik çapası (zemin
     haritadan; karar 0011); pencere boyu (3, 6) ile haritanın ayrıntısı (Hatırlatmalar); arka plan katmanı (6 kare)
     bu ölçüme göre.
-11. [ ] **Faz 5'in başında: döngü kapamanın yolu.** Sahibi LingBot-Map 2.0'ı düşünüyor; Claude'un incelemesi
-    [inceleme/LINGBOT_MAP2SLAM.md](inceleme/LINGBOT_MAP2SLAM.md): yayımlanan 2.0'da sürüklenmeyi düzelten parça (GCR)
-    yok; Map2SLAM döngü kapamayı LingBot-Map 1.0 ile yapıyor ama Linux ve 24 GB istiyor. Öneri: Map2SLAM'in tasarımı
-    Nested'le. Sahibinin kararı bekleniyor (aşağıda).
+11. [x] **Döngü kapamanın yolu kararlaştı** (2026-12-07, sahibinin kararı; [karar 0012](karar/0012-dongu-kapama-yolu.md)):
+    yol A, Map2SLAM'in yöntemi ve göz olarak Nested. Faz 5'te uygulanır; faz sırası değişmez (önce Faz 4). LingBot-Map
+    karşılaştırması (C) şimdi yok: indirme ister, sahibi mobil veriden çalışıyor.
 
 ## Fazlar
 
@@ -409,6 +408,11 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararları (2026-12-07, akşam)
 
+- **Döngü kapamanın yolu: A** ([karar 0012](karar/0012-dongu-kapama-yolu.md)): Map2SLAM'in yöntemi (parmak izi, benzer eski
+  kare, çifte kontrol, kırılabilir yaylar), göz olarak Nested. Faz 5'te.
+- **Şimdilik indirme yok:** sahibi mobil veriden çalışıyor. Faz 4a diskteki verilerle (TUM'un Kinect derinliği, EuRoC
+  odalarının lazer taraması) yapılır; paket 2 (ICL-NUIM, TartanAir V2) sonra.
+
 - **Kare seçicinin amacı ve iki kipi** (karar 0011'e eklendi): amaç kalitesiz alanı boş bırakmak değil, sezip yeniden
   çektirmek. Canlıda titiz; kayıttan işlerken gevşek (risk yok, yolda boşluk kalmasın; sonuç insan gözüyle denetlenir,
   sorun yoksa daha da gevşetilir). Uygulandı: `selector.LIVE` ve `selector.REPLAY` (SECICI, "İki kip").
@@ -550,8 +554,8 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
 3. **Odada konum tutma (OPTI):** drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
    başlamanın ≤ 10 s eşiği buna dayanıyor; KALITE, "Eşiklere notlar").
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
-5. **Kararlar:** Faz 5'in yolu (A ya da önce C deneyi; [inceleme/DONGU_KAPAMA.pdf](inceleme/DONGU_KAPAMA.pdf)); son
-   ürün ticari olacak mı (lisanslar).
+5. **Karar:** son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı; lisans kararı Faz
+   6'dan önce (karar 0003'ün notu).
 
 ## Son rötuş (6 faz bittikten sonra)
 
