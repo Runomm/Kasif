@@ -7,9 +7,10 @@
 ## Özet
 
 - **Fazlar:** 0, 1 ve 2 bitti; raporları ve sunumları `raporlar\` altında, hepsi `main`'de ve GitHub'da. Faz 3'ün
-  (konum) işleri bitti (2026-12-07): rapor [FAZ3.md](raporlar/FAZ3.md), sunum `raporlar\FAZ3.pdf`, tam kapı geçti.
-  Kapanışı, ertelenen işlerin yeri ve `main`'e birleştirme sahibinin onayını bekliyor (aşağıda, "Sahibin kararını
-  bekleyenler").
+  (konum) bitti (2026-12-07, sahibinin onayıyla): rapor [FAZ3.md](raporlar/FAZ3.md), sunum `raporlar\FAZ3.pdf`,
+  tam kapı geçti. Ertelenenler: arka plan katmanı ve ToF'la ölçek Faz 4a'ya, poz grafiği Faz 5'e, hız ve yatay denetim
+  Faz 6'ya. `main`'e birleştirmeyi ve GitHub'a gönderimi bir önceki model (ilk hesap) yapacak (sahibinin kararı;
+  aşağıda, "Devir").
 - **Çalışma düzeni (2026-12-05'ten):** iş iki Claude hesabı arasında sırayla sürer; aynı anda tek oturum çalışır.
   Geçişler aşağıda, "Devir"; kurallar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Hafıza yalnız depoda.
 - **Faz 3'te son durum:**
@@ -53,6 +54,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-05 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `c3e8677`; iş dalda (1. ve 2. iş, 3. işin kodu commit'li). `main`'e birleştirme sahibinin onayıyla | 3. iş: `DARK_MEAN`'i karartma özetinden seç ("Sıradaki işler" 3), sonra 5. işin planı (sahibine sorulmadı) |
 | 2026-12-06 | Aynı oturum (`sleepy-newton-1d052f`) öbür hesapla sürdü | — | `main` hâlâ `c3e8677`; dalda 3. iş bitti | `main`'e birleştirme sahibinin onayını bekliyor; sonra "Sıradaki işler" 4 |
 | 2026-12-07 | Aynı oturum (`sleepy-newton-1d052f`); 2026-12-06 20:38'de kullanım sınırında durdu, 03:00'te sürdü | — | `main` hâlâ `c3e8677`; Faz 3'ün işleri dalda (dalın son commit'i (git log)) | Sahibinin Faz 3 kararları (kapanış, ertelenenler, `main`), sonra Faz 4a |
+| 2026-12-07 öğle | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 3 kapandı | Bir önceki model (ilk hesap; son oturumu `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18`) | `main` hâlâ `c3e8677`; Faz 3'ün bütün işi bu dalda | Sahibinin kararı: `main`'e birleştirmeyi ve GitHub'a gönderimi o yapar; kendi eski hafızasıyla bu dalın işi arasında köprü kurar. Sonra "Sıradaki işler" 10 (Faz 4a) |
 
 ## Sıradaki işler (sırayla)
 
@@ -125,10 +127,17 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    oda ışığı adım adım kısılır; kazanç kipinin gürültüsü ve H.264 onunla ayarlanır, VERI_TESTI).
 8. [x] Madde 7 (köprü karesi ve eşikler veriyle ölçüldü; kural değişikliği sahibinin), 8 (IMU: koşul doğmadı), 10
    (taban çizgisi), 11 (Faz 3 raporu, sunum, tam kapı). Bitti 2026-12-07.
-9. [ ] **Sahibinin Faz 3 kararları** (aşağıda, "Sahibin kararını bekleyenler"): kapanış ve ertelenenlerin yeri, köprü
-   karesi, şüpheli kare, eşikler, `main`'e birleştirme ve GitHub.
+9. [ ] **`main`'e birleştirme ve köprü** (sahibinin kararı, 2026-12-07): bu dalı (`claude/kasif-project-continuation-feb56e`)
+   bir önceki model (ilk hesap) `main`'e birleştirir ve GitHub'a gönderir (gönderim ayrıca sahibinin onayıyla). O
+   modelin hafızası daha eski: DURUM'u, GECMIS'i ve bu dalın commit'lerini okuyup iki geçmiş arasında köprü kurar. Bu
+   oturum birleştirmez. Faz 3'ün kapanışı ve ertelenenlerin yeri onaylandı (2026-12-07).
 10. [ ] **Faz 4a** (sahibinin onayıyla): alt haritalı TSDF; ilk iş ToF'la ölçek ve yükseklik çapası (zemin
-    haritadan; karar 0011); pencere boyu (3, 6) ile haritanın ayrıntısı (Hatırlatmalar).
+    haritadan; karar 0011); pencere boyu (3, 6) ile haritanın ayrıntısı (Hatırlatmalar); arka plan katmanı (6 kare)
+    bu ölçüme göre.
+11. [ ] **Faz 5'in başında: döngü kapamanın yolu.** Sahibi LingBot-Map 2.0'ı düşünüyor; Claude'un incelemesi
+    [inceleme/LINGBOT_MAP2SLAM.md](inceleme/LINGBOT_MAP2SLAM.md): yayımlanan 2.0'da sürüklenmeyi düzelten parça (GCR)
+    yok; Map2SLAM döngü kapamayı LingBot-Map 1.0 ile yapıyor ama Linux ve 24 GB istiyor. Öneri: Map2SLAM'in tasarımı
+    Nested'le. Sahibinin kararı bekleniyor (aşağıda).
 
 ## Fazlar
 
@@ -137,7 +146,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 0. Temel | Bitti; GitHub'da | [FAZ0.md](raporlar/FAZ0.md), [FAZ0.pdf](raporlar/FAZ0.pdf) |
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
 | 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
-| 3. Konum | İşleri bitti (2026-12-07); kapanış sahibinin onayını bekliyor | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
+| 3. Konum | Bitti (2026-12-07, sahibinin onayıyla); `main`'e birleştirme bir önceki modelde | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
 | 4. Harita (4a–4c) | Bekliyor | — |
 | 5. Döngü kapama (5a–5b) | Bekliyor | — |
 | 6. Sistem ve uçuş | Bekliyor | — |
@@ -398,6 +407,17 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-07)
+
+- **Faz 3 kapandı.** Ertelenenlerin yeri onaylandı: 6 karelik arka plan katmanı ve ToF'la ölçek düzeltmesi Faz 4a'ya,
+  poz grafiği Faz 5'e (döngü kapamayla), hız ve yatay denetimler Faz 6'ya (köprü kumanda çubuklarını okuyunca).
+- **`main`'e birleştirme ve GitHub'a gönderim bir önceki modelde** (ilk hesap): "senin yaptıklarınla senden önceki
+  geçmiş arasında bir köprü olacak, onun hafızası daha eski." Bu oturum birleştirmez.
+- **Döngü kapama için LingBot-Map 2.0 düşünülüyor** (sahibinin planı). İnceleme:
+  [inceleme/LINGBOT_MAP2SLAM.md](inceleme/LINGBOT_MAP2SLAM.md). Karar Faz 5'in başında.
+- **Sahibinin notu (köprü karesi):** elimizdeki veriler bu sistem için ideal değil. Son üründe otomatik pilot,
+  sistemin gereklerine göre çeker; elle uçuşta pilota yönlendirme yapılır.
+
 ## Sahibin kararları (2026-12-05)
 
 - **Depoya düzen:** DURUM ikiye bölündü; eskisi [GECMIS.md](GECMIS.md)'de (hiçbir satır kaybolmadan, satır satır
@@ -464,20 +484,21 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
-- **Faz 3'ün kapanışı** (2026-12-07; sahibinin isteğiyle, "faz 3 bitene kadar durma, sorularını not et", otonom
-  çalışırken toplananlar; ayrıntı [FAZ3.md](raporlar/FAZ3.md), "Plandan sapmalar"):
-  1. **Kapanış ve ertelenenlerin yeri** (öneri): arka plan katmanı (6 kare) Faz 4a'da harita ayrıntısı ölçülünce; poz
-     grafiği Faz 5'te (döngü kapama); ToF'la ölçek düzeltmesi Faz 4a'nın ilk işi (zeminin yüksekliği haritadan); hız
-     ve yatay denetim Faz 6'da (köprü kumanda çubuklarını ve DJI'ın konum kaynağını okuyunca).
-  2. **`main`'e birleştirme ve GitHub'a gönderim** (dal `main`'in önünde; dalın son commit'i (git log)).
-  3. **Köprü karesi:** veri setleri hızlı dönüşte çekilen karelerin zinciri bozmadığını gösterdi (atılınca zincir
-     parçalanıyor, bütün yol aynı ya da daha kötü). Öneri: hızlı dönüşte 15°'de bir kare zincire köprü olarak girsin,
-     haritaya girmesin. Karar 0011'in kuralı değişir.
-  4. **Şüpheli kare ve harita:** karar 0011'e göre birini çıkar'ı geçemeyen kare çizilmez; zincir onu kaydediyor ama
-     çapa yapmıyor. Faz 4 böyle uygular; sahibi sarı çizilmesini isterse değişir.
-  5. **Denetimlerin eşikleri:** ortak kare 10 cm / 3°, yön 5° (ilk değer 3°; 3°'de yanlış alarm iki kat), dikey 15 cm (veriyle başlangıç değerleri).
-  6. **Sıçrama sınırı 45° kalsın mı** (70° ile fark yok, 45° temkinli).
-  7. **Kalkış tahtasının dört fiziksel denemesi ve E uçuşu:** sahibinin vaktine ("Sıradaki işler" 7).
+- **Faz 3'ten kalan sorular** (2026-12-07; kapanış ve `main` kararlaştı, yukarıda "Sahibin kararları"):
+  1. **Döngü kapamanın yolu** ("Sıradaki işler" 11): öneri, Map2SLAM'in tasarımını Nested'le kurmak (inceleme, bölüm 5
+     ve 6). İstenirse karşılaştırma deneyi: LingBot-Map 1.0, WSL2'de (indirme: ağırlık 4,63 GB ve PyTorch ortamı
+     ~3–4 GB; onayla). Ayrıca: son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı.
+  2. (Eski 3) **Köprü karesi:** hızlı dönüşte çekilen kareler (bulanık olabilir) zincire köprü olarak alınsın mı?
+     Sahibinin notuyla öneri değişti (2026-12-07): kural şimdi değişmesin. Otonom uçuşta "dur, bak" (15°'de bir durup
+     çekmek) hızlı dönüş karesi bırakmaz; elle uçuşta "yavaş dön" uyarısı çoğunu önler. Kalanlar için karar Faz 6'da,
+     gerçek elle uçuş kayıtlarıyla; veri setinin sonucu (köprü kareleri konumu bozmadı) kayıtta.
+  3. (Eski 4) **Şüpheli kare ve harita:** karar 0011'e göre çizilmez (öneri: böyle kalsın; yeri yanlış olabilecek bir
+     kare sarı da çizilse duvarı yanlış yere koyabilir, 31 Ekim'deki çift duvar gibi).
+  4. (Eski 5) **Denetimlerin eşikleri:** ortak kare 10 cm / 3°, yön 5° (ilk değer 3°; 3°'de yanlış alarm iki kat),
+     dikey 15 cm (veriyle başlangıç değerleri; Faz 6'da gerçek uçuşla yeniden bakılır).
+  5. (Eski 6) **Sıçrama sınırı 45° kalsın mı** (70° ile fark yok, 45° temkinli; öneri: kalsın).
+  6. (Eski 7) **Kalkış tahtasının dört fiziksel denemesi ve E uçuşu:** sahibinin vaktine ("Sıradaki işler" 7; Faz 3,
+     madde 2 ve 3). Faz 4a'yı beklemez.
 - **Veri seti paketi 1'in kalanı (Faz 3, madde 9):** TUM'un, ETH3D'nin hepsi ve EuRoC'un iki Vicon odası indi
   (2026-12-05). EuRoC'un makine salonu (12,7 GB) gerekirse sonra; liste madde 9'da.
 - **Dayanıklılık deneyinin iki önerisi (madde 10):** sezme eşiği pencere boyuna göre (6 karede sabit 2° dar); sezilen
@@ -628,3 +649,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle ("faz 3 bitene kadar durma, sorularını not et") 4. iş: pencere zinciri (`kasif.chain`: sıçrama kuralı, iki çapadan yer, ortak kare, yön ve dikey denetimleri, birini çıkar, şüpheli kare, parça köprüsü), veri testine `--zincir` (ATE, kayma, hükümler; telemetri gerçek yoldan), EuRoC okuyucusu (`kasif.euroc`; bozulma giderilince pikseller kare), seçicinin anahtar karesine kaba yer değişimi, tahta bileşeni (`kasif.board`, `scripts\tahta_olc.py`; C ve D'nin sayıları yeniden üretildi), sıçrama eşiği ve köprü karesi deneyi, D'nin başa dönüşü (36 m'de 1,86 m). Ölçümle bulunan hata düzeltildi: şüpheli kare son 3'e sayılmıyordu. 20:38'de kullanım sınırında durdu; commit yok. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | 03:00'te sürdü: son kodla bütün dizilerde zincir (taban çizgisi), belgeler (ZINCIR, TAHTA, VERI_TESTI, SOZLUK), Faz 3 raporu ve PDF sunumu, tam kapı (geçti: 397 test, kapsam %98,80). Commit: dalın son commit'i (git log). Sahibinin kararını bekleyenler: Faz 3'ün kapanışı, ertelenenler, köprü karesi, `main`. |
+| 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: Faz 3 kapandı, ertelenenlerin yeri onaylandı; `main`'e birleştirmeyi bir önceki model yapacak (Devir). Sahibinin isteğiyle LingBot-Map (1.0, 2.0) ve Map2SLAM incelendi (README, kod, üç makale, 8 GB çatalı; hiçbir şey indirilmedi): `docs\inceleme\LINGBOT_MAP2SLAM.md`. Bulgu: yayımlanan 2.0'da GCR yok, döngü kapamaz; Map2SLAM 1.0'la döngü kapıyor ama Linux ve 24 GB istiyor; öneri Map2SLAM'in tasarımını Nested'le kurmak. PLAN'ın faz tablosu ertelenenlerle güncellendi. |

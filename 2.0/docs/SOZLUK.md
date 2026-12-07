@@ -37,6 +37,7 @@ Projede geçen terimler, basit anlatımla.
 | frame_num (drone'un fişi) | H.264'te her referans kareyle bir artan, I-karede sıfırlanan sayaç. Drone'da 16'da başa sarar. Kodlayıcı onu her karenin içine yazar; atlaması yolda kayıp kare demektir ([KORUMA](bilesenler/KORUMA.md)). |
 | Gecikme telafisi | Verinin yaşını (çekildiği andan bu yana geçen süreyi) hesaba katıp drone'un şimdiki yerini tahmin etmek. Görüntüde duvar 1 m'de ama veri 200 ms eski ve drone 0,5 m/s'yle ilerliyorsa duvar şimdi 0,9 m'dedir. |
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
+| GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
 | H.264, kodek | H.264 bir video sıkıştırma yöntemi; kodek, videoyu sıkıştıran ya da açan yazılım. Drone'un canlı görüntüsü H.264. |
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
@@ -60,6 +61,8 @@ Projede geçen terimler, basit anlatımla.
 | Kilit dosyası | Kurulu her paketin kesin sürümünü listeleyen dosya (`requirements-lock.txt`). Aynı dosyayla her bilgisayarda aynı ortam kurulur. |
 | Köprünün sıra numarası | Köprünün DJI'dan aldığı her kareye verdiği numara (video başlığında `seq`). Köprünün attığı kareler numarada boşluk bırakır; drone'un fişinden farkı, yalnız köprüdeki kaybı göstermesi ([KORUMA](bilesenler/KORUMA.md), kural 4). |
 | Köşe izleme | Bir karedeki belirgin noktaları (köşeleri) sonraki karede bulmak (Lucas–Kanade yöntemi). Noktaların birlikte nasıl hareket ettiğinden görüntünün dönmesi bulunur; kamera aşağı bakarken gövde dönüşünü gimbalsiz ölçmek için ([FARK](bilesenler/FARK.md)). |
+| LingBot-Map | Robbyant'ın akışlı 3B temel modeli: her yeni kare için kameranın yeri ve derinlik; ölçeği keyfî. 2.0'ın sürüklenmeyi düzelten parçası (GCR) yayımlanmadı ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
+| Map2SLAM | LingBot-Map 1.0'ın çevresine kurulmuş SLAM sistemi: benzer eski kareyi arama, iki karelik doğrulama, GNC-TLS'li Sim(3) poz grafiği. Linux ve 24 GB'lık kart istiyor; tasarımı Faz 5'e örnek ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | Masa testi | Drone masadayken kameranın PC ekranındaki yanıp sönen işarete bakması. Ekranın değiştiği an bilinir; değişimin karede ne kadar sonra göründüğü, kameradan PC'ye gecikmedir ([MASA](bilesenler/MASA.md)). |
 | Mercek bozulması | Merceğin düz çizgileri bükmesi, en çok görüntünün kenarlarında. Fıçı bozulmasında görüntü kenarlara doğru sıkışır, yastık bozulmasında gerilir. Mini 3'ün canlı görüntüsünde küçük: kenarlarda birkaç piksel (2026-12-03). Kalibrasyonla ölçülür, gerekirse düzeltilir. |
 | Metrik ölçek | Derinliğin ve hareketin metre cinsinden büyüklüğü. Nested sahnenin biçimini iyi, büyüklüğünü %5–10 küçük buluyor; Faz 3'te ToF'la düzeltilecek. |
@@ -82,6 +85,7 @@ Projede geçen terimler, basit anlatımla.
 | Sanal ortam | Projenin kendi paket klasörü (`.venv`). Başka projelerin paketleriyle karışmaz. |
 | Sessiz bozulma | Bir P-kare kaybolunca sonraki karelerin hatasız ve işaretsiz, ama yanlış çözülmesi. Sonraki I-kareye kadar sürer. |
 | Seyrek blok | Haritada yalnız görülen yerler için açılan küp grupları. Boş geniş alanlar bellek harcamaz. |
+| Sim(3) | Benzerlik dönüşümü: yer, yön ve ölçek birlikte (7 sayı). Ölçeği pencereden pencereye biraz oynayan bir modelin yolunu düzeltirken ölçek de düzelir. |
 | Sistem testi | Bütün sistemi uçtan uca deneyen test: kayıtlarla, canlı köprüyle, gerçek uçuşla. |
 | Sorgu-yanıt (challenge-response) | Parola yollamadan kimlik kanıtlama: biri her seferinde yeni bir soru sorar, öteki ortak anahtarla hesapladığı yanıtı yollar. Kaydedilen eski bir yanıt yeni soruya uymaz. Kâşif'te yanıt HMAC ile hesaplanır. |
 | Sözleşme, sözleşme testi | Sözleşme: iki programın konuşurken uyduğu kurallar (mesaj biçimi, alanlar, birimler). Sözleşme testi: iki tarafın aynı kurallara uyduğunu denetleyen test. |

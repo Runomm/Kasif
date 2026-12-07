@@ -151,7 +151,15 @@ Küme özetleri (ortanca; parantezde en küçük–en büyük):
 - Karanlık eşiği 25 (2026-12-06); karanlık kare ve zayıf kare son rötuşa.
 - İş iki hesap arasında sırayla; hafıza yalnız depoda (2026-12-05).
 
-## Sahibin kararını bekleyenler
+## Sahibin kararları (2026-12-07, rapordan sonra)
+
+- Faz 3 kapandı; ertelenenlerin yeri onaylandı (aşağıdaki 1. madde).
+- `main`'e birleştirme ve GitHub'a gönderim bir önceki modelde (ilk hesap): iki geçmiş arasında köprü kuracak.
+- Döngü kapama için LingBot-Map 2.0 düşünülüyor; inceleme [inceleme/LINGBOT_MAP2SLAM.md](../inceleme/LINGBOT_MAP2SLAM.md).
+- Köprü karesi: sahibinin notu üzerine kural şimdi değişmiyor (otonom uçuşta "dur, bak", elle uçuşta yönlendirme);
+  karar Faz 6'da, gerçek elle uçuş kayıtlarıyla.
+
+## Sahibin kararını bekleyenler (rapor yazılırken)
 
 1. **Faz 3'ün kapanışı:** rapor, sunum ve kapı hazır. Ertelenen işlerin yeri (yukarıda, "Plandan sapmalar"): arka
    plan katmanı Faz 4a'nın ölçümüne, poz grafiği Faz 5'e, ToF'la ölçek Faz 4a'ya, hız ve yatay denetim Faz 6'ya.
