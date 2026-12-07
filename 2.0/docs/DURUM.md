@@ -407,6 +407,23 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-07, akşam)
+
+- **Kare seçicinin amacı ve iki kipi** (karar 0011'e eklendi): amaç kalitesiz alanı boş bırakmak değil, sezip yeniden
+  çektirmek. Canlıda titiz; kayıttan işlerken gevşek (risk yok, yolda boşluk kalmasın; sonuç insan gözüyle denetlenir,
+  sorun yoksa daha da gevşetilir). Uygulandı: `selector.LIVE` ve `selector.REPLAY` (SECICI, "İki kip").
+- **Deney yöntemi:** tek değişken; Nested ya da zincir sınanırken seçicinin sınırları kaldırılabilir, kendi uçuş ve
+  sistem testlerinde seçici canlı kipte.
+- **Eşikler onaylandı, kalıcı değil:** ortak kare 10 cm / 3°, yön 5°, dikey 15 cm, sıçrama 45° başlangıç değerleri;
+  iş ilerledikçe iyileştirilir. Sahibinin önerisi: ortak kare 15 cm'ye çekilebilir, sınansın. Sonuç (ZINCIR,
+  "Ölçüm"): karışık; tavanda ve tekrarlı dokuda daha az şüpheli kare, yere bakan kamerada, döngülü TUM'da ve EuRoC'un
+  zor dizisinde 2–4 cm kötü. Sınır 10 cm kaldı; kendi uçuşlarımız ve harita gelince yeniden.
+- **Seçicinin iki kipi D kaydında** (tek değişken): kayıttan kip 8 anahtar kare fazla işledi (73 ret → 0); parça
+  sayısı ve başa dönüş hatası bu uçuşta değişmedi (yatayda 186 → 199 cm). Tek uçuş; asıl ölçüt harita (Faz 4).
+- **Açık işler her fırsatta hatırlatılır** (yukarıda, "Sahibin açık işleri"; AGENTS).
+- **Faz 5'in yolu:** karar vermeden önce sahibi sade bir kıyas ve mimari raporu istedi:
+  [inceleme/DONGU_KAPAMA.pdf](inceleme/DONGU_KAPAMA.pdf) (kaynağı `sunum\DONGU_KAPAMA.html`).
+
 ## Sahibin kararları (2026-12-07)
 
 - **Faz 3 kapandı.** Ertelenenlerin yeri onaylandı: 6 karelik arka plan katmanı ve ToF'la ölçek düzeltmesi Faz 4a'ya,
@@ -520,6 +537,21 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   - Saat farkını kullanacak bileşenler var: kayıt cihazı, ölçüm aracı, gecikme telafisi (KAYNAK.md'de listeli).
 
   Sahibi aksini söylemezse böyle kalıyor.
+
+## Sahibin açık işleri (her fırsatta hatırlat)
+
+Sahibinin isteği (2026-12-07): bunlar her fırsatta, en azından her işin sonunda hatırlatılır (AGENTS). Hiçbiri Faz 4a'yı
+beklemez; sahibi ilk uygun zamanında ilgilenir.
+
+1. **Kalkış tahtasının dört denemesi** (cetvel ya da mezura; Faz 3 madde 2): baskı ölçeği (basılı karelerin boyu
+   cetvelle); tekrarlanabilirlik (drone tahtanın önünde kımıldamadan; ölçüm 3 mm içinde aynı); bilinen kaydırmalar (drone
+   masada cetvel boyunca 10 cm adımlarla; tahta ±5 mm içinde bulmalı); menzil (drone elde, 0,5 m'den 2,5 m'ye geri).
+2. **E uçuşu:** tahtanın üstünde yana doğru kayma; Nested'in ölçeği harekete göre tahtayla sınanır (Faz 3 madde 3).
+3. **Odada konum tutma (OPTI):** drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
+   başlamanın ≤ 10 s eşiği buna dayanıyor; KALITE, "Eşiklere notlar").
+4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
+5. **Kararlar:** Faz 5'in yolu (A ya da önce C deneyi; [inceleme/DONGU_KAPAMA.pdf](inceleme/DONGU_KAPAMA.pdf)); son
+   ürün ticari olacak mı (lisanslar).
 
 ## Son rötuş (6 faz bittikten sonra)
 
@@ -650,3 +682,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle ("faz 3 bitene kadar durma, sorularını not et") 4. iş: pencere zinciri (`kasif.chain`: sıçrama kuralı, iki çapadan yer, ortak kare, yön ve dikey denetimleri, birini çıkar, şüpheli kare, parça köprüsü), veri testine `--zincir` (ATE, kayma, hükümler; telemetri gerçek yoldan), EuRoC okuyucusu (`kasif.euroc`; bozulma giderilince pikseller kare), seçicinin anahtar karesine kaba yer değişimi, tahta bileşeni (`kasif.board`, `scripts\tahta_olc.py`; C ve D'nin sayıları yeniden üretildi), sıçrama eşiği ve köprü karesi deneyi, D'nin başa dönüşü (36 m'de 1,86 m). Ölçümle bulunan hata düzeltildi: şüpheli kare son 3'e sayılmıyordu. 20:38'de kullanım sınırında durdu; commit yok. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | 03:00'te sürdü: son kodla bütün dizilerde zincir (taban çizgisi), belgeler (ZINCIR, TAHTA, VERI_TESTI, SOZLUK), Faz 3 raporu ve PDF sunumu, tam kapı (geçti: 397 test, kapsam %98,80). Commit: dalın son commit'i (git log). Sahibinin kararını bekleyenler: Faz 3'ün kapanışı, ertelenenler, köprü karesi, `main`. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: Faz 3 kapandı, ertelenenlerin yeri onaylandı; `main`'e birleştirmeyi bir önceki model yapacak (Devir). Sahibinin isteğiyle LingBot-Map (1.0, 2.0) ve Map2SLAM incelendi (README, kod, üç makale, 8 GB çatalı; hiçbir şey indirilmedi): `docs\inceleme\LINGBOT_MAP2SLAM.md`. Bulgu: yayımlanan 2.0'da GCR yok, döngü kapamaz; Map2SLAM 1.0'la döngü kapıyor ama Linux ve 24 GB istiyor; öneri Map2SLAM'in tasarımını Nested'le kurmak. PLAN'ın faz tablosu ertelenenlerle güncellendi. |
+| 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle: sade dille döngü kapama raporu (`docs\inceleme\DONGU_KAPAMA.pdf`: kayma, LingBot 1.0 ve 2.0, GCR, Map2SLAM, Kâşif, kıyas, öğrendiklerimiz, Faz 5'in yolları); kare seçiciye canlı ve kayıttan kipleri (karar 0011'e ek; testli); ortak kare 15 cm deneyi (karışık, 10 cm kaldı); D kaydında iki kip (bu uçuşta fark yok); açık işleri hatırlatma kuralı (AGENTS, DURUM). |

@@ -1,7 +1,8 @@
 # 0011. Kare seçimi, sağlamlık denetimleri ve pencere zinciri
 
 - **Durum:** kabul, 2026-11-30; ToF maddesi 2026-12-01'de sahibinin kararıyla değişti; canlı pencerenin boyu
-  (3 kare) ve bakış sıçramasına karşı önlemler 2026-12-02'de sahibinin kararıyla eklendi
+  (3 kare) ve bakış sıçramasına karşı önlemler 2026-12-02'de sahibinin kararıyla eklendi; kare seçicinin amacı ve
+  iki kipi (canlı, kayıttan) 2026-12-07'de sahibinin kararıyla eklendi
 - **Bağlam:** Faz 2'den önce eski bir uçuşla (31 Ekim, 12 dakika) tam oda taraması denendi. Haritada aynı duvar
   1,4 m ayrık çizildi. Neden tek bir kare çıktı (k55): drone dönerken çekilmiş, bulanık, ve penceresinde o yöne bakan
   başka kare yok. Bu ve sonraki ölçümler sahibiyle dört turda tartışıldı; ayrıntılar [GECMIS](../GECMIS.md)'in
@@ -29,6 +30,19 @@
       tırmanışta hız 0 okundu), barometre ve ToF görüyor. Bulanıklık eşikleri gerçek kameralı verilerle (TUM RGB-D, EuRoC, kendi kayıtlarımız), geometri
       kararları TartanAir V2 ile ayarlanır; TartanAir V2'de hareket bulanıklığı yok. Etiketleri otomatik "birini
       çıkar" deneyi verir. Eşik ışığa göre değişirse köprü pozlama süresini de okur.
+  - **Seçicinin amacı ve iki kipi** (sahibinin kararı, 2026-12-07): seçicinin amacı kalitesiz alanı haritada boş
+    bırakmak değil, onu sezip yeniden çektirmek; kalitesiz veriye güvenmemek. Boşluk bırakmak, kalitesiz kareyi
+    kullanmaktan daha kötü sonuç verebiliyor (veri testi: hızlı dönüşte çekilen kareler atılınca yol parçalandı, bütün
+    yolun hatası aynı ya da daha kötü çıktı).
+    - **Canlı:** seçici titiz. Kalitesiz kare reddedilir ve o bakış yeniden çekilir; canlıda kalitesiz karenin yanlış
+      yeri kazaya götürebilir.
+    - **Kayıttan işlerken:** risk yok (drone çoktan yerde); sınırlar gevşetilir ki daha çok kare işlensin, yolda boşluk
+      kalmasın. Sonuç insan gözüyle denetlenir (ör. odanın ortasında duvar belirdi mi); sorun yoksa sınırlar daha da
+      gevşetilir. Başlangıç: dönüş sınırı yok, karanlık sınırı 15, netliğe bakılmaz (`selector.REPLAY`).
+    - **Deney:** bir şey sınanırken tek değişken değişir; Nested ya da zincir sınanırken seçicinin sınırları
+      kaldırılabilir. Kendi uçuş ve sistem testlerimizde seçici canlıdaki gibi çalışır.
+    - **Eşikler kalıcı değil:** sahibinin onayladığı değerler (zincirin denetimleri dahil) başlangıçtır; iş ilerledikçe
+      veriyle iyileştirilir.
   - **Kaliteli görüntü yoksa:** zayıf kare güvenilir haritaya ve konum zincirine girmez. "Birini çıkar" denetimini
     geçerse sarı çizilir, geçmezse hiç çizilmez. Her durumda yeniden çekim istenir: otonom drone geri döner, pilota
     "bu yöne yeniden bak" oku çıkar. İki denemede olmazsa bölge "taranamadı" sayılır, oraya uçulmaz.

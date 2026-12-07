@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Döngü kapama: LingBot-Map, Map2SLAM ve Kâşif</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; line-height: 1.4; background: #2c2c2a; color: #f1efe8; padding: 10px 12px; border-radius: 8px; white-space: pre; overflow: hidden; break-inside: avoid; }
+  pre .y { color: #888780; }
+  pre .k { color: #f0997b; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534ab7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0f6e56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Döngü kapama: LingBot-Map, Map2SLAM ve Kâşif</h1>
+<div class="alt">Sade anlatım, mimari ve kıyas · 7 Aralık 2026 · Ayrıntılı teknik inceleme: <code>2.0/docs/inceleme/LINGBOT_MAP2SLAM.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Drone ilerledikçe her ölçümdeki küçük hata birikir; turu bitirip başladığı yere döndüğünde, sistem
+  başlangıç noktasını biraz yanlış yere koyar. <b>Döngü kapama</b>, "burayı daha önce gördüm" anını yakalayıp bu birikmiş
+  hatayı bütün yol boyunca düzeltmektir.
+  <ul>
+    <li><b>LingBot-Map 2.0</b>'ın makalesinde bunu yapan bir parça var (GCR), ama <b>indirilebilen sürümde yok</b>.</li>
+    <li><b>Map2SLAM</b> düzeltmeyi yapıyor. Yöntemi dört adım: her kareye bir "parmak izi"; benzer eski kareyi bulma;
+    iki kareyi modele birlikte gösterip "gerçekten aynı yer mi" diye <b>çifte kontrol</b>; bütün yolu bir <b>yay
+    ağıyla</b> düzeltme.</li>
+    <li><b>Bizim Faz 5 planımız aynı yöntem.</b> Tek fark "göz" olarak LingBot yerine Nested kullanmak. Map2SLAM bu
+    yöntemi denemiş ve şunu ölçmüş: çifte kontrol yapılmadan düzeltme, hiç düzeltmemekten 5 kat kötü.</li>
+  </ul>
+</div>
+
+<h3>Bu raporda geçen birkaç kavram</h3>
+<table>
+  <tr><th>Kavram</th><th>Anlamı</th></tr>
+  <tr><td>Anahtar kare</td><td>Saniyede 30 kareden işlenmeye değer olanı (bizde saniyede ~1). Öteki kareler atlanır.</td></tr>
+  <tr><td>Kayma</td><td>Küçük ölçüm hatalarının yol boyunca birikmesi. Gözleri bağlı adım sayarak yürümek gibi.</td></tr>
+  <tr><td>Döngü kapama</td><td>Daha önce görülen bir yere dönünce birikmiş kaymayı düzeltmek.</td></tr>
+  <tr><td>Metre ölçeği</td><td>Uzaklığı gerçek metreyle bilmek. Bilmeyen sistem "oda 4 birim" der, birimin kaç metre olduğunu bilmez.</td></tr>
+  <tr><td>Göz (model)</td><td>Görüntüden derinliği ve kameranın yerini çıkaran yapay zekâ: bizde Nested, onlarda LingBot-Map.</td></tr>
+</table>
+
+<h2 class="sayfa">1. Sorun: kayma ve döngü kapama</h2>
+<p>Gözleri bağlı, adım sayarak bir odanın çevresini dolaştığını düşün. Her adımda birkaç santim yanılırsın. Tur
+bitince "başladığım yerdeyim" sanırsın, ama gerçekte bir metre ötedesin. Sistem de böyle: her pencere küçük bir hata
+yapar, hatalar toplanır.</p>
+<svg viewBox="0 0 680 230" role="img" aria-label="Kayma ve döngü kapama">
+  <text x="170" y="22" text-anchor="middle" class="t" fill="#444441">Düzeltmeden: kayan yol</text>
+  <path d="M60,190 L60,60 L260,60 L270,200 L95,215" fill="none" stroke="#b03a2e" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M60,190 L60,60 L260,60 L260,190 L60,190" fill="none" stroke="#888780" stroke-width="1.2"/>
+  <circle cx="60" cy="190" r="6" fill="#1d9e75"/><text x="40" y="210" class="s" fill="#0f6e56">başlangıç</text>
+  <circle cx="95" cy="215" r="6" fill="#b03a2e"/><text x="105" y="228" class="s" fill="#b03a2e">"döndüm" sandığı yer</text>
+  <text x="170" y="45" text-anchor="middle" class="xs" fill="#5f5e5a">gri: gerçek yol · kırmızı: sistemin bulduğu</text>
+  <text x="510" y="22" text-anchor="middle" class="t" fill="#444441">Döngü kapamayla</text>
+  <path d="M400,190 L400,60 L600,60 L600,190 L400,190" fill="none" stroke="#1d9e75" stroke-width="2"/>
+  <circle cx="400" cy="190" r="6" fill="#1d9e75"/>
+  <text x="510" y="125" text-anchor="middle" class="s" fill="#0f6e56">"burayı gördüm" → hata bütün</text>
+  <text x="510" y="142" text-anchor="middle" class="s" fill="#0f6e56">yola yayılıp düzeltilir</text>
+</svg>
+<p>Bizdeki ölçüm: veri setlerinde 1 metrelik yolda ~%5 kayma; kendi D uçuşumuzda 36 m'lik turun sonunda 1,86 m. Döngü
+kapama olmadan bu hata hep büyür.</p>
+
+<h2>2. LingBot-Map 1.0 nasıl çalışır?</h2>
+<p>LingBot-Map, videoyu baştan sona izleyen tek bir yapay zekâ. Her yeni kare için iki şey söyler: kamera nerede ve
+görüntüdeki her nokta ne kadar uzakta. Bizim Nested'den farkı: Nested birkaç kareye bir kerede bakar ve unutur; LingBot
+akan videoyu izlerken geçmişi aklında tutar.</p>
+<svg viewBox="0 0 680 150" role="img" aria-label="LingBot-Map'in hafızası">
+  <rect x="10" y="40" width="150" height="60" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="85" y="64" text-anchor="middle" class="t" fill="#0f6e56">İlk 8 kare</text>
+  <text x="85" y="82" text-anchor="middle" class="s" fill="#0f6e56">başlangıç noktası, boyut</text>
+  <rect x="180" y="40" width="230" height="60" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="295" y="64" text-anchor="middle" class="t" fill="#444441">Eski kareler</text>
+  <text x="295" y="82" text-anchor="middle" class="s" fill="#5f5e5a">kare başına yalnız birkaç not</text>
+  <rect x="430" y="40" width="160" height="60" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="510" y="64" text-anchor="middle" class="t" fill="#3c3489">Son 64 kare</text>
+  <text x="510" y="82" text-anchor="middle" class="s" fill="#534ab7">bütün ayrıntısıyla</text>
+  <rect x="610" y="40" width="60" height="60" rx="8" fill="#faeeda" stroke="#ba7517" stroke-width="1.5"/>
+  <text x="640" y="75" text-anchor="middle" class="t" fill="#854f0b">yeni</text>
+  <text x="340" y="130" text-anchor="middle" class="s" fill="#5f5e5a">Benzetme: yolculuk defteri. Girişi tam hatırlar, son birkaç odayı ayrıntılı, eskiyi birkaç sözcükle.</text>
+</svg>
+<ul>
+  <li><b>Güçlü yanı:</b> her kare için sonuç, uzun hafıza, hızlı (güçlü bir kartta saniyede 12–20 kare).</li>
+  <li><b>Zayıf yanı:</b> metre bilmez (her şeyin oranını bilir, gerçek boyunu bilmez); döngü kapamaz; büyük ekran kartı
+  ister (~13 GB); Windows'ta yerleşik çalıştığına dair kayıt yok.</li>
+</ul>
+
+<h2 class="sayfa">3. LingBot-Map 2.0 ve GCR: sondan başa geri gelmek mi?</h2>
+<p><b>Kısa yanıt: tam olarak değil.</b> Normal yürürken model her kareyi yalnız ondan öncekilere bakarak yorumlar;
+sonradan ne geleceğini bilemez. GCR çalışınca saklanan bütün anahtar kareler birlikte yeniden okunur: her kare artık
+kendisinden sonra gelenleri de görür. Model bütün yolu bir kerede yeniden yorumlar ve her karenin yerini düzeltir.</p>
+<svg viewBox="0 0 680 170" role="img" aria-label="İleriye yürümek ve GCR">
+  <text x="170" y="20" text-anchor="middle" class="t" fill="#444441">Yürürken: yalnız geçmişe bakar</text>
+  <circle cx="50" cy="80" r="14" fill="#eeedfe" stroke="#534ab7"/><circle cx="110" cy="80" r="14" fill="#eeedfe" stroke="#534ab7"/>
+  <circle cx="170" cy="80" r="14" fill="#eeedfe" stroke="#534ab7"/><circle cx="230" cy="80" r="14" fill="#eeedfe" stroke="#534ab7"/>
+  <circle cx="290" cy="80" r="14" fill="#faeeda" stroke="#ba7517"/>
+  <line x1="64" y1="80" x2="94" y2="80" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="124" y1="80" x2="154" y2="80" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="184" y1="80" x2="214" y2="80" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="244" y1="80" x2="274" y2="80" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text x="170" y="125" text-anchor="middle" class="s" fill="#5f5e5a">günlüğe her gün yazmak</text>
+  <text x="510" y="20" text-anchor="middle" class="t" fill="#444441">GCR: bütün kareler birbirini görür</text>
+  <circle cx="400" cy="60" r="14" fill="#e1f5ee" stroke="#0f6e56"/><circle cx="470" cy="40" r="14" fill="#e1f5ee" stroke="#0f6e56"/>
+  <circle cx="560" cy="50" r="14" fill="#e1f5ee" stroke="#0f6e56"/><circle cx="620" cy="95" r="14" fill="#e1f5ee" stroke="#0f6e56"/>
+  <circle cx="430" cy="110" r="14" fill="#e1f5ee" stroke="#0f6e56"/>
+  <g stroke="#1d9e75" stroke-width="1" opacity="0.7">
+    <line x1="400" y1="60" x2="470" y2="40"/><line x1="400" y1="60" x2="560" y2="50"/><line x1="400" y1="60" x2="620" y2="95"/>
+    <line x1="400" y1="60" x2="430" y2="110"/><line x1="470" y1="40" x2="560" y2="50"/><line x1="470" y1="40" x2="620" y2="95"/>
+    <line x1="470" y1="40" x2="430" y2="110"/><line x1="560" y1="50" x2="620" y2="95"/><line x1="560" y1="50" x2="430" y2="110"/>
+    <line x1="620" y1="95" x2="430" y2="110"/>
+  </g>
+  <text x="510" y="145" text-anchor="middle" class="s" fill="#0f6e56">yolculuk bitince günlüğü baştan okuyup eski günleri düzeltmek</text>
+</svg>
+<ul>
+  <li>Yani "sondan başa geri yürümek" değil; <b>yolculuk bitince bütün fotoğraf albümünü masaya yayıp hepsine birden
+  yeniden bakmak</b>. Albümde başlangıç ve dönüş fotoğrafı yan yana olunca model "bunlar aynı yer" ilişkisini kendisi
+  kurar; ayrıca "burayı gördüm mü" araması gerekmez.</li>
+  <li>Faydası (makaleleri): bütün yolun hatası 2 ile 3,5 kat azalıyor (KITTI 17,6 → 9,4 m; VBR 17,0 → 4,7 m).</li>
+  <li><b>Ama bu parça indirilebilen 2.0'da yok.</b> İndirilen model yalnız ileriye yürür, geri dönüp düzeltemez. Yayımlanır mı,
+  ne zaman, bilinmiyor.</li>
+</ul>
+
+<h2 class="sayfa">4. Map2SLAM nasıl çalışır? (Sondan başa incelemek değil)</h2>
+<p>Map2SLAM'in "göz"ü LingBot-Map 1.0. Asıl işi gözün çevresine kurduğu düzen: uçuş sürerken arka planda, sürekli
+"burayı daha önce gördüm mü" diye bakıyor. Beş adım:</p>
+<svg viewBox="0 0 680 120" role="img" aria-label="Map2SLAM'in adımları">
+  <rect x="5" y="25" width="120" height="66" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="65" y="50" text-anchor="middle" class="t" fill="#3c3489">1. Yürü</text>
+  <text x="65" y="70" text-anchor="middle" class="xs" fill="#534ab7">her karenin yeri</text>
+  <line x1="125" y1="58" x2="140" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="142" y="25" width="120" height="66" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="202" y="50" text-anchor="middle" class="t" fill="#0f6e56">2. Parmak izi</text>
+  <text x="202" y="70" text-anchor="middle" class="xs" fill="#0f6e56">karenin kısa özeti</text>
+  <line x1="262" y1="58" x2="277" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="279" y="25" width="120" height="66" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="339" y="50" text-anchor="middle" class="t" fill="#0f6e56">3. Benzerini bul</text>
+  <text x="339" y="70" text-anchor="middle" class="xs" fill="#0f6e56">eski karelerde</text>
+  <line x1="399" y1="58" x2="414" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="416" y="25" width="120" height="66" rx="8" fill="#faeeda" stroke="#ba7517" stroke-width="1.5"/>
+  <text x="476" y="50" text-anchor="middle" class="t" fill="#854f0b">4. Çifte kontrol</text>
+  <text x="476" y="70" text-anchor="middle" class="xs" fill="#854f0b">gerçekten aynı yer mi?</text>
+  <line x1="536" y1="58" x2="551" y2="58" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="553" y="25" width="122" height="66" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="614" y="50" text-anchor="middle" class="t" fill="#0f6e56">5. Yay ağı</text>
+  <text x="614" y="70" text-anchor="middle" class="xs" fill="#0f6e56">bütün yolu düzelt</text>
+</svg>
+<ol>
+  <li><b>Yürü:</b> göz, her kare için kameranın yerini verir (bizim zincirin yaptığı iş).</li>
+  <li><b>Parmak izi:</b> her önemli kareden kısa bir sayısal özet çıkar: "bu karede ne var". Bir binanın fotoğrafı için
+  "kırmızı kapı, iki pencere, köşede ağaç" notu gibi.</li>
+  <li><b>Benzerini bul:</b> yeni karenin parmak izi, eski karelerinkiyle karşılaştırılır. Yalnız yeterince eski karelere bakılır
+  (yakın geçmiş zaten benzer, döngü sayılmaz). En benzer 5 kare aday olur.</li>
+  <li><b>Çifte kontrol:</b> aday ile yeni kare göze birlikte gösterilir: "bunlar aynı yerse birbirine göre nerede durur?"
+  Sonra sağlaması yapılır: bir karenin noktaları, bulunan duruşla öbürüne taşınır. Noktaların en az %40'ı doğru uzaklığa
+  düşerse (iki yönden de) "evet, aynı yer". İki fotoğrafı üst üste koyup ışığa tutmak gibi: kenarlar çakışıyorsa
+  aynı yerdir.</li>
+  <li><b>Yay ağı:</b> önemli karelerin yerleri bir panoya iğnelenmiş, ardışık kareler yaylarla bağlı düşün. Doğrulanan
+  "aynı yer", yeni kareyle eski kare arasına yeni bir yay ekler. Pano gevşeyince hata bütün yola yayılarak dağılır ve
+  son nokta başa oturur. Yanlış bir "aynı yer" eklenirse (birbirine benzeyen iki farklı oda) diye yaylar
+  <b>kırılabilir</b>: öbürleriyle çok çelişen yay giderek zayıflar ve kopar. Böylece yanlış döngü haritayı bozamaz.</li>
+</ol>
+<p>Sonra aradaki sıradan kareler yeni yerlerine orantılı kaydırılır. Hiçbir adımda video sondan başa yeniden
+izlenmez.</p>
+<div class="kutu ornek"><b>Map2SLAM'in en öğretici ölçümü</b> (KITTI'de bütün yolun hatası): döngü kapamasız 15 m; parmak
+iziyle bulunan döngüyü çifte kontrolsüz eklemek <b>72 m</b> (5 kat kötü); çifte kontrolle 7,5 m. Kırılabilir yaylar ayrı
+bir dizide 36 m'lik hatayı 4,5 m'ye indirdi. Yani yanlış "aynı yer", hiç düzeltmemekten çok daha zararlı.</div>
+
+<h2 class="sayfa">5. Kâşif bugün nasıl çalışıyor?</h2>
+<svg viewBox="0 0 680 110" role="img" aria-label="Kâşif'in akışı">
+  <rect x="5" y="20" width="120" height="62" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="65" y="45" text-anchor="middle" class="t" fill="#444441">Kare seçici</text>
+  <text x="65" y="64" text-anchor="middle" class="xs" fill="#5f5e5a">fotoğrafçı</text>
+  <line x1="125" y1="51" x2="140" y2="51" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="142" y="20" width="130" height="62" rx="8" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text x="207" y="45" text-anchor="middle" class="t" fill="#3c3489">Zincir + Nested</text>
+  <text x="207" y="64" text-anchor="middle" class="xs" fill="#534ab7">2 eski kare + yeni kare</text>
+  <line x1="272" y1="51" x2="287" y2="51" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="289" y="20" width="130" height="62" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="354" y="45" text-anchor="middle" class="t" fill="#0f6e56">Tanıklar</text>
+  <text x="354" y="64" text-anchor="middle" class="xs" fill="#0f6e56">gimbal, barometre, ToF</text>
+  <line x1="419" y1="51" x2="434" y2="51" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="436" y="20" width="110" height="62" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="491" y="45" text-anchor="middle" class="t" fill="#888780">Harita</text>
+  <text x="491" y="64" text-anchor="middle" class="xs" fill="#888780">Faz 4</text>
+  <line x1="546" y1="51" x2="561" y2="51" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="563" y="20" width="112" height="62" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="619" y="45" text-anchor="middle" class="t" fill="#888780">Döngü kapama</text>
+  <text x="619" y="64" text-anchor="middle" class="xs" fill="#888780">Faz 5</text>
+</svg>
+<ul>
+  <li><b>Kare seçici:</b> net ve aydınlık kareleri seçer (fotoğrafçı); canlıda titiz, kayıttan işlerken gevşek.</li>
+  <li><b>Zincir:</b> her yeni kare, yeri bilinen 2 eski kareyle birlikte Nested'e gider (zincirin halkaları).</li>
+  <li><b>Tanıklar:</b> Nested'in söylediği, gimbalin, barometrenin ve ToF'un söyledikleriyle karşılaştırılır.</li>
+  <li><b>Güçlü yanı:</b> metre biliyoruz (Nested ve ToF); drone'un kendi algılayıcıları tanık; kamera kalibre; 8 GB'lık
+  dizüstünde, Windows'ta çalışıyor; iç mekân ve kendi uçuşumuzla ölçüldü.</li>
+  <li><b>Zayıf yanı:</b> hafıza kısa (son 3 kare); anahtar kare başına ~0,6 s; döngü kapama henüz yok.</li>
+</ul>
+
+<h2>6. Üçü yan yana</h2>
+<table>
+  <tr><th></th><th>Kâşif (bugün)</th><th>LingBot-Map 2.0 (indirilebilen)</th><th>Map2SLAM</th></tr>
+  <tr><td>Göz</td><td>Nested (birkaç kareye birden bakar)</td><td>Kendisi (akan videoyu izler)</td><td>LingBot-Map 1.0</td></tr>
+  <tr><td>Hafıza</td><td>Son 3 kare</td><td>İlk 8 + son 64 kare</td><td>İlk 8 + son 64 kare + parmak izleri</td></tr>
+  <tr><td>Metre</td><td><b>Var</b> (Nested; ToF düzeltecek)</td><td>Yok</td><td>Yok</td></tr>
+  <tr><td>Döngü kapama</td><td>Faz 5'te</td><td><b>Yok</b> (GCR yayımlanmadı)</td><td><b>Var</b></td></tr>
+  <tr><td>Drone algılayıcıları</td><td>Gimbal, hız, barometre, ToF</td><td>Yok</td><td>Yok</td></tr>
+  <tr><td>Kamera bilgisi</td><td>Kalibrasyon</td><td>Tahmin</td><td>Tahmin</td></tr>
+  <tr><td>Bilgisayar</td><td>Windows, 8 GB</td><td>Linux bekleniyor, ~5 GB model + hafıza</td><td>Yalnız Linux, 24 GB öneriliyor</td></tr>
+  <tr><td>Hız</td><td>Anahtar kare başına ~0,6 s</td><td>Güçlü kartta saniyede ~27 kare</td><td>Güçlü kartta saniyede ~28 kare</td></tr>
+  <tr><td>Lisans</td><td>Nested ticari değil</td><td>Ticari değil</td><td>Serbest; parmak izi parçası GPL</td></tr>
+  <tr><td>İç mekân, drone sınaması</td><td>TUM, ETH3D, EuRoC, D uçuşu</td><td>Az</td><td>Yok (araba, yürüyüş)</td></tr>
+</table>
+
+<h2 class="sayfa">7. Onlardan ne öğreniyoruz?</h2>
+<h3>Doğruladıkları kararlarımız</h3>
+<ul>
+  <li><b>Hazır gözü değiştirmeden çevresine düzen kurmak</b> (karar 0003): Map2SLAM'in sözü de bu: "güçlü model kadar onu
+  nasıl kullandığın da önemli".</li>
+  <li><b>Temkinli döngü kapama</b> (karar 0011): çifte kontrolsüz döngü 5 kat zarar veriyor.</li>
+  <li><b>İlk kareleri başlangıç noktası yapmak:</b> bizde parçanın ilk karesi; onlarda ilk 8 kare.</li>
+  <li><b>Önemli kareyi seçip gerisini atlamak:</b> bizde kare seçici; onlarda "görüntü yeterince değişti mi" kuralı.</li>
+  <li><b>Deneyde tek değişken:</b> onların tabloları her parçayı tek tek ekleyerek ölçüyor; senin istediğin yöntem.</li>
+</ul>
+<h3>Alacağımız fikirler</h3>
+<ul>
+  <li><b>Kırılabilir yaylar:</b> yanlış döngüye karşı (Faz 5).</li>
+  <li><b>"Yeterince eski" kuralı, ama zaman ve yolla:</b> onlarınki önemli kare sayısıyla; drone dururken önemli kare
+  gelmediği için bizde işlemez. Bizde ör. "en az 30 s ve 3 m önce".</li>
+  <li><b>Doğrulanmış döngünün çevresini bir süre yeniden denememek:</b> aynı döngüyü on kez eklememek için.</li>
+  <li><b>Görüntünün özünü bir kez çıkarıp saklamak:</b> çifte kontrolde Nested'i baştan çalıştırmamak, hız kazanmak.</li>
+  <li><b>Döngü kapama canlı zinciri bekletmemeli:</b> arka planda, boş anlarda çalışmalı.</li>
+  <li><b>Yaylar ölçeği de düzeltmeli:</b> Nested'in her penceredeki ölçeği %5–15 oynuyor.</li>
+  <li><b>GCR'nin fikri bizde de var:</b> karar 0011'deki "uçuş sonrası katman", kayıttan anahtar kareleri daha büyük
+  pencerelerle yeniden Nested'den geçirmek; başlangıç ve dönüş kareleri aynı pencereye girerse albümü masaya yaymanın
+  bizdeki karşılığı olur.</li>
+</ul>
+<h3>Hatalarından derslerimiz</h3>
+<ul>
+  <li>LingBot 1.0'da önemli olmayan kareler sessizce hafızaya giriyordu; uzun videolarda kalite düşüyordu. Bu hafta zincirde
+  benzerini ben buldum (şüpheli kare "son 3 kare"ye sayılmıyordu, eski bir kare takılı kalıyordu). Ders: neyin hafızaya
+  girdiği ayrıca test edilmeli; bizde test var.</li>
+  <li>Ölçüm kodlarında bir çarpma sırası hatası düzeltmişler. Ders: ölçüm kodu, sonucu bilinen örneklerle sınanmalı; bizde
+  sınanıyor.</li>
+  <li>Kameranın yön kuralını (kameradan dünyaya mı, tersi mi) belgelerinde düzeltmişler. Ders: kural kodda yazılı olmalı;
+  bizde yazılı.</li>
+  <li>Map2SLAM yalnız Linux'ta çalışan bir parçaya bağlı, LingBot'un görüntüleyicisi Windows'ta çalışmıyor. Ders:
+  taşınabilirlik baştan düşünülmeli; biz Windows'tayız.</li>
+  <li>LingBot 1.0 videoyu ekran kartı belleğine toptan yüklüyordu (kullanıcı bildirimi). Bizde kareler sırayla okunuyor;
+  bugün tahta aracında aynı tuzaktan döndüm.</li>
+  <li>Lisans sürümden sürüme değişti (1.0 serbest, 2.0 ticari değil). Ders: her bağımlılığın lisansı kayıtta olmalı.</li>
+</ul>
+<h3>Zayıf yerleri (bizde olmayacak)</h3>
+<ul>
+  <li>Çifte kontrol, iki karenin neredeyse aynı yerden çekilip çekilmediğine bakmıyor; öyle iki kare kontrolü kolayca
+  geçer. Biz en küçük uzaklık ya da açı farkı isteyeceğiz.</li>
+  <li>Kamera bilgisini tahmin ediyorlar; bizde kalibrasyon var.</li>
+  <li>Birbirine benzeyen yerler, ayna ve cam için ayrı önlem yok; bizde gimbal ve telemetri ek tanık, ayrıca bilerek yanlış
+  döngü testi.</li>
+  <li>Metre yok; bizde Nested ve ToF.</li>
+</ul>
+
+<h2 class="sayfa">8. Faz 5 için yollar</h2>
+<table>
+  <tr><th>Yol</th><th>Ne</th><th>Artısı</th><th>Eksisi</th></tr>
+  <tr><td><b>A</b> (öneri)</td><td>Map2SLAM'in yöntemi (parmak izi, çifte kontrol, kırılabilir yaylar), göz olarak
+  Nested</td><td>Yeni model yok; 8 GB'a sığar; Windows'ta çalışır; metre korunur; drone algılayıcıları ek tanık;
+  karar değişmez</td><td>Parmak izini kendimiz kurup ölçmeliyiz (onlarınki LingBot'a özel ve GPL); yay ağının
+  çözücüsünü kurmalıyız</td></tr>
+  <tr><td><b>B</b></td><td>LingBot-Map'i göz yapmak (Nested'in yerine)</td><td>Her kare için sonuç; uzun hafıza</td><td>Metre
+  yok; 8 GB'ta ikisi birlikte sığmaz; Linux (WSL2) gerekir; 2.0'ın düzeltme parçası yok, 1.0 döngü kapamaz; iç mekân ve
+  drone sınaması az; Faz 2–3'ün ölçümleri baştan; karar 0003 değişir</td></tr>
+  <tr><td><b>C</b> (deney)</td><td>LingBot-Map 1.0'ı WSL2'de bizim verimizde çalıştırıp zincirimizle karşılaştırmak</td>
+  <td>Karar veriyle verilir: hangisi daha az kayıyor, iç mekânda ve drone görüntüsünde nasıl?</td><td>İndirme: model
+  4,63 GB ve ortam ~3–4 GB; WSL2 kurulumu; birkaç saatlik iş</td></tr>
+</table>
+<div class="kutu basit"><b>Basitçe:</b> A, Map2SLAM'in "düzen"ini alıp kendi gözümüze takmak. B, gözü değiştirmek. C, karar
+vermeden önce iki gözü aynı veride yarıştırmak. Önerim A; içinin rahat etmesi için C de yapılabilir, yalnız indirme ve
+WSL2 kurulumu senin onayınla.</div>
+
+<h2>9. Sana sorular</h2>
+<ol>
+  <li>Faz 5'te yol A mı? Önce C deneyi de istiyor musun?</li>
+  <li>Son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı; lisans kararı Faz 6'dan önce
+  verilmeli.</li>
+</ol>
+
+</body>
+</html>

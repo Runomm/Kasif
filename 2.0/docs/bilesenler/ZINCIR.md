@@ -110,7 +110,7 @@ Yok; sabitler kodda (karar 0011'in değerleri ve veri testinin ölçümü):
 |---|---|---|
 | `JUMP_DEG` | 45° | Çapa, yeni kareye ve öbür çapaya bundan yakın bakmalı |
 | `RECENT` | 3 | Çapalar son kaç anahtar kareden seçilir |
-| `SPREAD_M`, `SPREAD_DEG` | 10 cm, 3° | İki ölçüm bundan çok ayrılırsa birbirini tutmuyor (ortak kare, birini çıkar) |
+| `SPREAD_M`, `SPREAD_DEG` | 10 cm, 3° | İki ölçüm bundan çok ayrılırsa birbirini tutmuyor (ortak kare, birini çıkar); 15 cm sınandı, karışık (Ölçüm) |
 | `TURN_DEG` | 5° | Penceredeki dönüş gimbalinkinden bundan çok ayrılırsa yön tutmuyor (3°'de yanlış alarm iki kat) |
 | `CLIMB_M` | 15 cm | Nested'in yükselmesi en yakın tanıktan bundan çok ayrılırsa dikey tutmuyor (ToF 0,1 m adımlı) |
 
@@ -194,6 +194,39 @@ en küçük ve en büyük:
   indi.
 - Dikey denetim yalnız EuRoC'ta sınanabildi (gerçek konumu yerçekimine hizalı): bir kez tetiklendi. D uçuşunda gerçek
   barometre ve ToF'la sondaki inişte üç kareyi yakaladı (aşağıda).
+
+**Ortak kare sınırı 15 cm** (sahibinin önerisi, 2026-12-07; tek değişken `SPREAD_M`; betik
+`data\araclar\zincir_20261206\ortak_kare_15.py`, sonuç `data\analiz\zincir\ortak_kare_15.json`). Ortak kare
+denetiminin tetiklendiği 7 dizi; öteki dizilerde sınır değişince sonuç değişmez. ATE ve bütün yol (köprülü), cm:
+
+| Dizi | 10 cm | 15 cm | Şüpheli kare (10 / 15) |
+|---|---|---|---|
+| ETH3D ceiling | 46,0; bütün yol 191 | 45,3; bütün yol 179 | 11 / 5 |
+| ETH3D repetitive | 32,8; bütün yol 45 | 29,3; bütün yol 36 | 11 / 6 |
+| ETH3D camera_shake, large_loop | 3,8; 10,0 | aynı | — |
+| TUM fr1 floor | 46,9 | 51,1 | 0 / 1 |
+| TUM fr2 large_with_loop | 23,3 | 25,9 | 2 / 1 |
+| EuRoC V2_03 | bütün yol 73,5 | bütün yol 75,7 | 2 / 1 |
+
+Sonuç karışık: 15 cm, Nested'in zaten yanıldığı sahnelerde (tavan, tekrarlı doku) daha az kareyi şüpheli sayıyor; 10 cm'nin
+yakaladığı gerçek kötü adımları (yere bakan kamera, döngülü TUM, EuRoC'un zor dizisi) ise kaçırıyor. Sınır 10 cm kaldı;
+kendi uçuşlarımız ve haritanın doğruluğu (Faz 4) gelince yeniden bakılır.
+
+**Seçicinin iki kipi D kaydında** (2026-12-07; tek değişken: seçicinin kipi; aynı zincir, aynı eşikler; sonuç
+`data\analiz\zincir\d_donus_canli.json`, `d_donus_kayit.json`):
+
+| | Canlı (`LIVE`) | Kayıttan (`REPLAY`) |
+|---|---|---|
+| Anahtar kare (reddedilen) | 96 (73 dönüşte) | 104 (0) |
+| Parça | 3 | 3 |
+| Şüpheli kare | 9 | 11 |
+| Zincirin yolu (GPS'e göre 38,9 m) | 35,8 m | 38,5 m |
+| Başa dönüş: yatayda (gerçek 1,8 cm) | 186 cm | 199 cm |
+| Başa dönüş: dikeyde (gerçek +26,3 cm) | +48 cm | −7 cm |
+
+Kayıttan kip 8 anahtar kare fazla işledi; parça sayısı değişmedi (D'nin parçaları gimbalin −90°'den 0°'ye ve geri hızlı
+dönüşünden; arada 15°'de bir kare alınsa da adım 45°'yi aşıyor). Başa dönüş hatası bu uçuşta aynı düzeyde (dikeyde ters
+yönde). Tek uçuş, kesin değil. Asıl ölçüt harita (Faz 4): boşluk kalıyor mu, yanlış duvar çıkıyor mu (insan denetimi).
 
 **Sıçrama sınırı ve köprü karesi** (Faz 3 madde 7; 2026-12-06, betik `data\araclar\zincir_20261206\esik_deneyi.py`,
 sonuç `data\analiz\zincir\esik_deneyi.json`). Bütün yolun hatası (köprülü), cm:

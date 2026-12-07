@@ -10,6 +10,7 @@ from kasif.selector import (
     CLIMB_M,
     DARK_MEAN,
     MOVE_M,
+    REPLAY,
     SILENCE_MS,
     STEP_DEG,
     TURN_DPS,
@@ -24,6 +25,7 @@ TEXTURE = np.random.default_rng(0).integers(0, 256, (180, 320, 3), dtype=np.uint
 BLURRED = cv2.GaussianBlur(TEXTURE, (0, 0), 4)
 FLAT = np.full((180, 320, 3), 128, np.uint8)
 DARK = (TEXTURE // 40).astype(np.uint8)  # dokulu ama ortalaması ~3: ışık sönmüş
+DIM = (TEXTURE // 6).astype(np.uint8)  # ortalaması ~21: canlıda karanlık sayılır, kayıttan işlerken değil
 
 
 def frame(
@@ -71,6 +73,24 @@ def test_fast_turn_is_rejected_and_the_first_good_frame_after_it_is_taken() -> N
     assert second.step_deg == pytest.approx(90.0)
     assert (second.turn_dps, second.weak, second.reason) == (0.0, False, "bakış")
     assert selector.rejected["dönüş"] > 0
+
+
+def test_replay_limits_take_fast_turn_and_dim_frames() -> None:
+    """Kayıttan işlerken (REPLAY) sınırlar gevşek: 60°/s'lik dönüşte de her 15°'de bir anahtar kare alınır (canlıda
+    dönüş bitene kadar hiç alınmaz); loş kare (parlaklık ~21) alınır, gerçekten karanlık kare (~3) yine alınmaz."""
+    yaw = lambda s: 0.0 if s < 2 else min(90.0, 60.0 * (s - 2))  # noqa: E731
+    live, _ = run(turning(6.0, yaw))
+    replay, selector = run(turning(6.0, yaw), Selector(REPLAY))
+    assert len(live) == 2
+    assert len(replay) >= 6  # 0°, sonra dönüşte 15°'de bir
+    assert max(k.turn_dps for k in replay) > 30.0
+    assert selector.rejected["dönüş"] == 0
+    dim, selector = run([frame(i, 0.0, image=DIM) for i in range(int(FPS))], Selector(REPLAY))
+    assert len(dim) == 1
+    assert brightness(cv2.cvtColor(DIM, cv2.COLOR_RGB2GRAY)) < DARK_MEAN  # canlıda karanlık
+    dark, selector = run([frame(i, 0.0, image=DARK) for i in range(int(FPS))], Selector(REPLAY))
+    assert dark == []
+    assert selector.rejected["karanlık"] > 0
 
 
 def test_long_fast_turn_gives_a_weak_keyframe_after_two_seconds() -> None:

@@ -49,6 +49,12 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   asıl işi ölçek düzeltmesi; yükseklik çapası ve emniyet (alttaki boşluk) için de kullanılır, çünkü yer
   yüksekliğini kaymadan ölçer. Sınırları: menzili ~8 m, tam altındaki ilk
   yüzeyi (eşyanın üstünü) ölçer. Menzil dışında ve ToF'suz platformda sistem onsuz çalışır.
+- **Açık işleri hatırlat:** DURUM'daki "Sahibin açık işleri" listesini her fırsatta, en azından her işin sonunda
+  yanıtın sonunda kısaca hatırlat; sahibi ilk uygun zamanında ilgilenir (sahibinin isteği, 2026-12-07).
+- **Eşikler kalıcı değil:** sahibinin onayladığı sayısal eşikler başlangıç değeridir; iş ilerledikçe veriyle
+  iyileştirilir (sahibinin sözü, 2026-12-07).
+- **Kare seçici canlıda titiz, kayıttan işlerken gevşek:** amaç kalitesiz alanı boş bırakmak değil, sezip yeniden
+  çektirmek (karar 0011; sahibinin kararı, 2026-12-07).
 - **Yerel çalış:** bulut oturumu açma, önerme.
 - **pip:** bu bilgisayardaki `pip.ini` erişilemeyen bir dizin gösteriyor; her pip komutunda `PIP_CONFIG_FILE=nul`
   kullan.

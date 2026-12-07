@@ -1,5 +1,8 @@
 # LingBot-Map ve Map2SLAM: inceleme ve Kâşif'e uyarlama
 
+> **Sade anlatım ve kıyas:** [DONGU_KAPAMA.pdf](DONGU_KAPAMA.pdf) (sahibinin isteği, 2026-12-07: terimsiz anlatım,
+> iki sistemin mimarisi, bizimle kıyas ve onlardan öğreneceklerimiz). Bu belge ayrıntılı teknik kaynak.
+
 > Sahibinin isteği (2026-12-07): döngü kapama için LingBot-Map 2.0 düşünülüyor; LingBot-Map'i ve onu kullanan Map2SLAM'i
 > en ince ayrıntısına kadar incele, Kâşif'e nasıl uyarlanır düşün. Kaynaklar: depoların README'leri, kaynak kodu
 > (Map2SLAM'in izleme, döngü kapama ve iyileştirme modülleri; LingBot-Map 2.0'ın akış kodu ve ayarları), üç makale ve

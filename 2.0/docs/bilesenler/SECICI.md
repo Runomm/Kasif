@@ -85,6 +85,22 @@ parlaklığı 0–2'ye iniyor, Nested'in yer hatası 140 cm'ye çıkıyor; seçi
 - **Ölçek:** PyAV, drone'un YUV karesini gri görüntüye çevirirken siyahı 0'a, beyazı 255'e açıyor (2026-12-05'te
   denendi); veri setinin RGB karesi de aynı ölçekte. Eşik iki yerde aynı anlama gelir.
 
+**İki kip** (sahibinin kararı, 2026-12-07; karar 0011, "Seçicinin amacı ve iki kipi"). Seçicinin amacı kalitesiz
+alanı boş bırakmak değil, onu sezip yeniden çektirmek. `Selector(limits)`:
+
+| Sınır | Canlı (`LIVE`, varsayılan) | Kayıttan (`REPLAY`) |
+|---|---|---|
+| Dönüş | 30°/s'den hızlıysa ret | Sınır yok |
+| Karanlık | Parlaklık < 25 | Parlaklık < 15 (Nested 15'ten yukarı sağlam) |
+| Düşük netlikte fiziksel neden | Aranır (yakın, yakında hızlı) | Aranmaz |
+
+Canlıda titizlik kazayı önler; kayıttan işlerken risk yok, daha çok kare işlenir ve yolda boşluk kalmaz. Kayıttan kipin
+sonucu insan gözüyle denetlenir (ör. odanın ortasında duvar var mı); sorun yoksa sınırlar daha da gevşetilir. Kendi uçuş
+ve sistem testlerimizde seçici canlı kipte çalışır.
+
+D kaydında (2026-12-07; [ZINCIR](ZINCIR.md), "Ölçüm"): kayıttan kip 73 reddi sıfıra indirdi, 8 anahtar kare fazla
+alındı (96 → 104); zincirin parça sayısı ve başa dönüş hatası bu uçuşta değişmedi. Asıl ölçüt harita (Faz 4).
+
 **Seçilmeyenler:**
 - **Netliğe sabit eşik:** düz duvarı bulanık sanar; dönüşte de güvenilmez (k55'in dönüşündeki bulanık kareler duran
   kamerayla aynı puanı aldı).
@@ -136,7 +152,7 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 
 ## Testler
 
-`tests/unit/test_selector.py`, 14 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
+`tests/unit/test_selector.py`, 15 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
 karanlık.
 
 - 10°/s'lik yavaş dönüş: her 15°'de bir anahtar kare, hiçbiri zayıf değil, hiçbir kare reddedilmiyor.

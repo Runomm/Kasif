@@ -13,7 +13,14 @@ alır. Titreme çok uzun sürerse yine de bir poz alır ve "bulanık olabilir" d
   karenin yerine böylece dönüş bitince gelen ilk iyi kare geçer.
 - Asla susmama: vakit geldikten 2 s sonra hâlâ iyi kare yoksa eldekilerin en iyisi "zayıf" anahtar kare olur. Karanlık
   kare bunun dışında: içinde bilgi yok, Nested'e gitse bozuk poz döner (ETH3D'de yer hatası 140 cm). Karanlıkta seçici
-  susar; nedeni sayaçta ("karanlık")."""
+  susar; nedeni sayaçta ("karanlık").
+
+İki kip (sahibinin kararı, 2026-12-07; Limits). Seçicinin amacı kalitesiz alanı haritada boş bırakmak değil, onu sezip
+yeniden çektirmek: kalitesiz karenin yerine boşluk bırakmak, kalitesiz kareyi kullanmaktan daha kötü sonuç verebiliyor
+(veri testi: hızlı dönüşte çekilen kareler atılınca yol parçalanıp aynı ya da daha kötü çıktı).
+- Canlı (LIVE): titiz. Kalitesiz kare reddedilir ve o bakış yeniden çekilir; canlıda yanlış bir yer kazaya götürebilir.
+- Kayıttan (REPLAY): gevşek. Risk yok, drone çoktan yerde: daha çok kare işlenir, yolda boşluk kalmaz. Sonuç insan
+  gözüyle denetlenir (ör. odanın ortasında duvar belirdi mi); sorun yoksa sınırlar daha da gevşetilir."""
 
 from __future__ import annotations
 
@@ -45,8 +52,22 @@ DOWN_DEG = -60.0  # kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı T
 DARK_MEAN = 25.0  # küçültülmüş gri görüntünün ortalaması (0–255) bundan düşükse kare karanlık. Ölçüm (2026-12-06;
 # VERI_TESTI, "Karanlık ve az ışık: sonuç"): Nested gerçek ve taklit karanlık karelerde 10'un altında çöküyor, 10–15'te
 # hafif bozuluyor, 15'ten yukarı sağlam. Sahibinin istediği pay: 25. Kendi uçuşlarımızda hiçbir kare 30'un altında yok.
+REPLAY_DARK_MEAN = 15.0  # kayıttan işlerken karanlık sınırı: aynı ölçüme göre Nested 15'ten yukarı sağlam (pay yok)
 
 Gray = npt.NDArray[np.uint8]
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Kare seçicinin sınırları; LIVE ve REPLAY (yukarıda, "İki kip")."""
+
+    turn_dps: float = TURN_DPS  # bundan hızlı dönerken çekilen kare reddedilir
+    dark_mean: float = DARK_MEAN  # parlaklık bundan düşükse kare karanlık
+    sharpness: bool = True  # netlik düşükse fiziksel neden aranır (yakın, yakında hızlı)
+
+
+LIVE = Limits()
+REPLAY = Limits(turn_dps=math.inf, dark_mean=REPLAY_DARK_MEAN, sharpness=False)
 
 
 @dataclass(frozen=True)
@@ -106,9 +127,11 @@ def _angle(a: Floats, b: Floats) -> float:
 
 class Selector:
     """Karelerden anahtar kare seçer. push her kare için çağrılır; bir karenin kararı ondan 0,15 s sonraki kare
-    görülünce verilir. distance_m, sahnenin uzaklığıdır (ör. son pencerenin derinliğinden); bilinmiyorsa None."""
+    görülünce verilir. distance_m, sahnenin uzaklığıdır (ör. son pencerenin derinliğinden); bilinmiyorsa None. limits:
+    canlıda LIVE (varsayılan), kayıttan işlerken REPLAY."""
 
-    def __init__(self) -> None:
+    def __init__(self, limits: Limits = LIVE) -> None:
+        self.limits = limits
         self.distance_m: float | None = None
         self.rejected: Counter[str] = Counter()  # reddedilen karelerin nedenleri
         self._window: deque[_Entry] = deque()  # dönüş hızı için son kareler
@@ -203,13 +226,14 @@ class Selector:
 
     def _judge(self, entry: _Entry) -> str | None:
         """Kare iyi mi: iyiyse None, değilse reddin nedeni."""
-        if entry.turn > TURN_DPS:
+        if entry.turn > self.limits.turn_dps:
             return "dönüş"
         small = _small(entry.frame)
-        if float(small.mean()) < DARK_MEAN:
+        if float(small.mean()) < self.limits.dark_mean:
             return "karanlık"
         entry.sharpness = _laplace(small)
-        if len(self._sharp) >= 3 and entry.sharpness < SHARP_RATIO * float(np.median(self._sharp)):
+        low = len(self._sharp) >= 3 and entry.sharpness < SHARP_RATIO * float(np.median(self._sharp))
+        if self.limits.sharpness and low:
             return self._cause(entry)
         return None
 
