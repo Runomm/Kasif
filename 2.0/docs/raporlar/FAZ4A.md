@@ -106,6 +106,8 @@ sahibinin kararı; makine dinlenikken (yeniden başlatıldıktan sonra) yeniden 
 - D'nin kayıttan kipinde 7 ölçümün ortancası 1,58 çıktı (beklenen 0,86–1,16); ölçümler kalkış ve inişteki hızlı
   tırmanışta alınmış. ToF'un 0,1 m'lik adımları ve barometreyle gecikmesi olası neden; "drone dikeyde durgunken ölç"
   kuralı incelenecek.
+  İncelendi (2026-12-09): neden dikey hız değil, eğik bakışta ToF ile kameranın farklı yüzeyleri ölçmesi (OLCEK,
+  "Ölçüm").
 - Bütün zincirin ölçeği pencerelerinkinden ±%10–20 ayrılıyor (zincirin biriken yön kayması; EuRoC V2_03'te ToF'la
   ölçek doğrulanınca bu fark açığa çıktı). Döngü kapama düzeltecek (Faz 5).
 - `TOF_OFFSET_M` (2,3 cm) tek kayıttan (C); tahtanın dört denemesiyle yeniden ölçülmeli (sahibinin açık işleri, 1).

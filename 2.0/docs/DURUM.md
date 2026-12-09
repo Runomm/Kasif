@@ -14,13 +14,14 @@
 - **Faz 4 bitti (2026-12-09; 4b ve 4c sahibinin talimatıyla gece, indirmesiz):** harita boş, dolu ve bilinmeyeni
   ayırıyor, sarı alanı işaretliyor, engel mesafesini ve güvenlik sorgusunu veriyor; raporlar
   [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), sunum `raporlar\FAZ4BC.pdf`. Kapı: 433 testin
-  432'si, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; 4a'dakinin aynısı,
-  kabulü sahibinin). Sahibinin bütün Faz 4 kararları birlikte bekliyor ("Sahibin kararını bekleyenler"). 4b–4c'nin
-  işi bu dalda, sahibinin isteğiyle commit'li (dalın son commit'i: git log).
+  432'si, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; sahibi kabul etti,
+  2026-12-09). Sahibi göz denetimini yaptı ve kararların bir kısmını verdi ("Sahibin kararları (2026-12-09,
+  öğleden sonra)"); kalanlar "Sahibin kararını bekleyenler"de. 4b–4c'nin işi bu dalda, sahibinin isteğiyle
+  commit'li (`94b0cd4`).
 - **Faz 4a bitti (2026-12-09):** ToF'la ölçek ve tek parça TSDF haritası; rapor [FAZ4A.md](raporlar/FAZ4A.md), sunum
   `raporlar\FAZ4A.pdf`. Kapı: 428 testin 427'si, kapsam %98,44; kalan tek test ortama bağlı yeniden başlama süresi
-  (10,4 s > 10 s; kabulü sahibinin). Sahibinin kararları ve göz denetimi bekliyor ("Sahibin kararını bekleyenler",
-  "Sahibin açık işleri" 6). Faz 4a'nın işi bu dalda, sahibinin isteğiyle commit'li (`0738a94`).
+  (10,4 s > 10 s; sahibi kabul etti, 2026-12-09). Göz denetimi yapıldı; kalan kararlar "Sahibin kararını
+  bekleyenler"de. Faz 4a'nın işi bu dalda, sahibinin isteğiyle commit'li (`0738a94`).
 - **Çalışma düzeni (2026-12-05'ten):** iş iki Claude hesabı arasında sırayla sürer; aynı anda tek oturum çalışır.
   Geçişler aşağıda, "Devir"; kurallar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Hafıza yalnız depoda.
 - **Faz 3'te son durum:**
@@ -34,7 +35,7 @@
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
-- **Sıradaki:** sahibinin Faz 4 kararları (birlikte), sonra Faz 5 (aşağıda, "Sıradaki işler" 13).
+- **Sıradaki:** sahibinin kalan Faz 4 kararları, sonra Faz 5 (aşağıda, "Sıradaki işler" 13).
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -67,6 +68,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-07 öğle | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 3 kapandı | Bir önceki model (ilk hesap; son oturumu `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18`) | `main` hâlâ `c3e8677`; Faz 3'ün bütün işi bu dalda | Sahibinin kararı: `main`'e birleştirmeyi ve GitHub'a gönderimi o yapar; kendi eski hafızasıyla bu dalın işi arasında köprü kurar. Sonra "Sıradaki işler" 10 (Faz 4a) |
 | 2026-12-09 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4a bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3 ve Faz 4a'nın işi bu dalda, commit'li (Faz 4a sahibinin isteğiyle, 2026-12-09) | Sahibinin Faz 4a kararları, göz denetimi, kapının yeniden başlama testi (makine dinlenikken), sonra Faz 4b ("Sıradaki işler" 12) |
 | 2026-12-09 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3, 4a (`0738a94`) ve 4b–4c (dalın son commit'i: git log) bu dalda, sahibinin isteğiyle commit'li | Sahibinin bütün Faz 4 kararları (birlikte), `main`'e birleştirme (bir önceki model), sonra Faz 5 ("Sıradaki işler" 13) |
+| 2026-12-09 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4'ün kararları verildi | Sıradaki oturum (ilk hesap: `main`'e birleştirme) | `main` hâlâ `c3e8677`; Faz 3, 4a, 4b–4c ve Faz 4'ün kararları bu dalda, commit'li (dalın son commit'i: git log) | `main`'e birleştirme (ilk hesabın modeli), sonra Faz 5 ("Sıradaki işler" 13) |
 
 ## Sıradaki işler (sırayla)
 
@@ -176,9 +178,14 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
     - Ölçüm (`data\veri_testi\20261209_040635`; HARITA, "Ölçüm"): yanlış boş TUM %5,2, ICL-NUIM %4,2, EuRoC %6,1; boşun
       kesinliği %94–97; yanlış güven (30 cm) %0–1; engel mesafesi hatası TUM 10,8, ICL-NUIM 11,6, EuRoC 38,5 cm.
       31 Ekim uçuşunda zayıf kare çıkmadı: sarı alan yalnız birim testlerle sınandı.
-    - Kapı: 433 testin 432'si geçti, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; 4a'daki durumun aynısı, kabulü sahibinin).
+    - Kapı: 433 testin 432'si geçti, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; sahibi kabul etti, 2026-12-09: ek test yok).
     - Betikler ve günlükler `data\araclar\harita_20261209\` (sıra 7).
 13. [ ] **Faz 5** (sahibinin Faz 4 kararlarından sonra): alt haritalar ve döngü kapama, karar 0012'nin yolu A.
+    Kendi uçuşumuzdaki sınaması: 31 Ekim haritasının çift duvarı (göz denetimi, 2026-12-09; iki parça, kaba telemetri
+    köprüsü). Yön çapası (yönü DJI'ın pusulasına bağlamak) döngü kapamayla birlikte denenir (sahibinin isteği,
+    2026-12-09). Çapalar poz grafiğinde birer kısıt (yükseklik ve yön sahibinin kararı, eğim öneri; 2026-12-09): yükseklik (ToF; bütün parçalar için tek
+    zemin), yön (pusula), eğim (yerçekimi, gimbal). Ölçüleri: 31 Ekim'in çift duvarı, parçalar arası zemin basamağı,
+    zeminin dalgası (~20 cm).
 ## Fazlar
 
 | Faz | Durum | Rapor |
@@ -447,6 +454,88 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-09, akşam)
+
+- **Yükseklik çapası:** tek zeminli çapa (bütün parçalar ilk parçanın zeminine bağlı) Faz 5'te poz grafiğinde kurulur;
+  o zamana dek kodda kapalı. Parçalar arası zemin basamağı sahibine sade anlatıldı.
+- **Köprü kareleri** ("Faz 3'ten kalan sorular" 2): hızlı dönüş kareleri haritaya işlenmez, ama zinciri koparmamak için
+  basamak olarak kullanılabilir; sahibi sınanmasını istedi (31 Ekim, canlı kip; betik
+  `data\araclar\goz_20261209\parca_olcumu.py`, kip `canli_kopru`). Sonuç: 353. saniyedeki kopma kalktı (dört hızlı
+  kare zinciri tutarlı taşıdı), ama 470. saniyedeki dönüşün iki hızlı karesi şüpheli çıktı ve zincir orada koptu: yine
+  iki parça (61 ve 47 kare), köprü 2,9° dönük, iki kopya arası 20 cm. Hızlı kareleri haritaya çizmemek ilk parçanın iç
+  tutarlılığını iyileştirdi (yarılar arası dönme kayıttan kipte 5,6°, böyle 3,4°, canlıda 2,6°; kaba ölçü).
+- **Haritanın başlangıç değerleri:** onaylandı (küp 4 cm, en uzak derinlik 6 m, en az 1 kare; başlangıç değerleri,
+  veriyle iyileştirilir).
+- **İnsan tespiti:** plana aday iş olarak girdi; Faz 5'in yanında değil, en son rötuşta yapılacak ("Son rötuş").
+  Canlıdaki süreli "şu an burada biri var" katmanı Faz 6'nın emniyet denetçisine önerildi.
+- **`main`'e birleştirme:** ilk hesaptaki model yapacak.
+- **Commit:** günün belge değişiklikleri sahibinin isteğiyle commit'lendi.
+- **D uçuşunun ölçek pürüzü:** sahibinin isteğiyle ölçüldü. Neden dikey hız değil; eğik bakışta ToF ile kamera farklı
+  yüzeyleri ölçüyor (dışarıda zemin düz değil). Önerilen kural benzetimde D'yi düzeltiyor (1,58 → 1,06), 31 Ekim'e
+  dokunmuyor (OLCEK, "Ölçüm"); koda girmesi sahibinin kararında ("Sahibin kararını bekleyenler", Faz 4, 8).
+- **70°'lik sıçrama sınırı:** sahibinin isteğiyle sınandı (köprü kareleriyle canlı kip): yardım etmedi; kopma 3,7 s
+  kaydı (474,7 s), çift duvar aynı (köprü 3,4°, kopyalar arası 18,7 cm). Neden: 470. saniyedeki dönüşün üç karesi art
+  arda şüpheli çıktı ve "son 3 kare" kuralı eski çapaları havuzdan düşürdü. 45° kalıyor. Sıradaki deneme önerisi:
+  şüpheli çıkan köprü karesi çapa havuzunu boşaltmasın ("Sahibin kararını bekleyenler", Faz 4, 9).
+
+## Sahibin kararları (2026-12-09, öğleden sonra)
+
+Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
+
+- **Göz denetimi** (31 Ekim oda uçuşu, iki kip): iki haritada da bir duvar ve önündeki kanepe iki kez çizilmiş, biri
+  öbürünün önünde. Kayıttan kipte kapılı duvar ve bir köşenin duvarları kaymış; canlı kipte aynı duvarlar öbür
+  duvarlarla hizalı. Claude'un yorumu:
+  - Çift duvar: iki kipte de zincir bir kez kopuyor (2 parça). İkinci parça eskisine telemetri köprüsüyle bağlanıyor
+    (DJI'ın hızının toplamı ve barometre; hız 0,1 m/s adımla, kaba; ZINCIR, "Parça köprüsü"). Köprünün birkaç on
+    cm'lik hatası aynı duvarı ikinci kez, kaymış çizdirir; parça içindeki kayma da katkı verebilir. İkisinin ilacı
+    döngü kapama (Faz 5); bu uçuş Faz 5'in kendi uçuşumuzdaki sınaması olur.
+  - Kayıttan kipin fazladan kayması: gevşek sınırlarla (dönüş sınırı yok, netliğe bakılmaz) canlıda reddedilen hızlı
+    dönüş kareleri de zincire giriyor; o bölgede yerleri bozmuş olabilir (ya da kipler farklı yerde koptu ve köprü o
+    duvarlara denk geldi). Karar 0011'in koşulu tutmadı: kayıttan kipin sınırları daha da gevşetilmez.
+  - Ölçüm (2026-12-09, sahibinin onayıyla; `data\araclar\goz_20261209\parca_olcumu.py`, haritalar
+    `data\analiz\harita\goz_denetimi_20261209\`): uçuş 11,7 dk. Canlı kip 353. saniyedeki çok hızlı dönüşün (87–171
+    °/s) karelerini reddetti; sonraki kare 87° ötede kaldı, zincir koptu (parçalar 51 ve 50 kare). Kayıttan kip o
+    dönüşü dört hızlı kareyle tutarlı geçti (ortak kare farkı ≤ 3 cm), ama 470. saniyedeki ikinci dönüşün (40 °/s) iki
+    karesi şüpheli çıktı (13 ve 61 cm) ve zincir orada koptu (61 ve 47 kare). Köprü ikinci parçayı canlıda 4,5°,
+    kayıttan kipte 2,9° dönük koydu; iki kopya arasındaki uzaklığın ortancası 13 ve 20 cm, ICP'yle çakıştırılınca ~7 cm
+    (döngü kapamanın kaba önizlemesi; düzeltilmiş haritalar klasörde). Parça içinde ilk parçanın iki yarısı arasında
+    canlıda 2,6°, kayıttan kipte 5,6° (yarılar az örtüştüğü için kaba).
+  - Yorum: çift duvarın asıl kaynağı parça köprüsü; sahibi iki renkli haritada doğruladı (2026-12-09): odanın iki
+    yarısı iki ayrı parça, birleşme yerlerinde kayma var; ICP'yle düzeltilmiş haritada koltuk doğru yerine geçti.
+    Kayıttan kipte kayan duvarlar da büyük olasılıkla o kipin kendi kopmasından (470. saniye) sonra görülenler; canlı
+    kip orada kopmadığı için hizalı. Hızlı dönüş kareleri karışık: 353. saniyede köprü
+    işini gördü, 470. saniyede şüpheli çıktı (denetimler yakaladı).
+- **Yeniden başlama testi:** Faz 4 kapısındaki 11,0 s kabul; ek test yok. Sahibinin gerekçesi: o sırada arka planda
+  kendi işleri çalışıyordu; uçuşta böyle bir gecikme beklenmiyor, olsa da 1 s önemli değil. Eşik 10 s olarak yazılı
+  kalır (KALITE); kapıda bu kadarlık aşım bu kararla kabul.
+- **6 karelik arka plan katmanı:** öneriye katıldı: asıl sorun kayma; döngü kapamadan sonra yeniden değerlendirilir.
+- **Güvenlik payı:** öneriye katıldı: sorgunun yarıçapı drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm)
+  artı en az 30 cm, yani ~50 cm; döngü kapamadan sonra yeniden.
+- Yükseklik çapası ve ToF'la ölçek için daha sade anlatım, üç küçük madde (başlangıç değerleri, `main`'e birleştirme,
+  sarı alanın sınanması) için açıklama istedi (anlatıldı; kararlar bekliyor).
+- **ToF'la ölçek:** öneriye kesinlikle katıldı: açık (dik zemin ve benzer bakış kurallarıyla). Sorusu: bunu ileride
+  VO'yla yapmayı planlamamış mıydık? Yanıt: VO'nun plandaki işi Nested'in 0,6 s'lik aralarını doldurmak (PLAN, karar
+  0004). Tek kamera mutlak boyu bilemez; zemindeki deseni izleyen VO pikseli metreye çevirmek için zemine uzaklığı
+  bilmeli, onu ToF verir. VO ölçeği ToF'tan alır, onun yerini tutmaz; ToF kameradan bağımsız olduğu için kameranın
+  düştüğü yerde (karanlık, bulanık, desensiz) de ölçer.
+- **Yatay hata:** döngü kapamadan sonra değerlendirilecek.
+- **Yön ve kuzey:** sahibine göre hatanın çoğu dönüşte ve bu yalnız kuzeyi şaşırtır; her uçuşun başında kuzeyi söylemek
+  haritayı döndürür. Claude'un yanıtı: haritayı kuzeye çevirmek zaten otomatik (DJI'ın pusulası: x doğu, y kuzey) ve
+  sabit bir dönme zararsız. Ama yol hatası bütün yol gerçeğe en iyi oturtulduktan sonra ölçülüyor; kalan, uçuş boyunca
+  biriken yön kayması: göreli konumu bozar (3°'lik yön hatası 5 m'de ~26 cm), çift duvarı da o yapar. İlacı döngü
+  kapama; öneri olarak "yön çapası" (yönü pusulaya bağlamak; pusula iç mekânda zayıf, PLAN) Faz 5'te denenebilir.
+- **Yükseklik çapası:** kapalı kalmasına itiraz etti; dikey hatadan yatay hatanın tahmin edilip edilemeyeceğini sordu.
+  Yanıt: dikey hata ölçek hatasını yakalar (ToF'la ölçek bunu kullanıyor), yön kaymasını yakalayamaz (drone dönünce
+  yüksekliği değişmez); yatay hatanın çoğu yön kaymasından. Dikey düzeltmenin büyüklüğü zincirin sağlığı için uyarı
+  ışığı olabilir (ölçülmeli). Öneri "açık"a döndü ("Sahibin kararını bekleyenler", Faz 4, 1).
+- **Göz denetiminin ölçümü doğrulandı:** sahibi iki renkli haritalarda gördü: odanın iki yarısı iki ayrı parça,
+  birleşme yerlerinde kayma; ICP'yle düzeltilmiş haritada koltuk doğru yerine geçti. Onayladıkları: asıl çözüm döngü
+  kapama (Faz 5); daha az kopma için yavaş dönüş uyarısı ve "dur, bak" (Faz 6). Hızlı dönüş karelerinin köprü olması
+  ("Faz 3'ten kalan sorular" 2) sade anlatıldı; kararı Faz 6'da.
+- **Yön çapası:** sahibinin isteği: DJI'ın pusulasına da çapa atılsın; döngü kapama sınanırken denensin (Faz 5).
+- **Yükseklik çapası:** 31 Ekim'de açık ve kapalı karşılaştırması onaylandı ve yapıldı: parça içinde zemin ToF'un
+  düzeyine oturuyor, parçalar arasında 7–11 cm basamak açılıyor ("Sahibin kararını bekleyenler", Faz 4, 1; OLCEK).
+
 ## Sahibin kararları (2026-12-09, gece)
 
 - **Faz 4 tamamen bitene kadar devam** (4b ve 4c): "kullanımın biterse yenilenince kaldığın yerden devam et". Sahibi
@@ -562,18 +651,43 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
-- **Faz 4a'nın kararları** (2026-12-09; [FAZ4A.md](raporlar/FAZ4A.md), "Sahibin kararını bekleyenler"). Sahibinin
-  isteği (2026-12-09): bu kararlar Faz 4'ün tamamı bitince birlikte verilecek; o zamana dek öneriler geçerli (ToF'la
-  ölçek açık, yükseklik çapası kapalı, 6 karelik katman yok). Yeniden başlama testi bir sonraki kapıdan önce bilgisayar
-  yeniden başlatılmışken yeniden denenir; geçerse o karar düşer. Hiçbiri 4b'yi ve 4c'yi beklemiyor.
-  1. Göz denetimi (açık iş 6): 31 Ekim oda uçuşunun haritası iki kipte.
-  2. 6 karelik arka plan katmanı: haritayı biraz iyileştiriyor (F %37 → %41); öneri: 4b ve döngü kapamadan sonra.
-  3. Yükseklik çapası: belirgin kazanç yok; öneri: canlıda kapalı, tahtayla iç mekânda yeniden ölçülsün.
-  4. ToF'la ölçek: öneri açık, iki yeni kuralıyla (dik zemin, benzer bakış).
-  5. Haritanın başlangıç değerleri: küp 4 cm, en uzak derinlik 6 m, en az 1 kare.
-  6. Faz 4'ün kapanışı ve `main`'e birleştirme (bir önceki modelin işi, "Sıradaki işler" 9).
-  7. (4c) Güvenlik payı: öneri en az 30 cm (ölçüme göre yanlış güven %0–1); döngü kapamadan sonra yeniden.
-  8. (4b) Sarı alanın gerçek uçuşta sınanması: 31 Ekim'de zayıf kare çıkmadı; yeni bir uçuşta ya da kayıtta.
+- **Faz 4'ün kalan kararları** ([FAZ4A.md](raporlar/FAZ4A.md), [FAZ4C.md](raporlar/FAZ4C.md); verilenler yukarıda,
+  "Sahibin kararları (2026-12-09, öğleden sonra)"). Yükseklik çapası, karşılaştırma bitene dek kodda kapalı.
+  1. Yükseklik çapası: 31 Ekim'de açık ve kapalı karşılaştırıldı (sahibinin onayıyla, 2026-12-09; OLCEK, "Ölçüm"):
+     çapa parça içindeki dikey kaymayı düzeltiyor (zemin ToF'un düzeyine oturuyor; çapasız harita zemini ~10 cm aşağıda
+     çiziyor), ama her parçanın zeminini ayrı kurduğu için parçalar arasında 7–11 cm basamak açıyor; zinciri, yatay
+     doğruluğu ve zeminin dalgasını (~20 cm) değiştirmiyor. Claude'un önerisi: tek zeminli çapa (bütün parçalar ilk
+     parçanın zeminine bağlı), Faz 5'te poz grafiğinde yön ve eğim çapalarıyla birlikte; o zamana dek kodda kapalı.
+     Karar verildi (sahibi, 2026-12-09 akşam): tek zeminli çapa Faz 5'te poz grafiğinde.
+  2. ToF'la ölçek: karar verildi, açık (yukarıda, "Sahibin kararları (2026-12-09, öğleden sonra)"). Kendi
+     uçuşumuzdaki sınaması: odanın gerçek boyu ("Sahibin açık işleri" 6).
+  3. Haritanın başlangıç değerleri: küp 4 cm, en uzak derinlik 6 m, en az 1 kare. Karar verildi (sahibi,
+     2026-12-09 akşam): onaylandı.
+  4. Faz 4'ün kapanışı ve `main`'e birleştirme: ilk hesaptaki model yapacak (sahibinin sözü, 2026-12-09;
+     "Sıradaki işler" 9).
+  5. (4b) Sarı alanın gerçek uçuşta sınanması: 31 Ekim'de zayıf kare çıkmadı; zayıf kare çıkacak bir kayıtta (ör. loş
+     kayıt, "Sahibin açık işleri" 4).
+  6. Çift duvarın ölçümü yapıldı (yukarıda, "Göz denetimi"): asıl kaynak köprü (sahibi doğruladı). Önerileri: (a) döngü kapama
+     (Faz 5) parçaları bağlasın; ICP önizlemesi iki kopya arasını 13–20 cm'den ~7 cm'ye indiriyor; (b) daha az kopma:
+     yavaş dönüş uyarısı ve "dur, bak" (Faz 6); hızlı dönüş kareleri denetimden geçerse köprü olarak alınsın ("Faz 3'ten
+     kalan sorular" 2'ye yeni veri). Sahibi döngü kapamayı ve yavaş dönüş uyarısıyla "dur, bak"ı onayladı
+     (2026-12-09); hızlı dönüş karelerinin köprü olması Faz 6'nın kararı.
+  7. **İnsan tespiti** (sahibinin fikri, 2026-12-09; karar verildi: plana aday iş, en son rötuşta, "Son rötuş"): insan tespit edilince haritaya kalıcı cisim (kolon) gibi
+     yazılmasın, sarı gibi işaretlensin. Claude'un önerisi, üç parça: (a) insanın pikselleri kalıcı haritaya yazılmaz
+     (kolon da iz de kalmaz; kayıttan haritada tek başına güvenli); (b) insan ayrı, süreli bir "şu an burada biri var"
+     katmanına girer: güvenlik sorgusu ona da bakar, daha büyük payla (ör. 1 m), birkaç saniye görülmezse silinir;
+     canlı görüntüde saniyede birkaç kez çalışmalı (Faz 6'nın emniyet denetçisi; canlı uçuşta (a) tek başına açılmaz,
+     o an orada duran insanı boş gösterir); (c) insanın arkası bilinmiyor kalır, sonra yeniden bakılır. Sarı
+     önerilmedi: yürüyen insan sarı bir iz bırakırdı ve sarı "yeniden çek" demek olduğu için keşif drone'u insana
+     yöneltirdi. Model: küçük bir bölütleme ağı (ör. torchvision'ın MobileNet'li ağları, ~13–42 MB; torchvision
+     kurulu değil; YOLO'nun yaygın sürümü AGPL lisanslı, ticari karar açıkken seçilmez). Ölçüm: fr3_walking_xyz
+     (diskte; 4c'nin en kötü dizisi, yanlış güven %11–20); gerçek haritadan da insan çıkarılmalı (Kinect'in derinliği
+     de insanı taşır).
+  8. Ölçek kuralı (D'den, 2026-12-09): bir bakıştan henüz ölçüm yokken gelen ölçüm, öbür bakışların ölçeğinden %35'ten
+     çok ayrılıyorsa alınmaz. Koda eklensin mi (testi ve belgesiyle)?
+  9. Köprü kareleri (2026-12-09): şüpheli çıkan köprü karesi çapa havuzunu boşaltmasın; 31 Ekim'de denensin mi?
+     Canlı kip 470. saniyedeki kareleri hiç almadığı için orada kopmamıştı; köprü kareleri de 353. saniyedeki kopmayı
+     kaldırmıştı. İkisi birlikte 31 Ekim'i kopmasız geçirebilir.
 
 - **Faz 3'ten kalan sorular** (2026-12-07; kapanış ve `main` kararlaştı, yukarıda "Sahibin kararları"):
   1. **Döngü kapamanın yolu** ("Sıradaki işler" 11): öneri, Map2SLAM'in tasarımını Nested'le kurmak (inceleme, bölüm 5
@@ -582,7 +696,12 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   2. (Eski 3) **Köprü karesi:** hızlı dönüşte çekilen kareler (bulanık olabilir) zincire köprü olarak alınsın mı?
      Sahibinin notuyla öneri değişti (2026-12-07): kural şimdi değişmesin. Otonom uçuşta "dur, bak" (15°'de bir durup
      çekmek) hızlı dönüş karesi bırakmaz; elle uçuşta "yavaş dön" uyarısı çoğunu önler. Kalanlar için karar Faz 6'da,
-     gerçek elle uçuş kayıtlarıyla; veri setinin sonucu (köprü kareleri konumu bozmadı) kayıtta.
+     gerçek elle uçuş kayıtlarıyla; veri setinin sonucu (köprü kareleri konumu bozmadı) kayıtta. İlk gerçek veri
+     (31 Ekim, 2026-12-09): canlı kip 353. saniyedeki çok hızlı dönüşün karelerini reddetti, zincir koptu ve köprü
+     ikinci parçayı 4,5° dönük koydu (çift duvar); kayıttan kip aynı dönüşü dört hızlı kareyle tutarlı geçti. 470.
+     saniyedeki dönüşte ise iki hızlı kare şüpheli çıktı (denetimler yakaladı). Deneme (2026-12-09 akşam, sahibinin
+     isteğiyle; canlı kip, hızlı kareler basamak, haritaya çizilmez): 353. saniyedeki kopma kalktı, 470. saniyedeki
+     kaldı (yukarıda, "Sahibin kararları (2026-12-09, akşam)").
   3. (Eski 4) **Şüpheli kare ve harita:** karar 0011'e göre çizilmez (öneri: böyle kalsın; yeri yanlış olabilecek bir
      kare sarı da çizilse duvarı yanlış yere koyabilir, 31 Ekim'deki çift duvar gibi).
   4. (Eski 5) **Denetimlerin eşikleri:** ortak kare 10 cm / 3°, yön 5° (ilk değer 3°; 3°'de yanlış alarm iki kat),
@@ -626,12 +745,11 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
 5. **Karar:** son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı; lisans kararı Faz
    6'dan önce (karar 0003'ün notu).
-6. **Kayıttan haritaların göz denetimi** (Faz 4a; karar 0011'in kayıttan kipi): 31 Ekim oda uçuşunun haritası iki
-   kipte, `2.0` klasöründe şu komutla açılır (fareyle döndürülür; yalnız bu bilgisayarda):
-   `.venv\Scripts\python scripts\harita.py --ac data\analiz\harita\20261031_000429_514_kayit.ply` (ve `_canli.ply`).
-   Bakılacaklar: odanın ortasında duvar var mı, çift duvar var mı, boşluk kalmış mı, kayıttan kip canlıdan kötü mü
-   (sorun yoksa kayıttan kipin sınırları daha da gevşetilir). Sayılar: haritanın boyu 6,6–7,0 × 8,7–8,9 m, yüksekliği
-   3,3 m; odanın gerçek boyu bunu tutuyor mu? D uçuşunun haritaları da aynı klasörde.
+6. **Odanın gerçek boyu** (metreyle; ToF'la ölçeğin kendi uçuşumuzdaki sınaması): 31 Ekim haritası ToF'la ölçekle
+   6,6–7,0 × 8,7–8,9 m, yüksekliği 3,3 m çıktı (çarpan 1,17: Nested tek başına odayı ~%15 küçük görüyordu). Gerçek boy
+   bunu tutuyorsa ToF'la ölçek kendi uçuşumuzda da doğru. Göz denetimi yapıldı ("Sahibin kararları (2026-12-09, öğleden sonra)").
+   Haritayı yeniden açmak için (`main`'e birleşene dek; öbür kip için `_kayit` yerine `_canli`):
+   `& C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python.exe C:\Projects\DroneHaritalama\.claude\worktrees\sleepy-newton-1d052f\2.0\scripts\harita.py --ac C:\Projects\DroneHaritalama\2.0\data\analiz\harita\20261031_000429_514_kayit.ply`.
 
 ## Son rötuş (6 faz bittikten sonra)
 
@@ -641,6 +759,10 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
   sonra iyi kare yoksa zayıf kare gönderilir; ama karanlık kare (parlaklık < 25) zayıf kare olarak da gitmez, çünkü
   içinde bilgi yok ve Nested'e gitse bozuk poz döner. Karanlıkta seçici susar, nedeni sayaçta ("karanlık"). Kod
   şimdilik böyle; sistemin karanlığı bilip uyarması Faz 6'nın emniyet denetçisinde.
+- **İnsan tespiti** (sahibinin fikri ve kararı, 2026-12-09; "Sahibin kararını bekleyenler", Faz 4, 7): insan kalıcı
+  haritaya yazılmaz (kolon ve iz kalmaz), arkası bilinmiyor kalır ve sonra yeniden bakılır. Küçük bir bölütleme ağı
+  (lisansı ticari karara uygun; indirme onayla). Canlıdaki süreli "şu an burada biri var" katmanı Faz 6'nın emniyet
+  denetçisine önerildi.
 
 ## Hatırlatmalar
 
@@ -766,3 +888,10 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-08 | Claude (Opus 5.5), aynı oturum | Sahibinin izniyle ("indirme gerektiren her şeyi yapabiliriz"; "A yolundan hiç bir değişiklik yapmadan devam") Faz 4a: Open3D (karar 0013) ve ICL-NUIM indi; ToF'la ölçek, harita, kayıttan harita, ICL-NUIM okuyucusu, veri testine harita; EuRoC'ta ToF'la ölçek zinciri böldü (birden sıçrama), tanı ve düzeltme. Kullanım sınırında bir kez durdu; commit yok. |
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Faz 4a bitti: ToF'la ölçek dört turda (yavaş çarpan, 61 ölçüm, dik zemin, benzer bakış), C ve D ile kendi drone'umuzda sınandı; veri setlerinde haritanın doğruluğu, pencere boyu (1/3/6) ve yükseklik çapası ölçüldü; kendi uçuşlarımızın haritaları (göz denetimi sahibinde); rapor, sunum, PDF; kapı: 427/428 test (ortama bağlı yeniden başlama süresi 10,4 s > 10 s), kapsam %98,44. Sahibinin isteğiyle commit'lendi (dalın son commit'i). |
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin talimatıyla ("faz 4 tamamen bitene kadar devam"; indirme ≤ ~130 MB) Faz 4b ve 4c, indirmesiz: boş, dolu, bilinmeyen; sarı alan; engel mesafesi ve güvenlik sorgusu (arama ağacı önbellekte, sorgu 0,1 ms); veri setlerinde yanlış boş %4–6, yanlış güven (30 cm) %0–1; raporlar FAZ4B, FAZ4C, sunum FAZ4BC.pdf; kapı: 433 testin 432'si geçti, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; 4a'daki durumun aynısı, kabulü sahibinin). Sahibinin isteğiyle bu dalda commit'lendi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle 4b–4c commit'lendi (`94b0cd4`). Sahibinin sorusuyla Faz 4'ün bekleyen kararları sade dille açıklandı. Güvenlik payı önerisi düzeltildi: drone'un kendi yarıçapı (~20 cm) + en az 30 cm, yani ~50 cm (ilk yazımda drone'un boyu unutulmuştu; HARITA, SOZLUK, FAZ4C, FAZ4BC). Göz denetiminin komutu düzeltildi (`harita.py` henüz yalnız bu dalda). Sahibinin insan tespiti fikri değerlendirildi ("Sahibin kararını bekleyenler", Faz 4, madde 9). Bu düzeltmeler commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin göz denetimi ve Faz 4 kararlarının bir kısmı işlendi (DURUM, "Sahibin kararları (2026-12-09, öğleden sonra)"; HARITA; karar 0011; KALITE): çift duvar iki kipte (zincir 2 parça, telemetri köprüsü kaba; döngü kapama düzeltecek), kayıttan kip bazı duvarlarda canlıdan kötü (sınırlar daha da gevşetilmez); yeniden başlama 11 s kabul (ek test yok); 6 karelik katman döngü kapamadan sonra; güvenlik payı ~50 cm kabul. Yükseklik çapası, ToF'la ölçek ve üç küçük madde sade anlatıldı. Açık iş 6 artık odanın gerçek boyu. Göz denetiminde Open3D penceresinin ekran görüntüleri (P tuşu; 10 PNG, 10 kamera dosyası) çalışma kopyasının köküne düşmüştü: `2.0\data\analiz\harita\goz_denetimi_20261209\`e taşındı, kök `.gitignore`'a kural eklendi. Commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: ToF'la ölçek açık; yatay hata döngü kapamadan sonra. Yükseklik çapasında öneri sahibinin itirazıyla "açık"a döndü (önce 31 Ekim'de açık ve kapalı karşılaştırması). Kuzey, yön kayması, dikey hatadan yatay hata ve VO'nun rolü açıklandı. Göz denetiminin ölçümü (`data\araclar\goz_20261209\parca_olcumu.py`) önceki oturum kapanınca yarıda kalmıştı, yeniden başlatıldı. Commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Göz denetiminin ölçümü (sahibinin onayıyla; `data\araclar\goz_20261209\parca_olcumu.py`; haritalar `data\analiz\harita\goz_denetimi_20261209\`): iki kipte de zincir bir kez kopuyor (canlı 353. saniyedeki çok hızlı dönüşte, kayıttan kip 470. saniyede iki şüpheli hızlı kareden sonra); köprü ikinci parçayı 2,9–4,5° dönük koyuyor; iki kopya arası 13–20 cm, ICP'yle ~7 cm. Çift duvarın ve kayıttan kipteki kaymanın kaynağı büyük olasılıkla parça köprüsü (iki renkli haritayla sahibi doğrulayabilir). Commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin onayıyla yükseklik çapası 31 Ekim'de açık ve kapalı karşılaştırıldı (iki kip; `data\araclar\goz_20261209\parca_olcumu.py`, zemin ölçüsü eklendi): parça içinde zemin ToF'un düzeyine oturuyor (çapasız ~10 cm aşağıda), parçalar arasında 7–11 cm basamak açılıyor (her parçaya ayrı zemin); zincir, yatay doğruluk ve zeminin dalgası (~20 cm) değişmiyor. Öneri: tek zeminli çapa, Faz 5'te poz grafiğinde. ICP ve köprü karesi sahibine anlatıldı; sahibi çift duvarın nedenini doğruladı, döngü kapamayı ve daha az kopmayı onayladı, yön çapasını Faz 5'e not ettirdi. Commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararı: tek zeminli yükseklik çapası Faz 5'te poz grafiğinde (DURUM, PLAN); zemin basamağı şekille anlatıldı. Sahibinin isteğiyle köprü kareleri sınandı (31 Ekim, canlı kip, `canli_kopru`): 353. saniyedeki kopma kalktı, 470. saniyedeki kaldı (iki hızlı kare şüpheli); hızlı kareleri haritaya çizmemek parça içini iyileştirdi. Faz 4'te kalanlar sahibine sıralandı. Commit'lenmedi. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: başlangıç değerleri onaylandı, insan tespiti son rötuşta, `main`'e birleştirme ilk hesabın modelinde, commit. Sahibinin isteğiyle D'nin ölçek pürüzü ölçüldü (`data\araclar\olcek_20261209\olcek_dikey.py`): neden dikey hız değil, eğik bakışta ToF ile kameranın farklı yüzeyleri ölçmesi; önerilen kural benzetimde 1,58 → 1,06, 31 Ekim'e dokunmuyor. 70°'lik sıçrama sınırı yardım etmedi (üç şüpheli kare çapa havuzunu boşalttı). Günün belge değişiklikleri commit'lendi. |

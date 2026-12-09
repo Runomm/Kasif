@@ -127,8 +127,9 @@ Güvenli boşluğun tamlığı: gerçekte en az r uzak noktaların haritada da �
 yalnız dolu küpler (kıyı, iki haritanın gördüğü alanın farkını ölçerdi).</p>
 <div class="kutu basit"><b>Ne diyor:</b> güvenlik için önemli olan, haritanın "güvenli" dediği yerin gerçekten güvenli
 olması: 30 ve 50 cm'de %0–1 yanılma. Harita güvenli boşluğun bir kısmını göremiyor (yol daha dar görünür; güvenlik
-bozulmaz). Engel mesafesi TUM ve ICL-NUIM'de ~11 cm hatalı, EuRoC'ta 38 cm (zincirin kayması): güvenlik sorgusu en az
-30 cm payla kullanılmalı; döngü kapama kaymayı küçültünce pay küçülür.</div>
+bozulmaz). Engel mesafesi TUM ve ICL-NUIM'de ~11 cm hatalı, EuRoC'ta 38 cm (zincirin kayması): güvenlik sorgusunda
+drone'un kendi yarıçapına (Mini 3'te ~20 cm) en az 30 cm pay eklenmeli, yani ~50 cm; döngü kapama kaymayı küçültünce
+pay küçülür.</div>
 <p><b>Süre</b> (oda haritası, 4 cm): boşlukla haritaya işleme kare başına ~50 ms (yalnız yüzeyken ~2 ms). Engellerin
 arama ağacı harita değişince bir kez kurulur (~0,75 s); sonra güvenlik sorgusu 0,1 ms.</p>
 
@@ -166,7 +167,7 @@ karşılaştırma (harita bileşeninde 11 test).</p>
   <li><b>6 karelik arka plan katmanı:</b> haritayı biraz iyileştiriyor (F %37 → %41); öneri: döngü kapamadan sonra.</li>
   <li><b>Yükseklik çapası:</b> belirgin kazanç yok; öneri: canlıda kapalı.</li>
   <li><b>ToF'la ölçek:</b> öneri: açık (dik zemin, benzer bakış kurallarıyla).</li>
-  <li><b>Güvenlik payı:</b> öneri: en az 30 cm (ölçüme göre); döngü kapamadan sonra yeniden.</li>
+  <li><b>Güvenlik payı:</b> öneri: drone'un kendi yarıçapına (~20 cm) ek en az 30 cm, yani sorguda ~50 cm (ölçüme göre); döngü kapamadan sonra yeniden.</li>
   <li><b>Faz 4'ün kapanışı ve <code>main</code>'e birleştirme</b> (bir önceki modelin işi).</li>
 </ol>
 

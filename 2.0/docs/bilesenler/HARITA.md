@@ -236,17 +236,27 @@ yanlış boş ayrıca katı; dizilerin ortancası):
 - Harita temkinli: boş dediğinin %94–97'si gerçekten boş; gerçek boşun yarısı ile üçte ikisini boş diyor, gerisini
   dolu (yüzey bandı) ya da bilinmiyor bırakıyor.
 - Güvenlik için asıl sayı yanlış güven: harita "en yakın engel en az 30 cm" derken gerçekte engel 20 cm'den yakın
-  olan nokta %0–1. Yanlış boşun (%4–6) çoğu duvarın dibinde, haritanın ~10 cm'lik hatasından: güvenlik sorgusu en az
-  30 cm payla kullanılmalı.
+  olan nokta %0–1. Yanlış boşun (%4–6) çoğu duvarın dibinde, haritanın ~10 cm'lik hatasından. Güvenlik sorgusunun
+  yarıçapı drone'un merkezinden ölçülür: drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm) artı en az 30 cm
+  pay, yani ~50 cm (50 cm'de de yanlış güven %0–1).
 - Zor durumlar: yürüyen insanlar (fr3_walking_xyz: hareket eden kişi haritada iz bırakıyor, yanlış güven %11–20),
   zincirin ölçeğinin çöktüğü fr1_floor (katı oturtmada yanlış boş %59), kapanmamış büyük döngü (fr2_large_with_loop:
   haritası gerçeğe oturmuyor, bilinmeyen %91). EuRoC'ta engel mesafesi hatası büyük (38 cm): zincirin kayması.
 
 **Kendi uçuşlarımız** (gizlilik: yalnız sayılar; haritalar `data\analiz\harita\`): 31 Ekim oda uçuşunda kayıttan kip
 108, canlı kip 101 anahtar kare (seçici canlıda 112 kareyi hızlı dönüş yüzünden reddetti); ikisi de 2 parça. Harita
-yerçekimine göre doğrultulunca zemin yatay, ilk kameranın 1,41–1,47 m altında; haritanın boyu 6,6–7,0 × 8,7–8,9 m,
-yüksekliği 3,3 m. Göz denetimi sahibinde (DURUM, "Sahibin açık işleri"). 4b'den sonra (boşlukla) blok sayısı
-3 100–3 300'den ~6 000–6 100'e çıktı (~60 MB); iki kipte de zayıf kare çıkmadığı için sarı alan yok.
+yerçekimine göre doğrultulunca zeminin düzeyi ilk kameranın ~1,40–1,50 m altında (ToF 1,32 m diyor: çapasız harita
+zemini ~10 cm aşağıda çiziyor) ve zemin tek bir düzlem değil (yatay yüzeylerin orta yarısı ~20 cm'lik bantta;
+2026-12-09, OLCEK); haritanın boyu 6,6–7,0 × 8,7–8,9 m,
+yüksekliği 3,3 m. 4b'den sonra (boşlukla) blok sayısı
+3 100–3 300'den ~6 000–6 100'e çıktı (~60 MB); iki kipte de zayıf kare çıkmadığı için sarı alan yok. Sahibinin göz
+denetimi (2026-12-09): iki kipte de bir duvar ve önündeki kanepe iki kez çizilmiş, biri öbürünün önünde. Neden
+(ölçüldü, sahibi doğruladı): zincir iki parça ve ikinci parça kaba telemetri köprüsüyle yerleşiyor ([ZINCIR](ZINCIR.md), "Parça
+köprüsü"; döngü kapama düzeltecek, Faz 5). Kayıttan kipte kapılı duvar ve bir köşenin duvarları kaymış, canlı
+kipte hizalı: kayıttan kipin sınırları daha da gevşetilmez (karar 0011). Ölçüm (2026-12-09): iki kipte de zincir
+bir kez kopuyor, farklı dönüşlerde; köprü ikinci parçayı 2,9–4,5° dönük koyuyor; iki kopya arası uzaklığın ortancası
+13–20 cm, ICP'yle ~7 cm. Kayıttan kipte kayan duvarlar büyük olasılıkla o kipin kendi kopmasından (470. saniye)
+sonra görülenler (DURUM, "Sahibin kararları (2026-12-09, öğleden sonra)").
 
 ## Bilinen sınırlar
 

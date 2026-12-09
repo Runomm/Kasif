@@ -173,7 +173,13 @@ en küçük ve en büyük:
   ve tavan (ETH3D repetitive, ceiling). EuRoC'ta drone hızlı, görüntü gri ve oda geniş: kayma 1 m'de %14–24.
 - Karanlık dizilerin anahtar kareleri seçicinin eşiğinin altında: zincire girmiyor.
 - Parça köprüsü kaba: birden çok parçalı dizilerde köprülü ATE parça içindekinin birkaç katı (telemetrinin hızı
-  0,1 m/s adımla).
+  0,1 m/s adımla). Kendi uçuşumuzda (31 Ekim, 2026-12-09): köprü ikinci parçayı 2,9–4,5° dönük koydu; aynı duvar iki
+  kez, 13–20 cm arayla çizildi (göz denetimi; DURUM).
+- Köprü kareleri denemesi (31 Ekim, canlı kip, 2026-12-09): hızlı dönüş kareleri zincire basamak oldu, haritaya
+  çizilmedi. 353. saniyedeki kopma kalktı; 470. saniyede iki hızlı kare şüpheli çıktı ve zincir yine koptu (bir kopma,
+  daha geç). Hızlı kareleri haritaya çizmemek parçanın iç tutarlılığını iyileştirdi (DURUM). 70°'lik sıçrama sınırı
+  yardım etmedi (kopma 3,7 s kaydı): 470. saniyede üç şüpheli kare art arda gelince "son 3 kare" kuralı eski çapaları
+  havuzdan düşürdü.
 
 **Denetimler** (son ölçüm, 2187 adım; betik `data\araclar\zincir_20261206\cozumle.py`):
 

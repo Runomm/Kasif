@@ -69,7 +69,8 @@ Kalan tek test ortama bağlı yeniden başlama süresi (`test_process_restarts_a
 
 ## Bilinen sınırlar ve açık konular
 
-- Güvenlik sorgusu haritanın hatası kadar pay ister: en az 30 cm (ölçüme göre); kayma büyüdükçe (EuRoC) pay da büyümeli.
+- Güvenlik sorgusu haritanın hatası kadar pay ister: drone'un kendi yarıçapına (Mini 3'te pervaneleriyle ~20 cm) ek
+  en az 30 cm (ölçüme göre), yani sorguda ~50 cm; kayma büyüdükçe (EuRoC) pay da büyümeli.
   Döngü kapama (Faz 5) kaymayı küçültünce pay küçülebilir.
 - Hareket eden şeyler: haritada kalan iz yanlış güven doğurabilir (insanlı ortamda uçuşta dikkat).
 

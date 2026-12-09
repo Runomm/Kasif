@@ -3,3 +3,6 @@
 1.0/.claude/worktrees/
 # 1.0 arşivindeki oda haritaları: diskte arşiv olarak kalır, depoya girmez (sahibinin kararı, 2026-11-29)
 1.0/docs/img/
+# Open3D penceresinin ekran görüntüleri (P tuşu): odanın görüntüsü, depoya girmez (sahibinin gizlilik kuralı)
+ScreenCapture_*.png
+ScreenCamera_*.json

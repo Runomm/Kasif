@@ -39,6 +39,10 @@
     - **Kayıttan işlerken:** risk yok (drone çoktan yerde); sınırlar gevşetilir ki daha çok kare işlensin, yolda boşluk
       kalmasın. Sonuç insan gözüyle denetlenir (ör. odanın ortasında duvar belirdi mi); sorun yoksa sınırlar daha da
       gevşetilir. Başlangıç: dönüş sınırı yok, karanlık sınırı 15, netliğe bakılmaz (`selector.REPLAY`).
+      Göz denetimi (2026-12-09, 31 Ekim oda uçuşu): kayıttan kip bazı duvarlarda canlıdan kötü (kaymış); sınırlar
+      daha da gevşetilmez. Ölçüm (2026-12-09): kayıttan kipte kayan duvarlar büyük olasılıkla parça köprüsünden;
+      zincir 470. saniyede, iki şüpheli hızlı dönüş karesinden sonra koptu. Aynı kip 353. saniyedeki çok hızlı dönüşü
+      dört hızlı kareyle tutarlı geçti; canlı kip orada koptu (DURUM).
     - **Deney:** bir şey sınanırken tek değişken değişir; Nested ya da zincir sınanırken seçicinin sınırları
       kaldırılabilir. Kendi uçuş ve sistem testlerimizde seçici canlıdaki gibi çalışır.
     - **Eşikler kalıcı değil:** sahibinin onayladığı değerler (zincirin denetimleri dahil) başlangıçtır; iş ilerledikçe

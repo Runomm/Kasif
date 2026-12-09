@@ -183,8 +183,26 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
   V1_01 34,4, V1_02 44,5, V1_03 35,2, V2_01 46,6, V2_02 58,5, V2_03 101,8 cm; ortanca 45,5 cm (ToF'suz 54,2). 1 m'de
   kayma %6,8–13 (ToF'suz %14–23). Haritada tamlık 18–39 cm'den 10–17 cm'ye indi ([HARITA](HARITA.md), "Ölçüm").
 - **Yükseklik çapası** (`--capa`, `d_olcek.py ... capa`): EuRoC'ta yol hatasının ortancası 45,5 → 44,8 cm, kayma
-  biraz arttı (dizilerin üçünde iyi, üçünde kötü); D'de ToF ölçümü olmadığı için etkisiz. Belirgin kazanç yok: canlıda
-  kapalı (öneri; sahibinin kararı). İç mekânda dikey kayma tahtayla ölçülünce yeniden bakılır.
+  biraz arttı (dizilerin üçünde iyi, üçünde kötü); D'de ToF ölçümü olmadığı için etkisiz. Belirgin kazanç da zarar da yok;
+  EuRoC'un uçuşları kısa (1,5–2,5 dk), dikey kayma birikmiyor. İlk öneri "canlıda kapalı"ydı; sahibinin itirazıyla
+  (2026-12-09) öneri "açık": önce kendi uçuşumuzda açık ve kapalı karşılaştırılır, sonra tahtayla iç mekânda (DURUM).
+- **Yükseklik çapası, kendi uçuşumuzda** (31 Ekim, 11,7 dk, iki kip; 2026-12-09; `data\araclar\goz_20261209\`):
+  zinciri, köprünün dönmesini ve parça içi kaymayı değiştirmiyor. Düzeltmelerin ortancası 1,3–1,4 cm, en büyüğü 16–19
+  cm; bir parça boyunca toplamları 17–31 cm (zincirin dikeyi kayıyor). İlk parçanın zemini ToF'un düzeyine oturuyor
+  (zemin ilk kameranın altında: çapasız 1,40–1,44 m, çapalı 1,31–1,33 m; ToF 1,32 m). Ama çapa her parçanın zeminini
+  ayrı kurduğu için iki parçanın zeminleri arasında 7–11 cm basamak açılıyor (çapasız 1–2 cm): köprünün dikey hatası
+  artık örtülmüyor. Zeminin dalgası (yatay yüzeylerin orta yarısı ~20 cm'lik bantta) değişmiyor: kameranın
+  yüksekliğinden gelmiyor. Öneri: tek zeminli çapa (bütün parçalar ilk parçanın zeminine bağlı), Faz 5'te poz
+  grafiğinde.
+- **D uçuşunun ölçek pürüzü** (kayıttan kipte 7 ölçümün ortancası 1,58; 2026-12-09, sahibinin isteğiyle;
+  `data\araclar\olcek_20261209\olcek_dikey.py`): neden dikey hız değil (7 ölçümün hepsi |dikey hız| ≤ 0,2 m/s;
+  "dikeyde durgunken ölç" kuralı hiçbir ölçümü atmıyor). İyi iki ölçüm tam aşağı bakışta (−90°; oran 1,02–1,10),
+  bozuk beşi eğik bakışta (−24…−73°; oran 1,45–1,71). ToF − barometre sürekli ~0,5 m: drone kalkış yerinden alçak bir
+  zeminin üstündeydi; eğik bakışta ToF tam alttaki alçak zemini, kamera çevredeki daha yüksek yüzeyi ölçtü. İç mekânda
+  (31 Ekim) zemin düz, oranlar tutarlı (1,11–1,27). Önerilen kural: bir bakıştan henüz ölçüm yokken gelen ölçüm, öbür
+  bakışların ölçeğinden %35'ten çok ayrılıyorsa alınmaz (Nested'in bakışa bağlı hatası ~%30). Benzetimde D'nin beş
+  bozuk ölçümü atılıyor (ölçek 1,58 → 1,06, canlı kipinkiyle aynı), 31 Ekim'in 65 ölçümünden hiçbiri atılmıyor
+  (1,174). Koda girmesi sahibinin kararında.
 - **Kendi drone'umuzda (C kaydı, `c_olcek.py`):** drone yerdeki tahtanın 1,06 m üstünde, kamera aşağı bakıyor; 134
   ölçümün hepsinde zemin bulundu. Tahtanın gerçek yüksekliği / Nested'in zemin yüksekliği = 0,86 (karelerin yarısı
   0,83–0,99): Nested aşağı bakışta zemine uzaklığı %17 fazla buluyor. Faz 3'te tahtayla bağımsız ölçülen derinlik
@@ -196,6 +214,12 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 
 ## Bilinen sınırlar
 
+- Eğik bakışta ToF ile kamera farklı yerleri ölçer: ToF tam altı, kamera ileriyi ve çevreyi. Zemin düz değilse
+  (dışarıda basamak, eğim) oran yanlış çıkar (D uçuşu, 2026-12-09); önerilen kural "Ölçüm"de.
+- Yükseklik çapasında zeminin düzeyi her parçada ayrı ve parçanın ilk kabul edilen ölçümüyle kuruluyor (ilk ölçümde
+  tanık yok). İki sonucu var: parçalar arasında zemin basamağı (31 Ekim'de 7–11 cm; köprünün dikey hatası örtülmüyor)
+  ve drone eşyanın üstünden başlarsa düzeyin eşyanın boyu kadar yanlış kurulması (31 Ekim'de ilk ölçüm sonrakilerin
+  ortancasından en çok 1,4 cm ayrıydı). Çözüm: bütün parçalar için tek zemin, birçok ölçümün ortancasıyla.
 - ToF 0,1 m adımla geliyor (çerçeveler arasında doğrusal ara değerle). Drone sabit yükseklikte uzun süre durursa
   adımın yanlılığı (en çok ±5 cm, 1 m'de ±%5) ortancada kalır; yükseklik değiştikçe ortalanır.
 - `TOF_OFFSET_M` tek bir kayıttan (C); tahtanın dört denemesiyle yeniden ölçülmeli (sahibinin açık işleri, 1).

@@ -28,6 +28,8 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   Dayanağı: yeniden başlama sırasında drone durur ve DJI'ın konum tutmasıyla yerinde kalır. Ölçüm (2026-12-05):
   çökmeden sonraki (sıcak) yeniden başlama 8,6–9,1 s, ilk (soğuk) başlama 14,5 s ([MOTOR](bilesenler/MOTOR.md),
   "Başlamanın süresi").
+  - Sahibinin kararı (2026-12-09): Faz 4 kapısındaki 11,0 s (arka planda sahibinin işleri çalışırken) kabul; ek
+    test yok. Uçuşta böyle bir gecikme beklenmiyor; olsa da ~1 s aşım önemsiz.
   - Konum tutma yalnız dışarıda ölçüldü (2026-12-04, GPS'li, 1 m'de): yatayda std 0,9 cm. O ölçümde drone desenli
     kalkış tahtasının üstündeydi; alçakta konumu orada da büyük olasılıkla alt kameralar tuttu (GPS'in bildirdiği konum
     35 cm oynadı).
