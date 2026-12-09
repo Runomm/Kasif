@@ -16,7 +16,8 @@
   - Kurulum: Open3D `--no-deps` ile; yalnız içe aktarılırken gereken paketler eklenir (aşağıda). Kilit dosyasında
     listeli.
 - **Sonuçlar:**
-  - (+) Hazır ve sınanmış; kare başına ~2 ms (504 × 280 derinlik, 4 cm küp). Ekran kartı Nested'e kalır.
+  - (+) Hazır ve sınanmış; kare başına ~2 ms (504 × 280 derinlik, 4 cm küp; 4b'nin boşluğuyla ~50 ms). Ekran kartı
+    Nested'e kalır.
   - (+) Değerlendirme, görüntüleyici ve dosya biçimi için ayrı kod yok.
   - (−) Bağımlılık: Open3D 77,5 MB. İçe aktarılırken kullanmadığımız iki web paketini (plotly, dash) zorunlu istiyor
     (`open3d/visualization/__init__.py`); onlarla 24 paket, ~25 MB. Jupyter paketleri (ipywidgets ve ötekiler, ~10 MB)
@@ -26,8 +27,8 @@
   - (−) Open3D'nin tuhaflıkları, kodda karşılandı: ağ çıkarmada eşik "aşan" kuralıyla çalışır (en az n karenin gördüğü
     küp için n − 0,5 verilir); boş haritadan ağ ve hiç bloğa dokunmayan kare hata verir; renk özelliği olmadan nokta
     bulutu çıkarma hata verir (ağın köşeleri kullanılır).
-  - (−) Open3D blokları yalnız yüzeyin yakınında açar. 4b'de (boş ve bilinmeyen) ışın boyunca blok açmak için ek kod
-    gerekecek.
+  - (−) Open3D blokları yalnız yüzeyin yakınında açar. 4b'de (boş ve bilinmeyen) ışın boyunca blok açan kod eklendi
+    (`mapping._ray_points`); kare başına süre ~50 ms'ye çıktı.
   - (−) PyPI'daki Windows paketi ekran kartısız; ekran kartlısı GitHub'da ön sürüm olarak var (gerekirse).
   - Ortam testi DA3'ün model kodunun Open3D'yi çekmediğini artık ayrı bir süreçte denetler: harita testleri Open3D'yi
     testlerin sürecine zaten yüklüyor.

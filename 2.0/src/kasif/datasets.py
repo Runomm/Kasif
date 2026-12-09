@@ -184,7 +184,8 @@ def chains(
                 scores[name] |= {"tof_scale": measure.value, "tof_samples": measure.count}
             if built is not None and out is not None:
                 surface = reference(sequence, source, keys, ground)
-                scores[name] |= map_scores(built, placements, truth, surface, out, name)
+                space = truth_map(sequence, source, keys, ground, built.voxel)  # boş ve engel için haritanın küpüyle
+                scores[name] |= map_scores(built, placements, truth, surface, out, name, space)
             log.info("%s: %d anahtar kare, %d parça", name, len(keys), chain.segments)
     finally:
         engine.close()
@@ -197,15 +198,27 @@ def reference(
     """Gerçek yüzey: anahtar karelerin gerçek derinliği gerçek yerleriyle REFERENCE_VOXEL_M'lik haritaya işlenir;
     yüzeyin noktaları. Derinlik Kinect'ten (TUM), sentetik (ICL-NUIM) ya da EuRoC'ta odanın lazer taramasından
     (mapping.scan_depth; kare SCAN_SHRINK kat küçültülerek, piksele birkaç nokta düşsün). Derinlik yoksa None."""
+    built = truth_map(sequence, source, keys, ground, REFERENCE_VOXEL_M)
+    return None if built is None else built.points()
+
+
+def truth_map(
+    sequence: tum.Sequence,
+    source: quality.TumSource,
+    keys: Sequence[int],
+    ground: euroc.Ground | None = None,
+    voxel: float = REFERENCE_VOXEL_M,
+) -> Map | None:
+    """Gerçek derinlikle ve gerçek yerlerle kurulan harita (yüzeyi, boşu ve bilinmeyeniyle); derinlik yoksa None."""
     from kasif import mapping
 
-    built = mapping.Map(voxel=REFERENCE_VOXEL_M)
+    built = mapping.Map(voxel=voxel)
     full = _size(source, keys)
     for i in keys:
         measured = true_depth(sequence, source, i, full, ground)
         if measured is not None:  # yakınında derinlik ölçümü olmayan kare atlanır (TUM: DEPTH_MATCH_S)
             built.integrate(*measured, _pose(source, i))
-    return built.points() if built.frames else None
+    return built if built.frames else None
 
 
 def window_maps(
@@ -327,11 +340,19 @@ def _pose(source: quality.TumSource, index: int) -> Floats:
 
 
 def map_scores(
-    built: Map, placements: list[Placement], truth: list[Floats], surface: Floats | None, out: Path, name: str
+    built: Map,
+    placements: list[Placement],
+    truth: list[Floats],
+    surface: Floats | None,
+    out: Path,
+    name: str,
+    space: Map | None = None,
 ) -> dict[str, Any]:
     """Zincirden kurulan haritanın ölçüleri. Harita gerçeğe, haritaya giren karelerin yolu üzerinden oturtulur: katı
     (map_se3: Nested'in ölçek hatası da hataya girer) ve ölçekli (map_sim3: yalnız şekil). Gerçek yüzey yoksa yalnız
-    haritanın büyüklüğü yazılır. Ağlar out'a: gerçeğe ölçekli oturtulmuş harita ve gerçek yüzey."""
+    haritanın büyüklüğü yazılır. Ağlar out'a: gerçeğe ölçekli oturtulmuş harita ve gerçek yüzey. space (gerçek
+    derinlikle, haritanın küpüyle kurulmuş harita) verilirse boş alan (space_se3, space_sim3; mapping.compare_space) ve
+    engel mesafesi (clear_se3, clear_sim3; mapping.compare_clearance) de ölçülür."""
     from kasif import mapping
 
     mapped = [(p.joined, t) for p, t in zip(placements, truth, strict=True) if _mapped(p) and p.joined is not None]
@@ -348,6 +369,10 @@ def map_scores(
         transform = np.eye(4)
         transform[:3, :3], transform[:3, 3] = factor * rotation, shift
         score[f"map_{kind}"] = mapping.compare(mapping.transformed(points, transform), surface)
+        if space is not None:
+            to_ours = np.linalg.inv(transform)
+            score[f"space_{kind}"] = mapping.compare_space(built, space, to_ours)
+            score[f"clear_{kind}"] = mapping.compare_clearance(built, space, to_ours)
         if with_scale:
             mapping.save(mapping.moved(built.mesh(), transform), out / f"{stem}_harita.ply")
     mapping.save_points(surface, out / f"{stem}_gercek.ply")

@@ -125,3 +125,74 @@ def test_scan_depth_keeps_the_nearest_point() -> None:
     assert depth[0, 0] == 0.0
     double = np.diag([2.0, 2.0, 2.0, 1.0])
     assert mapping.transformed(front, double)[:, 2] == pytest.approx(4.0)
+
+
+def orbit_map(count: int = 24, weak: set[int] | None = None, skip: set[int] | None = None) -> mapping.Map:
+    """Kutu odada yörüngenin karelerinden harita (kusursuz derinlik). weak: zayıf sayılan kareler; skip:
+    işlenmeyenler."""
+    room, orbit = Room(), Orbit()
+    intrinsics, size = camera()
+    built = mapping.Map()
+    for i in range(count):
+        if skip and i in skip:
+            continue
+        built.integrate(room.depth(orbit(i), intrinsics, size), intrinsics, orbit(i), weak=bool(weak and i in weak))
+    return built
+
+
+AHEAD = np.array([1.71, 0.0, 0.99])  # 0. kameranın (0,3; 0; 1,5) bakış ışınında, 1,5 m önde: görülmüş boşluk
+
+
+def test_free_occupied_and_unknown() -> None:
+    """Işınların geçtiği yer boş; duvarın dibi dolu; duvarın arkası, zeminin altı ve kameraların arkasında kalan oda
+    ortası bilinmiyor (yörüngede kameralar dışarı bakıyor)."""
+    built = orbit_map()
+    points = np.array([AHEAD, [2.99, 0.0, 1.0], [3.5, 0.0, 1.0], [0.0, 0.0, -0.5], [0.0, 0.0, 1.2]])
+    expected = [mapping.FREE, mapping.OCCUPIED, mapping.UNKNOWN, mapping.UNKNOWN, mapping.UNKNOWN]
+    assert list(built.state(points)) == expected
+
+
+def test_clearance_and_safety() -> None:
+    """Görülmüş boş noktanın en yakın engeli, zemine uzaklıktan (0,99 m eksi dolu sayılan 16 cm'lik yüzey bandı)
+    uzak olamaz; bilinen bölgenin kıyısı daha yakın olabilir. Güvenlik sorgusu yarıçapa göre; dolu ve bilinmeyen
+    noktada uzaklık 0. Boş haritada engel yok."""
+    built = orbit_map()
+    clearance = built.clearance(np.array([AHEAD, [2.99, 0.0, 1.0], [3.5, 0.0, 1.0]]))
+    assert 0.2 < clearance[0] <= 0.99 - 0.16 + 0.04
+    assert list(clearance[1:]) == [0.0, 0.0]
+    assert built.safe(AHEAD, 0.2)
+    assert not built.safe(AHEAD, 2.0)
+    assert not built.safe(np.array([3.5, 0.0, 1.0]), 0.1)
+    assert len(mapping.Map().obstacles()) == 0
+
+
+def test_weak_frames_mark_what_only_they_saw() -> None:
+    """Yörüngenin yarısını güvenilir kareler, bir kareyi (karşı yön) yalnız zayıf kare görüyor: sarı alan o karenin
+    gördüğü duvarda. Zayıf kare yoksa sarı yok."""
+    assert len(orbit_map(12).weak_points()) == 0
+    built = orbit_map(24, weak={18}, skip=set(range(12, 18)) | set(range(19, 24)))
+    yellow = built.weak_points()
+    assert len(yellow) > 500
+    heading = np.degrees(np.arctan2(yellow[:, 1], yellow[:, 0]))
+    assert np.median(heading) == pytest.approx(-90.0, abs=35.0)  # 18 × 15° = 270°: −y duvarı
+
+
+def test_compare_space_and_clearance_with_itself() -> None:
+    """Harita kendisiyle karşılaştırılınca yanlış boş ve yanlış güven 0, boşun kesinliği ve tamlığı 1, uzaklık
+    hatası 0."""
+    built = orbit_map(12)
+    space = mapping.compare_space(built, built, np.eye(4))
+    assert space["false_free"] == 0.0
+    assert space["free_precision"] == space["free_recall"] == 1.0
+    assert space["unknown"] == 0.0
+    clear = mapping.compare_clearance(built, built, np.eye(4), samples=2000)
+    assert clear["clearance_error_m"] == pytest.approx(0.0, abs=1e-9)
+    assert clear["false_trust_0.3"] == 0.0
+    assert clear["safe_recall_0.3"] == 1.0
+
+
+def test_shore_counts_as_obstacle_only_when_asked() -> None:
+    """Kıyı (bilinmeyene komşu boş küp) güvenlik için engeldir; karşılaştırmada yalnız dolu küpler sayılır."""
+    built = orbit_map()
+    assert len(built.obstacles(shore=False)) < len(built.obstacles())
+    assert built.clearance(AHEAD[None], shore=False)[0] >= built.clearance(AHEAD[None])[0]

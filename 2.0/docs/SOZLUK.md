@@ -12,6 +12,7 @@ Projede geçen terimler, basit anlatımla.
 | Ara değerleme | İki ölçümün arasındaki bir anın değerini ikisinden hesaplamak. Örnek: gimbal 100. ms'de −30°, 200. ms'de −32° ise 150. ms'de −31°. |
 | ATE | Yolun konum hatası (absolute trajectory error): kestirilen yol gerçeğine en iyi oturtulunca kalan konum farklarının karelerinin ortalamasının kökü. Faz 3'ün taban çizgisinin ölçüsü ([ZINCIR](bilesenler/ZINCIR.md)). |
 | Bakış sıçraması | Ardışık iki anahtar kare arasında kameranın baktığı yönün büyük farkı (gimbalden bilinir). Pencerede iki ölçüsü var: adım (ardışık iki kare arası en büyük açı) ve kapsam (en uzak iki kare arası açı). Uçuşta çöküşlerin hepsi adım 25°'yi ve kapsam 45°'yi birlikte aşınca çıktı ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Bakış sıçramasına karşı önlem"). Sıçrama kuralı (karar 0011): canlı pencerenin çapaları son 3 anahtar kareden, yeni kareye ve birbirine 45°'den yakın olanlardan seçilir; yoksa pencere 2 kareyle kurulur ya da yeni kare yeni bir parça başlatır. |
+| Boş, dolu, bilinmeyen (harita) | Haritadaki küpün üç durumu (Faz 4b): kameranın ışını içinden geçtiyse boş, yüzeyin dibinde ya da arkasındaysa dolu, hiç görülmediyse bilinmiyor. Uçuş için bilinmeyen boş sayılmaz. |
 | B-kare | Hem önceki hem sonraki kareye dayanan kare. Çözücü onu göstermek için sonrakini bekler, bu da gecikme demektir. Drone'un akışında B-kare yok. |
 | Bekçi (watchdog) | Belli bir süre sinyal gelmezse sistemi güvenli duruma geçiren zamanlayıcı. Köprüde: 500 ms çubuk mesajı gelmezse drone havada durur. |
 | bf16, FP16 | Yarım hassasiyetli sayılar. Bellek yarıya iner, ekran kartı daha hızlı hesaplar. Nested'in ana gövdesi bf16 çalışır; kalite testinde doğruluğu fp32'yle aynı çıktı. |
@@ -41,6 +42,7 @@ Projede geçen terimler, basit anlatımla.
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
 | GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
+| Güvenlik sorgusu | "Bu nokta boş ve en yakın engel en az r uzakta mı?" sorusu (`Map.safe`, Faz 4c). Ölçüme göre en az 30 cm payla kullanılmalı. |
 | H.264, kodek | H.264 bir video sıkıştırma yöntemi; kodek, videoyu sıkıştıran ya da açan yazılım. Drone'un canlı görüntüsü H.264. |
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
 | HMAC | Ortak bir gizli anahtarı ağdan hiç yollamadan kimlik kanıtlama yöntemi: biri rastgele bir soru sorar, öteki anahtarla imzalayıp yanıtlar. |
@@ -62,6 +64,7 @@ Projede geçen terimler, basit anlatımla.
 | Kayıt cihazı | Köprüden gelen her şeyi, alındığı anda diske yazan parça: telemetri, kareler, saat örnekleri ([KAYIT](bilesenler/KAYIT.md)). Uçağın kara kutusu gibi. |
 | Kayma (drift) | Küçük konum hatalarının zamanla birikmesi. |
 | Kaynak | Kareleri, zamanlarını ve o anki açıları veren parça. Canlı köprüden ya da kayıttan aynı biçimde okur ([KAYNAK](bilesenler/KAYNAK.md)). |
+| Kıyı (harita) | Bilinmeyene komşu boş küp: arkası görülmedi, orada engel olabilir. Güvenlik için engel sayılır. |
 | Kilit dosyası | Kurulu her paketin kesin sürümünü listeleyen dosya (`requirements-lock.txt`). Aynı dosyayla her bilgisayarda aynı ortam kurulur. |
 | Köprünün sıra numarası | Köprünün DJI'dan aldığı her kareye verdiği numara (video başlığında `seq`). Köprünün attığı kareler numarada boşluk bırakır; drone'un fişinden farkı, yalnız köprüdeki kaybı göstermesi ([KORUMA](bilesenler/KORUMA.md), kural 4). |
 | Köşe izleme | Bir karedeki belirgin noktaları (köşeleri) sonraki karede bulmak (Lucas–Kanade yöntemi). Noktaların birlikte nasıl hareket ettiğinden görüntünün dönmesi bulunur; kamera aşağı bakarken gövde dönüşünü gimbalsiz ölçmek için ([FARK](bilesenler/FARK.md)). |
@@ -88,6 +91,7 @@ Projede geçen terimler, basit anlatımla.
 | Sahte motor | Nested'in testlerdeki yerine geçen; sanal bir kutu odadan kesin derinlik ve poz üreten program. Cevap bilindiği için motoru kullanan parçalar kesin sınanır. |
 | Sanal çubuk | DJI'ın, kumandanın çubukları yerine programın hız komutu vermesini sağlayan modu (Virtual Stick). |
 | Sanal ortam | Projenin kendi paket klasörü (`.venv`). Başka projelerin paketleriyle karışmaz. |
+| Sarı alan | Yalnız zayıf karelerin gördüğü yüzey: güvenilir değil, drone orayı yeniden çekmeli (karar 0011; `Map.weak_points`). |
 | Sessiz bozulma | Bir P-kare kaybolunca sonraki karelerin hatasız ve işaretsiz, ama yanlış çözülmesi. Sonraki I-kareye kadar sürer. |
 | Seyrek blok | Haritada yalnız görülen yerler için açılan küp grupları. Boş geniş alanlar bellek harcamaz. |
 | Sim(3) | Benzerlik dönüşümü: yer, yön ve ölçek birlikte (7 sayı). Ölçeği pencereden pencereye biraz oynayan bir modelin yolunu düzeltirken ölçek de düzelir. |
@@ -111,6 +115,8 @@ Projede geçen terimler, basit anlatımla.
 | VO | Görsel odometri: art arda gelen karelerden kameranın ne kadar kaydığını bulmak. 2.0'da hızlı yardımcı olacak, ana konum kaynağı değil. |
 | VRAM | Ekran kartının belleği (bu bilgisayarda 8 GB). |
 | Voksel | Haritanın küpü; 3B piksel. |
+| Yanlış boş | Gerçekte dolu bir küpün haritada boş görünmesi; drone'u çarptıracak hata (Faz 4b'nin ölçüsü). |
+| Yanlış güven | Haritanın "en yakın engel en az r" dediği bir noktada engelin gerçekte r − 10 cm'den yakın olması (Faz 4c'nin ölçüsü). |
 | Yarış durumu (race condition) | İki iş parçacığı aynı veriye aynı anda dokununca sonucun hangisinin önce davrandığına bağlı olması. Köprüde bir örneği var (bulgu K7). |
 | Yeniden izdüşüm hatası | Bilinen bir noktanın (ör. tahta köşesi) kamera modeliyle hesaplanan görüntü yeri ile görüntüde bulunan yeri arasındaki fark, piksel. Kalibrasyonun ne kadar tuttuğunu söyler. |
 | YRNS | Yer referanslı navigasyon. Yerdeki bilinen bir işarete göre konum bulmak (ör. kalkış tahtası). |

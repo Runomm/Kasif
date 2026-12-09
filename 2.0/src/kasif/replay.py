@@ -24,7 +24,7 @@ from kasif import calibration, config, recording
 from kasif.chain import UP_NED, Chain, Placement, clues
 from kasif.engine import Engine, Floats, scale_intrinsics
 from kasif.evaluation import align_rotations, camera_rotation
-from kasif.mapping import Map, moved, save
+from kasif.mapping import Map, moved, save, save_points, transformed
 from kasif.recording import Recording
 from kasif.scale import Scale
 from kasif.selector import LIVE, REPLAY, Keyframe, Limits, Selector
@@ -77,7 +77,7 @@ def survey(
         placement = chain.add(key.frame.index, image, clues(key), weak=key.weak)
         if placement.result is not None:
             selector.distance_m = float(np.median(placement.result.depth[-1]))  # seçicinin "yakına bakma" nedeni
-        built.add(placement, image if colors else None)
+        built.add(placement, image if colors else None, weak=key.weak)
         placements.append(placement)
         weak += key.weak
         gimbal = key.frame.gimbal
@@ -139,6 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     stem = f"{args.kayit}_{args.kip}{'_tofsuz' if args.tofsuz else ''}"
     mesh = moved(result.map.mesh(), result.upright)
     save(mesh, out / f"{stem}.ply")
+    yellow = transformed(result.map.weak_points(), result.upright)
+    if len(yellow):
+        save_points(yellow, out / f"{stem}_sari.ply")  # yalnız zayıf karelerin gördüğü yüzey: yeniden çekilmeli
     summary = {
         "keyframes": len(result.placements),
         "weak": result.weak,
@@ -149,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         "map_blocks": result.map.blocks,
         "scale": result.scale,
         "scale_samples": result.samples,
+        "yellow_points": len(yellow),
         "camera": None if found is None else found.name,
     }
     (out / f"{stem}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
