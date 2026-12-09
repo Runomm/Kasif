@@ -24,6 +24,7 @@ Projede geçen terimler, basit anlatımla.
 | Çekül denemesi | Kalibrasyonu tahtadan bağımsız sınamak: gerçekte düz olan kenarlar (kapı, ekran çerçevesi) düzeltilmiş görüntüde düz görünmeli. Hangi bozulma gücünün onları en düz yaptığına bakılır. 2 Aralık kalibrasyonundaki bükük tahta böyle yakalandı ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
 | DA3, Nested | Depth Anything 3 model ailesi. Nested (DA3NESTED-GIANT-LARGE-1.1) aynı anda birkaç kareden metre cinsinden derinlik ve kamera konumu çıkarır. |
 | Dayanak kare | Nested'in bir pencereyi kurarken başa aldığı, öteki kareleri ona göre yerleştirdiği kare. Nested kendisi seçer (`saddle_balanced`). Büyük bakış sıçramalı pencerede yanlış dayanak pencereyi çökertebiliyor ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Kötü kareye dayanıklılık"). |
+| Doğruluk (harita) | Haritanın noktalarının gerçek yüzeye ortalama uzaklığı. Yanlış ya da çift duvar bunu büyütür. Kesinlik: 5 cm'den yakın noktaların payı. Karşıtı tamlık ([HARITA](bilesenler/HARITA.md)). |
 | Döngü kapama | Daha önce geçilen bir yeri tanıyıp biriken kaymayı düzeltmek. |
 | Duvar kalınlığı | Kalite testinin bir ölçüsü: bir penceredeki kareler aynı yüzeyi ne kadar ayrı yere koyuyor. Haritada bu ayrılık duvarı kalınlaştırır; gerçek değer gerekmez ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). Pencerenin kapsadığı açıyla kendiliğinden büyüdüğü için farklı pencere boylarını karşılaştırmaz. |
 | Ekran kartı süreci | Nested'in çalıştığı ayrı program parçası (süreç). Çökerse ya da takılırsa ana süreç ayakta kalır ve onu yeniden başlatır ([MOTOR](bilesenler/MOTOR.md)). |
@@ -36,6 +37,7 @@ Projede geçen terimler, basit anlatımla.
 | FFmpeg, PyAV | FFmpeg, video kodlayıp çözen yaygın kütüphane; PyAV, onu Python'dan kullanmanın yolu. 2.0 videoyu PyAV ile çözer. |
 | frame_num (drone'un fişi) | H.264'te her referans kareyle bir artan, I-karede sıfırlanan sayaç. Drone'da 16'da başa sarar. Kodlayıcı onu her karenin içine yazar; atlaması yolda kayıp kare demektir ([KORUMA](bilesenler/KORUMA.md)). |
 | Gecikme telafisi | Verinin yaşını (çekildiği andan bu yana geçen süreyi) hesaba katıp drone'un şimdiki yerini tahmin etmek. Görüntüde duvar 1 m'de ama veri 200 ms eski ve drone 0,5 m/s'yle ilerliyorsa duvar şimdi 0,9 m'dedir. |
+| Gerçek yüzey | Haritayı ölçmek için gerçek derinlikle (Kinect, lazer taraması, sentetik derinlik) ve gerçek yerlerle kurulan harita. Yalnız kameraların gördüğü yeri içerir. |
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
 | GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
@@ -43,6 +45,7 @@ Projede geçen terimler, basit anlatımla.
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
 | HMAC | Ortak bir gizli anahtarı ağdan hiç yollamadan kimlik kanıtlama yöntemi: biri rastgele bir soru sorar, öteki anahtarla imzalayıp yanıtlar. |
 | Homografi | Bir düzlemi görüntüye taşıyan 3 × 3'lük dönüşüm. Örnek: düz bir tahtanın her noktasının görüntüde nereye düştüğü. |
+| ICL-NUIM | Imperial College'ın bilgisayarla çizilmiş oturma odası veri seti: kusursuz derinlik, gerçek yol ve odanın yüzey modeli. Haritanın doğruluğu için (2026-12-08'de indi). |
 | I-kare | Video sıkıştırmadaki anahtar kare: kendi başına çözülebilen kare. Aradaki kareler yalnız öncekinden farkı taşır; bir I-kare kaybolursa sonrakine kadar görüntü çözülemez. Drone'da her 29 karede bir gelir. |
 | İç parametreler (K) | Kameranın odak uzaklığı ve merkez noktası, piksel. Kamera kalibrasyonuyla ölçülür ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
 | İkiz (bulanık karenin ikizi) | Bulanık bir karenin penceresinde, aynı yere (20°'den yakın) bakan başka bir kare. Kalite testinde ikiz tek başına güvence çıkmadı ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). |
@@ -55,6 +58,7 @@ Projede geçen terimler, basit anlatımla.
 | Kare seçici | Kaynağın saniyede 30 karesinden Nested'e gidecek anahtar kareleri seçen parça. Bakış 15° dönünce ya da drone yer değiştirince, 30°/s'den yavaş dönerken çekilmiş en net kareyi alır ([SECICI](bilesenler/SECICI.md)). |
 | Kayan deklanşör (rolling shutter) | Kameranın satırları üstten alta sırayla okuması; okuma birkaç on ms sürer. Hızla kayan bir nesne bu yüzden eğri çıkar. |
 | Kayıp kare koruması | Yolda bir kare kaybolunca, ona dayanan ve bozuk çözülecek kareleri sonraki I-kareye kadar haritadan uzak tutan kurallar ([KORUMA](bilesenler/KORUMA.md)). |
+| Kayıttan harita | Bir uçuş kaydının canlıdaki sırayla kare seçiciden, zincirden ve haritadan geçirilmesi (`scripts/harita.py`). Sonucunu sahibi gözle denetler: odanın ortasında duvar var mı, boşluk kalmış mı. |
 | Kayıt cihazı | Köprüden gelen her şeyi, alındığı anda diske yazan parça: telemetri, kareler, saat örnekleri ([KAYIT](bilesenler/KAYIT.md)). Uçağın kara kutusu gibi. |
 | Kayma (drift) | Küçük konum hatalarının zamanla birikmesi. |
 | Kaynak | Kareleri, zamanlarını ve o anki açıları veren parça. Canlı köprüden ya da kayıttan aynı biçimde okur ([KAYNAK](bilesenler/KAYNAK.md)). |
@@ -71,6 +75,7 @@ Projede geçen terimler, basit anlatımla.
 | NDJSON | Her satırı ayrı bir JSON nesnesi olan metin. Köprünün 9000 kanalı ve kayıttaki `.jsonl` dosyaları bu biçimde. |
 | Netlik | Görüntüdeki kenarların keskinliği (Laplace varyansı). Düz duvarda da düşüktür; kare seçici onu tek başına ret nedeni saymaz, düşükse fiziksel neden arar (yakın sahne, yakında hızlı gidiş). |
 | ONNX, TensorRT | ONNX, modelin evrensel bir dosya biçimi. TensorRT, bu dosyayı belirli bir ekran kartı için önceden derleyip hızlandıran NVIDIA aracı. |
+| Open3D | Açık kaynaklı üç boyut kütüphanesi (MIT lisansı). Haritanın TSDF'i, yüzeyi, ölçüsü ve görüntüleyicisi onunla (karar 0013). |
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
 | p95 | Ölçümlerin %95'inin altında kaldığı değer. Ortalamadan farklı olarak ara sıra gelen kötü durumları da gösterir. |
 | Pencere | Nested'e birlikte verilen anahtar kareler (3–8). Arka plan katmanında komşu pencereler 2–3 kare paylaşır (karar 0011). Canlı katmanda pencere en yeni kare ile çapalardan oluşur; boyu 3 kare (sahibinin kararı, 2026-12-02). |
@@ -91,12 +96,15 @@ Projede geçen terimler, basit anlatımla.
 | Sözleşme, sözleşme testi | Sözleşme: iki programın konuşurken uyduğu kurallar (mesaj biçimi, alanlar, birimler). Sözleşme testi: iki tarafın aynı kurallara uyduğunu denetleyen test. |
 | Sysmem Fallback (bellek taşması) | Ekran kartının belleği dolunca Windows'un fazlasını sistem belleğine taşıması. Program çökmez ama yavaşlar (1,5–4 kat). Pencere boyu seçici bunu süreden anlayıp pencereyi küçültür. |
 | Şüpheli kare | Zincirde denetimi tutmayan ve birini çıkar'ın düzeltemediği kare: yerine konur (kaydı tutulur), ama haritaya girmez ve sonraki karelere çapa olmaz (karar 0011) ([ZINCIR](bilesenler/ZINCIR.md)). |
+| Tamlık (harita) | Gerçek yüzeyin noktalarının haritaya ortalama uzaklığı. Haritada eksik kalan yer bunu büyütür. Tamlık oranı: 5 cm içinde haritası olan gerçek noktaların payı. |
 | Telemetri bekçisi | Telemetrinin fiziksel olarak imkânsız değerlerini (ör. 0,1 s'de 150° dönüş) ayıklayan parça ([SINIRLAR](bilesenler/SINIRLAR.md)). Köprünün bekçisinden (watchdog) ayrı. |
 | Telemetri köprüsü | Büyük bakış sıçramasının iki yanındaki kareleri Nested'siz bağlamak: aradaki dönüş gimbalden, yer değişimi telemetriden (yerinde dönüşte ~0) alınır. Sıçramadan sonraki kareler yeni bir "parça" başlatır; ortak görüş çıkınca döngü kapama parçaları düzeltir (karar 0011). |
 | Titreşim (jitter) | Art arda gelen mesajların arasındaki sürenin düzensizliği. |
 | ToF | Drone'un altında, tam aşağıdaki ilk yüzeye (zemin ya da eşyanın üstü) uzaklığı ölçen algılayıcı; menzili ~8 m, kaymaz. Ölçüm referansıdır; gerektiğinde harita girdisi olur, asıl işi ölçek düzeltmesi (sahibinin kararı, 2026-12-01). |
+| ToF'la ölçek | Nested'in zeminden bulduğu kamera yüksekliğinin ToF'un ölçtüğüne oranı. Son güvenilir oranların ortancası zincirin ölçeğini düzeltir; altta eşya varken ölçüm alınmaz ([OLCEK](bilesenler/OLCEK.md)). |
 | TSDF | Her küpün "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" bilgisini tuttuğu harita. Birçok bakışın ortalaması gürültüyü süzer. |
 | TUM RGB-D | Münih Teknik Üniversitesi'nin veri seti: elde tutulan bir Kinect'in görüntüsü, derinliği ve hareket yakalama sistemiyle ölçülmüş gerçek konumu. Kalite testinde iki dizisi kullanıldı. |
+| Üçgen ağı | Haritanın yüzeyinin çizimi: TSDF'te işaretin artıdan eksiye döndüğü yerler üçgenlerle birleştirilir (marching cubes). PLY dosyası olarak açılır. |
 | Veri testi | Bütün veri seti dizilerinde canlı katmanın penceresini gerçek konuma göre ölçen tek komut (`scripts\veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)). Sahibinin kararıyla (2026-12-03) testler önce veriyle yapılır, uçuş yalnız veri yetmezse. |
 | Video–telemetri farkı | Bir karenin, aynı anın telemetrisinden ne kadar geç damgalandığı. Görüntü daha uzun yoldan geldiği için köprü 2.0.0 kayıtlarında 95–190 ms ve seansa göre değişiyordu; köprü 2.0.1 değerlerin geldiği anı yolladığından beri (K1) ~180–188 ms, seanstan bağımsız. Kaynak farkı uçarken, kamera her döndüğünde öğrenir; her kalkışta yeniden, uçarken en geç 60 s'de bir ([FARK](bilesenler/FARK.md)). Karenin yaşı değildir: telemetrinin kendi gecikmesi de eklenmeli ([MASA](bilesenler/MASA.md)). |
 | Vektör çizim | Şekillerin piksel olarak değil, köşe koordinatlarıyla saklanması ("buradan buraya siyah dikdörtgen"). Ekran ya da yazıcı onu kendi çözünürlüğünde çizer; büyütünce bulanıklaşmaz. Karşıtı resim (piksel ızgarası), ölçeklenince yeniden örneklenir. Kalibrasyon tahtası PDF'te vektördür. |

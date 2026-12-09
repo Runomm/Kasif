@@ -107,3 +107,29 @@ def test_missing_key_is_an_error(tmp_path: Path) -> None:
     yaml.write_text(yaml.read_text(encoding="utf-8").replace("intrinsics", "baska"), encoding="utf-8")
     with pytest.raises(ValueError, match="intrinsics"):
         euroc.load(folder)
+
+
+def test_ground_finds_the_first_surface_below(tmp_path: Path) -> None:
+    """Taramadan ToF'un taklidi: zemin z = 0'da, ortada üstü 0,5 m'de bir kutu. Kutunun üstünde kutu, yanında zemin
+    ölçülür; altında nokta yoksa None. Veri testinin ToF'u algılayıcıdan (kameranın biraz altı) ve 0,1 m adımlı."""
+    grid = np.arange(-1.0, 1.0, 0.02)
+    xs, ys = np.meshgrid(grid, grid)
+    floor = np.column_stack([xs.ravel(), ys.ravel(), np.zeros(xs.size)])
+    box = floor[(np.abs(floor[:, 0]) < 0.3) & (np.abs(floor[:, 1]) < 0.3)] + [0.0, 0.0, 0.5]
+    ceiling = floor + np.array([0.0, 0.0, 3.0])
+    lines = [f"{x:.3f} {y:.3f} {z:.3f} 0.1 0 0 0" for x, y, z in np.vstack([floor, box, ceiling])]
+    scan = tmp_path / euroc.SCAN
+    scan.parent.mkdir(parents=True)
+    header = ["ply", "format ascii 1.0", f"element vertex {len(lines)}", "property float x", "end_header"]
+    scan.write_text("\n".join(header + lines) + "\n", encoding="ascii")
+    ground = euroc.Ground.load(tmp_path)
+    assert ground.below(np.array([0.0, 0.0, 1.5])) == pytest.approx(0.5)
+    assert ground.below(np.array([0.7, -0.6, 1.5])) == pytest.approx(0.0)
+    assert ground.below(np.array([5.0, 5.0, 1.5])) is None
+    pose = np.eye(4)
+    pose[:3, 3] = [0.7, -0.6, 1.5]
+    baro, tof = datasets.heights(pose, 0.0, ground)
+    assert baro == pytest.approx(1.5)
+    assert tof == pytest.approx(1.5)  # 1,477 m 0,1 m adımla
+    pose[:3, 3] = [5.0, 5.0, 1.5]
+    assert datasets.heights(pose, 0.0, ground)[1] is None

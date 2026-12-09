@@ -31,7 +31,9 @@ $env:PIP_CONFIG_FILE = "nul"
 
 - `PIP_CONFIG_FILE = "nul"`: bu bilgisayardaki `pip.ini` erişilemeyen bir paket dizini gösteriyor; o dosya atlanır.
 - `--no-deps`: kilit dosyası bütün paketleri kesin sürümleriyle zaten listeliyor. DA3'ün kendi bağımlılık listesi
-  (xformers, numpy<2, open3d…) kurulmaz; nedeni [docs/karar/0009](docs/karar/0009-da3-kutuphanesi.md).
+  (xformers, numpy<2…) kurulmaz; nedeni [docs/karar/0009](docs/karar/0009-da3-kutuphanesi.md).
+- Open3D haritanın kütüphanesi ([docs/karar/0013](docs/karar/0013-harita-kutuphanesi.md)); içe aktarılırken istediği
+  plotly ve dash da kilit dosyasında. Jupyter paketleri kurulmaz.
 
 Model ağırlığı `models/DA3NESTED-GIANT-LARGE-1.1/` altında durur (`config.json`, `model.safetensors`; kaynak:
 huggingface.co/depth-anything). Dosyanın bozulmadığını ortam testi SHA-256 ile denetler.

@@ -32,7 +32,12 @@ birini çıkar'ı geçemeyen kare çizilmez).
 Parça köprüsü (karar 0011, "Yeni parça ve telemetri köprüsü"): yeni parçanın ilk karesi, son yerleştirilen şüphesiz
 kareye telemetriyle bağlanır. Dönüş gimbalden (önceki parçanın yönü gimbale oturtulur), yer değişimi telemetriden (hızın
 tümlevi ve barometre). Böylece her kare ilk parçanın koordinatında da bilinir; köprünün doğruluğu telemetrininki kadar
-(kaba). Ortak görüş çıkınca döngü kapama düzeltir (Faz 5)."""
+(kaba). Ortak görüş çıkınca döngü kapama düzeltir (Faz 5).
+
+ToF'la ölçek (Faz 4a; kasif.scale): ölçek verilirse her pencerenin derinliği ve yer değişimleri o anki çarpanla
+(Scale.factor) çarpılır; yerleştirilen her şüphesiz kareden (zemin görünüyor, ToF geçerli) yeni bir ölçüm alınır.
+Çarpan kestirime yavaşça yaklaşır (anahtar kare başına en çok %2): birden sıçrasa çapalar pencereyi tutmazdı. Yükseklik
+çapası verilirse kabul edilen ToF ölçümleri kameranın yüksekliğini de düzeltir."""
 
 from __future__ import annotations
 
@@ -47,6 +52,7 @@ import numpy as np
 
 from kasif.engine import Engine, Floats, Image, Result, Window
 from kasif.evaluation import align_rotations, angle, camera_rotation
+from kasif.scale import TOF_OFFSET_M, Anchor, Scale, floor_height, scaled
 from kasif.selector import Keyframe
 
 JUMP_DEG = 45.0  # çapa, yeni kareye ve öbür çapaya bundan yakın bakmalı (sıçrama kuralı; karar 0011)
@@ -101,12 +107,22 @@ class _Link:
 class Chain:
     """Anahtar kareleri sırayla zincire ekler. intrinsics: kameranın 3 × 3 bilgisi (görüntünün kendi boyunda); motor
     Nested'in odağını ona göre kırpar (MOTOR, "Kamera bilgisi verilirse"). up: gimbalin dünyasında yukarı (birim vektör;
-    KDA'da UP_NED); verilmezse dikey denetim yapılmaz."""
+    KDA'da UP_NED); verilmezse dikey denetim yapılmaz. scale: ToF'la ölçek (yukarının bilinmesini ister); verilmezse
+    Nested'in ölçeği olduğu gibi kullanılır. anchor: yükseklik çapası (scale'in kabul ettiği ToF ölçümleriyle)."""
 
-    def __init__(self, engine: Engine, intrinsics: Floats | None = None, up: Floats | None = None) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        intrinsics: Floats | None = None,
+        up: Floats | None = None,
+        scale: Scale | None = None,
+        anchor: Anchor | None = None,
+    ) -> None:
         self.engine = engine
         self.intrinsics = intrinsics
         self.up = up
+        self.scale = scale
+        self.anchor = anchor
         self.segments = 0
         self._recent: deque[_Link] = deque(maxlen=RECENT)  # son anahtar kareler; çapa yalnız anchor olanlardan
         self._last: _Link | None = None  # son yerleştirilen şüphesiz kare (köprü buradan kurulur)
@@ -142,12 +158,35 @@ class Chain:
         suspect = (
             placement.verdict == "şüpheli"
         )  # yanlış olabilir: köprüye, gimbal oturtmasına ve çapalığa dayanak olmaz
+        if not suspect:
+            placement = self._measure(placement, clues)
         link = _Link(frame_id, image, placement.pose, placement.segment, clues, not (weak or suspect))
         self._recent.append(link)  # şüpheli ve zayıf kare de son 3'e sayılır: eski çapalar böylece havuzdan düşer
         if not suspect:
             self._last = link
             self._rotations[placement.segment].append((placement.pose[:3, :3], clues.attitude))
         return placement
+
+    def _measure(self, placement: Placement, clues: Clues) -> Placement:
+        """ToF'la ölçeğin ölçümü (zemin görünüyorsa) ve yükseklik çapası (ölçüm kabul edildiyse). Sonuç: kare, çapa
+        uygulandıysa yüksekliği düzeltilmiş."""
+        result = placement.result  # yeni kare pencerenin sonuncusu; derinliği o anki ölçekle çarpılmış
+        if self.scale is None or self.up is None or result is None:
+            return placement
+        floor = floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
+        pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(clues.attitude[:, 2] @ self.up)))))  # bakış, ufka göre
+        raw = None if floor is None else floor / self.scale.factor
+        accepted = self.scale.add(clues.tof, clues.altitude, raw, pitch)
+        pairs = self._rotations[placement.segment][-RECENT * 3 :]
+        if self.anchor is None or not accepted or clues.tof is None or len(pairs) < 2:
+            return placement
+        to_world, _ = align_rotations([own for own, _ in pairs], [gimbal for _, gimbal in pairs])
+        up = to_world.T @ self.up  # dünyanın yukarısı parçanın koordinatında
+        height = float(up @ placement.pose[:3, 3])
+        pose = placement.pose.copy()
+        pose[:3, 3] += self.anchor.correct(placement.segment, height, clues.tof + TOF_OFFSET_M) * up
+        join = self._joins.get(placement.segment)
+        return dataclasses.replace(placement, pose=pose, joined=None if join is None else join @ pose)
 
     def _place(self, frame_id: int, image: Image, clues: Clues, anchors: list[_Link]) -> Placement:
         result = self._run([(a.id, a.image) for a in anchors] + [(frame_id, image)])
@@ -223,7 +262,8 @@ class Chain:
         return estimate
 
     def _run(self, frames: list[tuple[int, Image]]) -> Result:
-        return self.engine.run(Window([image for _, image in frames], [i for i, _ in frames], self.intrinsics))
+        result = self.engine.run(Window([image for _, image in frames], [i for i, _ in frames], self.intrinsics))
+        return result if self.scale is None else scaled(result, self.scale.factor)
 
     def _bridge(self, clues: Clues) -> Floats | None:
         """Yeni parçanın ilk karesinin ilk parçanın koordinatındaki pozu. Son yerleştirilen karenin parçası gimbale

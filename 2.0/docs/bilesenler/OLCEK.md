@@ -1,0 +1,204 @@
+# ToF'la ölçek (`kasif.scale`)
+
+## Ne için
+
+Nested derinliği metreyle verir, ama ölçeği sahneye göre şaşabilir: EuRoC'un drone uçuşlarında yol gerçeğinden
+%10–25 kısa çıktı (gerçeğe oturtmak için 1,12–1,30 katına büyütmek gerekti; Faz 3'ün taban çizgisi). Ölçek hatası haritayı ve yolu aynı oranda büyütür ya da küçültür; Faz 3'te yolun hatasının
+yarısı buradan geliyordu. ToF ise drone'un tam altındaki ilk yüzeye uzaklığı doğrudan ölçer (karar 0011, "ToF'un
+yeri"; sahibinin önerisi).
+
+Benzetme: Nested'in cetveli biraz esnek. ToF tek bir noktada doğru ölçen ikinci bir cetvel. İkisi aynı şeyi, kameranın
+zemine yüksekliğini ölçünce, oranları esnemeyi verir.
+
+```mermaid
+flowchart LR
+    pencere["Pencerenin derinliği (Nested)"] --> zemin["Zemini bul: kameranın yüksekliği (Nested'in ölçeğinde)"]
+    tof["ToF + barometre (telemetri)"] --> tanik["Altta eşya var mı? (iki tanık)"]
+    zemin --> oran["Oran = (ToF + algılayıcının yeri) / Nested"]
+    tanik --> oran
+    oran --> ortanca["Son 61 oranın ortancası = ölçek"]
+    ortanca --> zincir["Zincir sonraki pencereleri bu ölçekle çarpar"]
+```
+
+## Girdi ve çıktı
+
+- **Girdi (her yerleştirilen şüphesiz kare):** penceredeki derinliği (m, Nested'in ölçeğinde) ve kamerası; gimbalin
+  yönü (kameradan dünyaya); dünyanın yukarısı (KDA'da (0, 0, −1)); ToF (m; DJI kullanmıyorsa yok) ve barometrik
+  yükseklik (m).
+- **Çıktı:** `Scale.value`, son geçerli oranların ortancası; ölçüm yokken 1. Zincir pencerenin derinliklerini ve yer
+  değişimlerini bununla çarpar (`scale.scaled`).
+
+## Nasıl çalışır
+
+1. **Nested'in yüksekliği** (`floor_height`): derinliğin her pikseli noktaya çevrilir ve gimbalin yönüyle dünyaya
+   döndürülür (kamera merkezde kalır). Her noktanın yüzey yönü komşu noktalardan bulunur; yönü yukarıyla 15°'den küçük
+   açı yapanlar yatay yüzeydir (zemin, masanın üstü). Yalnız ufkun en az 20° altında görülen noktalar sayılır: yatık
+   görülen zemini Nested kısa buluyor (D uçuşu, aşağıda). Yatay noktaların yükseklik dağılımında en alçak kalabalık
+   düzey (noktaların en az %5'i, 6 cm'lik dilimde) zemindir; kameranın yüksekliği o düzeydeki noktaların ortancasıdır.
+   Masa da yataydır ama zeminden yüksektir; en alçağı seçmek onu ayırır.
+2. **ToF'un yüksekliği:** ToF + 2,3 cm. Algılayıcı kameradan biraz aşağıda: C kaydında ToF, tahtaya göre ölçülen
+   yükseklikten 2,3 cm az okudu ([TAHTA](TAHTA.md)).
+3. **Altta eşya var mı:** ToF eşyanın üstünde eşyayı ölçer. İki tanık bakar:
+   - Barometre: "ToF − barometre" farkı son ölçümlerin hepsinin ortancasından 15 cm'den çok ayrılıyorsa ToF sıçramıştır.
+     Barometre kayar (dakikada 0,2–0,3 m); ortanca son 15 ölçümden olduğu için kaymayı izler. Drone çoğu zaman zeminin
+     üstünde olduğundan ortanca zemindeki farktır.
+   - Nested: zemine yüksekliği o anki ölçekle çarpılınca ToF'u 15 cm içinde tutuyor mu.
+
+   Biri ToF'u doğrularsa ölçüm alınır; biri tutmuyor ve öbürü doğrulamıyorsa alınmaz. İlk ölçümde tanık yoktur, alınır.
+4. **Ölçek, benzer bakıştan:** Nested'in ölçeği bakışa göre değişiyor (C'de aşağı bakarken uzaklığı %17 fazla, D'de
+   ileri bakarken yolu %14 kısa buluyor). Her oran bakışın ufka göre açısıyla saklanır; o anki bakışa 20°'den yakın
+   açılardaki son ölçümlerin ortancası ölçektir (son 61 ölçüm, ~1–2 dakikalık uçuş). Benzer bakıştan en az 3 ölçüm
+   yoksa çarpan yavaşça 1'e döner: Nested'e güvenilir. Tek bir yanlış ölçüm (ör. eşyanın üstündeki ilk ölçüm) ortancayı
+   kaydıramaz; sonraki doğru ölçümler onu geçersiz kılar (`test_first_reading_over_furniture_heals`).
+5. **Zincirde** (`Chain(..., scale=Scale())`): her pencerenin derinlikleri ve yer değişimleri zincire uygulanan
+   çarpanla (`Scale.factor`) çarpılır. Çarpan kestirime yavaşça yaklaşır: en az 3 ölçüm toplanmadan 1'de kalır, sonra
+   anahtar kare başına en çok %2 değişir. Benzetme: dümeni bir anda kırmak yerine yavaşça çevirmek; ölçek birden
+   sıçrarsa eski ölçekle yerleşmiş çapalar yeni ölçekli pencereyi tutmaz, zincir bölünür ("Ölçüm"). Ölçüm, kare yerine
+   konduktan sonra alınır; şüpheli kareden ölçüm alınmaz.
+6. **Yükseklik çapası** (`Chain(..., anchor=Anchor())`; karar 0011): zemin zincirde sabit bir düzeydir, drone zeminin
+   üstündeyken kameranın yüksekliği ToF'tan gelir; dikey kayma birikmez. Benzetme: merdivende basamak sayarken arada bir
+   kaçıncı katta olduğuna bakmak. Zeminin düzeyi her parçada ilk kabul edilen ölçümle kurulur (o ana kadar biriken
+   birkaç cm'lik kayma pay olarak kalır, sonra büyümez). Her kabul edilen ölçümde farkın yarısı düzeltilir: ToF'un
+   0,1 m'lik adımları titremeye dönüşmesin.
+
+Seçilmeyen yol: ölçeği her pencereye ayrı uygulamak (yalnız o anın ToF'uyla). ToF 0,1 m adımla geliyor ve eşyada
+sıçrıyor; tek ölçüm gürültülü. Karar 0011 "son geçerli ölçümlerin ortancası" diyor.
+
+Yükseklik çapası zincirdedir (madde 6): zincirin koordinatı haritanın koordinatı olduğu için haritanın zemini de onunla
+sabit kalır ([HARITA](HARITA.md)).
+
+## Önemli işlevler
+
+- `scale.floor_height(depth, intrinsics, attitude, up)`: kameranın zemine yüksekliği ya da None (zemin görünmüyor).
+- `scale.Scale.add(tof, altitude, floor)`: bir ölçüm; alındıysa True. `value`: ölçeğin kestirimi (ortanca);
+  `factor`: zincire uygulanan çarpan; `count`: ortancadaki ölçüm.
+- `scale.Anchor.correct(segment, height, measured)`: yükseklik çapasının düzeltmesi.
+- `scale.scaled(result, factor)`: pencerenin sonucu, derinlikleri ve yer değişimleri çarpılmış; yönler aynı.
+
+## Ayarlar
+
+Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileştirilir (AGENTS):
+
+| Sabit | Değer | Anlamı |
+|---|---|---|
+| `FLAT_DEG` | 15° | yatay sayılan yüzeyin yukarıyla en büyük açısı |
+| `FLOOR_SHARE` | %5 | zemin düzeyinin geçerli noktalar içindeki en küçük payı |
+| `MIN_BELOW_M` | 0,2 m | zemin kameradan en az bu kadar aşağıda aranır |
+| `TOF_RANGE_M` | 8 m | ToF'un menzili |
+| `TOF_OFFSET_M` | 2,3 cm | kameranın ToF algılayıcısından yüksekliği (C kaydı) |
+| `JUMP_M` | 15 cm | tanıkların ToF'u tutma payı (dikey denetimdeki `CLIMB_M` gibi) |
+| `SAMPLES` | 61 | ortancadaki son ölçüm sayısı (15 yolu büküyordu; "Ölçüm") |
+| `MIN_FLOOR_DEG` | 20° | zemin noktası ufkun en az bu kadar altında görülmeli (yatık zemin kısa bulunuyor) |
+| `VIEW_DEG` | 20° | ölçek benzer bakıştan: bakışın açısı bundan yakın ölçümler |
+| `GAP_SAMPLES` | 15 | barometre tanığının ortancası (barometrenin kaymasını izler) |
+| `READY_SAMPLES` | 3 | bu kadar ölçüm toplanmadan zincirin çarpanı 1 |
+| `FACTOR_STEP` | %2 | çarpanın anahtar kare başına en büyük değişimi |
+| `ANCHOR_GAIN` | 0,5 | yükseklik çapası: farkın her ölçümde düzeltilen payı |
+
+## Hata durumları
+
+- Zemin görünmüyorsa (yukarı ya da ufka bakış, zemin payı az) ölçüm yok; ölçek eskisi gibi kalır.
+- ToF yoksa (DJI kullanmıyor), sıfırsa (drone yerde) ya da 8 m'den uzaksa ölçüm yok.
+- Hiç ölçüm yoksa ölçek 1: zincir Nested'in ölçeğiyle çalışır (ToF'suz platform, menzil dışı).
+
+## Testler
+
+Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusursuz):
+
+- `test_floor_height_from_depth`: 20° aşağı bakan kamerada yükseklik 1,5 m (±1 cm); derinlik 1,2 katına çıkınca 1,8 m;
+  dümdüz aşağı bakışta da doğru.
+- `test_floor_is_the_lowest_crowded_level_not_a_table`: odanın ortasında 0,7 m'lik masa varken zemin seçilir.
+- `test_no_floor_when_looking_up`: yukarı bakışta None.
+- `test_scale_is_the_median_of_trusted_ratios`: ortanca; ToF yokken, menzil dışında, zemin yokken ölçüm alınmaz.
+- `test_furniture_below_is_rejected`: masanın üstünde ToF 0,7 m azalınca ölçüm alınmaz; barometre kayınca Nested ToF'u
+  doğrular, ölçüm alınır.
+- `test_first_reading_over_furniture_heals`: ilk ölçüm eşyanın üstündeyse iki ölçüm reddedilir, sonra ortanca düzelir.
+- `test_chain_takes_its_scale_from_tof`: motor yolu %20 uzun buluyor; ToF'la zincirin adımları gerçeğin %1 içinde
+  (çarpan yavaşça yaklaşır, zincir tek parça, şüpheli kare yok), ToF'suz %20 uzun.
+- `test_factor_moves_slowly`: 3 ölçümden önce çarpan 1; sonra anahtar kare başına %2.
+- `test_grazing_floor_is_not_trusted`: Mini 3'ün görüşüyle 2,2 m'de ufka bakınca ölçüm yok, 45° aşağı bakınca var.
+- `test_scale_comes_from_similar_views`: aşağı bakışta oran 0,86; ileri bakışta ölçüm yok, çarpan 1'e döner.
+- `test_anchor_pulls_height_back_to_tof`, `test_chain_height_stays_on_tof`: motor her adımda 3 cm yükselirken çapayla
+  kayma büyümez, çapasız her adımda büyür.
+- `test_scaled_result_keeps_rotations`.
+
+Veri testi (`scripts/veri_testi.py --zincir --olcek`): EuRoC'ta ToF odanın lazer taramasından üretilir (drone'un
+altındaki ilk yüzey; eşyanın üstünde eşya; 0,1 m adımlı; `euroc.Ground`). Sonuç aşağıda, "Ölçüm".
+
+## 25010
+
+- İşlevsel doğruluk: yolun konum hatası (katı hizalamayla ATE) ve Nested'in ölçeği ([KALITE](../KALITE.md)).
+- Güvenilirlik (hata toleransı): eşya, barometrenin kayması ve ToF'un kesilmesi ölçeği bozmaz (testler).
+
+## Ölçüm
+
+**İlk koşu ve ders (2026-12-08):** ölçek ilk ölçümle doğrudan uygulanınca zincir bölündü. EuRoC'un 6 dizisinin
+5'inde 4. anahtar karede yeni parça başladı; sorunlar tam orada: "ortak kare" ve "dikey". Ölçek 1'den 1,25–1,45'e
+birden sıçrıyordu; çapalar eski ölçekle yerleşmişti, yeni ölçekli pencereyi tutmadılar. O koşuda bile 1 m'lik yoldaki
+kayma her dizide yaklaşık yarıya indi (%14–23 → %7,5–13). Düzeltme: çarpan en az 3 ölçüm toplanmadan değişmez, sonra
+anahtar kare başına en çok %2 değişir (`test_chain_takes_its_scale_from_tof`: motor %20 şaşarken zincir tek parça, hiç
+şüpheli kare yok).
+
+**Zemin yöntemi ne kadar doğru (tanı, `data\araclar\olcek_20261208\tani.py`):** EuRoC'ta her anahtar karede üç pencere
+ölçeği yan yana: zeminden (gerçek yükseklik / Nested'in zemin yüksekliği), pencerenin derinliğinden (gerçek derinlik /
+Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerçeğe oturtan ölçek).
+
+| Dizi | Zeminden (ortanca; karelerin yarısı) | Derinlikten | Yoldan | Bütün zincirin (ToF'suz) |
+|---|---|---|---|---|
+| V1_01 | 1,14 (1,05–1,22) | 1,21 | 1,18 | 1,15 |
+| V1_02 | 1,20 (1,13–1,28) | 1,26 | 1,25 | 1,15 |
+| V2_01 | 1,13 (1,09–1,23) | 1,22 | 1,21 | 1,30 |
+| V2_03 | 1,36 (1,18–1,53) | 1,42 | 1,40 | 1,12 (bölünmüş) |
+
+- Pencerenin içinde Nested tutarlı: derinliğin ve yolun ölçeği 1–2% içinde aynı.
+- Zemin yöntemi pencerenin ölçeğinden düzenli olarak %3–7 düşük çıkıyor (zemin yüksekliği derinliğin geneline göre
+  biraz büyük). Tek kare gürültülü (çeyrekler ±%8), ortanca kararlı. Hata %15–40'tan birkaç yüzdeye iner.
+- **Ortancaya kaç ölçüm girsin** (tek değişken; EuRoC, ToF'lu zincir, `olcek_ornek.py`): Nested'in pencere ölçeği
+  pencereden pencereye %9–14 oynuyor; zemin oranı bunu ancak kısmen izliyor (ilişki r = 0,27–0,98). Ortanca kısa
+  olunca kendisi de oynuyor (15 ölçümde V2_03'te %18) ve yolun parçalarını farklı oranda gerip şeklini bozuyor.
+  Bütün yolun konum hatası (ATE, katı hizalama), cm:
+
+  | Dizi | ToF'suz | 15 ölçüm | 61 ölçüm | bütün uçuş |
+  |---|---|---|---|---|
+  | V1_01 | 40,5 | 50,7 | 35,3 | 34,8 |
+  | V1_02 | 47,4 | 44,1 | 44,0 | 43,7 |
+  | V1_03 | 43,5 | 31,2 | 34,6 | 34,5 |
+  | V2_01 | 62,0 | 50,0 | 46,6 | 46,7 |
+  | V2_02 | 62,7 | 80,6 | 58,9 | 56,4 |
+  | V2_03 | 61,0 | 159,5 | 119,6 | 121,2 |
+  | ortanca | 54,2 | 50,4 | 45,3 | 45,2 |
+
+  61 ölçümde altı dizinin beşi ToF'suzdan iyi; 1 m'deki kayma %14–23'ten %7–13'e iniyor. Seçilen: 61 (bütün uçuşla
+  aynı sonuç, ama canlıda ~1–2 dakikalık hafızayla uyum sağlar). Barometre tanığının ortancası 15'te kaldı: barometrenin
+  kaymasını izlemeli. V2_03 (hızlı, zor uçuş) kötüleşiyor: orada zincir yolu pencerelerin ölçeğinden %20 kısa
+  topluyor (aşağıda); ölçek doğrulandıkça bu uzunluk farkı açığa çıkıyor.
+- **D uçuşunun dersi (`d_olcek.py`, 2026-12-08):** dış mekânda kamera 109 s boyunca 2,2 m'de ileri bakıyor; zemin
+  ancak 6 m'den ötede, ufkun ~20° altında görünüyor. İlk kuralla ToF'la ölçek 1,42 çıktı: zincirin yolu 48,7 m (DJI'ın
+  hızlarına göre 41,6 m; ToF'suz zincir 35,8 m), başa dönüşte yatay hata 1,86 m'den 3,94 m'ye çıktı (dikey hata 22
+  cm'den 4 cm'ye indi). İki kural eklendi: zemin ufkun en az 20° altında görülmeli; ölçek benzer bakıştan alınır.
+  Yeni kurallarla D'de yalnız 2 ölçüm alındı (zeminin dik göründüğü anahtar kare az): çarpan 1'de kaldı, sonuç ToF'suzla
+  aynı (yol 35,8 m, başa dönüşte yatayda 1,86 m). İleri bakan dış uçuşta ToF'la ölçek kendiliğinden devre dışı kalıyor;
+  zarar vermiyor, yardım da etmiyor.
+- **Son kurallarla** (61 ölçüm, dik zemin, benzer bakış; `data\veri_testi\20261209_000007`): EuRoC'ta yolun hatası
+  V1_01 34,4, V1_02 44,5, V1_03 35,2, V2_01 46,6, V2_02 58,5, V2_03 101,8 cm; ortanca 45,5 cm (ToF'suz 54,2). 1 m'de
+  kayma %6,8–13 (ToF'suz %14–23). Haritada tamlık 18–39 cm'den 10–17 cm'ye indi ([HARITA](HARITA.md), "Ölçüm").
+- **Yükseklik çapası** (`--capa`, `d_olcek.py ... capa`): EuRoC'ta yol hatasının ortancası 45,5 → 44,8 cm, kayma
+  biraz arttı (dizilerin üçünde iyi, üçünde kötü); D'de ToF ölçümü olmadığı için etkisiz. Belirgin kazanç yok: canlıda
+  kapalı (öneri; sahibinin kararı). İç mekânda dikey kayma tahtayla ölçülünce yeniden bakılır.
+- **Kendi drone'umuzda (C kaydı, `c_olcek.py`):** drone yerdeki tahtanın 1,06 m üstünde, kamera aşağı bakıyor; 134
+  ölçümün hepsinde zemin bulundu. Tahtanın gerçek yüksekliği / Nested'in zemin yüksekliği = 0,86 (karelerin yarısı
+  0,83–0,99): Nested aşağı bakışta zemine uzaklığı %17 fazla buluyor. Faz 3'te tahtayla bağımsız ölçülen derinlik
+  oranıyla (0,86) aynı. ToF + 2,3 cm tahtayı 1 mm içinde tutuyor (pay C'den ölçüldüğü için bu bir tutarlılık
+  denetimi). Yani bizim drone'da ToF'la ölçek Nested'in bu bakıştaki hatasını kaldırır.
+- Bütün zincirin ölçeği pencerelerinkinden ±%10–20 ayrılıyor. Neden ölçek değil, zincirin biriken yön kayması: kıvrılan
+  yol gerçeğe oturtulurken ölçek gibi görünür. Bunu döngü kapama düzeltir (Faz 5). ToF'la ölçeğin doğru ölçütü bu
+  yüzden kısa yoldaki kayma ve haritanın kendisi.
+
+## Bilinen sınırlar
+
+- ToF 0,1 m adımla geliyor (çerçeveler arasında doğrusal ara değerle). Drone sabit yükseklikte uzun süre durursa
+  adımın yanlılığı (en çok ±5 cm, 1 m'de ±%5) ortancada kalır; yükseklik değiştikçe ortalanır.
+- `TOF_OFFSET_M` tek bir kayıttan (C); tahtanın dört denemesiyle yeniden ölçülmeli (sahibinin açık işleri, 1).
+- Nested zemini yanlış düzeyde bulursa (ör. zemin görünmüyor, yalnız masanın üstü görünüyor) oran yanlıştır; ortanca ve
+  Nested tanığı bunu çoğunlukla ayırır, ama hepsini değil.
+- ToF'suz veri setlerinde (TUM, ETH3D, ICL-NUIM) ölçek düzeltilmez: dünyanın yukarısı ve ToF yok.

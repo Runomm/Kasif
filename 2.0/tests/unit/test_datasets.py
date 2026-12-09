@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from kasif import config, datasets, quality, tum
-from kasif.engine import Engine
-from kasif.fake_engine import FakeEngine, Orbit
+from kasif.engine import Engine, scale_intrinsics
+from kasif.fake_engine import FakeEngine, Orbit, Room
 
 
 def make_data(root: Path, tum_maker) -> None:
@@ -136,6 +136,62 @@ def test_chains_follow_the_true_path(tmp_path: Path, tum_maker) -> None:
     assert "tum/freiburg3_uzun" in datasets.chain_table(scores)
 
 
+def test_chains_build_a_map(tmp_path: Path, tum_maker) -> None:
+    """Haritayla: zincirin karelerinden harita kurulur; gerçek derinliği olan dizide gerçek yüzey de kurulur, ikisi katı
+    ve ölçekli oturtmayla karşılaştırılır, ağlar yazılır. Derinliği olmayan dizide (ETH3D'nin tek kameralısı) yalnız
+    haritanın büyüklüğü."""
+    tum_maker(tmp_path / "veri" / "tum" / "rgbd_dataset_freiburg3_uzun", frames=13, size=(160, 120))
+    tum_maker(tmp_path / "veri" / "eth3d" / "sofa_1", frames=13, depth=False, calibration=(726.3, 726.3, 354.6, 186.5))
+    truth = {name: tum.load(f) for name, f in datasets.find(tmp_path / "veri")}
+
+    def make_engine(precision: str) -> Engine:
+        return FakeEngine(lambda i: truth["tum/freiburg3_uzun"].pose(i))
+
+    out = tmp_path / "cikti"
+    scores, _ = datasets.chains(make_engine, tmp_path / "veri", out=out)
+    score = scores["tum/freiburg3_uzun"]
+    assert score["map_frames"] >= datasets.MIN_SEGMENT
+    assert score["map_blocks"] > 0
+    assert set(score["map_se3"]) == set(score["map_sim3"]) == {c[0] for c in datasets.MAP_COLUMNS} | {"f"}
+    assert (out / "tum_freiburg3_uzun_harita.ply").exists()
+    assert (out / "tum_freiburg3_uzun_gercek.ply").exists()
+    assert "map_se3" not in scores["eth3d/sofa_1"]
+    assert scores["eth3d/sofa_1"]["map_frames"] > 0
+    assert "tum/freiburg3_uzun se3" in datasets.map_table(scores)
+
+
+def test_window_maps_compare_sizes_on_true_poses(tmp_path: Path, tum_maker, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pencere haritası: her boyda aynı kareler, gerçek yerle; "n0" gerçek derinlikle. Gerçek derinlik burada sahte
+    motorunkiyle aynı (kutu oda): ölçek 1, harita gerçek yüzeyin üstünde. Derinliği olmayan dizi atlanır."""
+    folder = tum_maker(tmp_path / "veri" / "tum" / "rgbd_dataset_freiburg3_uzun", frames=13, size=(160, 120))
+    tum_maker(tmp_path / "veri" / "eth3d" / "sofa_1", frames=13, depth=False, calibration=(726.3, 726.3, 354.6, 186.5))
+    truth = tum.load(folder)
+    missing = datasets._load(folder)[2][-1]  # son anahtar karenin yakınında derinlik yok: atlanır
+
+    def room_depth(sequence, source, index, full, ground=None, size=None):  # type: ignore[no-untyped-def]
+        if source.sequence.depth == [] or index == missing:
+            return None
+        size = size or full
+        camera = scale_intrinsics(sequence.intrinsics, full, size)
+        return Room().depth(source.pose(index), camera, size), camera
+
+    monkeypatch.setattr(datasets, "true_depth", room_depth)
+    out = tmp_path / "cikti"
+    scores, info = datasets.window_maps(
+        lambda precision: FakeEngine(lambda i: truth.pose(i)), tmp_path / "veri", (1, 2), out=out
+    )
+    assert set(scores) == {"tum/freiburg3_uzun n0", "tum/freiburg3_uzun n1", "tum/freiburg3_uzun n2"}
+    assert set(info) == {"tum/freiburg3_uzun"}
+    assert {score["frames"] for score in scores.values()} == {len(datasets._load(folder)[2]) - 2}  # her boyda aynı
+    for size in (1, 2):
+        score = scores[f"tum/freiburg3_uzun n{size}"]
+        assert score["scale"] == pytest.approx(1.0)
+        assert score["accuracy_m"] < 0.01
+        assert score["recall"] > 0.9
+    assert (out / "tum_freiburg3_uzun_n2.ply").exists()
+    assert "tum/freiburg3_uzun n1" in datasets.map_table(scores)
+
+
 def test_dark_keyframes_stay_out_of_the_chain(tmp_path: Path, tum_maker, monkeypatch: pytest.MonkeyPatch) -> None:
     """Canlıda seçici karanlık kareyi almaz: veri testinin zinciri de almaz, sayar."""
     tum_maker(tmp_path / "tum" / "rgbd_dataset_freiburg3_uzun", frames=12, depth=False)
@@ -167,16 +223,38 @@ def test_main_measures_the_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     calls: list[tuple[object, ...]] = []
     score = datasets.chain_score([], [])
 
-    def fake_chains(make_engine, root, quick, only):
-        calls.append((root, quick, tuple(only)))
+    def fake_chains(make_engine, root, quick, only, tof, out, anchor):
+        calls.append((root, quick, tuple(only), tof, out, anchor))
         return {"tum/freiburg1_desk": score}, {"tum/freiburg1_desk": {"frames": 12.0}}
 
     monkeypatch.setattr(datasets, "chains", fake_chains)
     assert datasets.main(["--zincir", "--hizli", "--dizi", "tum"]) == 0
-    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",))]
+    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False)]
     written = list((tmp_path / "data" / "veri_testi").glob("*/zincir.json"))
     assert len(written) == 1
     content = json.loads(written[0].read_text(encoding="utf-8"))
     assert content["sequences"]["tum/freiburg1_desk"]["frames"] == 12.0
     assert content["chains"]["tum/freiburg1_desk"]["keyframes"] == 0
     assert "tum/freiburg1_desk" in capsys.readouterr().out
+
+
+def test_true_depth_from_a_scan(tmp_path: Path, tum_maker) -> None:
+    """EuRoC'taki gibi gerçek derinlik taramadan: kameranın 3 m önündeki düzlem, kare SCAN_SHRINK kat küçük; Kinect
+    derinliği kendi boyunda, istenirse başka boyda."""
+    folder = tum_maker(tmp_path / "tum" / "rgbd_dataset_freiburg3_uzun", frames=13, size=(160, 120))
+    sequence, source, keys = datasets._load(folder)
+    pose = source.pose(keys[0])
+    grid = np.arange(-3.0, 3.0, 0.01)
+    xs, ys = np.meshgrid(grid, grid)
+    plane = np.column_stack([xs.ravel(), ys.ravel(), np.full(xs.size, 3.0)]) @ pose[:3, :3].T + pose[:3, 3]
+
+    class Scan:
+        points = plane
+
+    full = datasets._size(source, keys)
+    depth, camera = datasets.true_depth(sequence, source, keys[0], full, Scan())  # type: ignore[arg-type]
+    assert depth.shape == (full[1] // datasets.SCAN_SHRINK, full[0] // datasets.SCAN_SHRINK)
+    assert float(np.median(depth[depth > 0])) == pytest.approx(3.0, abs=0.01)
+    assert camera[0, 0] == pytest.approx(sequence.intrinsics[0, 0] / datasets.SCAN_SHRINK)
+    kinect, _ = datasets.true_depth(sequence, source, keys[0], full, size=(80, 60))
+    assert kinect.shape == (60, 80)

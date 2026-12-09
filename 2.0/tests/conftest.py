@@ -188,22 +188,24 @@ def make_tum_sequence(
     gap_after: float | None = None,
     depth: bool = True,
     calibration: tuple[float, float, float, float] | None = None,
+    size: tuple[int, int] = (8, 6),
 ) -> Path:
     """Yapay bir TUM dizisi (kasif.tum): 10 Hz renkli kare (mavi), yanında 5 ms sonra derinlik (k. karede k + 1 metre;
     son karede derinlik yok) ve 100 Hz gerçek konum. gap_after verilirse o andan sonra gerçek konumda 0,2 s boşluk.
-    ETH3D'nin tek kameralı indirmesi gibisi için: depth=False (derinlik yok), calibration (fx, fy, cx, cy)."""
+    ETH3D'nin tek kameralı indirmesi gibisi için: depth=False (derinlik yok), calibration (fx, fy, cx, cy). size:
+    karelerin boyu (genişlik, yükseklik)."""
     (folder / "rgb").mkdir(parents=True)
     rgb, depths = ["# color images", "# timestamp filename"], ["# depth maps"]
     if depth:
         (folder / "depth").mkdir()
     for k in range(frames):
         t = 100.0 + 0.1 * k
-        blue = np.zeros((6, 8, 3), np.uint8)
+        blue = np.zeros((size[1], size[0], 3), np.uint8)
         blue[..., 0] = 255  # OpenCV BGR: mavi
         cv2.imwrite(str(folder / "rgb" / f"{t:.6f}.png"), blue)
         rgb.append(f"{t:.6f} rgb/{t:.6f}.png")
         if depth and k < frames - 1:
-            cv2.imwrite(str(folder / "depth" / f"{t:.6f}.png"), np.full((6, 8), 5000 * (k + 1), np.uint16))
+            cv2.imwrite(str(folder / "depth" / f"{t:.6f}.png"), np.full((size[1], size[0]), 5000 * (k + 1), np.uint16))
             depths.append(f"{t + 0.005:.6f} depth/{t:.6f}.png")
     truth = ["# ground truth trajectory"]
     for t in np.arange(99.95, 100.0 + 0.1 * frames + 0.05, 0.01):

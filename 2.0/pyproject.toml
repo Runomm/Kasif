@@ -26,10 +26,16 @@ packages = ["kasif"]
 module = ["depth_anything_3.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# Open3D'nin kendi tip dosyaları numpy dizilerini kabul etmiyor (çalışırken kabul ediyor); Open3D "Any" sayılır.
+module = ["open3d", "open3d.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib", "-p", "no:dash"]  # dash (Open3D istiyor) pytest eklentisi kurar; kapalı
 markers = [
     "integration: gerçek bileşenler birlikte; GPU, model ağırlığı ya da kayıt isteyebilir",
     "system: uçtan uca; kayıtlarla ya da canlı köprüyle",

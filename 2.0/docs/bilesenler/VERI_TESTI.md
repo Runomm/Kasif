@@ -26,15 +26,17 @@ yollarda sürmek.
 ## Girdi ve çıktı
 
 - **Girdi:** `data\veri_setleri\` altındaki diziler (git dışı). TUM biçiminde olanlar: `rgb.txt`, `groundtruth.txt`;
-  varsa `depth.txt` (TUM RGB-D) ve `calibration.txt` (ETH3D). EuRoC kendi biçiminde (`kasif.euroc`).
+  varsa `depth.txt` (TUM RGB-D) ve `calibration.txt` (ETH3D). EuRoC (`kasif.euroc`) ve ICL-NUIM (`kasif.icl`) kendi
+  biçimlerinde.
 
 | Küme | Klasör | İçerik | Kamera matrisi |
 |---|---|---|---|
 | TUM RGB-D | `tum\rgbd_dataset_freiburgN_…` | Renkli kare 640 × 480, 30 Hz; Kinect derinliği; hareket yakalamayla ölçülmüş konum. fr1 ve fr2'nin kareleri bozulması giderilerek okunur | Freiburg numarasından (bozulma giderilince yeni kamera) |
 | ETH3D SLAM | `eth3d\<dizi>` | Renkli kare 739 × 458, ~27 Hz, bozulması giderilmiş; hareket yakalamayla ölçülmüş konum; derinlik yok (tek kameralı indirme). Karanlık diziler (`*_dark`): ışık kapalı, renkli kare neredeyse siyah | `calibration.txt` |
-| EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; IMU ve odanın lazer taraması da var (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
+| EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; odanın lazer taraması (ToF'un taklidi ve haritanın gerçek yüzeyi için); IMU (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
+| ICL-NUIM | `icl\living_room_trajK_frei_png` | Bilgisayarla çizilmiş oturma odası, 4 dizi (2026-12-08): renkli kare 640 × 480, 30 Hz; kusursuz derinlik; gerçek yol; odanın gerçek yüzey modeli (`icl\living_room_model`, OBJ) | Sabit (odak 481,2 / 480) |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--harita]] [--harita --boy 1 3 6]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
@@ -42,6 +44,11 @@ yollarda sürmek.
   - `--kat`: ışığın katları, doğrusal ışıkta; varsayılan 1; 0,5; 0,25; 0,12; 0,06; 0,03.
   - `--zincir`: pencereler yerine canlı katmanın zinciri (aşağıda, "Zincir"); sonuç `zincir.json`. `--hizli` ile her
     dizide en çok 12 anahtar kare.
+  - `--olcek` (`--zincir` ile): zincir ToF'la ölçeği düzeltir ([OLCEK](OLCEK.md)); yalnız EuRoC'ta (ToF ve dünyanın
+    yukarısı yalnız orada).
+  - `--harita`: `--zincir` ile zincirden harita kurulur ve gerçek yüzeyle karşılaştırılır; yalnız `--harita` ile
+    pencere boyu deneyi (gerçek yerle, `--boy`'daki boylarla; sonuç `harita.json`). Ölçüler ve yöntem
+    [HARITA](HARITA.md)'da.
 - **Çıktı:** ekrana tablo; `data\veri_testi\<zaman>\sonuc.json`:
   - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0); karartmada her
     katın anahtar kare parlaklığı (`brightness_<kip>_k<kat>`, 0–255, kare seçicinin ölçüsü);
@@ -61,6 +68,10 @@ yollarda sürmek.
   `groundtruth.txt` olan her alt klasör bir dizidir. Adı "küme/dizi"; TUM'un uzun öneki (`rgbd_dataset_`) atılır.
   İndirmesi yarım kalmış, arşivi açılmamış klasör dizi sayılmaz. EuRoC'un dizileri paketlerin içinde, üç klasöre kadar
   derinde aranır (`mav0/state_groundtruth_estimate0/data.csv`); macOS'un ekleri (`__MACOSX`) atlanır.
+- **ICL-NUIM okuyucusu** (`kasif.icl`, 2026-12-08): `associations.txt` ve `livingRoomK.gt.freiburg`. İki tuzak,
+  iki karenin gerçek derinliğini gerçek pozlarla birbirine izdüşürerek bulundu: pozlar y ekseni çevrilerek
+  (S · P · S, S = diag(1, −1, 1)) olağan kurala geçer (çevrilmeden fark 39 cm'ye kadar); gerçek yolun k. satırı k.
+  karenindir (0. karenin yeri yok; bir kaydırılınca fark 2,5 cm). İkisi doğruyken ortanca fark 0,03–0,13 cm.
 - **EuRoC okuyucusu** (`kasif.euroc`): kameranın gerçek pozu gövdeninkinden (Vicon, 200 Hz) ve kameranın gövdeye göre
   yerinden (`T_BS`) bulunur; dizi `tum.Sequence` olarak verilir. Kare bozulması giderilerek okunur. OpenCV'nin "her
   piksel geçerli" kamerası güçlü fıçı bozulmasında kare piksel değil (yatayda 356, dikeyde 418 px; görüntü dikeyde
@@ -85,8 +96,10 @@ Pencereler yerine canlı katmanın zinciri ([ZINCIR](ZINCIR.md)) ölçülür: an
 - **Telemetri gerçek yoldan üretilir** (sahibinin 2026-12-03 kararı): gimbalin yerine gerçek yön (kusursuz gimbal);
   yer değişimi DJI'ınki gibi kaba: hız 10 Hz'te, her bileşen 0,1 m/s adımına yuvarlanır, tümlevi alınır (`telemetry`).
   Barometre ve ToF yalnız EuRoC'ta (dünyasının z'si yukarı; `heights`): barometre gerçek yükseklik artı dakikada
-  0,24 m kayma, ToF gerçek yükseklik (zemin düz sayılır); ikisi de 0,1 m adımlı. TUM ve ETH3D'nin dünyası yerçekimine
-  hizalı değil: dikey denetim yok.
+  0,24 m kayma; ToF, algılayıcıdan (kameranın 2,3 cm altı) odanın lazer taramasında tam altındaki ilk yüzeye
+  (`euroc.Ground`, 10 cm çevresindeki en yüksek nokta; 2026-12-08'e kadar zemin düz sayılıyordu). Drone eşyanın üstüne
+  gelince ToF gerçekteki gibi sıçrar: EuRoC'ta drone 0,88 m'lik bir sehpanın üstünden kalkıyor. İkisi de 0,1 m adımlı.
+  TUM, ETH3D ve ICL-NUIM'in dünyası yerçekimine hizalı değil: dikey denetim yok.
 - **Karanlık anahtar kare** (parlaklık < 25) zincire girmez: canlıda seçici onu almaz. Sayısı yazılır.
 - **Kamera bilgisi verilir:** Nested'in odağı kırpılır (canlıdaki gibi).
 - **Ölçüler** (`chain_score`):

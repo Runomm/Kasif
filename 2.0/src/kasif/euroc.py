@@ -7,6 +7,8 @@ Biçim (dizi klasöründe mav0/; "The EuRoC micro aerial vehicle datasets", 2016
   (T_BS: kameradan gövdeye).
 - state_groundtruth_estimate0/data.csv: gövdenin (IMU) dünyadaki yeri ve yönü (dördeyin w, x, y, z sırasıyla), 200 Hz.
   Dünya Vicon'unki; z yukarı, yerçekimine hizalı.
+- pointcloud0/data.ply: odanın lazer taraması (Leica MS50, ~3,2 milyon nokta), aynı dünyada; zemin z ≈ 0'da. ToF'un
+  taklidi (Ground) ve haritanın doğruluğu için.
 
 Okuyucu diziyi tum.Sequence olarak verir; veri testi ve zincir onu TUM dizisi gibi kullanır. Kameranın gerçek pozu
 gövdeninkinden bulunur (T_WC = T_WB · T_BS). Kareler bozulması giderilerek okunur (tum.undistorted); gri kare
@@ -18,11 +20,15 @@ import re
 from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
 
 from kasif import tum
 from kasif.engine import Floats
 
 TRUTH = "mav0/state_groundtruth_estimate0/data.csv"  # dizi klasörüne göre; veri testi dizileri bununla bulur
+SCAN = "mav0/pointcloud0/data.ply"  # odanın lazer taraması
+CELL_M = 0.05  # taramanın yatay ızgarasının hücresi
+TOF_RADIUS_M = 0.1  # ToF'un altında baktığı yerin yarıçapı (yaklaşık; DJI ışının genişliğini yayımlamıyor)
 
 
 def load(folder: Path) -> tum.Sequence:
@@ -76,6 +82,53 @@ def quaternion(rotation: Floats) -> tuple[float, float, float, float]:
     sign = -1.0 if q[0] < 0 else 1.0
     w, x, y, z = (sign * float(value) for value in q)
     return w, x, y, z
+
+
+class Ground:
+    """Odanın lazer taramasından bir noktanın tam altındaki ilk yüzey: veri setinde ToF'un taklidi. Gerçek ToF gibi
+    eşyanın üstünde eşyayı ölçer. Tarama yatay bir ızgaraya dizilir; sorgu, çevredeki hücrelerin noktalarına bakar."""
+
+    def __init__(self, points: Floats) -> None:
+        keys = self._key(np.floor(points[:, :2] / CELL_M).astype(np.int64))
+        order = np.argsort(keys, kind="stable")
+        self._keys = keys[order]
+        self.points: Floats = points[order]  # taramanın noktaları (dünyada), ızgaranın sırasında
+
+    @classmethod
+    def load(cls, folder: Path) -> Ground:
+        """Dizinin klasöründeki taramayı (ASCII PLY: x, y, z, ...) okur."""
+        path = folder / SCAN
+        with path.open(encoding="ascii") as f:
+            header = 0
+            for line in f:
+                header += 1
+                if line.strip() == "end_header":
+                    break
+        points = np.loadtxt(path, skiprows=header, usecols=(0, 1, 2), dtype=np.float64)
+        return cls(points)
+
+    def below(self, position: Floats) -> float | None:
+        """position'ın (dünyada, m) TOF_RADIUS_M çevresinde, ondan aşağıdaki en yüksek noktanın z'si; yoksa None."""
+        x, y, z = (float(v) for v in position[:3])
+        reach = int(np.ceil(TOF_RADIUS_M / CELL_M))
+        cx, cy = int(np.floor(x / CELL_M)), int(np.floor(y / CELL_M))
+        best: float | None = None
+        for dx in range(-reach, reach + 1):
+            for dy in range(-reach, reach + 1):
+                key = int(self._key(np.array([[cx + dx, cy + dy]]))[0])
+                lo = int(np.searchsorted(self._keys, key, side="left"))
+                hi = int(np.searchsorted(self._keys, key, side="right"))
+                p = self.points[lo:hi]
+                p = p[(np.hypot(p[:, 0] - x, p[:, 1] - y) <= TOF_RADIUS_M) & (p[:, 2] < z)]
+                if p.size:
+                    top = float(p[:, 2].max())
+                    best = top if best is None else max(best, top)
+        return best
+
+    @staticmethod
+    def _key(cells: npt.NDArray[np.int64]) -> npt.NDArray[np.int64]:
+        key: npt.NDArray[np.int64] = cells[:, 0] * 1_000_000 + cells[:, 1]  # hücreler ±500 000'den küçük: tek anlamlı
+        return key
 
 
 def _numbers(text: str, key: str) -> list[float]:

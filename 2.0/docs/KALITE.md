@@ -40,6 +40,10 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   uçuşumuzda (D) başa dönüş hatası 36 m'de yatayda 1,86 m, dikeyde 22 cm (tahtaya göre). Eşik ToF'la ölçek
   düzeltmesinden (Faz 4a) ve döngü kapamadan (Faz 5) sonra bu sayılara göre konur ([ZINCIR](bilesenler/ZINCIR.md),
   "Ölçüm").
+- **Haritanın taban çizgisi** (İşlevsel uygunluk; Faz 4a, 2026-12-09): zincirden kurulan haritanın gerçek yüzeye
+  ortanca uzaklığı TUM'da 9,1 cm, ICL-NUIM'de 10,3, EuRoC'ta 30,5 cm (ölçekli oturtma); 10 cm içinde F %58, %52, %27.
+  Yerler gerçekken (yalnız Nested'in derinliği) 3 karelik pencereyle 11,5 cm, 6 kareyle 11,0 cm. Eşik döngü kapamadan
+  (Faz 5) sonra bu sayılara göre konur ([HARITA](bilesenler/HARITA.md), "Ölçüm").
 - **Pencere süresi veri setlerinde:** 4:3 kareler 504 × 378'e küçülüyor (Mini 3'ün 16:9 karesi 504 × 280); süre
   ortancası 0,65–0,80 s. Bütçe (≤ 0,7 s) Mini 3'ün karesi için ve orada tutuyor (`test_nested.py`).
 

@@ -13,8 +13,9 @@ testininkiler (kasif.quality).
 Zincir (--zincir; kasif.chain): anahtar kareler sırayla canlı katmanın zincirine eklenir; kamera bilgisi verilir
 (Nested'in odağı kırpılır). Telemetri gerçek yoldan üretilir: gimbalin yerine gerçek yön (kusursuz gimbal); yer
 değişimi DJI'ınki gibi kaba, hız 10 Hz'te ve 0,1 m/s adımla, tümlevi alınarak. Dikey denetim yalnız EuRoC'ta
-(gerçek konumu yerçekimine hizalı): barometre gerçek yükseklik artı dakikada 0,24 m kayma, ToF gerçek yükseklik
-(zemin düz sayılır); ikisi de 0,1 m adımlı. Ölçüler: yolun konum hatası (ATE; her
+(gerçek konumu yerçekimine hizalı): barometre gerçek yükseklik artı dakikada 0,24 m kayma, ToF odanın lazer
+taramasında altındaki ilk yüzeye (eşyanın üstünde eşya); ikisi de 0,1 m adımlı. --olcek ile zincir ToF'la ölçeği
+düzeltir (kasif.scale). Ölçüler: yolun konum hatası (ATE; her
 parça kendi başına, katı ve ölçekli hizalamayla; ayrıca parça köprüleriyle tek parça), Nested'in ölçeği, 1 m'lik yolda
 kayma, parça sayısı, sağlamlık denetimlerinin hükümleri; kare başına ortak kare farkı, yön farkı ve adımın hatası
 (denetimlerin ayarı için).
@@ -24,7 +25,7 @@ Karartma (--karart; kasif.darkness): her dizi, ışığı doğrusal ışıkta 1;
 seçicinin karanlık sınırını (selector.DARK_MEAN) verir.
 
 Kullanım (2.0 klasöründe): .venv/Scripts/python scripts/veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]
-[--karart karanlik|kazanc [--kat K ...]] [--zincir]"""
+[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita]] [--harita --boy 1 3 6]"""
 
 from __future__ import annotations
 
@@ -38,14 +39,18 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
 
-from kasif import config, darkness, euroc, evaluation, quality, selector, tum
+from kasif import config, darkness, euroc, evaluation, icl, quality, scale, selector, tum
 from kasif.chain import Chain, Clues, Placement
-from kasif.engine import Engine, Floats, Image
+from kasif.engine import Engine, Floats, Floats32, Image, Window, scale_intrinsics
+from kasif.scale import Anchor, Scale
+
+if TYPE_CHECKING:
+    from kasif.mapping import Map
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +63,9 @@ TELEMETRY_HZ = 10.0  # üretilen telemetrinin sıklığı (DJI'ınki)
 SPEED_STEP = 0.1  # m/s: DJI hızı bu adımla verir (DURUM, "Telemetrideki hız")
 HEIGHT_STEP = 0.1  # m: barometre ve ToF bu adımla
 BARO_DRIFT = 0.004  # m/s: barometrenin kayması (kayıtlarda dakikada 0,2–0,3 m)
+REFERENCE_VOXEL_M = 0.02  # gerçek yüzeyin haritası: haritanınkinden ince küp
+SCAN_SHRINK = 4  # EuRoC: taramadan derinlik bu kat küçük karede
+MIN_RATIO_PIXELS = 100  # pencere haritası: ölçek oranı için karede en az bu kadar gerçek derinlikli piksel
 
 
 def find(root: Path) -> list[tuple[str, Path]]:
@@ -71,6 +79,8 @@ def find(root: Path) -> list[tuple[str, Path]]:
         for folder in sorted(p for p in kind.iterdir() if p.is_dir()):
             if (folder / "rgb.txt").exists() and (folder / "groundtruth.txt").exists():
                 found.append((f"{kind.name}/{folder.name.removeprefix('rgbd_dataset_')}", folder))
+            if (folder / "associations.txt").exists() and any(folder.glob("*.gt.freiburg")):  # ICL-NUIM
+                found.append((f"{kind.name}/{folder.name.removesuffix('_frei_png')}", folder))
         for depth in ("*/", "*/*/", "*/*/*/"):
             for truth in sorted(kind.glob(depth + euroc.TRUTH)):
                 folder = truth.parents[2]
@@ -119,10 +129,20 @@ def run(
 
 
 def chains(
-    make_engine: Callable[[str], Engine], root: Path, quick: bool = False, only: Sequence[str] = ()
+    make_engine: Callable[[str], Engine],
+    root: Path,
+    quick: bool = False,
+    only: Sequence[str] = (),
+    tof: bool = False,
+    out: Path | None = None,
+    anchor: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
     """Seçilen dizilerde anahtar kareleri sırayla zincire ekler ve zinciri gerçek konuma göre ölçer (chain_score).
-    Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki gibi)."""
+    tof: zincir ToF'la ölçeği düzeltir (kasif.scale; yalnız EuRoC'ta, dünyanın yukarısı bilindiği için); ölçüye son
+    ölçek ve ölçüm sayısı eklenir. anchor: ToF'la ölçeğe ek olarak yükseklik çapası (scale.Anchor). out: verilirse
+    zincirden harita da kurulur (kasif.mapping), gerçek yüzeyle karşılaştırılır (map_scores) ve iki ağ out'a yazılır
+    (<dizi>_harita.ply gerçeğe oturtulmuş, <dizi>_gercek.ply). Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki
+    gibi)."""
     chosen = [(name, folder) for name, folder in find(root) if not only or any(o in name for o in only)]
     scores: dict[str, dict[str, Any]] = {}
     info: dict[str, dict[str, float]] = {}
@@ -136,7 +156,15 @@ def chains(
             keys = keys[:QUICK_KEYS] if quick else keys
             info[name] = _info(sequence, keys)
             gravity = (folder / "mav0").is_dir()  # EuRoC: dünyanın z'si yukarı
-            chain = Chain(engine, sequence.intrinsics, np.array([0.0, 0.0, 1.0]) if gravity else None)
+            ground = euroc.Ground.load(folder) if gravity and (folder / euroc.SCAN).is_file() else None
+            measure = Scale() if tof and gravity else None
+            up = np.array([0.0, 0.0, 1.0]) if gravity else None
+            chain = Chain(engine, sequence.intrinsics, up, measure, Anchor() if anchor and measure else None)
+            built = None
+            if out is not None:
+                from kasif import mapping  # Open3D: yalnız harita istenince
+
+                built = mapping.Map()
             placements, truth, dark = [], [], 0
             moved = telemetry(sequence, [sequence.time(i) for i in keys])
             for i, shift in zip(keys, moved, strict=True):
@@ -145,14 +173,191 @@ def chains(
                 if _brightness(image) < selector.DARK_MEAN:  # canlıda seçici karanlık kareyi almaz
                     dark += 1
                     continue
-                altitude, tof = heights(pose, sequence.time(i) - sequence.time(keys[0])) if gravity else (None, None)
-                placements.append(chain.add(i, image, Clues(pose[:3, :3], shift, altitude, tof)))
+                seconds = sequence.time(i) - sequence.time(keys[0])
+                altitude, below = heights(pose, seconds, ground) if gravity else (None, None)
+                placements.append(chain.add(i, image, Clues(pose[:3, :3], shift, altitude, below)))
                 truth.append(pose)
+                if built is not None:
+                    built.add(placements[-1])
             scores[name] = chain_score(placements, truth, dark)
+            if measure is not None:
+                scores[name] |= {"tof_scale": measure.value, "tof_samples": measure.count}
+            if built is not None and out is not None:
+                surface = reference(sequence, source, keys, ground)
+                scores[name] |= map_scores(built, placements, truth, surface, out, name)
             log.info("%s: %d anahtar kare, %d parça", name, len(keys), chain.segments)
     finally:
         engine.close()
     return scores, info
+
+
+def reference(
+    sequence: tum.Sequence, source: quality.TumSource, keys: Sequence[int], ground: euroc.Ground | None = None
+) -> Floats | None:
+    """Gerçek yüzey: anahtar karelerin gerçek derinliği gerçek yerleriyle REFERENCE_VOXEL_M'lik haritaya işlenir;
+    yüzeyin noktaları. Derinlik Kinect'ten (TUM), sentetik (ICL-NUIM) ya da EuRoC'ta odanın lazer taramasından
+    (mapping.scan_depth; kare SCAN_SHRINK kat küçültülerek, piksele birkaç nokta düşsün). Derinlik yoksa None."""
+    from kasif import mapping
+
+    built = mapping.Map(voxel=REFERENCE_VOXEL_M)
+    full = _size(source, keys)
+    for i in keys:
+        measured = true_depth(sequence, source, i, full, ground)
+        if measured is not None:  # yakınında derinlik ölçümü olmayan kare atlanır (TUM: DEPTH_MATCH_S)
+            built.integrate(*measured, _pose(source, i))
+    return built.points() if built.frames else None
+
+
+def window_maps(
+    make_engine: Callable[[str], Engine],
+    root: Path,
+    sizes: Sequence[int] = SIZES,
+    quick: bool = False,
+    only: Sequence[str] = (),
+    out: Path | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
+    """Pencere boyunun haritaya etkisi, tek değişkenle (Hatırlatmalar: "pencere 3 yerine 6 olunca harita daha ayrıntılı
+    mı?"). Yer gerçek: her anahtar karenin derinliği, kendisiyle biten n karelik pencereden (önceki n − 1 anahtar kare)
+    Nested'le bulunur ve gerçek yeriyle haritaya işlenir. Nested'in genel ölçek hatası (canlıda ToF'un düzelttiği) her
+    boyda ayrı ve gerçek derinlikle giderilir: kare başına gerçek/Nested oranlarının ortancalarının ortancası;
+    pencereden pencereye ölçek oynaması kalır. Bütün boylarda aynı kareler işlenir (ilk max(sizes) − 1 anahtar kare
+    yalnız pencereye girer; gerçek yüzey de işlenen karelerden). Ayrıca "dizi n0": gerçek derinlikle aynı küp boyunda
+    kurulan harita (ulaşılabilecek en iyi).
+    Gerçek derinliği olmayan dizi atlanır. Sonuç: "dizi nN" → harita ölçüleri (mapping.compare, kare sayısı, ölçek);
+    ve dizi → bilgi. out verilirse ağlar oraya (<dizi>_nN.ply)."""
+    from kasif import mapping
+
+    chosen = [(name, folder) for name, folder in find(root) if not only or any(o in name for o in only)]
+    scores: dict[str, dict[str, Any]] = {}
+    info: dict[str, dict[str, float]] = {}
+    if not chosen:
+        log.warning("dizi bulunamadı: %s", root)
+        return scores, info
+    engine = make_engine("bf16")
+    try:
+        for name, folder in chosen:
+            sequence, source, keys = _load(folder)
+            keys = keys[:QUICK_KEYS] if quick else keys
+            ground = euroc.Ground.load(folder) if (folder / euroc.SCAN).is_file() else None
+            full, used = _size(source, keys), keys[max(sizes) - 1 :]
+            surface = reference(sequence, source, used, ground)
+            if surface is None:
+                log.info("%s: gerçek derinlik yok, atlandı", name)
+                continue
+            info[name] = _info(sequence, keys)
+            maps: dict[int, mapping.Map] = {0: mapping.Map()}
+            kept = set()  # gerçek derinliği olan kareler: her boyda yalnız onlar işlenir
+            for i in used:
+                measured = true_depth(sequence, source, i, full, ground)
+                if measured is not None:
+                    maps[0].integrate(*measured, _pose(source, i))
+                    kept.add(i)
+            factors = {0: 1.0}
+            for size in sizes:
+                frames, ratios = [], []
+                for j in range(max(sizes) - 1, len(keys)):
+                    if keys[j] not in kept:
+                        continue
+                    window = list(keys[j - size + 1 : j + 1])
+                    result = engine.run(Window([source.image(i) for i in window], window, sequence.intrinsics))
+                    depth, intrinsics = result.depth[-1], result.intrinsics[-1]
+                    measured = true_depth(sequence, source, keys[j], full, ground, result.size)
+                    if measured is not None:
+                        valid = (measured[0] > 0) & (depth > 0)
+                        if valid.sum() >= MIN_RATIO_PIXELS:
+                            ratios.append(float(np.median(measured[0][valid] / depth[valid])))
+                    frames.append((depth, intrinsics, _pose(source, keys[j])))
+                factors[size] = float(np.median(ratios)) if ratios else 1.0
+                maps[size] = mapping.Map()
+                for depth, intrinsics, pose in frames:
+                    maps[size].integrate(depth * np.float32(factors[size]), intrinsics, pose)
+            for size, built in maps.items():
+                label = f"{name} n{size}"
+                scores[label] = mapping.compare(built.points(), surface) | {
+                    "frames": built.frames,
+                    "scale": factors[size],
+                }
+                if out is not None:
+                    out.mkdir(parents=True, exist_ok=True)
+                    mapping.save(built.mesh(), out / f"{name.replace('/', '_')}_n{size}.ply")
+            log.info("%s: %d anahtar kare, boylar %s", name, len(used), list(sizes))
+    finally:
+        engine.close()
+    return scores, info
+
+
+def true_depth(
+    sequence: tum.Sequence,
+    source: quality.TumSource,
+    index: int,
+    full: tuple[int, int],
+    ground: euroc.Ground | None = None,
+    size: tuple[int, int] | None = None,
+) -> tuple[Floats32, Floats] | None:
+    """Karenin gerçek derinliği ve o boydaki kamerası: Kinect ya da sentetik derinlik; EuRoC'ta odanın taramasından
+    (mapping.scan_depth). full: karenin kendi boyu (genişlik, yükseklik). size verilirse o boyda (en yakın piksel),
+    yoksa kendi boyunda (EuRoC'ta SCAN_SHRINK kat küçük: piksele birkaç tarama noktası düşsün). Derinlik yoksa None."""
+    from kasif import mapping
+
+    intrinsics = sequence.intrinsics
+    assert intrinsics is not None  # veri setlerinin hepsinde kamera bilinir
+    if size is None:
+        size = (full[0] // SCAN_SHRINK, full[1] // SCAN_SHRINK) if ground is not None else full
+    camera = scale_intrinsics(intrinsics, full, size)
+    if ground is not None:
+        return mapping.scan_depth(ground.points, camera, _pose(source, index), size), camera
+    depth = source.depth_image(index)
+    if depth is None:
+        return None
+    if size != full:
+        depth = np.asarray(cv2.resize(depth, size, interpolation=cv2.INTER_NEAREST), dtype=np.float32)
+    return depth, camera
+
+
+def _size(source: quality.TumSource, keys: Sequence[int]) -> tuple[int, int]:
+    """Dizinin karelerinin boyu (genişlik, yükseklik)."""
+    height, width = source.image(keys[0]).shape[:2]
+    return width, height
+
+
+def _pose(source: quality.TumSource, index: int) -> Floats:
+    pose = source.pose(index)
+    assert pose is not None  # anahtar kareler gerçek pozu bilinen karelerden
+    return pose
+
+
+def map_scores(
+    built: Map, placements: list[Placement], truth: list[Floats], surface: Floats | None, out: Path, name: str
+) -> dict[str, Any]:
+    """Zincirden kurulan haritanın ölçüleri. Harita gerçeğe, haritaya giren karelerin yolu üzerinden oturtulur: katı
+    (map_se3: Nested'in ölçek hatası da hataya girer) ve ölçekli (map_sim3: yalnız şekil). Gerçek yüzey yoksa yalnız
+    haritanın büyüklüğü yazılır. Ağlar out'a: gerçeğe ölçekli oturtulmuş harita ve gerçek yüzey."""
+    from kasif import mapping
+
+    mapped = [(p.joined, t) for p, t in zip(placements, truth, strict=True) if _mapped(p) and p.joined is not None]
+    score: dict[str, Any] = {"map_frames": built.frames, "map_blocks": built.blocks}
+    points = built.points()
+    if surface is None or len(mapped) < MIN_SEGMENT:
+        return score
+    estimate = np.array([joined[:3, 3] for joined, _ in mapped])
+    goal = np.array([t[:3, 3] for _, t in mapped])
+    stem = name.replace("/", "_")
+    out.mkdir(parents=True, exist_ok=True)
+    for kind, with_scale in (("se3", False), ("sim3", True)):
+        rotation, shift, factor = evaluation.umeyama(estimate, goal, with_scale)
+        transform = np.eye(4)
+        transform[:3, :3], transform[:3, 3] = factor * rotation, shift
+        score[f"map_{kind}"] = mapping.compare(mapping.transformed(points, transform), surface)
+        if with_scale:
+            mapping.save(mapping.moved(built.mesh(), transform), out / f"{stem}_harita.ply")
+    mapping.save_points(surface, out / f"{stem}_gercek.ply")
+    return score
+
+
+def _mapped(placement: Placement) -> bool:
+    """Kare haritaya girdi mi (mapping.Map.add'in kuralı): şüpheli değil, köprülü ve derinliği var (parçanın ilk
+    karesi de çapa olduğu pencereden girer)."""
+    return placement.verdict != "şüpheli" and placement.joined is not None
 
 
 def telemetry(sequence: tum.Sequence, times: Sequence[float]) -> list[Floats]:
@@ -169,11 +374,15 @@ def telemetry(sequence: tum.Sequence, times: Sequence[float]) -> list[Floats]:
     return [moved[int((t - times[0]) * TELEMETRY_HZ + 1e-9)] for t in times]
 
 
-def heights(pose: Floats, seconds: float) -> tuple[float, float]:
-    """Gerçek pozdan barometre ve ToF (dünyanın z'si yukarı, zemin z = 0'da düz sayılır): barometre BARO_DRIFT kadar
-    kayar; ikisi de HEIGHT_STEP adımına yuvarlanır. seconds: dizinin başından beri."""
+def heights(pose: Floats, seconds: float, ground: euroc.Ground | None = None) -> tuple[float, float | None]:
+    """Gerçek pozdan barometre ve ToF (dünyanın z'si yukarı): barometre BARO_DRIFT kadar kayar. ToF algılayıcıdan
+    (kameranın TOF_OFFSET_M altı) altındaki ilk yüzeye: yüzey taramadan (ground; eşyanın üstünde eşya), tarama yoksa
+    zemin z = 0'da düz sayılır; altında yüzey yoksa ya da menzil dışındaysa None. İkisi de HEIGHT_STEP adımına
+    yuvarlanır. seconds: dizinin başından beri."""
     z = float(pose[2, 3])
-    return _step(z + BARO_DRIFT * seconds), _step(z)
+    surface = 0.0 if ground is None else ground.below(pose[:3, 3])
+    tof = None if surface is None else z - scale.TOF_OFFSET_M - surface
+    return _step(z + BARO_DRIFT * seconds), None if tof is None or tof > scale.TOF_RANGE_M else _step(tof)
 
 
 def _step(value: float) -> float:
@@ -296,9 +505,45 @@ def chain_table(scores: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+MAP_COLUMNS = (
+    ("accuracy_m", "doğruluk cm", "{:.1f}", 100.0),
+    ("accuracy_median_m", "ortanca cm", "{:.1f}", 100.0),
+    ("completion_m", "tamlık cm", "{:.1f}", 100.0),
+    ("precision", "kesinlik %", "{:.0f}", 100.0),
+    ("recall", "tamlık %", "{:.0f}", 100.0),
+    ("f", "F %", "{:.0f}", 100.0),
+)
+
+
+def map_table(scores: dict[str, dict[str, Any]]) -> str:
+    """Ekrana basılan harita tablosu. Zincirin ölçülerinde her dizi katı (se3) ve ölçekli (sim3) oturtmayla; pencere
+    haritasının ölçülerinde ("dizi nN" → ölçüler) satır başına bir boy."""
+    rows: dict[str, dict[str, float]] = {}
+    for name, score in scores.items():
+        if "accuracy_m" in score:
+            rows[name] = score
+        for kind in ("se3", "sim3"):
+            if f"map_{kind}" in score:
+                rows[f"{name} {kind}"] = score[f"map_{kind}"]
+    width = max([24, *(len(name) + 1 for name in rows)])
+    lines = ["dizi".ljust(width) + "".join(c[1].rjust(13) for c in MAP_COLUMNS)]
+    for name, measured in rows.items():
+        cells = []
+        for key, _, form, factor in MAP_COLUMNS:
+            value = measured[key] * factor
+            cells.append(("—" if math.isnan(value) else form.format(value)).rjust(13))
+        lines.append(name.ljust(width) + "".join(cells))
+    return "\n".join(lines)
+
+
 def _load(folder: Path) -> tuple[tum.Sequence, quality.TumSource, list[int]]:
     """Dizi (bozulması giderilmiş), kaynağı ve anahtar kareleri (gerçek pozdan, kalite testinin kuralıyla)."""
-    sequence = euroc.load(folder) if (folder / "mav0").is_dir() else tum.load(folder, undistort=True)
+    if (folder / "mav0").is_dir():
+        sequence = euroc.load(folder)
+    elif (folder / "associations.txt").exists():
+        sequence = icl.load(folder)
+    else:
+        sequence = tum.load(folder, undistort=True)
     source = quality.TumSource(sequence)
     keys = evaluation.select_keyframes([source.pose(i) for i in range(len(source))], quality.STEP_DEG, quality.MOVE_M)
     return sequence, source, keys
@@ -343,6 +588,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--karart", choices=darkness.MODES, help="kareleri kararat: karanlik ya da kazanc (gürültülü)")
     parser.add_argument("--kat", nargs="+", type=float, default=list(darkness.FACTORS), help="ışığın katları")
     parser.add_argument("--zincir", action="store_true", help="pencereler yerine canlı katmanın zincirini ölç")
+    parser.add_argument("--olcek", action="store_true", help="zincirde ToF'la ölçek düzeltmesi (yalnız EuRoC)")
+    parser.add_argument("--capa", action="store_true", help="--olcek'e ek olarak yükseklik çapası")
+    parser.add_argument(
+        "--harita",
+        action="store_true",
+        help="harita kur, gerçek yüzeyle karşılaştır: --zincir ile zincirden; yalnız --harita'yla gerçek yerden ve "
+        "--boy'daki pencere boylarıyla",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     paths = config.load()
@@ -355,12 +608,23 @@ def main(argv: list[str] | None = None) -> int:
 
     out = data / "veri_testi" / datetime.now().strftime("%Y%m%d_%H%M%S")
     if args.zincir:
-        scores, info = chains(make_engine, data / "veri_setleri", args.hizli, args.dizi)
+        maps = out if args.harita else None
+        scores, info = chains(make_engine, data / "veri_setleri", args.hizli, args.dizi, args.olcek, maps, args.capa)
         out.mkdir(parents=True, exist_ok=True)
         content = {"sequences": info, "chains": scores}
         (out / "zincir.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
         print(chain_table(scores))
+        if args.harita:
+            print("\n" + map_table(scores))
         print(f"\nsonuç: {out / 'zincir.json'}")
+        return 0
+    if args.harita:
+        scores, info = window_maps(make_engine, data / "veri_setleri", args.boy, args.hizli, args.dizi, out)
+        out.mkdir(parents=True, exist_ok=True)
+        content = {"sequences": info, "maps": scores}
+        (out / "harita.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(map_table(scores))
+        print(f"\nsonuç: {out / 'harita.json'}")
         return 0
     results, info = run(make_engine, data / "veri_setleri", args.boy, args.hizli, args.dizi, args.karart, args.kat)
     out.mkdir(parents=True, exist_ok=True)

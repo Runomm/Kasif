@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 4a: Tek parça harita ve ToF'la ölçek</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; line-height: 1.4; background: #2c2c2a; color: #f1efe8; padding: 10px 12px; border-radius: 8px; white-space: pre; overflow: hidden; break-inside: avoid; }
+  pre .y { color: #888780; }
+  pre .k { color: #f0997b; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534ab7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0f6e56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+<h1>Kâşif 2.0 · Faz 4a: Tek parça harita ve ToF'la ölçek</h1>
+<div class="alt">Faz sonu sunumu · 8–9 Aralık 2026 · Markdown kaynağı: <code>2.0/docs/raporlar/FAZ4A.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Faz 4a, zincirin yerlerini ve Nested'in derinliğini birleştiren ilk haritayı kurdu: uzay 4 cm'lik küplere
+  bölünüyor, her kare derinliğiyle oy veriyor (TSDF, Open3D). Önce ToF'la Nested'in esnek cetveli düzeltildi; dört turda
+  olgunlaştı. Son biçimi: ölçek yalnız zeminin dik göründüğü ve benzer bakışlardan, yavaşça. Kendi drone'umuzda (C)
+  Nested'in %17'lik hatasını kaldırıyor; EuRoC'ta yolun hatası 54'ten 45 cm'ye, 1 m'deki kayma yarıya indi; ileri bakan
+  dış uçuşta (D) kendiliğinden devre dışı. Haritanın gerçeğe uzaklığı TUM'da 9, ICL-NUIM'de 10, EuRoC'ta 31 cm; hatayı
+  en çok zincirin kayması getiriyor (döngü kapama: Faz 5). Senin sorun: 6 karelik pencere haritayı biraz iyileştiriyor
+  (5 cm içinde %37 → %41). <span class="gecti">Kapı: 428 testin 427'si, kapsam %98,44</span>; kalan tek test ortama bağlı yeniden başlama
+  süresi (10,4 s, eşik 10 s).
+</div>
+
+<h2>1. Faz 4a sistemin neresinde?</h2>
+<p>Faz 3'ün zinciri her anahtar karenin yerini ve Nested'in derinliğini veriyordu. Faz 4a bu ikisini birleştirip
+odanın üç boyutlu şeklini çıkaran haritayı kurdu. Ondan önce de Nested'in esnek cetvelini ToF'la düzeltti. Yeşil
+kutular Faz 4a'nın işi; soluk kutular sonraki adımlar (4b boş alan, 4c engel mesafesi, 5 döngü kapama).</p>
+
+<svg viewBox="0 0 680 230" role="img" aria-label="Faz 4a'nın mimarideki yeri">
+  <rect x="10" y="20" width="130" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="75" y="41" text-anchor="middle" class="t" fill="#444441">Kare seçici</text>
+  <text x="75" y="58" text-anchor="middle" class="s" fill="#5f5e5a">Faz 3</text>
+  <line x1="140" y1="45" x2="198" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="200" y="20" width="150" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="275" y="41" text-anchor="middle" class="t" fill="#444441">Pencere zinciri</text>
+  <text x="275" y="58" text-anchor="middle" class="s" fill="#5f5e5a">yer + derinlik (Faz 3)</text>
+  <rect x="200" y="120" width="150" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="275" y="141" text-anchor="middle" class="t" fill="#0f6e56">ToF'la ölçek</text>
+  <text x="275" y="158" text-anchor="middle" class="s" fill="#0f6e56">esnek cetveli düzeltir</text>
+  <rect x="10" y="120" width="130" height="50" rx="8" fill="#f1efe8" stroke="#888780"/>
+  <text x="75" y="141" text-anchor="middle" class="t" fill="#444441">ToF + barometre</text>
+  <text x="75" y="158" text-anchor="middle" class="s" fill="#5f5e5a">telemetri</text>
+  <line x1="140" y1="145" x2="198" y2="145" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="275" y1="120" x2="275" y2="72" stroke="#0f6e56" stroke-width="1.5" marker-end="url(#oky)"/>
+  <text x="285" y="100" class="xs" fill="#0f6e56">çarpan (yavaşça), yükseklik çapası</text>
+  <line x1="350" y1="45" x2="408" y2="45" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="410" y="20" width="130" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="475" y="41" text-anchor="middle" class="t" fill="#0f6e56">Harita (TSDF)</text>
+  <text x="475" y="58" text-anchor="middle" class="s" fill="#0f6e56">4 cm küp, Open3D</text>
+  <line x1="540" y1="45" x2="568" y2="45" stroke="#b4b2a9" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="570" y="20" width="100" height="50" rx="8" fill="#faf9f5" stroke="#c9c7be" stroke-dasharray="5 4"/>
+  <text x="620" y="41" text-anchor="middle" class="s" fill="#888780">4b–4c, 5</text>
+  <text x="620" y="57" text-anchor="middle" class="xs" fill="#888780">boş alan, ESDF</text>
+  <line x1="475" y1="70" x2="475" y2="118" stroke="#0f6e56" stroke-width="1.5" marker-end="url(#oky)"/>
+  <rect x="410" y="120" width="260" height="50" rx="8" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.5"/>
+  <text x="540" y="141" text-anchor="middle" class="t" fill="#0f6e56">Doğruluk ve göz denetimi</text>
+  <text x="540" y="158" text-anchor="middle" class="s" fill="#0f6e56">veri setleri: gerçek yüzey; uçuşlarımız: sahibi</text>
+  <rect x="10" y="190" width="660" height="30" rx="8" fill="#eeedfe" stroke="#afa9ec"/>
+  <text x="340" y="210" text-anchor="middle" class="s" fill="#3c3489">Yeni veri: ICL-NUIM (kusursuz derinlikli oda) · EuRoC'un lazer taraması artık ToF'un taklidi ve gerçek yüzey</text>
+</svg>
+
+<h2 class="sayfa">2. ToF'la ölçek: esnek cetvel</h2>
+<p>Nested derinliği metreyle verir, ama cetveli biraz esnektir: sahneye göre %10–40 şaşabilir. ToF ise drone'un tam
+altındaki ilk yüzeye uzaklığı doğrudan ölçen ikinci bir cetveldir, tek bir noktada ama doğru. İkisi aynı şeyi,
+kameranın zemine yüksekliğini ölçünce oranları esnemeyi verir (sahibinin önerisi; karar 0011).</p>
+
+<svg viewBox="0 0 680 220" role="img" aria-label="ToF ve Nested'in zemin yüksekliği">
+  <line x1="20" y1="190" x2="660" y2="190" stroke="#5f5e5a" stroke-width="2"/>
+  <text x="600" y="208" class="s" fill="#5f5e5a">zemin</text>
+  <rect x="120" y="50" width="70" height="22" rx="6" fill="#d3d1c7" stroke="#5f5e5a"/>
+  <text x="155" y="45" text-anchor="middle" class="s" fill="#444441">drone</text>
+  <circle cx="190" cy="68" r="6" fill="#26215c"/>
+  <line x1="150" y1="72" x2="150" y2="188" stroke="#ba7517" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#okm)"/>
+  <text x="90" y="135" class="t" fill="#ba7517">ToF</text>
+  <text x="70" y="152" class="s" fill="#ba7517">1,50 m (doğru)</text>
+  <polygon points="190,68 420,190 600,190" fill="#cecbf6" opacity="0.55"/>
+  <text x="430" y="150" class="s" fill="#3c3489">kameranın gördüğü zemin</text>
+  <line x1="230" y1="68" x2="230" y2="190" stroke="#534ab7" stroke-width="2.5" marker-end="url(#ok)"/>
+  <text x="240" y="115" class="t" fill="#534ab7">Nested</text>
+  <text x="240" y="132" class="s" fill="#534ab7">1,25 m (esnek)</text>
+  <rect x="420" y="30" width="240" height="56" rx="8" fill="#e1f5ee" stroke="#0f6e56"/>
+  <text x="540" y="52" text-anchor="middle" class="t" fill="#0f6e56">oran = 1,50 / 1,25 = 1,2</text>
+  <text x="540" y="72" text-anchor="middle" class="s" fill="#0f6e56">derinlik ve yol 1,2 ile çarpılır</text>
+</svg>
+
+<ol>
+  <li><b>Nested'in yüksekliği:</b> derinliğin her pikseli noktaya çevrilir, gimbalin yönüyle dünyaya döndürülür. Yukarı
+  bakan yüzeylerin en alçak kalabalık düzeyi zemindir (masanın üstü de yataydır ama daha yüksektir).</li>
+  <li><b>ToF'un yüksekliği:</b> ToF + 2,3 cm (algılayıcı kameradan biraz aşağıda; C kaydında tahtayla ölçüldü).</li>
+  <li><b>Altta eşya var mı?</b> ToF eşyanın üstünde eşyayı ölçer. İki tanık bakar: barometre (ToF'un ondan farkı
+  sıçradı mı) ve Nested (zemini o anki ölçekle ToF'u tutuyor mu). Biri doğrularsa ölçüm alınır.</li>
+  <li><b>Ölçek:</b> son 61 kabul edilen oranın ortancası (~1–2 dakikalık uçuş). Tek bir yanlış ölçüm onu kaydıramaz.</li>
+  <li><b>Zincirde:</b> pencerelerin derinliği ve yer değişimleri çarpanla çarpılır; çarpan yavaşça (anahtar kare başına
+  en çok %2) değişir.</li>
+</ol>
+
+<div class="kutu uyari"><b>İlk denemenin dersi:</b> ölçek ilk ölçümle 1'den ~1,25'e birden sıçrayınca EuRoC'un 6
+dizisinin 5'inde zincir 4. anahtar karede bölündü. Eski ölçekle yerleşmiş çapalar yeni ölçekli pencereyi tutmadı:
+bir ipin yarısını eski cetvelle, yarısını yenisiyle ölçüp uçlarını birleştirmeye çalışmak gibi. Çözüm: dümeni bir anda
+kırmak yerine yavaşça çevirmek.</div>
+
+<h3>Kendi drone'umuzda: C kaydı</h3>
+<p>Drone yerdeki tahtanın 1,06 m üstünde, kamera aşağı bakıyor; tahta gerçek yüksekliği milimetreyle veriyor. 134
+ölçümün hepsinde zemin bulundu. <b>Nested zemine uzaklığı %17 fazla buluyor</b> (oran 0,86; karelerin yarısı
+0,83–0,99), Faz 3'te tahtayla bağımsız ölçülen derinlik oranıyla (0,86) aynı. ToF + 2,3 cm tahtayı 1 mm içinde
+tutuyor. Yani bizim drone'da ToF'la ölçek, Nested'in bu bakıştaki hatasını kaldırıyor.</p>
+
+<h3>Dış mekânda: D uçuşunun dersi</h3>
+<p>D'de kamera 109 s boyunca 2,2 m'de ileri bakıyor; zemin ancak 6 m'den ötede, çok yatık görünüyor. İlk kuralla ToF'la
+ölçek 1,42 çıktı ve zararlı oldu: zincirin yolu 48,7 m (DJI'ın hızlarına göre 41,6 m; ToF'suz 35,8 m), başa dönüşte
+yatay hata 1,86 m'den 3,94 m'ye çıktı. C ile birlikte okununca: <b>Nested'in ölçeği bakışa göre değişiyor</b> (aşağı
+bakarken uzaklığı %17 fazla, ileri bakarken yolu %14 kısa buluyor). İki kural eklendi:</p>
+<ul>
+  <li><b>Dik zemin:</b> zemin noktası ufkun en az 20° altında görülmeli; yatık görülen zemine güvenilmez.</li>
+  <li><b>Benzer bakış:</b> ölçek yalnız o anki bakışa 20°'den yakın açılarda alınmış ölçümlerden; yoksa çarpan yavaşça
+  1'e döner (Nested'e güvenilir).</li>
+</ul>
+<p>Yeni kurallarla D'de yalnız 2 ölçüm alındı, çarpan 1'de kaldı, sonuç ToF'suzla aynı: ToF'la ölçek uygun olmadığı
+yerde kendiliğinden devre dışı.</p>
+
+<h3>EuRoC'ta: zemin yöntemi ne kadar doğru?</h3>
+<p>Her anahtar karede üç pencere ölçeği yan yana (tanı koşusu): zeminden (ToF'un ölçtüğü), pencerenin derinliğinden
+(gerçek derinlik / Nested) ve pencerenin yolundan.</p>
+<table>
+<tr><th>Dizi</th><th>Zeminden (karelerin yarısı)</th><th>Derinlikten</th><th>Yoldan</th><th>Bütün zincirin</th></tr>
+<tr><td>V1_01</td><td>1,14 (1,05–1,22)</td><td>1,21</td><td>1,18</td><td>1,15</td></tr>
+<tr><td>V1_02</td><td>1,20 (1,13–1,28)</td><td>1,26</td><td>1,25</td><td>1,15</td></tr>
+<tr><td>V2_01</td><td>1,13 (1,09–1,23)</td><td>1,22</td><td>1,21</td><td>1,30</td></tr>
+<tr><td>V2_03</td><td>1,36 (1,18–1,53)</td><td>1,42</td><td>1,40</td><td>1,12 (bölünmüş)</td></tr>
+</table>
+<div class="kutu basit"><b>Ne diyor:</b> pencerenin içinde Nested tutarlı (derinliğinin ve yolunun ölçeği 1–2% içinde
+aynı). Zemin yöntemi %3–7 düşük kalıyor ama hatayı %15–40'tan birkaç yüzdeye indiriyor. Bütün zincirin ölçeği
+pencerelerinkinden ±%10–20 ayrılıyor: neden ölçek değil, zincirin biriken yön kayması (kıvrılan yol gerçeğe
+oturtulurken ölçek gibi görünür). Onu döngü kapama düzeltir (Faz 5).</div>
+
+<h3>EuRoC'ta zincir: ToF'suz ve ToF'lu</h3>
+<p>Bütün yolun konum hatası (cm, katı hizalama: ölçek hatası içinde) ve 1 m'lik yoldaki kayma. Tek değişken: ölçeğin
+ortancasına giren ölçüm sayısı.</p>
+<table>
+<tr><th>Dizi</th><th>ToF'suz</th><th>15 ölçüm</th><th>61 ölçüm (seçilen)</th><th>Bütün uçuş</th><th>Kayma: ToF'suz → 61</th></tr>
+<tr><td>V1_01</td><td>40,5</td><td>50,7</td><td>35,3</td><td>34,8</td><td>%14,1 → %9,9</td></tr>
+<tr><td>V1_02</td><td>47,4</td><td>44,1</td><td>44,0</td><td>43,7</td><td>%18,1 → %7,8</td></tr>
+<tr><td>V1_03</td><td>43,5</td><td>31,2</td><td>34,6</td><td>34,5</td><td>%19,4 → %9,4</td></tr>
+<tr><td>V2_01</td><td>62,0</td><td>50,0</td><td>46,6</td><td>46,7</td><td>%15,4 → %6,8</td></tr>
+<tr><td>V2_02</td><td>62,7</td><td>80,6</td><td>58,9</td><td>56,4</td><td>%20,4 → %10,3</td></tr>
+<tr><td>V2_03</td><td>61,0</td><td>159,5</td><td>119,6</td><td>121,2</td><td>%23,4 → %13,4</td></tr>
+<tr><th>Ortanca</th><th>54,2</th><th>50,4</th><th>45,3</th><th>45,2</th><th>yaklaşık yarıya</th></tr>
+</table>
+<div class="kutu basit"><b>Ne diyor:</b> 61 ölçümle altı dizinin beşinde hata düştü, kısa yoldaki kayma %30–55
+azaldı. 15 ölçümde ortancanın kendisi oynuyordu ve yolun parçalarını farklı oranda geriyordu. V2_03 (hızlı, zor uçuş)
+kötüleşiyor: orada zincir yolu pencerelerin ölçeğinden %20 kısa topluyordu; ölçek doğrulanınca bu uzunluk farkı açığa
+çıkıyor. Onu döngü kapama düzeltecek.</div>
+
+<h2 class="sayfa">3. Yükseklik çapası: kaçıncı kattayım?</h2>
+<p>Zincirin yüksekliği adım adım birikir; küçük hatalar toplanır (D uçuşunda 36 m'de 22 cm). ToF ise zemine gerçek
+uzaklığı her an söyler. Benzetme: merdivende basamak sayarken arada bir kaçıncı katta olduğuna bakmak. Zemin her
+parçada ilk güvenilir ölçümde bir düzey olarak kurulur; sonra güvenilir her ölçümde zincirin yüksekliği ile ToF'unki
+arasındaki farkın yarısı düzeltilir (yarısı: ToF'un 10 cm'lik adımları titremeye dönüşmesin). Altta eşya varken
+düzeltme yapılmaz.</p>
+<table>
+<tr><th>Dizi (EuRoC)</th><th>Yolun hatası: yalnız ToF'la ölçek</th><th>ToF'la ölçek + çapa</th></tr>
+<tr><td>V1_01</td><td>34,4 cm</td><td>35,4 cm</td></tr>
+<tr><td>V1_02</td><td>44,5 cm</td><td>42,6 cm</td></tr>
+<tr><td>V1_03</td><td>35,2 cm</td><td>33,7 cm</td></tr>
+<tr><td>V2_01</td><td>46,6 cm</td><td>46,9 cm</td></tr>
+<tr><td>V2_02</td><td>58,5 cm</td><td>61,3 cm</td></tr>
+<tr><td>V2_03</td><td>101,8 cm</td><td>95,0 cm</td></tr>
+<tr><th>Ortanca</th><th>45,5 cm</th><th>44,8 cm</th></tr>
+</table>
+<div class="kutu basit"><b>Ne diyor:</b> çapa belirgin bir kazanç getirmedi (üç dizide iyi, üçünde kötü; kısa yoldaki
+kayma biraz arttı). D'de ToF ölçümü olmadığı için etkisiz. Öneri: canlıda kapalı kalsın; iç mekânda dikey kayma tahtayla
+ölçülünce yeniden bakılsın. Kod ve testi hazır (<code>--capa</code>).</div>
+
+<h2 class="sayfa">4. Harita: küplerin oyu</h2>
+<p>Uzay 4 cm'lik küplere bölünür. Her küp "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" diye bir sayı
+tutar. Her kare derinliğiyle oy verir: kameradan bakınca yüzeyin önündeki küpler artı, arkasındakiler eksi oy alır.
+Birçok karenin oyu ortalanınca Nested'in tek tek ölçümlerindeki gürültü süzülür; yüzey, sayının artıdan eksiye döndüğü
+yerdir (TSDF; karar 0005).</p>
+
+<svg viewBox="0 0 680 200" role="img" aria-label="TSDF: küplerin oyu">
+  <g stroke="#d3d1c7" stroke-width="1">
+    <line x1="40" y1="20" x2="40" y2="180"/><line x1="70" y1="20" x2="70" y2="180"/><line x1="100" y1="20" x2="100" y2="180"/>
+    <line x1="130" y1="20" x2="130" y2="180"/><line x1="160" y1="20" x2="160" y2="180"/><line x1="190" y1="20" x2="190" y2="180"/>
+    <line x1="220" y1="20" x2="220" y2="180"/><line x1="250" y1="20" x2="250" y2="180"/><line x1="280" y1="20" x2="280" y2="180"/>
+    <line x1="310" y1="20" x2="310" y2="180"/><line x1="340" y1="20" x2="340" y2="180"/>
+    <line x1="40" y1="20" x2="340" y2="20"/><line x1="40" y1="50" x2="340" y2="50"/><line x1="40" y1="80" x2="340" y2="80"/>
+    <line x1="40" y1="110" x2="340" y2="110"/><line x1="40" y1="140" x2="340" y2="140"/><line x1="40" y1="180" x2="340" y2="180"/>
+  </g>
+  <rect x="160" y="20" width="60" height="160" fill="#e1f5ee" opacity="0.8"/>
+  <rect x="250" y="20" width="60" height="160" fill="#fbeaea" opacity="0.8"/>
+  <line x1="235" y1="20" x2="235" y2="180" stroke="#26215c" stroke-width="3"/>
+  <text x="235" y="196" text-anchor="middle" class="s" fill="#26215c">duvar (yüzey)</text>
+  <text x="190" y="105" text-anchor="middle" class="t" fill="#0f6e56">+</text>
+  <text x="280" y="105" text-anchor="middle" class="t" fill="#b03a2e">−</text>
+  <circle cx="20" cy="70" r="7" fill="#534ab7"/><circle cx="20" cy="140" r="7" fill="#534ab7"/>
+  <line x1="27" y1="70" x2="232" y2="90" stroke="#534ab7" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <line x1="27" y1="140" x2="232" y2="120" stroke="#534ab7" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="380" y="40" class="t" fill="#26215c">Bir kare oy verirken</text>
+  <text x="380" y="60" class="s" fill="#444441">yüzeyin önündeki küpler: + (boşluk tarafı)</text>
+  <text x="380" y="78" class="s" fill="#444441">arkasındakiler: − (duvarın içi)</text>
+  <text x="380" y="96" class="s" fill="#444441">yalnız yüzeyin ±16 cm'i tutulur (kesme payı)</text>
+  <text x="380" y="124" class="t" fill="#26215c">Birçok kare</text>
+  <text x="380" y="144" class="s" fill="#444441">oylar ortalanır: gürültü süzülür</text>
+  <text x="380" y="162" class="s" fill="#444441">işaretin döndüğü yer: haritanın yüzeyi</text>
+</svg>
+
+<ul>
+  <li><b>Kütüphane:</b> Open3D'nin bloklu TSDF'i, işlemcide (karar 0013): kare başına ~2 ms; ekran kartı Nested'e
+  kalır. Bloklar (8 × 8 × 8 küp) yalnız yüzeyin çevresinde açılır.</li>
+  <li><b>Zincirden harita:</b> şüpheli kare girmez (yeri yanlış olabilir; yanlış duvar çizer; karar 0011). Zayıf kare
+  girer; işareti (sarı alan) 4b'de.</li>
+  <li><b>Kayıttan harita:</b> <code>scripts/harita.py &lt;kayıt&gt; --kip kayit|canli</code>; harita yerçekimine göre
+  doğrultulur (zemin yatay), <code>--ac</code> ile pencerede döndürülerek bakılır.</li>
+</ul>
+
+<h2 class="sayfa">5. Harita ne kadar doğru?</h2>
+<p>Haritanın yüzeyi gerçeğinkiyle iki yönde karşılaştırılır. <b>Doğruluk:</b> haritanın noktaları gerçek yüzeye ne
+kadar yakın (yanlış ya da çift duvar bunu büyütür). <b>Tamlık:</b> gerçek yüzeyin noktaları haritaya ne kadar yakın
+(eksik kalan yer bunu büyütür). Gerçek yüzey: aynı karelerin gerçek derinliği (TUM'da Kinect, ICL-NUIM'de sentetik,
+EuRoC'ta lazer taraması) gerçek yerlerle 2 cm'lik haritaya işlenir.</p>
+<table>
+<tr><th>Veri seti</th><th>Yolun hatası</th><th>Doğruluk</th><th>Tamlık</th><th>5 cm içinde (F)</th><th>10 cm</th><th>20 cm</th></tr>
+<tr><td>TUM (9 dizi)</td><td>11,5 cm</td><td>9,1 cm</td><td>8,9 cm</td><td>%33</td><td>%58</td><td>%78</td></tr>
+<tr><td>ICL-NUIM (4)</td><td>11,8 cm</td><td>10,3 cm</td><td>8,1 cm</td><td>%30</td><td>%52</td><td>%77</td></tr>
+<tr><td>EuRoC (6, ToF'la ölçek)</td><td>45,5 cm</td><td>30,5 cm</td><td>10,5 cm</td><td>%14</td><td>%27</td><td>%48</td></tr>
+</table>
+<p class="xs">Dizilerin ortancası; harita gerçeğe ölçekli oturtularak. F: kesinlik ile tamlık oranının harmonik
+ortalaması.</p>
+<div class="kutu basit"><b>Ne diyor:</b> haritanın hatası yolun hatasını izliyor; haritayı en çok zincirin kayması
+bozuyor. EuRoC'ta duvarlar çift çizgili: aynı duvar biraz kaymış olarak birkaç kez çizilmiş. TUM'un büyük döngülü
+dizisinde döngü kapanmadığı için harita ~2 m kayıyor. Bunu döngü kapama düzeltecek (Faz 5). ToF'la ölçek EuRoC'ta
+tamlığı 18–39 cm'den 10–17 cm'ye indirdi.</div>
+<p><img src="gorsel/faz4a_icl_traj2.jpg" alt="ICL-NUIM oturma odası: gerçek yüzey ve Kâşif'in haritası, yukarıdan" style="width:100%"></p>
+<p><img src="gorsel/faz4a_euroc_v1_02.jpg" alt="EuRoC Vicon odası: gerçek yüzey ve Kâşif'in haritası, yukarıdan" style="width:100%"></p>
+<p class="xs">Açık veri setleri; yukarıdan görünüş, renk yükseklik (tavan atıldı). Üstte ICL-NUIM: oda biçimi tutuyor.
+Altta EuRoC: duvarlar kaymadan dolayı kalın ve çift çizgili.</p>
+
+<h2 class="sayfa">6. Pencere 6 kare olunca harita daha ayrıntılı mı?</h2>
+<p>Sahibinin sorusu. Tek değişkenle ölçüldü: yerler gerçek; her anahtar karenin derinliği kendisiyle biten 1, 3 ya da 6
+karelik pencereden. Nested'in genel ölçek hatası her boyda gerçek derinlikle giderildi (canlıda bunu ToF yapıyor).
+"Gerçek" satırı gerçek derinlikle kurulan haritadır: ulaşılabilecek en iyisi.</p>
+<table>
+<tr><th>Derinlik nereden</th><th>Doğruluk</th><th>Tamlık</th><th>5 cm içinde (F)</th></tr>
+<tr><td>1 kare</td><td>17,8 cm</td><td>10,9 cm</td><td>%34</td></tr>
+<tr><td>3 karelik pencere (canlı katman)</td><td>11,5 cm</td><td>11,2 cm</td><td>%37</td></tr>
+<tr><td>6 karelik pencere</td><td>11,0 cm</td><td>10,6 cm</td><td>%41</td></tr>
+<tr><td>gerçek derinlik (en iyisi)</td><td>1,1 cm</td><td>2,1 cm</td><td>%95</td></tr>
+</table>
+<p class="xs">11 dizinin ortancası: EuRoC 2, ICL-NUIM 4, TUM 5.</p>
+<div class="kutu basit"><b>Cevap:</b> 6 kare daha ayrıntılı, ama az. Tek kareden 3 kareye büyük kazanç; 3'ten 6'ya küçük
+(F %37 → %41). Bilgisayar çizimi odada kazanç büyük (F %48 → %63, %57 → %79), gerçek kamerada küçük. Yerler gerçekken
+bile harita ~11 cm hatalı: Nested'in derinliğinin kendi hatası da büyük bir pay. Öneri: 6 karelik arka plan katmanı
+haritayı biraz iyileştirir ama acil değil; önce 4b ve döngü kapama.</div>
+
+<h2 class="sayfa">7. Kendi uçuşlarımız</h2>
+<p>Kendi uçuşlarımızın haritası gizlilik kuralı gereği belgelere girmez; yalnız sayılar. Haritalar bu bilgisayarda
+(<code>data\analiz\harita\</code>), <code>scripts\harita.py --ac &lt;dosya&gt;</code> ile pencerede döndürülerek
+bakılır.</p>
+<table>
+<tr><th>Uçuş, kip</th><th>Anahtar kare (seçicinin reddi)</th><th>Parça / şüpheli</th><th>Haritaya giren</th><th>ToF ölçümü, ölçek</th></tr>
+<tr><td>31 Ekim oda, kayıttan</td><td>108 (0)</td><td>2 / 3</td><td>105</td><td>61, 1,17</td></tr>
+<tr><td>31 Ekim oda, canlı</td><td>101 (112: hızlı dönüş)</td><td>2 / 1</td><td>100</td><td>61, 1,17</td></tr>
+<tr><td>D dış, kayıttan</td><td>104 (0)</td><td>3 / 11</td><td>86</td><td>7, 1,58 (açık konu)</td></tr>
+<tr><td>D dış, canlı</td><td>96 (73)</td><td>3 / 9</td><td>81</td><td>2 (çarpan 1)</td></tr>
+<tr><td>C (tahtanın üstünde durma)</td><td>3</td><td>1 / 0</td><td>3</td><td>2</td></tr>
+</table>
+<ul>
+  <li><b>31 Ekim oda uçuşu:</b> harita yerçekimine göre doğrultulunca zemin yatay, ilk kameranın 1,41–1,47 m altında;
+  haritanın boyu 6,6–7,0 × 8,7–8,9 m, yüksekliği 3,3 m. Odanın gerçek boyu bunu tutuyor mu, çift duvar var mı:
+  sahibinin göz denetimi.</li>
+  <li><b>Kayıttan kip:</b> seçici hiç reddetmedi, 7 kare fazla işlendi; parça sayısı aynı. Hangisinin haritası daha iyi,
+  sahibinin gözü söyleyecek (karar 0011: sorun yoksa sınırlar daha da gevşetilir).</li>
+  <li><b>D'de ToF'la ölçek:</b> ileri bakışta devre dışı (yukarıda, bölüm 2); başa dönüşte yatayda 1,86 m, dikeyde
+  22 cm hata (Faz 3'le aynı).</li>
+</ul>
+
+
+<h2 class="sayfa">8. Kalite kapısı</h2>
+<table>
+<tr><th>Adım</th><th>Sonuç</th></tr>
+<tr><td>Stil, biçim, tip (ruff, mypy --strict)</td><td class="gecti">temiz</td></tr>
+<tr><td>Testler</td><td>428 testin 427'si geçti</td></tr>
+<tr><td>Kapsam</td><td class="gecti">%98,44 (eşik %90)</td></tr>
+</table>
+<div class="kutu uyari"><b>Kalan test:</b> ortama bağlı yeniden başlama süresi (eşik ≤ 10 s): bugün dört koşuda
+10,4–12,8 s; 5 Aralık'ta 8,6–9,1 s idi. Faz 4a'nın kodu motor sürecinin yoluna dokunmuyor (içe aktarmalar aynı, Open3D
+orada yüklenmiyor, ekran kartı serin). Bu test geçmişte de ortam yüzünden kaldı. Kabulü sahibinin kararı; makine
+dinlenikken yeniden denenebilir.</div>
+<p>Yeni testler: ölçek (15), harita (6), kayıttan harita (3), ICL-NUIM okuyucusu (2), EuRoC'un taramadan ToF'u, veri
+testinde harita ve pencere boyu.</p>
+
+<h2>9. Plandan sapmalar ve açık konular</h2>
+<ul>
+  <li><b>Haritanın kütüphanesi:</b> indirme yasağı yüzünden TSDF'i PyTorch'la yazmak planlanmıştı; sahibinin izniyle
+  Open3D (karar 0013). İçe aktarılırken kullanmadığımız iki web paketini istiyor (bağımlılıkla 25 paket).</li>
+  <li><b>ToF'la ölçek dört turda olgunlaştı</b>, her tur bir ölçümle: (1) birden sıçrama zinciri böldü → yavaş çarpan;
+  (2) 15 ölçümlük ortanca yolu büktü → 61 ölçüm; (3) D'de yatık zemin yanılttı → zemin ufkun en az 20° altında;
+  (4) Nested'in ölçeği bakışa bağlı → ölçek benzer bakıştan.</li>
+  <li><b>Veri seti paketi 2:</b> yalnız ICL-NUIM indi; TartanAir V2 4b'de (boş alanın gerçeği için).</li>
+</ul>
+<h3>Açık konular</h3>
+<ul>
+  <li>ToF'la ölçek yalnız zeminin dik göründüğü bakışları düzeltir (iç mekânda gimbal aşağıdayken); ileri bakan dış
+  uçuşta kendiliğinden devre dışı.</li>
+  <li>D'nin kayıttan kipinde kalkış ve inişteki hızlı tırmanışta alınan ölçümler yüksek çıktı (ortanca 1,58): "drone
+  dikeyde durgunken ölç" kuralı incelenecek.</li>
+  <li>Bütün zincirin ölçeği pencerelerinkinden ±%10–20 ayrılıyor (biriken yön kayması): döngü kapama düzeltecek.</li>
+  <li>ToF algılayıcısının kameraya göre yeri (2,3 cm) tek kayıttan; tahtanın denemeleriyle yeniden ölçülmeli.</li>
+  <li>Harita tek parça; boş alan ve sarı işaret 4b'de.</li>
+</ul>
+
+<h2 class="sayfa">10. Sahibin kararını bekleyenler</h2>
+<ol>
+  <li><b>Göz denetimi (senin açık işin):</b> 31 Ekim oda uçuşunun haritası iki kipte. Odanın ortasında ya da çift duvar
+  var mı, boşluk kalmış mı, kayıttan kip canlıdan kötü mü? Sorun yoksa kayıttan kipin sınırları daha da gevşetilir.
+  Haritanın boyu 6,6–7,0 × 8,7–8,9 m: odanın gerçek boyu bunu tutuyor mu?</li>
+  <li><b>6 karelik arka plan katmanı:</b> haritayı biraz iyileştiriyor (F %37 → %41). Öneri: şimdi değil, 4b ve döngü
+  kapamadan sonra.</li>
+  <li><b>Yükseklik çapası:</b> belirgin kazanç yok. Öneri: canlıda kapalı; tahtayla iç mekânda yeniden ölçülsün.</li>
+  <li><b>ToF'la ölçek açık mı?</b> Öneri: evet, iki yeni kuralıyla (dik zemin, benzer bakış). Uygun olmadığı yerde
+  kendiliğinden devre dışı.</li>
+  <li><b>Haritanın başlangıç değerleri:</b> küp 4 cm, en uzak derinlik 6 m, en az 1 kare görmüş olmalı. Veriyle
+  iyileştirilir.</li>
+</ol>
+
+<h2>11. Sonraki adım: Faz 4b</h2>
+<p>Boş ve bilinmeyen alan: ışının geçtiği yer "boş", hiç görülmeyen yer "bilinmiyor". Zayıf karelerin gördüğü yer sarı
+işaretlenir; drone orayı yeniden çeker (karar 0011). Open3D blokları yalnız yüzeyin yakınında açtığı için ışın boyunca
+blok açan ek kod gerekecek (karar 0013).</p>
+
+</body>
+</html>

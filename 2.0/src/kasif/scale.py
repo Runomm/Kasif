@@ -1,0 +1,172 @@
+"""ToF'la ölçek düzeltmesi (karar 0011, "ToF'un yeri"; docs/bilesenler/OLCEK.md).
+
+Nested derinliği metreyle verir, ama ölçeği sahneye göre şaşabilir (EuRoC'ta yol gerçeğinden %10–25 kısa). ToF ise
+drone'un tam altındaki ilk yüzeye uzaklığı doğrudan ölçer. Benzetme: Nested'in cetveli biraz esnek; ToF tek bir noktada
+doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekliğini) ölçünce oranları esnemeyi verir.
+
+- Nested'in yüksekliği (floor_height): karenin derinliğinden noktalar çıkarılır, gimbalin yönüyle dünyaya döndürülür
+  (kamera merkezde kalır). Yukarı bakan ve ufkun en az MIN_FLOOR_DEG altında görülen yüzeyler arasında en alçak
+  kalabalık düzey zemindir; kameranın yüksekliği o düzeye uzaklıktır. Zemin yeterince görünmüyorsa ölçüm yok.
+- ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
+- Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
+  ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
+  tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır.
+- Ölçek, benzer bakıştan alınmış son geçerli oranların ortancasıdır: tek bir yanlış ölçüm ölçeği kaydıramaz. Zincir her
+  pencerenin derinliğini ve yer değişimlerini, ona yavaşça yaklaşan bir çarpanla çarpar (kasif.chain)."""
+
+from __future__ import annotations
+
+import dataclasses
+from collections import deque
+
+import numpy as np
+
+from kasif.engine import Floats, Floats32, Result
+
+FLAT_DEG = 15.0  # normali yukarıyla bundan küçük açı yapan yüzey yatay sayılır
+BIN_M = 0.02  # yükseklik dağılımının dilimi
+FLOOR_SHARE = 0.05  # zemin düzeyi, derinliği geçerli noktaların en az bu kadarını toplamalı
+FLOOR_BAND_M = 0.05  # zeminin yüksekliği, bulunan düzeyin bu kadar çevresindeki noktaların ortancası
+MIN_BELOW_M = 0.2  # zemin kameradan en az bu kadar aşağıda aranır
+MIN_FLOOR_DEG = 20.0  # zemin noktası ufkun en az bu kadar altında görülmeli: D uçuşunda kamera 2,2 m'de ileri
+# bakarken zemin 6 m'den ötede yatık görünüyordu, Nested onu kısa buldu, ölçek 1,42 çıktı (doğrusu ~1,08); aşağı bakışta
+# (C) doğru
+TOF_RANGE_M = 8.0  # ToF'un menzili (karar 0011)
+TOF_OFFSET_M = 0.023  # kamera ToF algılayıcısından bu kadar yukarıda: C'de ToF tahtaya göre 2,3 cm az okudu (TAHTA)
+JUMP_M = 0.15  # ToF bunu aşan bir farkla öbür tanıkları tutmuyorsa altta eşya var (dikey denetimdeki CLIMB_M gibi)
+SAMPLES = 61  # ölçek bu kadar son geçerli oranın ortancası: 15'te ortancanın kendisi oynayıp yolu büküyordu (EuRoC'ta
+# V2_03'te %18), 61'de yarısı; bütün uçuşun ortancasıyla aynı sonuç, ama canlıda hâlâ uyum sağlar (OLCEK, "Ölçüm")
+GAP_SAMPLES = 15  # barometre tanığının ortancası daha kısa: barometrenin kaymasını izlemeli
+READY_SAMPLES = 3  # bu kadar ölçüm toplanmadan zincirin ölçeği değişmez
+FACTOR_STEP = 0.02  # zincire uygulanan ölçek anahtar kare başına en çok bu oranda değişir
+VIEW_DEG = 20.0  # ölçek benzer bakıştan: bakışın ufka göre açısı bundan yakın ölçümler (Nested'in ölçeği bakışa bağlı)
+ANCHOR_GAIN = 0.5  # yükseklik çapası: ToF'la zincirin yüksekliği arasındaki farkın her karede düzeltilen payı
+
+
+def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floats) -> float | None:
+    """Kameranın zemine yüksekliği (derinliğin biriminde) ya da zemin yeterince görünmüyorsa None. depth: (h, w),
+    optik eksen boyunca; intrinsics: 3 × 3, derinliğin boyunda; attitude: kameradan dünyaya dönme (gimbal); up:
+    dünyada yukarı (birim vektör)."""
+    h, w = depth.shape
+    v, u = np.mgrid[0:h, 0:w]
+    z = depth.astype(np.float64)
+    points = np.stack(
+        [(u - intrinsics[0, 2]) / intrinsics[0, 0] * z, (v - intrinsics[1, 2]) / intrinsics[1, 1] * z, z], axis=-1
+    )
+    valid = np.isfinite(z) & (z > 0)
+    # Yüzeyin yönü komşu noktalardan: sağdaki ve alttaki komşuların farklarının dik vektörü, kameraya doğru çevrilmiş.
+    across = points[1:-1, 2:] - points[1:-1, :-2]
+    down = points[2:, 1:-1] - points[:-2, 1:-1]
+    normals = -np.cross(across, down)
+    lengths = np.linalg.norm(normals, axis=-1)
+    inner = valid[1:-1, 1:-1] & valid[1:-1, 2:] & valid[1:-1, :-2] & valid[2:, 1:-1] & valid[:-2, 1:-1]
+    world_up = attitude.T @ up  # dünyanın yukarısı kameranın ekseninde
+    with np.errstate(invalid="ignore", divide="ignore"):
+        flat = inner & (normals @ world_up > np.cos(np.radians(FLAT_DEG)) * lengths)
+    floor = points[1:-1, 1:-1][flat]
+    heights = floor @ world_up  # kameraya göre, yukarı artı
+    across_m = np.linalg.norm(floor - heights[:, None] * world_up, axis=1)  # yatay uzaklık
+    steep = np.degrees(np.arctan2(-heights, across_m)) >= MIN_FLOOR_DEG  # yatık bakılan zemine güvenilmez
+    heights = heights[(heights < -MIN_BELOW_M) & steep]
+    need = FLOOR_SHARE * int(valid.sum())
+    if heights.size < max(need, 1):
+        return None
+    edges = np.arange(heights.min(), -MIN_BELOW_M + 2 * BIN_M, BIN_M)
+    counts = np.convolve(np.histogram(heights, edges)[0], np.ones(3), "same")  # üç dilimlik kayan toplam
+    above = np.flatnonzero(counts >= need)
+    if above.size == 0:
+        return None
+    peak = int(above[0])
+    while peak + 1 < counts.size and counts[peak + 1] >= counts[peak]:  # en alçak kalabalık düzeyin tepesine çık
+        peak += 1
+    level = (edges[peak] + edges[peak + 1]) / 2
+    band = heights[np.abs(heights - level) <= FLOOR_BAND_M]
+    return float(-np.median(band))
+
+
+class Scale:
+    """Ölçeğin canlı kestirimi: son geçerli (ToF, Nested) oranlarının ortancası. Nested'in ölçeği bakışa göre değişir
+    (aşağı bakarken uzaklığı %17 fazla, ileri bakarken yolu %14 kısa buldu: C ve D uçuşları), bu yüzden ölçek benzer
+    bakıştan alınır: her oran bakışın ufka göre açısıyla saklanır; o anki bakışa VIEW_DEG'den yakın olanların ortancası
+    kestirimdir (value_at). Zincire uygulanan çarpan (factor) kestirime yavaş yavaş yaklaşır: benzer bakıştan en az
+    READY_SAMPLES ölçüm yoksa 1'e döner (Nested'e güvenilir), varsa ona; anahtar kare başına en çok FACTOR_STEP kadar
+    değişir. Benzetme: dümeni bir anda kırmak yerine yavaşça çevirmek. Ölçek birden sıçrarsa eski ölçekle yerleştirilmiş
+    çapalar yeni ölçekli pencereyi tutmaz, zincir bölünür (EuRoC, 2026-12-08: dizilerin dördünde dördüncü anahtar karede
+    yeni parça)."""
+
+    def __init__(self, samples: int = SAMPLES) -> None:
+        self._ratios: deque[tuple[float | None, float]] = deque(maxlen=samples)  # (bakışın açısı °, oran)
+        # ToF − barometre, son ölçümlerin hepsinde: drone çoğu zaman zeminin üstünde olduğu için ortancası zemindeki
+        # farktır; barometrenin kaymasını da izler. Yalnız kabul edilenler tutulsaydı, eşyanın üstündeki ilk ölçüm
+        # bütün sonrakileri reddettirebilirdi.
+        self._gaps: deque[float] = deque(maxlen=GAP_SAMPLES)
+        self.factor = 1.0  # zincire uygulanan çarpan
+
+    @property
+    def value(self) -> float:
+        """Bütün son geçerli oranların ortancası (bilgi için); ölçüm yoksa 1."""
+        return float(np.median([ratio for _, ratio in self._ratios])) if self._ratios else 1.0
+
+    @property
+    def count(self) -> int:
+        """Ortancadaki ölçüm sayısı (bütün bakışlar)."""
+        return len(self._ratios)
+
+    def value_at(self, pitch: float | None) -> float | None:
+        """Bakışın ufka göre açısı pitch (°, aşağı eksi) olan pencerenin ölçeği: benzer bakıştan (VIEW_DEG) oranların
+        ortancası; READY_SAMPLES'tan az ölçüm varsa None. pitch bilinmiyorsa (ya da ölçüm açısız alındıysa) bütün
+        ölçümler benzer sayılır."""
+        near = [r for p, r in self._ratios if pitch is None or p is None or abs(p - pitch) <= VIEW_DEG]
+        return float(np.median(near)) if len(near) >= READY_SAMPLES else None
+
+    def add(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None = None) -> bool:
+        """Bir anahtar karenin ölçümü: ToF (m), barometrik yükseklik (m; bilinmiyorsa None), Nested'in zeminden bulduğu
+        yükseklik (Nested'in kendi ölçeğinde) ve bakışın ufka göre açısı (°). Güvenilirse ortancaya girer ve True
+        döner. Her çağrıda uygulanan çarpan bu bakışın kestirimine (yoksa 1'e) bir adım yaklaşır."""
+        accepted = self._take(tof, altitude, floor, pitch)
+        target = self.value_at(pitch)
+        goal = 1.0 if target is None else target
+        self.factor = float(np.clip(goal, self.factor / (1 + FACTOR_STEP), self.factor * (1 + FACTOR_STEP)))
+        return accepted
+
+    def _take(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None) -> bool:
+        if tof is None or not 0 < tof <= TOF_RANGE_M:
+            return False
+        height = tof + TOF_OFFSET_M
+        barometer = None
+        if altitude is not None:
+            gap = tof - altitude
+            barometer = abs(gap - float(np.median(self._gaps))) <= JUMP_M if self._gaps else None
+            self._gaps.append(gap)
+        if floor is None or floor <= 0:
+            return False
+        near = self.value_at(pitch)
+        nested = None if near is None else abs(floor * near - height) <= JUMP_M
+        if (barometer is False and nested is not True) or (nested is False and barometer is not True):
+            return False  # altta eşya: ToF zemini değil eşyanın üstünü ölçüyor
+        self._ratios.append((pitch, height / floor))
+        return True
+
+
+class Anchor:
+    """Yükseklik çapası (karar 0011): zemin zincirde sabit bir düzeydir; drone zeminin üstündeyken (Scale ölçümü kabul
+    ettiyse) kameranın yüksekliği ToF'tan gelir, dikey kayma birikmez. Benzetme: merdivende basamak sayarken arada bir
+    kaçıncı katta olduğuna bakmak. Zeminin düzeyi her parçada ilk güvenilir ölçümle kurulur. Düzeltme farkın
+    ANCHOR_GAIN kadarıdır: ToF'un 0,1 m'lik adımları yükseklikte titremeye dönüşmesin."""
+
+    def __init__(self) -> None:
+        self._floors: dict[int, float] = {}  # parça → zeminin düzeyi (parçanın koordinatında, yukarı ekseninde)
+
+    def correct(self, segment: int, height: float, measured: float) -> float:
+        """height: kameranın zincirdeki yüksekliği (m); measured: ToF'un söylediği yükseklik (ToF + TOF_OFFSET_M).
+        Sonuç: kameranın yüksekliğine eklenecek düzeltme (m)."""
+        floor = self._floors.setdefault(segment, height - measured)
+        return ANCHOR_GAIN * (floor + measured - height)
+
+
+def scaled(result: Result, factor: float) -> Result:
+    """Pencerenin sonucu, ölçeği factor'la düzeltilmiş: derinlikler ve yer değişimleri çarpılır, yönler aynı."""
+    poses = result.poses.copy()
+    poses[:, :3, 3] *= factor
+    depth = result.depth * np.float32(factor)
+    return dataclasses.replace(result, depth=depth, poses=poses, scale=result.scale * factor)

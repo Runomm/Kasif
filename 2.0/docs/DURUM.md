@@ -1,7 +1,7 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-07, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-09, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
@@ -11,6 +11,10 @@
   tam kapı geçti. Ertelenenler: arka plan katmanı ve ToF'la ölçek Faz 4a'ya, poz grafiği Faz 5'e, hız ve yatay denetim
   Faz 6'ya. `main`'e birleştirmeyi ve GitHub'a gönderimi bir önceki model (ilk hesap) yapacak (sahibinin kararı;
   aşağıda, "Devir").
+- **Faz 4a bitti (2026-12-09):** ToF'la ölçek ve tek parça TSDF haritası; rapor [FAZ4A.md](raporlar/FAZ4A.md), sunum
+  `raporlar\FAZ4A.pdf`. Kapı: 428 testin 427'si, kapsam %98,44; kalan tek test ortama bağlı yeniden başlama süresi
+  (10,4 s > 10 s; kabulü sahibinin). Sahibinin kararları ve göz denetimi bekliyor ("Sahibin kararını bekleyenler",
+  "Sahibin açık işleri" 6). Faz 4a'nın işi bu dalda, sahibinin isteğiyle commit'li (dalın son commit'i: git log).
 - **Çalışma düzeni (2026-12-05'ten):** iş iki Claude hesabı arasında sırayla sürer; aynı anda tek oturum çalışır.
   Geçişler aşağıda, "Devir"; kurallar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Hafıza yalnız depoda.
 - **Faz 3'te son durum:**
@@ -24,7 +28,7 @@
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
-- **Sıradaki:** sahibinin Faz 3 kararları, sonra Faz 4a (aşağıda, "Sıradaki işler").
+- **Sıradaki:** sahibinin Faz 4a kararları, sonra Faz 4b (aşağıda, "Sıradaki işler" 12).
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -55,6 +59,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-06 | Aynı oturum (`sleepy-newton-1d052f`) öbür hesapla sürdü | — | `main` hâlâ `c3e8677`; dalda 3. iş bitti | `main`'e birleştirme sahibinin onayını bekliyor; sonra "Sıradaki işler" 4 |
 | 2026-12-07 | Aynı oturum (`sleepy-newton-1d052f`); 2026-12-06 20:38'de kullanım sınırında durdu, 03:00'te sürdü | — | `main` hâlâ `c3e8677`; Faz 3'ün işleri dalda (dalın son commit'i (git log)) | Sahibinin Faz 3 kararları (kapanış, ertelenenler, `main`), sonra Faz 4a |
 | 2026-12-07 öğle | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 3 kapandı | Bir önceki model (ilk hesap; son oturumu `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18`) | `main` hâlâ `c3e8677`; Faz 3'ün bütün işi bu dalda | Sahibinin kararı: `main`'e birleştirmeyi ve GitHub'a gönderimi o yapar; kendi eski hafızasıyla bu dalın işi arasında köprü kurar. Sonra "Sıradaki işler" 10 (Faz 4a) |
+| 2026-12-09 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4a bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3 ve Faz 4a'nın işi bu dalda, commit'li (Faz 4a sahibinin isteğiyle, 2026-12-09) | Sahibinin Faz 4a kararları, göz denetimi, kapının yeniden başlama testi (makine dinlenikken), sonra Faz 4b ("Sıradaki işler" 12) |
 
 ## Sıradaki işler (sırayla)
 
@@ -131,13 +136,33 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    bir önceki model (ilk hesap) `main`'e birleştirir ve GitHub'a gönderir (gönderim ayrıca sahibinin onayıyla). O
    modelin hafızası daha eski: DURUM'u, GECMIS'i ve bu dalın commit'lerini okuyup iki geçmiş arasında köprü kurar. Bu
    oturum birleştirmez. Faz 3'ün kapanışı ve ertelenenlerin yeri onaylandı (2026-12-07).
-10. [ ] **Faz 4a** (sahibinin onayıyla): alt haritalı TSDF; ilk iş ToF'la ölçek ve yükseklik çapası (zemin
-    haritadan; karar 0011); pencere boyu (3, 6) ile haritanın ayrıntısı (Hatırlatmalar); arka plan katmanı (6 kare)
-    bu ölçüme göre.
+10. [x] **Faz 4a** (sahibinin onayıyla; 2026-12-08/09): [FAZ4A.md](raporlar/FAZ4A.md), `raporlar\FAZ4A.pdf`.
+    - İndirmeler (sahibinin izniyle): Open3D ve içe aktarılırken istediği paketler (kilit dosyasında;
+      [karar 0013](karar/0013-harita-kutuphanesi.md)), ICL-NUIM oturma odası (4 dizi ve yüzey modeli, ~2,2 GB;
+      `data\veri_setleri\icl\`, betik `data\araclar\icl_indir.sh`, SHA-256'lar `indirme.log`'da).
+    - Kod (testli): `kasif.scale` (ToF'la ölçek: zemin yüksekliği, benzer bakıştan ortanca, yavaş çarpan; yükseklik
+      çapası), `kasif.mapping` (TSDF, karşılaştırma), `kasif.replay` ve `scripts\harita.py` (kayıttan harita),
+      `kasif.icl`, `euroc.Ground` (taramadan ToF'un taklidi), veri testine `--olcek`, `--capa`, `--harita`. Belgeler:
+      [OLCEK](bilesenler/OLCEK.md), [HARITA](bilesenler/HARITA.md), VERI_TESTI, SOZLUK, KALITE, PLAN.
+    - ToF'la ölçek dört turda (her biri ölçümle; OLCEK, "Ölçüm"): yavaş çarpan (zincir bölünüyordu), 61 ölçüm (15 yolu
+      büküyordu), dik zemin (D'de yatık zemin yanılttı), benzer bakış (Nested'in ölçeği bakışa bağlı: C'de aşağı +%17,
+      D'de ileri −%14). EuRoC'ta ATE ortancası 54 → 45 cm, 1 m'de kayma yarıya; C'de Nested'in hatası kalkıyor; D'de
+      devre dışı.
+    - Harita (HARITA, "Ölçüm"): gerçeğe ortanca uzaklık TUM 9,1, ICL-NUIM 10,3, EuRoC 30,5 cm; hatayı en çok zincirin
+      kayması getiriyor. Pencere boyu (yer gerçek): 1 kare 17,8, 3 kare 11,5, 6 kare 11,0 cm (F %34, %37, %41).
+      Yükseklik çapası belirgin kazanç vermedi.
+    - Kapı: stil, biçim, tip temiz; 428 testin 427'si geçti, kapsam %98,44. Kalan tek test ortama bağlı yeniden başlama süresi (`test_process_restarts_after_a_crash`, eşik ≤ 10 s): bugün dört koşuda 10,4–12,8 s (kurulum 8,3–10,6 s; 2026-12-05'te sıcak 8,6–9,1 s). Faz 4a'nın kodu motor sürecinin yoluna dokunmuyor (içe aktarmalar aynı, Open3D yüklenmiyor, yeni açılış dosyası yok). Kabulü sahibinin kararı; makine dinlenikken yeniden denenebilir.
+    - Ölçüm betikleri ve günlükler `data\araclar\olcek_20261208\` (sıralar `gpu_sira*.sh`, `sira.log`, `ozet.py`,
+      `tani.py`, `c_olcek.py`, `d_olcek.py`, `olcek_ornek.py`, `gorsel.py`); sonuçlar `data\veri_testi\20261208_*`,
+      `20261209_*`, `data\analiz\zincir\` (`olcek_tani.json`, `c_olcek.json`, `d_olcek_*.json`),
+      `data\analiz\harita\` (kendi uçuşlarımız; depo dışı).
 11. [x] **Döngü kapamanın yolu kararlaştı** (2026-12-07, sahibinin kararı; [karar 0012](karar/0012-dongu-kapama-yolu.md)):
     yol A, Map2SLAM'in yöntemi ve göz olarak Nested. Faz 5'te uygulanır; faz sırası değişmez (önce Faz 4). LingBot-Map
     karşılaştırması (C) şimdi yok: indirme ister, sahibi mobil veriden çalışıyor.
 
+12. [ ] **Faz 4b** (sahibinin onayıyla): boş ve bilinmeyen alan (ışın boyunca blok açmak: Open3D yalnız yüzeyin
+    yakınında açıyor), zayıf karelerin sarı işareti; gerçek için TartanAir V2'den küçük bir parça (indirme, onayla).
+    Önce sahibinin Faz 4a kararları ("Sahibin kararını bekleyenler") ve göz denetimi.
 ## Fazlar
 
 | Faz | Durum | Rapor |
@@ -146,7 +171,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
 | 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
 | 3. Konum | Bitti (2026-12-07, sahibinin onayıyla); `main`'e birleştirme bir önceki modelde | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
-| 4. Harita (4a–4c) | Bekliyor | — |
+| 4. Harita (4a–4c) | 4a bitti (2026-12-09); 4b–4c bekliyor | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf) |
 | 5. Döngü kapama (5a–5b) | Bekliyor | — |
 | 6. Sistem ve uçuş | Bekliyor | — |
 
@@ -406,6 +431,13 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-08)
+
+- **İndirme serbest** (kütüphanenin internetinde): "indirme gerektiren her şeyi yapabiliriz." İndirilenler: Open3D ve
+  paketleri (~111 MB'ın ~103 MB'ı; Jupyter paketleri gereksiz, kurulmadı), ICL-NUIM oturma odası (~2,2 GB).
+- **Döngü kapamanın yolu değişmiyor:** "A yolundan hiç bir değişiklik yapmadan devam edebilirsin." Faz sırası da aynı:
+  önce Faz 4a.
+
 ## Sahibin kararları (2026-12-07, akşam)
 
 - **Döngü kapamanın yolu: A** ([karar 0012](karar/0012-dongu-kapama-yolu.md)): Map2SLAM'in yöntemi (parmak izi, benzer eski
@@ -505,6 +537,14 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 
 ## Sahibin kararını bekleyenler
 
+- **Faz 4a'nın kararları** (2026-12-09; [FAZ4A.md](raporlar/FAZ4A.md), "Sahibin kararını bekleyenler"):
+  1. Göz denetimi (açık iş 6): 31 Ekim oda uçuşunun haritası iki kipte.
+  2. 6 karelik arka plan katmanı: haritayı biraz iyileştiriyor (F %37 → %41); öneri: 4b ve döngü kapamadan sonra.
+  3. Yükseklik çapası: belirgin kazanç yok; öneri: canlıda kapalı, tahtayla iç mekânda yeniden ölçülsün.
+  4. ToF'la ölçek: öneri açık, iki yeni kuralıyla (dik zemin, benzer bakış).
+  5. Haritanın başlangıç değerleri: küp 4 cm, en uzak derinlik 6 m, en az 1 kare.
+  6. Faz 4a'nın kapanışı ve `main`'e birleştirme (bir önceki modelin işi, "Sıradaki işler" 9).
+
 - **Faz 3'ten kalan sorular** (2026-12-07; kapanış ve `main` kararlaştı, yukarıda "Sahibin kararları"):
   1. **Döngü kapamanın yolu** ("Sıradaki işler" 11): öneri, Map2SLAM'in tasarımını Nested'le kurmak (inceleme, bölüm 5
      ve 6). İstenirse karşılaştırma deneyi: LingBot-Map 1.0, WSL2'de (indirme: ağırlık 4,63 GB ve PyTorch ortamı
@@ -556,6 +596,12 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
 5. **Karar:** son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı; lisans kararı Faz
    6'dan önce (karar 0003'ün notu).
+6. **Kayıttan haritaların göz denetimi** (Faz 4a; karar 0011'in kayıttan kipi): 31 Ekim oda uçuşunun haritası iki
+   kipte, `2.0` klasöründe şu komutla açılır (fareyle döndürülür; yalnız bu bilgisayarda):
+   `.venv\Scripts\python scripts\harita.py --ac data\analiz\harita\20261031_000429_514_kayit.ply` (ve `_canli.ply`).
+   Bakılacaklar: odanın ortasında duvar var mı, çift duvar var mı, boşluk kalmış mı, kayıttan kip canlıdan kötü mü
+   (sorun yoksa kayıttan kipin sınırları daha da gevşetilir). Sayılar: haritanın boyu 6,6–7,0 × 8,7–8,9 m, yüksekliği
+   3,3 m; odanın gerçek boyu bunu tutuyor mu? D uçuşunun haritaları da aynı klasörde.
 
 ## Son rötuş (6 faz bittikten sonra)
 
@@ -687,3 +733,5 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | 03:00'te sürdü: son kodla bütün dizilerde zincir (taban çizgisi), belgeler (ZINCIR, TAHTA, VERI_TESTI, SOZLUK), Faz 3 raporu ve PDF sunumu, tam kapı (geçti: 397 test, kapsam %98,80). Commit: dalın son commit'i (git log). Sahibinin kararını bekleyenler: Faz 3'ün kapanışı, ertelenenler, köprü karesi, `main`. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: Faz 3 kapandı, ertelenenlerin yeri onaylandı; `main`'e birleştirmeyi bir önceki model yapacak (Devir). Sahibinin isteğiyle LingBot-Map (1.0, 2.0) ve Map2SLAM incelendi (README, kod, üç makale, 8 GB çatalı; hiçbir şey indirilmedi): `docs\inceleme\LINGBOT_MAP2SLAM.md`. Bulgu: yayımlanan 2.0'da GCR yok, döngü kapamaz; Map2SLAM 1.0'la döngü kapıyor ama Linux ve 24 GB istiyor; öneri Map2SLAM'in tasarımını Nested'le kurmak. PLAN'ın faz tablosu ertelenenlerle güncellendi. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle: sade dille döngü kapama raporu (`docs\inceleme\DONGU_KAPAMA.pdf`: kayma, LingBot 1.0 ve 2.0, GCR, Map2SLAM, Kâşif, kıyas, öğrendiklerimiz, Faz 5'in yolları); kare seçiciye canlı ve kayıttan kipleri (karar 0011'e ek; testli); ortak kare 15 cm deneyi (karışık, 10 cm kaldı); D kaydında iki kip (bu uçuşta fark yok); açık işleri hatırlatma kuralı (AGENTS, DURUM). |
+| 2026-12-08 | Claude (Opus 5.5), aynı oturum | Sahibinin izniyle ("indirme gerektiren her şeyi yapabiliriz"; "A yolundan hiç bir değişiklik yapmadan devam") Faz 4a: Open3D (karar 0013) ve ICL-NUIM indi; ToF'la ölçek, harita, kayıttan harita, ICL-NUIM okuyucusu, veri testine harita; EuRoC'ta ToF'la ölçek zinciri böldü (birden sıçrama), tanı ve düzeltme. Kullanım sınırında bir kez durdu; commit yok. |
+| 2026-12-09 | Claude (Opus 5.5), aynı oturum | Faz 4a bitti: ToF'la ölçek dört turda (yavaş çarpan, 61 ölçüm, dik zemin, benzer bakış), C ve D ile kendi drone'umuzda sınandı; veri setlerinde haritanın doğruluğu, pencere boyu (1/3/6) ve yükseklik çapası ölçüldü; kendi uçuşlarımızın haritaları (göz denetimi sahibinde); rapor, sunum, PDF; kapı: 427/428 test (ortama bağlı yeniden başlama süresi 10,4 s > 10 s), kapsam %98,44. Sahibinin isteğiyle commit'lendi (dalın son commit'i). |

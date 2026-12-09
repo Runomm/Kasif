@@ -1,7 +1,7 @@
 """Ortam testi (Faz 0 kapısı): ekran kartı, DA3 model kodu ve Nested ağırlığı kullanıma hazır mı."""
 
 import hashlib
-import importlib
+import subprocess
 import sys
 
 import pytest
@@ -25,9 +25,14 @@ def test_cuda_ready() -> None:
 
 
 def test_da3_model_code_needs_no_optional_packages() -> None:
-    # GS parçası kullanılmıyor (docs/karar/0009): model kodu evo, gsplat gibi ağır paketleri çekmemeli
-    importlib.import_module("depth_anything_3.model")
-    assert not {"evo", "gsplat", "trimesh", "moviepy", "open3d"} & sys.modules.keys()
+    # GS parçası kullanılmıyor (docs/karar/0009): model kodu evo, gsplat gibi ağır paketleri çekmemeli. Ayrı süreçte:
+    # haritanın Open3D'si (karar 0013) testlerin sürecinde zaten yüklü olabilir.
+    code = (
+        "import importlib, sys; importlib.import_module('depth_anything_3.model'); "
+        "print(sorted({'evo', 'gsplat', 'trimesh', 'moviepy', 'open3d'} & sys.modules.keys()))"
+    )
+    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=300)
+    assert loaded.stdout.strip() == "[]"
 
 
 @pytest.mark.slow
