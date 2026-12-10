@@ -88,6 +88,34 @@ Claude Code bir oturumu `.claude\worktrees\<ad>` altında, ayrı bir git çalı�
   `kasif.local.toml`'una kopyala; anahtarı ekrana yazdırma.
 - Hangi dalın nerede olduğu, DURUM.md'nin "Git" bölümünde yazar.
 
+## Public kopya (github.com/Runomm/Kasif)
+
+Sahibinin kararı (2026-12-10): proje, CV'deki bağlantı için `github.com/Runomm/Kasif`'te herkese açık. Asıl depo
+(`Runomm/DroneHaritalama`) özel kalır: geçmişinde gizlilik kuralına aykırı görüntüler var (1.0 dönemi; sonra silindi
+ama geçmişte duruyor).
+
+- Public kopyada yalnız `2.0/`, `README.md`, `AGENTS.md`, `CLAUDE.md` ve `.gitignore` var. Geçmişi 2.0'ın ilk
+  commit'inden (`6a87c9e`, 2026-11-25) başlar; 1.0 girmez.
+- **Asıl deponun dallarını Kasif'e asla doğrudan gönderme; Kasif'i asıl depoya uzak (remote) olarak ekleme.** Oraya
+  giden her şey aşağıdaki süzgeçten geçer.
+- Güncelleme, sahibinin onayıyla ve `main` güncelken; Git Bash'te, geçici bir klasörde:
+
+  ```bash
+  git clone --no-local --single-branch --branch main C:/Projects/DroneHaritalama kasif_public && cd kasif_public
+  export FILTER_BRANCH_SQUELCH_WARNING=1 ROOT=6a87c9ea6a44c4fe714218c7178671e73f0efec3
+  export KEEP='^(2[.]0/|README[.]md$|AGENTS[.]md$|CLAUDE[.]md$|[.]gitignore$)'
+  git filter-branch --prune-empty \
+    --index-filter 'git ls-files -z | grep -zvE "$KEEP" | xargs -0 -r git rm -q --cached --' \
+    --parent-filter 'if [ "$GIT_COMMIT" = "$ROOT" ]; then cat >/dev/null; else cat; fi' -- main
+  git log --name-only --format= | grep -iE '[.](png|jpe?g|ply|mp4)$' | sort -u
+  git push https://github.com/Runomm/Kasif.git main
+  ```
+
+  Görsel listesinde yalnız `2.0/docs/sunum/gorsel/` altındaki iki veri seti görseli olmalı. Süzgeç aynı kaldıkça
+  aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse süzgeç ya da geçmiş değişmiştir:
+  zorlama, nedenini bul.
+- Köke yeni bir dosya eklenirse (ör. lisans), `KEEP` listesine de eklenir; yoksa public kopyaya girmez.
+
 ## Oturumlar ve hesaplar arası geçiş
 
 İş birden çok Claude hesabı ve oturumu arasında sırayla sürer (sahibinin kararı, 2026-12-05); aynı anda tek oturum

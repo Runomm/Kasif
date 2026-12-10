@@ -9,14 +9,16 @@
 - **Fazlar:** 0, 1 ve 2 bitti; raporları ve sunumları `raporlar\` altında, hepsi `main`'de ve GitHub'da. Faz 3'ün
   (konum) bitti (2026-12-07, sahibinin onayıyla): rapor [FAZ3.md](raporlar/FAZ3.md), sunum `raporlar\FAZ3.pdf`,
   tam kapı geçti. Ertelenenler: arka plan katmanı ve ToF'la ölçek Faz 4a'ya, poz grafiği Faz 5'e, hız ve yatay denetim
-  Faz 6'ya. `main`'e birleştirmeyi ve GitHub'a gönderimi bir önceki model (ilk hesap) yapacak (sahibinin kararı;
-  aşağıda, "Devir").
-- **Faz 5 bitti (2026-12-10; sahibinin gece talimatıyla, indirmesiz; commit sahibinin onayını bekliyor):** alt
+  Faz 6'ya. Faz 3, 4 ve 5 de 2026-12-10'da `main`'e birleştirilip GitHub'a gönderildi (sahibinin onayıyla bu
+  oturumda; önceki karar "ilk hesap birleştirir"di).
+- **Public kopya (2026-12-10):** `github.com/Runomm/Kasif`; yalnız 2.0, geçmişi 25 Kasım'dan. Asıl depo özel
+  kalır (geçmişinde gizlilik kuralına aykırı görüntüler var). Güncelleme yolu AGENTS.md'de, "Public kopya".
+- **Faz 5 bitti (2026-12-10; sahibinin gece talimatıyla, indirmesiz):** alt
   haritalar (5a), poz grafiği ve döngü kapama (5b). Raporlar [FAZ5A.md](raporlar/FAZ5A.md),
-  [FAZ5B.md](raporlar/FAZ5B.md), sunum `raporlar\FAZ5.pdf`; commit'li (sahibinin isteği, 2026-12-10 öğle). Veri setlerinde ATE'nin ortancası EuRoC 45,6 → 23,9 cm;
+  [FAZ5B.md](raporlar/FAZ5B.md), sunum `raporlar\FAZ5.pdf`; commit'li ve `main`'de (sahibinin isteği, 2026-12-10). Veri setlerinde ATE'nin ortancası EuRoC 45,6 → 23,9 cm;
   EuRoC dışında yanlış döngü yok; 31 Ekim'de çift duvar 16,5 → 12,1 cm; D'de döngü 5°'lik yön sınırında elendi,
   10°'de başa dönüş 1,87 → 0,60 m. Açık sorun: hızlı EuRoC uçuşlarında yol düzelirken harita kötüleşiyor. Kapı:
-  471 testin 470'i, kapsam %98,00; kalan tek test yeniden başlama süresi (10,2 s; kabul edilen aşım). Sahibinin kararını bekleyenler: "Yarın sahibine sorulacaklar".
+  471 testin 470'i, kapsam %98,00; kalan tek test yeniden başlama süresi (10,2 s; kabul edilen aşım). Sahibinin kararını bekleyenler: "Sahibine sorulacaklar".
 - **Faz 4 bitti (2026-12-09; 4b ve 4c sahibinin talimatıyla gece, indirmesiz):** harita boş, dolu ve bilinmeyeni
   ayırıyor, sarı alanı işaretliyor, engel mesafesini ve güvenlik sorgusunu veriyor; raporlar
   [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), sunum `raporlar\FAZ4BC.pdf`. Kapı: 433 testin
@@ -58,6 +60,8 @@
   geçmişinde var):
   - Faz 0'ın geçmişi: dal `claude/sleepy-newton-1d052f` (`6a87c9e`);
   - 1.0 döneminin 24 yerel dalı (`feat/*`, `fix/*`) ve GitHub'daki `claude/desktop-hud-motor-camera`.
+- **Public kopya:** `github.com/Runomm/Kasif`, asıl depodan süzülerek (AGENTS.md, "Public kopya"). Asıl deponun
+  dallarını oraya doğrudan gönderme.
 - **Git dışı:** `2.0\.venv`, `2.0\models`, `2.0\data`, `2.0\kurulum.log`, `2.0\kasif.local.toml`.
 
 ## Devir (oturumlar ve hesaplar arası geçiş)
@@ -77,6 +81,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-09 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3, 4a (`0738a94`) ve 4b–4c (dalın son commit'i: git log) bu dalda, sahibinin isteğiyle commit'li | Sahibinin bütün Faz 4 kararları (birlikte), `main`'e birleştirme (bir önceki model), sonra Faz 5 ("Sıradaki işler" 13) |
 | 2026-12-09 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4'ün kararları verildi | Sıradaki oturum (ilk hesap: `main`'e birleştirme) | `main` hâlâ `c3e8677`; Faz 3, 4a, 4b–4c ve Faz 4'ün kararları bu dalda, commit'li (dalın son commit'i: git log) | `main`'e birleştirme (ilk hesabın modeli), sonra Faz 5 ("Sıradaki işler" 13) |
 | 2026-12-10 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; dalın son commit'i `311918a`; köprü karesinin kalıcı hâli, Faz 4'ün kapanışı ve Faz 5'in bütün işi bu dalda, sahibinin isteğiyle commit'li (dalın son commit'i: git log) | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
+| 2026-12-10 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5'in kararları bekliyor | Sıradaki oturum | `main` = dalın son commit'i; sahibinin onayıyla birleştirildi, asıl depoya ve public kopyaya (`Runomm/Kasif`) gönderildi | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
 
 ## Sıradaki işler (sırayla)
 
@@ -524,6 +529,15 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
      +8 cm (gerçek +6,7 cm).
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
+
+## Sahibin kararları (2026-12-10 öğleden sonra)
+
+- **Depo herkese açık, ama yeni ve temiz bir kopyayla** (CV'deki bağlantı için): `github.com/Runomm/Kasif`; yalnız
+  2.0 ve kök belgeler, geçmişi 2.0'ın ilk commit'inden. Denetimde anahtar çıkmadı; GPS olarak yalnız simülatörün
+  İstanbul varsayılanı var. Ama asıl deponun geçmişinde gizlilik kuralına aykırı üç görüntü var (1.0, 28 Ekim; sonra
+  silindi): asıl depo özel kalır.
+- **`main`'e birleştirme ve gönderim:** Faz 3–5'in dalı `main`'e birleştirildi (ileri sarma), asıl depoya ve
+  public kopyaya gönderildi (sahibinin onayı; önceki "ilk hesap birleştirir" kararının yerine).
 
 ## Sahibin kararları (2026-12-10 öğle)
 
@@ -1030,3 +1044,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-10 gece | Claude (Opus 5.5), aynı oturum | Sahibinin kararıyla köprü karesi kayıttan kipte kalıcı (`kasif.chain` atlandı hükmü, `Map.add(draw=False)`, `kasif.replay`; 5 yeni test; ZINCIR, HARITA, SOZLUK, karar 0011). 31 Ekim kayıttan kip tek parça (108 kare, 9 köprü karesi, 2 atlandı); iki yarı yine 4,2° ayrı. Tam kapı 439/440 (yeniden başlama 11,0 s, kabul). Faz 4'ün kapanışı: kararlar FAZ4C ve FAZ4A'ya, FAZ4BC sunumuna (PDF yeniden), DURUM ve PLAN. Sahibinin gece talimatıyla Faz 5'e geçildi. Günlükler `data\araclar\kopru_20261210\`. |
 | 2026-12-10 sabah | Claude (Opus 5.5), aynı oturum (kullanım sınırından sonra 08:10'da sürdü) | Faz 5: alt haritalar (`kasif.submaps`), poz grafiği (`kasif.graph`), döngü kapama (`kasif.loop`; parmak izi Nested'in metrik kolundan), veri testi `--dongu`, kayıttan harita döngülü. Bütün veri setlerinde koştu: ATE EuRoC 45,6 → 23,9 cm; 5a'nın kabulü geçti. Haritanın EuRoC V2'de bozulması için alt haritaların yeniden kurulması eklendi; ICP inceltmesi deneme olarak kapalı. D'de döngü yok; 31 Ekim'de çift duvar 16,6 → ~10 cm. Son kodla sıra sürüyor (`data\araclar\faz5_20261210\sira3.sh`). |
 | 2026-12-10 öğle | Claude (Opus 5.5), aynı oturum | Faz 5'in son ölçümleri ve kapanışı: alt haritaların tembel yeniden kurulması, GNC'nin hızlanması (önceki ağırlıklarla), veri testinde ara kayıt ve yön hatası; ICP inceltmesi veride kötü (kapalı, kaldırılması soruluyor); karşılaştırma (doğrulama tekrarlı dokuda şart, GNC'siz aynı); D'de yön sınırı 10°'de başa dönüş 1,87 → 0,60 m; hızlı EuRoC'ta haritanın bozulması açık sorun. Raporlar FAZ5A, FAZ5B, sunum FAZ5.pdf; kapı: 471 testin 470'i, kapsam %98,00; kalan yeniden başlama 10,2 s. Commit sahibinin onayını bekliyor. |
+| 2026-12-10 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle depo public için denetlendi: anahtar yok, GPS olarak yalnız simülatörün İstanbul varsayılanı; geçmişte gizlilik kuralına aykırı üç görüntü (1.0, 28 Ekim) bulundu. Sahibinin kararıyla temiz geçmişli public kopya `Runomm/Kasif` (yalnız 2.0, `6a87c9e`'den); dal `main`'e birleştirilip gönderildi; güncelleme yolu AGENTS.md'de. |
