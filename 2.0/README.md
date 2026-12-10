@@ -36,7 +36,8 @@ $env:PIP_CONFIG_FILE = "nul"
   plotly ve dash da kilit dosyasında. Jupyter paketleri kurulmaz.
 
 Model ağırlığı `models/DA3NESTED-GIANT-LARGE-1.1/` altında durur (`config.json`, `model.safetensors`; kaynak:
-huggingface.co/depth-anything). Dosyanın bozulmadığını ortam testi SHA-256 ile denetler.
+huggingface.co/depth-anything). Dosyanın bozulmadığını ortam testi SHA-256 ile denetler. Ağırlıkların lisansı
+CC BY-NC 4.0 (yalnız ticari olmayan kullanım); atıf ve ayrıntı kök README'de, "Lisans".
 
 ## Kalite kapısı
 

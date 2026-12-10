@@ -538,6 +538,10 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   silindi): asıl depo özel kalır.
 - **`main`'e birleştirme ve gönderim:** Faz 3–5'in dalı `main`'e birleştirildi (ileri sarma), asıl depoya ve
   public kopyaya gönderildi (sahibinin onayı; önceki "ilk hesap birleştirir" kararının yerine).
+- **Lisans:** Kâşif'in kodu Apache 2.0 (kökte `LICENSE`; public kopyanın süzgecine eklendi). README'nin "Lisans" bölümü
+  DA3'e atıf yapıyor: kodu Apache 2.0, Kâşif'in kullandığı DA3NESTED-GIANT-LARGE-1.1 ağırlıkları CC BY-NC 4.0 (Lin vd.,
+  2025, arXiv:2511.10647). Ticari hedef açık kalıyor ("Sahibin açık işleri" 5): ticari olursa Apache lisanslı
+  DA3-Base/Small ile DA3Metric-Large'a geçmek ya da ByteDance'tan lisans almak gerekir.
 
 ## Sahibin kararları (2026-12-10 öğle)
 
@@ -888,8 +892,8 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
 3. **Odada konum tutma (OPTI):** drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
    başlamanın ≤ 10 s eşiği buna dayanıyor; KALITE, "Eşiklere notlar").
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
-5. **Karar:** son ürün ticari olacak mı? Nested de LingBot-Map 2.0 de ticari kullanıma kapalı; lisans kararı Faz
-   6'dan önce (karar 0003'ün notu).
+5. **Karar:** son ürün ticari olacak mı? Kodun lisansı seçildi (Apache 2.0, 2026-12-10), ama Nested de LingBot-Map 2.0
+   de ticari kullanıma kapalı: ticari hedef, model seçimini belirler. Karar Faz 6'dan önce (karar 0003'ün notu).
 6. **Odanın gerçek boyu** (metreyle; ToF'la ölçeğin kendi uçuşumuzdaki sınaması): 31 Ekim haritası ToF'la ölçekle
    6,6–7,0 × 8,7–8,9 m, yüksekliği 3,3 m çıktı (çarpan 1,17: Nested tek başına odayı ~%15 küçük görüyordu). Gerçek boy
    bunu tutuyorsa ToF'la ölçek kendi uçuşumuzda da doğru. Göz denetimi yapıldı ("Sahibin kararları (2026-12-09, öğleden sonra)").
@@ -1045,3 +1049,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-10 sabah | Claude (Opus 5.5), aynı oturum (kullanım sınırından sonra 08:10'da sürdü) | Faz 5: alt haritalar (`kasif.submaps`), poz grafiği (`kasif.graph`), döngü kapama (`kasif.loop`; parmak izi Nested'in metrik kolundan), veri testi `--dongu`, kayıttan harita döngülü. Bütün veri setlerinde koştu: ATE EuRoC 45,6 → 23,9 cm; 5a'nın kabulü geçti. Haritanın EuRoC V2'de bozulması için alt haritaların yeniden kurulması eklendi; ICP inceltmesi deneme olarak kapalı. D'de döngü yok; 31 Ekim'de çift duvar 16,6 → ~10 cm. Son kodla sıra sürüyor (`data\araclar\faz5_20261210\sira3.sh`). |
 | 2026-12-10 öğle | Claude (Opus 5.5), aynı oturum | Faz 5'in son ölçümleri ve kapanışı: alt haritaların tembel yeniden kurulması, GNC'nin hızlanması (önceki ağırlıklarla), veri testinde ara kayıt ve yön hatası; ICP inceltmesi veride kötü (kapalı, kaldırılması soruluyor); karşılaştırma (doğrulama tekrarlı dokuda şart, GNC'siz aynı); D'de yön sınırı 10°'de başa dönüş 1,87 → 0,60 m; hızlı EuRoC'ta haritanın bozulması açık sorun. Raporlar FAZ5A, FAZ5B, sunum FAZ5.pdf; kapı: 471 testin 470'i, kapsam %98,00; kalan yeniden başlama 10,2 s. Commit sahibinin onayını bekliyor. |
 | 2026-12-10 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle depo public için denetlendi: anahtar yok, GPS olarak yalnız simülatörün İstanbul varsayılanı; geçmişte gizlilik kuralına aykırı üç görüntü (1.0, 28 Ekim) bulundu. Sahibinin kararıyla temiz geçmişli public kopya `Runomm/Kasif` (yalnız 2.0, `6a87c9e`'den); dal `main`'e birleştirilip gönderildi; güncelleme yolu AGENTS.md'de; süzgeç iki kez kuruldu, iki kurulum aynı kimliği verdi. Betikler (tam geçmiş denetimi, kurulum): `data\araclar\public_20261210\`. |
+| 2026-12-10 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin kararıyla kodun lisansı Apache 2.0 (`LICENSE`, standart metin); README'ye DA3'ün lisansı (Nested-1.1 ağırlıkları CC BY-NC 4.0) ve atfı; public kopyanın süzgecine `LICENSE` eklendi. |
