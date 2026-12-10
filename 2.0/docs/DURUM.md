@@ -477,6 +477,15 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   kaydı (474,7 s), çift duvar aynı (köprü 3,4°, kopyalar arası 18,7 cm). Neden: 470. saniyedeki dönüşün üç karesi art
   arda şüpheli çıktı ve "son 3 kare" kuralı eski çapaları havuzdan düşürdü. 45° kalıyor. Sıradaki deneme önerisi:
   şüpheli çıkan köprü karesi çapa havuzunu boşaltmasın ("Sahibin kararını bekleyenler", Faz 4, 9).
+- **Ölçek kuralı ve köprü havuzu denemesi:** sahibi ikisini de onayladı. Sonuç (2026-12-10):
+  - Ölçek kuralı koda girdi (`kasif.scale`, `NEW_VIEW_JUMP` 0,35; iki test; OLCEK): D'nin kayıttan kipinde ölçek
+    1,58 → 1,10; 31 Ekim (1,174) ve EuRoC (yol hatası ortancası 45,5 cm) değişmedi. Tam kapı: 435 testin 434'ü,
+    kapsam %98,38; kalan yeniden başlama 10,1 s (sahibinin kabulü içinde). Betikler `data\araclar\olcek_20261209\`.
+  - Köprü havuzu denemesi (31 Ekim, canlı kip; kod değişmedi): zincir uçuşun tamamında kopmadı (108 kare tek parça,
+    iki köprü karesi atlandı), zeminin eğimi 3,0° → 1,8°. Ama uçuşun iki yarısı yine 4,2° ve 16 cm ayrı: çift duvarın
+    asıl kaynağı köprü değil, zincirin biriken dönme kayması (öğleden sonraki yorumun düzeltmesi). İlacı döngü kapama.
+    Haritası `data\analiz\harita\goz_denetimi_20261209\20261031_000429_514_canli_kopru_tut_yarilar.ply` (iki yarı iki
+    renk).
 
 ## Sahibin kararları (2026-12-09, öğleden sonra)
 
@@ -500,7 +509,8 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
     kayıttan kipte 2,9° dönük koydu; iki kopya arasındaki uzaklığın ortancası 13 ve 20 cm, ICP'yle çakıştırılınca ~7 cm
     (döngü kapamanın kaba önizlemesi; düzeltilmiş haritalar klasörde). Parça içinde ilk parçanın iki yarısı arasında
     canlıda 2,6°, kayıttan kipte 5,6° (yarılar az örtüştüğü için kaba).
-  - Yorum: çift duvarın asıl kaynağı parça köprüsü; sahibi iki renkli haritada doğruladı (2026-12-09): odanın iki
+  - Yorum (2026-12-10'da düzeltildi: asıl kaynak köprü değil, zincirin biriken dönme kayması; "Sahibin kararları
+    (2026-12-09, akşam)"): çift duvarın asıl kaynağı parça köprüsü; sahibi iki renkli haritada doğruladı: odanın iki
     yarısı iki ayrı parça, birleşme yerlerinde kayma var; ICP'yle düzeltilmiş haritada koltuk doğru yerine geçti.
     Kayıttan kipte kayan duvarlar da büyük olasılıkla o kipin kendi kopmasından (470. saniye) sonra görülenler; canlı
     kip orada kopmadığı için hizalı. Hızlı dönüş kareleri karışık: 353. saniyede köprü
@@ -667,7 +677,7 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
      "Sıradaki işler" 9).
   5. (4b) Sarı alanın gerçek uçuşta sınanması: 31 Ekim'de zayıf kare çıkmadı; zayıf kare çıkacak bir kayıtta (ör. loş
      kayıt, "Sahibin açık işleri" 4).
-  6. Çift duvarın ölçümü yapıldı (yukarıda, "Göz denetimi"): asıl kaynak köprü (sahibi doğruladı). Önerileri: (a) döngü kapama
+  6. Çift duvarın ölçümü yapıldı (yukarıda, "Göz denetimi"): asıl kaynak zincirin biriken dönme kayması (2026-12-10). Önerileri: (a) döngü kapama
      (Faz 5) parçaları bağlasın; ICP önizlemesi iki kopya arasını 13–20 cm'den ~7 cm'ye indiriyor; (b) daha az kopma:
      yavaş dönüş uyarısı ve "dur, bak" (Faz 6); hızlı dönüş kareleri denetimden geçerse köprü olarak alınsın ("Faz 3'ten
      kalan sorular" 2'ye yeni veri). Sahibi döngü kapamayı ve yavaş dönüş uyarısıyla "dur, bak"ı onayladı
@@ -683,11 +693,11 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
      kurulu değil; YOLO'nun yaygın sürümü AGPL lisanslı, ticari karar açıkken seçilmez). Ölçüm: fr3_walking_xyz
      (diskte; 4c'nin en kötü dizisi, yanlış güven %11–20); gerçek haritadan da insan çıkarılmalı (Kinect'in derinliği
      de insanı taşır).
-  8. Ölçek kuralı (D'den, 2026-12-09): bir bakıştan henüz ölçüm yokken gelen ölçüm, öbür bakışların ölçeğinden %35'ten
-     çok ayrılıyorsa alınmaz. Koda eklensin mi (testi ve belgesiyle)?
-  9. Köprü kareleri (2026-12-09): şüpheli çıkan köprü karesi çapa havuzunu boşaltmasın; 31 Ekim'de denensin mi?
-     Canlı kip 470. saniyedeki kareleri hiç almadığı için orada kopmamıştı; köprü kareleri de 353. saniyedeki kopmayı
-     kaldırmıştı. İkisi birlikte 31 Ekim'i kopmasız geçirebilir.
+  8. Ölçek kuralı (D'den): sahibinin onayıyla koda girdi (2026-12-10; OLCEK).
+  9. Köprü kareleri: deneme yapıldı (2026-12-10): şüpheli ya da bağlanamayan köprü karesi hiç alınmamış sayılınca 31
+     Ekim kopmadan geçti. Kalıcı hâli: öneri kayıttan haritada şimdi (hızlı kareler zinciri bağlar, haritaya çizilmez),
+     canlı kipte Faz 6'da (hızlı dönüşte saniyenin altında ~4 kare gelir, Nested her birine ~0,6 s harcar; ekran
+     kartının yetişmesi ölçülerek). Sahibinin kararı bekleniyor.
 
 - **Faz 3'ten kalan sorular** (2026-12-07; kapanış ve `main` kararlaştı, yukarıda "Sahibin kararları"):
   1. **Döngü kapamanın yolu** ("Sıradaki işler" 11): öneri, Map2SLAM'in tasarımını Nested'le kurmak (inceleme, bölüm 5
@@ -895,3 +905,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin onayıyla yükseklik çapası 31 Ekim'de açık ve kapalı karşılaştırıldı (iki kip; `data\araclar\goz_20261209\parca_olcumu.py`, zemin ölçüsü eklendi): parça içinde zemin ToF'un düzeyine oturuyor (çapasız ~10 cm aşağıda), parçalar arasında 7–11 cm basamak açılıyor (her parçaya ayrı zemin); zincir, yatay doğruluk ve zeminin dalgası (~20 cm) değişmiyor. Öneri: tek zeminli çapa, Faz 5'te poz grafiğinde. ICP ve köprü karesi sahibine anlatıldı; sahibi çift duvarın nedenini doğruladı, döngü kapamayı ve daha az kopmayı onayladı, yön çapasını Faz 5'e not ettirdi. Commit'lenmedi. |
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararı: tek zeminli yükseklik çapası Faz 5'te poz grafiğinde (DURUM, PLAN); zemin basamağı şekille anlatıldı. Sahibinin isteğiyle köprü kareleri sınandı (31 Ekim, canlı kip, `canli_kopru`): 353. saniyedeki kopma kalktı, 470. saniyedeki kaldı (iki hızlı kare şüpheli); hızlı kareleri haritaya çizmemek parça içini iyileştirdi. Faz 4'te kalanlar sahibine sıralandı. Commit'lenmedi. |
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: başlangıç değerleri onaylandı, insan tespiti son rötuşta, `main`'e birleştirme ilk hesabın modelinde, commit. Sahibinin isteğiyle D'nin ölçek pürüzü ölçüldü (`data\araclar\olcek_20261209\olcek_dikey.py`): neden dikey hız değil, eğik bakışta ToF ile kameranın farklı yüzeyleri ölçmesi; önerilen kural benzetimde 1,58 → 1,06, 31 Ekim'e dokunmuyor. 70°'lik sıçrama sınırı yardım etmedi (üç şüpheli kare çapa havuzunu boşalttı). Günün belge değişiklikleri commit'lendi. |
+| 2026-12-10 | Claude (Opus 5.5), aynı oturum | Sahibinin onayıyla ölçek kuralı koda girdi (`kasif.scale`, iki test): D 1,58 → 1,10, 31 Ekim ve EuRoC değişmedi; tam kapı 434/435 (yeniden başlama 10,1 s, kabul içinde). Köprü havuzu denemesi: 31 Ekim kopmadan geçti; ama uçuşun iki yarısı yine 4,2° ayrı, çift duvarın asıl kaynağı köprü değil biriken dönme kayması (düzeltildi: DURUM, HARITA, ZINCIR, karar 0011). Commit'lenmedi. |

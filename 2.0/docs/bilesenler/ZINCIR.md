@@ -174,12 +174,16 @@ en küçük ve en büyük:
 - Karanlık dizilerin anahtar kareleri seçicinin eşiğinin altında: zincire girmiyor.
 - Parça köprüsü kaba: birden çok parçalı dizilerde köprülü ATE parça içindekinin birkaç katı (telemetrinin hızı
   0,1 m/s adımla). Kendi uçuşumuzda (31 Ekim, 2026-12-09): köprü ikinci parçayı 2,9–4,5° dönük koydu; aynı duvar iki
-  kez, 13–20 cm arayla çizildi (göz denetimi; DURUM).
+  kez, 13–20 cm arayla çizildi (göz denetimi; DURUM). Ama kopmasız zincirde de uçuşun iki yarısı 4,2° ve 16 cm
+  ayrı (2026-12-10): bu dönmenin çoğu köprünün değil, zincirin biriken kaymasının; köprü onu ne düzeltiyor ne
+  büyütüyor.
 - Köprü kareleri denemesi (31 Ekim, canlı kip, 2026-12-09): hızlı dönüş kareleri zincire basamak oldu, haritaya
   çizilmedi. 353. saniyedeki kopma kalktı; 470. saniyede iki hızlı kare şüpheli çıktı ve zincir yine koptu (bir kopma,
   daha geç). Hızlı kareleri haritaya çizmemek parçanın iç tutarlılığını iyileştirdi (DURUM). 70°'lik sıçrama sınırı
   yardım etmedi (kopma 3,7 s kaydı): 470. saniyede üç şüpheli kare art arda gelince "son 3 kare" kuralı eski çapaları
-  havuzdan düşürdü.
+  havuzdan düşürdü. Şüpheli ya da bağlanamayan köprü karesi hiç alınmamış sayılınca (havuzu boşaltmayınca)
+  zincir 31 Ekim'in tamamında kopmadı (2026-12-10; deneme, kod değişmedi): 108 kare tek parça, iki köprü karesi
+  atlandı, zeminin eğimi 3,0° → 1,8°.
 
 **Denetimler** (son ölçüm, 2187 adım; betik `data\araclar\zincir_20261206\cozumle.py`):
 

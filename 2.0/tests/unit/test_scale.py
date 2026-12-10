@@ -208,6 +208,32 @@ def test_grazing_floor_is_not_trusted() -> None:
         assert found == (None if expected is None else pytest.approx(expected, abs=0.01))
 
 
+def test_new_view_must_agree_with_other_views() -> None:
+    """D uçuşu (2026-12-09): aşağı bakışta oran ~1,05. Eğik bakışın ilk ölçümü 1,6 (ToF alttaki alçak zemini, kamera
+    çevredeki yüksek yüzeyi ölçmüş): öbür bakışlardan %35'ten çok ayrı, alınmaz. 1,2 (bakışa bağlı olağan fark)
+    alınır."""
+
+    def floor_for(ratio: float) -> float:
+        return (2.0 + scale.TOF_OFFSET_M) / ratio
+
+    estimate = scale.Scale()
+    for ratio in (1.02, 1.05, 1.08):
+        assert estimate.add(2.0, 1.5, floor_for(ratio), pitch=-90.0)
+    assert not estimate.add(2.0, 1.5, floor_for(1.6), pitch=-40.0)
+    assert estimate.count == 3
+    assert estimate.add(2.0, 1.5, floor_for(1.2), pitch=-40.0)
+    assert estimate.value == pytest.approx(1.065)
+
+
+def test_first_view_has_nothing_to_compare() -> None:
+    """Uçuşun ilk ölçümü karşılaştıracak öbür bakış bulamaz, alınır; aynı bakışın sonraki ölçümleri de karşılaştırılmaz
+    (bugünkü tanıklar düzeltir)."""
+    estimate = scale.Scale()
+    assert estimate.add(2.0, 1.5, (2.0 + scale.TOF_OFFSET_M) / 1.6, pitch=-40.0)
+    assert estimate.add(2.0, 1.5, (2.0 + scale.TOF_OFFSET_M) / 1.05, pitch=-45.0)
+    assert estimate.count == 2
+
+
 def test_scale_comes_from_similar_views() -> None:
     """Aşağı bakarken (−90°) oran 0,86 (C uçuşundaki gibi). Aşağı bakışın ölçeği 0,86; ileri bakışın (0°) ölçümü yok:
     çarpan ileri bakarken 1'e döner (Nested'e güvenilir), aşağı bakınca yine 0,86'ya iner."""

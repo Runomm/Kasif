@@ -50,6 +50,10 @@ flowchart LR
    açılardaki son ölçümlerin ortancası ölçektir (son 61 ölçüm, ~1–2 dakikalık uçuş). Benzer bakıştan en az 3 ölçüm
    yoksa çarpan yavaşça 1'e döner: Nested'e güvenilir. Tek bir yanlış ölçüm (ör. eşyanın üstündeki ilk ölçüm) ortancayı
    kaydıramaz; sonraki doğru ölçümler onu geçersiz kılar (`test_first_reading_over_furniture_heals`).
+   Bir bakışta henüz 3 ölçüm yokken gelen ölçüm, öbür bakışların (±20° dışı) ortancasından %35'ten çok ayrılırsa
+   alınmaz: eğik bakışta ToF drone'un tam altını, kamera çevreyi ölçer; zemin düz değilse (dışarıda basamak,
+   eğim) ikisi farklı yüzeydir (D uçuşu; sahibinin onayıyla, 2026-12-09). Öbür bakıştan ölçüm yoksa
+   karşılaştırılmaz; aynı bakışın ölçümleri birbirini tanıklarla düzeltir.
 5. **Zincirde** (`Chain(..., scale=Scale())`): her pencerenin derinlikleri ve yer değişimleri zincire uygulanan
    çarpanla (`Scale.factor`) çarpılır. Çarpan kestirime yavaşça yaklaşır: en az 3 ölçüm toplanmadan 1'de kalır, sonra
    anahtar kare başına en çok %2 değişir. Benzetme: dümeni bir anda kırmak yerine yavaşça çevirmek; ölçek birden
@@ -90,6 +94,7 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `SAMPLES` | 61 | ortancadaki son ölçüm sayısı (15 yolu büküyordu; "Ölçüm") |
 | `MIN_FLOOR_DEG` | 20° | zemin noktası ufkun en az bu kadar altında görülmeli (yatık zemin kısa bulunuyor) |
 | `VIEW_DEG` | 20° | ölçek benzer bakıştan: bakışın açısı bundan yakın ölçümler |
+| `NEW_VIEW_JUMP` | 0,35 | yeni bakışın ilk ölçümleri öbür bakışların ölçeğinden bundan çok ayrılamaz (D uçuşu) |
 | `GAP_SAMPLES` | 15 | barometre tanığının ortancası (barometrenin kaymasını izler) |
 | `READY_SAMPLES` | 3 | bu kadar ölçüm toplanmadan zincirin çarpanı 1 |
 | `FACTOR_STEP` | %2 | çarpanın anahtar kare başına en büyük değişimi |
@@ -118,6 +123,8 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_factor_moves_slowly`: 3 ölçümden önce çarpan 1; sonra anahtar kare başına %2.
 - `test_grazing_floor_is_not_trusted`: Mini 3'ün görüşüyle 2,2 m'de ufka bakınca ölçüm yok, 45° aşağı bakınca var.
 - `test_scale_comes_from_similar_views`: aşağı bakışta oran 0,86; ileri bakışta ölçüm yok, çarpan 1'e döner.
+- `test_new_view_must_agree_with_other_views`, `test_first_view_has_nothing_to_compare`: yeni bakışın ilk ölçümü
+  öbür bakışlardan %35'ten çok ayrılırsa alınmaz (D uçuşu gibi); öbür bakış yoksa karşılaştırılmaz.
 - `test_anchor_pulls_height_back_to_tof`, `test_chain_height_stays_on_tof`: motor her adımda 3 cm yükselirken çapayla
   kayma büyümez, çapasız her adımda büyür.
 - `test_scaled_result_keeps_rotations`.
@@ -199,10 +206,11 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
   "dikeyde durgunken ölç" kuralı hiçbir ölçümü atmıyor). İyi iki ölçüm tam aşağı bakışta (−90°; oran 1,02–1,10),
   bozuk beşi eğik bakışta (−24…−73°; oran 1,45–1,71). ToF − barometre sürekli ~0,5 m: drone kalkış yerinden alçak bir
   zeminin üstündeydi; eğik bakışta ToF tam alttaki alçak zemini, kamera çevredeki daha yüksek yüzeyi ölçtü. İç mekânda
-  (31 Ekim) zemin düz, oranlar tutarlı (1,11–1,27). Önerilen kural: bir bakıştan henüz ölçüm yokken gelen ölçüm, öbür
-  bakışların ölçeğinden %35'ten çok ayrılıyorsa alınmaz (Nested'in bakışa bağlı hatası ~%30). Benzetimde D'nin beş
-  bozuk ölçümü atılıyor (ölçek 1,58 → 1,06, canlı kipinkiyle aynı), 31 Ekim'in 65 ölçümünden hiçbiri atılmıyor
-  (1,174). Koda girmesi sahibinin kararında.
+  (31 Ekim) zemin düz, oranlar tutarlı (1,11–1,27). Kural (sahibinin onayıyla koda girdi, 2026-12-10; yukarıda, 4): bir bakışta henüz 3 ölçüm
+  yokken gelen ölçüm, öbür bakışların (±20° dışı) ortancasından %35'ten çok ayrılırsa alınmaz. Yeniden ölçüm: D'nin
+  kayıttan kipinde bozuk beş ölçümün dördü atılıyor (−72,8°'deki tam aşağı bakışın ±20°'sinde, aynı bakış sayılıyor),
+  ölçek 1,58 → 1,10 (canlı kip 1,06); 31 Ekim değişmedi (65 ölçüm, 1,174); EuRoC'ta yol hatası değişmedi (ortanca
+  45,5 cm; `data\veri_testi\20261209_210203`).
 - **Kendi drone'umuzda (C kaydı, `c_olcek.py`):** drone yerdeki tahtanın 1,06 m üstünde, kamera aşağı bakıyor; 134
   ölçümün hepsinde zemin bulundu. Tahtanın gerçek yüksekliği / Nested'in zemin yüksekliği = 0,86 (karelerin yarısı
   0,83–0,99): Nested aşağı bakışta zemine uzaklığı %17 fazla buluyor. Faz 3'te tahtayla bağımsız ölçülen derinlik
@@ -215,7 +223,8 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 ## Bilinen sınırlar
 
 - Eğik bakışta ToF ile kamera farklı yerleri ölçer: ToF tam altı, kamera ileriyi ve çevreyi. Zemin düz değilse
-  (dışarıda basamak, eğim) oran yanlış çıkar (D uçuşu, 2026-12-09); önerilen kural "Ölçüm"de.
+  (dışarıda basamak, eğim) oran yanlış çıkar (D uçuşu, 2026-12-09). Yeni bakışın ilk ölçümleri artık öbür
+  bakışlarla karşılaştırılıyor; uçuşun ilk ölçümleri ve hep aynı bakışla geçen bir uçuş bundan korunmaz.
 - Yükseklik çapasında zeminin düzeyi her parçada ayrı ve parçanın ilk kabul edilen ölçümüyle kuruluyor (ilk ölçümde
   tanık yok). İki sonucu var: parçalar arasında zemin basamağı (31 Ekim'de 7–11 cm; köprünün dikey hatası örtülmüyor)
   ve drone eşyanın üstünden başlarsa düzeyin eşyanın boyu kadar yanlış kurulması (31 Ekim'de ilk ölçüm sonrakilerin

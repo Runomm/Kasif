@@ -251,8 +251,9 @@ zemini ~10 cm aşağıda çiziyor) ve zemin tek bir düzlem değil (yatay yüzey
 yüksekliği 3,3 m. 4b'den sonra (boşlukla) blok sayısı
 3 100–3 300'den ~6 000–6 100'e çıktı (~60 MB); iki kipte de zayıf kare çıkmadığı için sarı alan yok. Sahibinin göz
 denetimi (2026-12-09): iki kipte de bir duvar ve önündeki kanepe iki kez çizilmiş, biri öbürünün önünde. Neden
-(ölçüldü, sahibi doğruladı): zincir iki parça ve ikinci parça kaba telemetri köprüsüyle yerleşiyor ([ZINCIR](ZINCIR.md), "Parça
-köprüsü"; döngü kapama düzeltecek, Faz 5). Kayıttan kipte kapılı duvar ve bir köşenin duvarları kaymış, canlı
+(ölçüldü, sahibi doğruladı): zincir iki parçaydı ve birleşme yerinde kayma görünüyor; asıl kaynak zincirin uçuş boyunca biriken dönme
+kayması (kopmasız zincirde de uçuşun iki yarısı 4,2° ve 16 cm ayrı, 2026-12-10; [ZINCIR](ZINCIR.md)); döngü
+kapama düzeltecek (Faz 5). Kayıttan kipte kapılı duvar ve bir köşenin duvarları kaymış, canlı
 kipte hizalı: kayıttan kipin sınırları daha da gevşetilmez (karar 0011). Ölçüm (2026-12-09): iki kipte de zincir
 bir kez kopuyor, farklı dönüşlerde; köprü ikinci parçayı 2,9–4,5° dönük koyuyor; iki kopya arası uzaklığın ortancası
 13–20 cm, ICP'yle ~7 cm. Kayıttan kipte kayan duvarlar büyük olasılıkla o kipin kendi kopmasından (470. saniye)

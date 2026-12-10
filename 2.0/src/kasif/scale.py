@@ -40,6 +40,8 @@ GAP_SAMPLES = 15  # barometre tanığının ortancası daha kısa: barometrenin 
 READY_SAMPLES = 3  # bu kadar ölçüm toplanmadan zincirin ölçeği değişmez
 FACTOR_STEP = 0.02  # zincire uygulanan ölçek anahtar kare başına en çok bu oranda değişir
 VIEW_DEG = 20.0  # ölçek benzer bakıştan: bakışın ufka göre açısı bundan yakın ölçümler (Nested'in ölçeği bakışa bağlı)
+NEW_VIEW_JUMP = 0.35  # yeni bakışın ilk ölçümleri öbür bakışların ölçeğinden bundan çok ayrılamaz (Nested'in bakışa
+# bağlı farkı ~%30: C'de aşağı bakış 0,86, D'de ileri bakış 1,16; D'nin farklı yüzey ölçümleri %37–58 ayrıydı)
 ANCHOR_GAIN = 0.5  # yükseklik çapası: ToF'la zincirin yüksekliği arasındaki farkın her karede düzeltilen payı
 
 
@@ -144,8 +146,24 @@ class Scale:
         nested = None if near is None else abs(floor * near - height) <= JUMP_M
         if (barometer is False and nested is not True) or (nested is False and barometer is not True):
             return False  # altta eşya: ToF zemini değil eşyanın üstünü ölçüyor
-        self._ratios.append((pitch, height / floor))
+        ratio = height / floor
+        if self._other_views_disagree(pitch, ratio):
+            return False
+        self._ratios.append((pitch, ratio))
         return True
+
+    def _other_views_disagree(self, pitch: float | None, ratio: float) -> bool:
+        """Bu bakışta henüz READY_SAMPLES ölçüm yoksa oran, öbür bakışların (VIEW_DEG'den uzak) ortancasından
+        NEW_VIEW_JUMP'tan çok ayrılamaz. Eğik bakışta ToF drone'un tam altını, kamera çevreyi ölçer; zemin düz değilse
+        (dışarıda basamak, eğim) ikisi farklı yüzeydir ve oran yanlış çıkar (D uçuşu, 2026-12-09). Öbür bakıştan ölçüm
+        yoksa karşılaştırılmaz; aynı bakışın ölçümleri birbirini bugünkü tanıklarla düzeltir."""
+        if pitch is None:
+            return False
+        similar = sum(1 for p, _ in self._ratios if p is None or abs(p - pitch) <= VIEW_DEG)
+        others = [r for p, r in self._ratios if p is not None and abs(p - pitch) > VIEW_DEG]
+        if similar >= READY_SAMPLES or not others:
+            return False
+        return abs(ratio / float(np.median(others)) - 1) > NEW_VIEW_JUMP
 
 
 class Anchor:
