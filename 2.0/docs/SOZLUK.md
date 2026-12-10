@@ -5,7 +5,7 @@ Projede geçen terimler, basit anlatımla.
 | Terim | Anlamı |
 |---|---|
 | 25010 | ISO/IEC 25010:2023. Yazılım kalitesini 9 özellikle tanımlayan uluslararası standart ([KALITE.md](KALITE.md)). |
-| Alt harita | Haritanın bir yapboz parçası. Birkaç metrelik yolda çekilen karelerden yapılır ve bir anahtar kareye bağlıdır. |
+| Alt harita | Haritanın bir yapboz parçası (Faz 5a): birkaç anahtar karenin gördüğü yerin TSDF'i ve dünyada bir taban pozu. Döngü kapanınca parçalar yalnız kaydırılır, içleri bozulmaz ([ALT_HARITA](bilesenler/ALT_HARITA.md)). |
 | Anahtar kare | İşlenmeye değer kare: net çekilmiş ve yeni bir bakış açısı getiriyor. Her kare işlenmez. Video sıkıştırmadaki anahtar kare başka bir şeydir: bkz. I-kare. |
 | Annex-B | H.264 videonun bayt düzeni: her birim `00 00 00 01` başlangıç koduyla başlar. Köprü videoyu bu düzende yollar. |
 | ANS | Ataletsel navigasyon: ivme ve dönüş algılayıcılarından (IMU) konum ve yön bulmak. |
@@ -25,9 +25,11 @@ Projede geçen terimler, basit anlatımla.
 | Çekül denemesi | Kalibrasyonu tahtadan bağımsız sınamak: gerçekte düz olan kenarlar (kapı, ekran çerçevesi) düzeltilmiş görüntüde düz görünmeli. Hangi bozulma gücünün onları en düz yaptığına bakılır. 2 Aralık kalibrasyonundaki bükük tahta böyle yakalandı ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
 | DA3, Nested | Depth Anything 3 model ailesi. Nested (DA3NESTED-GIANT-LARGE-1.1) aynı anda birkaç kareden metre cinsinden derinlik ve kamera konumu çıkarır. |
 | Dayanak kare | Nested'in bir pencereyi kurarken başa aldığı, öteki kareleri ona göre yerleştirdiği kare. Nested kendisi seçer (`saddle_balanced`). Büyük bakış sıçramalı pencerede yanlış dayanak pencereyi çökertebiliyor ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Kötü kareye dayanıklılık"). |
+| Derinlik tutarlılığı | Döngü doğrulamasının denetimi: iki karenin derinliği birbirine izdüşürülür; derinliği %10 içinde tutan piksellerin payı iki yönde de %40'ı geçmeli (Map2SLAM). Düz bir duvara paralel kaymayı yakalayamaz. |
 | Doğruluk (harita) | Haritanın noktalarının gerçek yüzeye ortalama uzaklığı. Yanlış ya da çift duvar bunu büyütür. Kesinlik: 5 cm'den yakın noktaların payı. Karşıtı tamlık ([HARITA](bilesenler/HARITA.md)). |
-| Döngü kapama | Daha önce geçilen bir yeri tanıyıp biriken kaymayı düzeltmek. |
+| Döngü kapama | Daha önce geçilen bir yeri tanıyıp biriken kaymayı düzeltmek: parmak iziyle aday, Nested'le doğrulama, poz grafiğiyle düzeltme ([DONGU](bilesenler/DONGU.md)). |
 | Duvar kalınlığı | Kalite testinin bir ölçüsü: bir penceredeki kareler aynı yüzeyi ne kadar ayrı yere koyuyor. Haritada bu ayrılık duvarı kalınlaştırır; gerçek değer gerekmez ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). Pencerenin kapsadığı açıyla kendiliğinden büyüdüğü için farklı pencere boylarını karşılaştırmaz. |
+| Eğim çapası | Poz grafiğinde her anahtar karenin yatay eksenler çevresindeki dönüşünü gimbale (yerçekimine göre dengeli) bağlayan yay; zeminin eğimine ve dalgasına karşı. Öneri (Faz 5). |
 | Ekran kartı süreci | Nested'in çalıştığı ayrı program parçası (süreç). Çökerse ya da takılırsa ana süreç ayakta kalır ve onu yeniden başlatır ([MOTOR](bilesenler/MOTOR.md)). |
 | El sıkışma | Bağlantının başında iki tarafın birbirini tanıması. Kâşif'te köprü soru sorar, PC kanıtını yollar, köprü kendi kanıtıyla yanıt verir ([KOPRU](bilesenler/KOPRU.md)). |
 | Entegrasyon testi | Gerçek parçaları birlikte, kısa gerçek verilerle deneyen test. |
@@ -37,17 +39,20 @@ Projede geçen terimler, basit anlatımla.
 | Faz ilişkisi (phase correlation) | İki görüntü arasındaki kaymayı bulma yöntemi: görüntüler frekans uzayında karşılaştırılır. Hızlıdır ve pikselin altında doğruluk verir. Ölçüm aracı kameranın dönüşünü böyle izler. |
 | FFmpeg, PyAV | FFmpeg, video kodlayıp çözen yaygın kütüphane; PyAV, onu Python'dan kullanmanın yolu. 2.0 videoyu PyAV ile çözer. |
 | frame_num (drone'un fişi) | H.264'te her referans kareyle bir artan, I-karede sıfırlanan sayaç. Drone'da 16'da başa sarar. Kodlayıcı onu her karenin içine yazar; atlaması yolda kayıp kare demektir ([KORUMA](bilesenler/KORUMA.md)). |
+| Gauss-Newton | Çok değişkenli en küçük kareler çözümü: hata, değişkenlerin küçük bir adımına göre doğrusallaştırılır, en iyi adım bulunur, tekrarlanır. Levenberg-Marquardt sönümlemesi adım hatayı artırırsa adımı kısaltır. Poz grafiği böyle çözülür. |
 | Gecikme telafisi | Verinin yaşını (çekildiği andan bu yana geçen süreyi) hesaba katıp drone'un şimdiki yerini tahmin etmek. Görüntüde duvar 1 m'de ama veri 200 ms eski ve drone 0,5 m/s'yle ilerliyorsa duvar şimdi 0,9 m'dedir. |
 | Gerçek yüzey | Haritayı ölçmek için gerçek derinlikle (Kinect, lazer taraması, sentetik derinlik) ve gerçek yerlerle kurulan harita. Yalnız kameraların gördüğü yeri içerir. |
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
 | GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
 | Güvenlik sorgusu | "Bu nokta boş ve en yakın engel en az r uzakta mı?" sorusu (`Map.safe`, Faz 4c). r drone'un merkezinden ölçülür: drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm) artı en az 30 cm pay (ölçüme göre), yani ~50 cm. |
+| Huber | Gürbüz hata işlevi: küçük hata karesiyle, büyük hata doğrusal sayılır. Tek bir aykırı ölçüm (eşyanın üstüne düşen ToF) çözümü çekemez. |
 | H.264, kodek | H.264 bir video sıkıştırma yöntemi; kodek, videoyu sıkıştıran ya da açan yazılım. Drone'un canlı görüntüsü H.264. |
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
 | HMAC | Ortak bir gizli anahtarı ağdan hiç yollamadan kimlik kanıtlama yöntemi: biri rastgele bir soru sorar, öteki anahtarla imzalayıp yanıtlar. |
 | Homografi | Bir düzlemi görüntüye taşıyan 3 × 3'lük dönüşüm. Örnek: düz bir tahtanın her noktasının görüntüde nereye düştüğü. |
 | ICL-NUIM | Imperial College'ın bilgisayarla çizilmiş oturma odası veri seti: kusursuz derinlik, gerçek yol ve odanın yüzey modeli. Haritanın doğruluğu için (2026-12-08'de indi). |
+| ICP | Adım adım en yakın nokta (Iterative Closest Point): iki nokta bulutunu üst üste oturtur. Her nokta öbür buluttaki en yakın noktayla eşlenir, eşleri en iyi çakıştıran kaydırma ve dönme bulunur, yinelenir. Benzetme: iki aydınger kâğıdındaki aynı çizimi kaydırıp döndürerek çakıştırmak. 31 Ekim'in iki yarısı böyle çakıştırıldı (göz denetimi, 2026-12-09). |
 | I-kare | Video sıkıştırmadaki anahtar kare: kendi başına çözülebilen kare. Aradaki kareler yalnız öncekinden farkı taşır; bir I-kare kaybolursa sonrakine kadar görüntü çözülemez. Drone'da her 29 karede bir gelir. |
 | İç parametreler (K) | Kameranın odak uzaklığı ve merkez noktası, piksel. Kamera kalibrasyonuyla ölçülür ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
 | İkiz (bulanık karenin ikizi) | Bulanık bir karenin penceresinde, aynı yere (20°'den yakın) bakan başka bir kare. Kalite testinde ikiz tek başına güvence çıkmadı ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). |
@@ -63,10 +68,13 @@ Projede geçen terimler, basit anlatımla.
 | Kayıttan harita | Bir uçuş kaydının canlıdaki sırayla kare seçiciden, zincirden ve haritadan geçirilmesi (`scripts/harita.py`). Sonucunu sahibi gözle denetler: odanın ortasında duvar var mı, boşluk kalmış mı. |
 | Kayıt cihazı | Köprüden gelen her şeyi, alındığı anda diske yazan parça: telemetri, kareler, saat örnekleri ([KAYIT](bilesenler/KAYIT.md)). Uçağın kara kutusu gibi. |
 | Kayma (drift) | Küçük konum hatalarının zamanla birikmesi. |
+| Kayma sınırı | Döngü doğrulamasının denetimi: döngünün istediği düzeltme, aradaki yolun olası kaymasını (0,5 m + yolun %25'i) aşamaz. |
 | Kaynak | Kareleri, zamanlarını ve o anki açıları veren parça. Canlı köprüden ya da kayıttan aynı biçimde okur ([KAYNAK](bilesenler/KAYNAK.md)). |
+| Kırılabilir yay | Poz grafiğinde ağırlığı sıfıra inebilen döngü yayı (GNC-TLS): öbür ölçümlerle çelişen yanlış döngü kopar, haritayı bozamaz. |
 | Kıyı (harita) | Bilinmeyene komşu boş küp: arkası görülmedi, orada engel olabilir. Güvenlik için engel sayılır. |
 | Kilit dosyası | Kurulu her paketin kesin sürümünü listeleyen dosya (`requirements-lock.txt`). Aynı dosyayla her bilgisayarda aynı ortam kurulur. |
 | Köprünün sıra numarası | Köprünün DJI'dan aldığı her kareye verdiği numara (video başlığında `seq`). Köprünün attığı kareler numarada boşluk bırakır; drone'un fişinden farkı, yalnız köprüdeki kaybı göstermesi ([KORUMA](bilesenler/KORUMA.md), kural 4). |
+| Köprü karesi | Hızlı dönüşte çekilmiş anahtar kare (canlının 30°/s dönüş sınırının üstünde). Kayıttan kipte zinciri bağlar, haritaya çizilmez; bağlanamaz ya da şüpheli çıkarsa hiç alınmamış sayılır (ZINCIR; sahibinin kararı, 2026-12-10). Canlıda kararı Faz 6'da. |
 | Köşe izleme | Bir karedeki belirgin noktaları (köşeleri) sonraki karede bulmak (Lucas–Kanade yöntemi). Noktaların birlikte nasıl hareket ettiğinden görüntünün dönmesi bulunur; kamera aşağı bakarken gövde dönüşünü gimbalsiz ölçmek için ([FARK](bilesenler/FARK.md)). |
 | LingBot-Map | Robbyant'ın akışlı 3B temel modeli: her yeni kare için kameranın yeri ve derinlik; ölçeği keyfî. 2.0'ın sürüklenmeyi düzelten parçası (GCR) yayımlanmadı ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | Map2SLAM | LingBot-Map 1.0'ın çevresine kurulmuş SLAM sistemi: benzer eski kareyi arama, iki karelik doğrulama, GNC-TLS'li Sim(3) poz grafiği. Linux ve 24 GB'lık kart istiyor; tasarımı Faz 5'e örnek ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
@@ -79,12 +87,13 @@ Projede geçen terimler, basit anlatımla.
 | Netlik | Görüntüdeki kenarların keskinliği (Laplace varyansı). Düz duvarda da düşüktür; kare seçici onu tek başına ret nedeni saymaz, düşükse fiziksel neden arar (yakın sahne, yakında hızlı gidiş). |
 | ONNX, TensorRT | ONNX, modelin evrensel bir dosya biçimi. TensorRT, bu dosyayı belirli bir ekran kartı için önceden derleyip hızlandıran NVIDIA aracı. |
 | Open3D | Açık kaynaklı üç boyut kütüphanesi (MIT lisansı). Haritanın TSDF'i, yüzeyi, ölçüsü ve görüntüleyicisi onunla (karar 0013). |
+| Parmak izi | Yer tanıma için anahtar kare başına bir sayı dizisi (1024 sayı): Nested'in metrik kolunun son katmanındaki sınıf işareti. Benzer yerin izi benzer; uçuşun ortalaması çıkarılarak kosinüsle karşılaştırılır (Faz 5). |
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
 | p95 | Ölçümlerin %95'inin altında kaldığı değer. Ortalamadan farklı olarak ara sıra gelen kötü durumları da gösterir. |
 | Pencere | Nested'e birlikte verilen anahtar kareler (3–8). Arka plan katmanında komşu pencereler 2–3 kare paylaşır (karar 0011). Canlı katmanda pencere en yeni kare ile çapalardan oluşur; boyu 3 kare (sahibinin kararı, 2026-12-02). |
 | Pencere zinciri | Pencereleri birbirine ekleyip uçuşun bütün yolunu çıkaran parça: her yeni anahtar kare, yeri bilinen iki çapa kareyle birlikte motora gider ([ZINCIR](bilesenler/ZINCIR.md)). Zincir sıçramada parçalara bölünür; parçaları telemetri köprüsü bağlar. |
 | Poz | Kameranın konumu ve baktığı yön, birlikte. |
-| Poz grafiği | Anahtar kareleri düğüm, aralarındaki ölçümleri yay kabul eden ağ. Döngü kapamada bütün pozlar birlikte düzeltilir. |
+| Poz grafiği | Anahtar kareleri düğüm, aralarındaki ölçümleri yay kabul eden ağ. Bütün pozlar birlikte düzeltilir: döngünün gösterdiği kayma bütün yola dağılır ([POZ_GRAFIGI](bilesenler/POZ_GRAFIGI.md)). |
 | RTT | Gidiş-dönüş süresi: bir mesajın karşıya gidip yanıtının dönmesine kadar geçen süre. |
 | Saat kayması, ppm | İki saatin farkının zamanla değişmesi. ppm milyonda bir demek: milyonda 220, saatte 0,8 s. |
 | Sahte köprü | Bir kaydı telefondaki köprü gibi yayınlayan PC programı. Testlerde drone ve telefonun yerini tutar; bilerek bozulabilir ([SAHTE_KOPRU](bilesenler/SAHTE_KOPRU.md)). |
@@ -94,6 +103,7 @@ Projede geçen terimler, basit anlatımla.
 | Sarı alan | Yalnız zayıf karelerin gördüğü yüzey: güvenilir değil, drone orayı yeniden çekmeli (karar 0011; `Map.weak_points`). |
 | Sessiz bozulma | Bir P-kare kaybolunca sonraki karelerin hatasız ve işaretsiz, ama yanlış çözülmesi. Sonraki I-kareye kadar sürer. |
 | Seyrek blok | Haritada yalnız görülen yerler için açılan küp grupları. Boş geniş alanlar bellek harcamaz. |
+| SE(3) | Katı dönüşüm: yer ve yön birlikte (6 sayı). Poz grafiğinin düğümleri SE(3): Nested'in ölçeği metrik, ölçek hatası birikmiyor (Sim(3) gerekmiyor). |
 | Sim(3) | Benzerlik dönüşümü: yer, yön ve ölçek birlikte (7 sayı). Ölçeği pencereden pencereye biraz oynayan bir modelin yolunu düzeltirken ölçek de düzelir. |
 | Sistem testi | Bütün sistemi uçtan uca deneyen test: kayıtlarla, canlı köprüyle, gerçek uçuşla. |
 | Sorgu-yanıt (challenge-response) | Parola yollamadan kimlik kanıtlama: biri her seferinde yeni bir soru sorar, öteki ortak anahtarla hesapladığı yanıtı yollar. Kaydedilen eski bir yanıt yeni soruya uymaz. Kâşif'te yanıt HMAC ile hesaplanır. |
@@ -119,5 +129,7 @@ Projede geçen terimler, basit anlatımla.
 | Yanlış güven | Haritanın "en yakın engel en az r" dediği bir noktada engelin gerçekte r − 10 cm'den yakın olması (Faz 4c'nin ölçüsü). |
 | Yarış durumu (race condition) | İki iş parçacığı aynı veriye aynı anda dokununca sonucun hangisinin önce davrandığına bağlı olması. Köprüde bir örneği var (bulgu K7). |
 | Yeniden izdüşüm hatası | Bilinen bir noktanın (ör. tahta köşesi) kamera modeliyle hesaplanan görüntü yeri ile görüntüde bulunan yeri arasındaki fark, piksel. Kalibrasyonun ne kadar tuttuğunu söyler. |
+| Yön çapası | Poz grafiğinde her anahtar karenin yönünü (dünyanın yukarısı çevresindeki dönüşü) DJI'ın pusulasına bağlayan yay; uçuş boyunca biriken dönme kaymasına karşı. Pusula iç mekânda yer yer şaşar: yay gürbüz (Huber). Faz 5'te döngü kapamayla birlikte denendi (sahibinin isteği). |
 | YRNS | Yer referanslı navigasyon. Yerdeki bilinen bir işarete göre konum bulmak (ör. kalkış tahtası). |
+| Yükseklik çapası | Kameranın yüksekliğini ToF'a bağlamak: ToF zemine uzaklığı kaymadan ölçer. Faz 4'te her zincir parçasına ayrı zemin koyuyordu (31 Ekim'de 7–11 cm basamak); Faz 5'te poz grafiğinde, bütün uçuşta tek zemin (sahibinin kararı, 2026-12-09). |
 | Zayıf kare | İyi kare 2 s gelmeyince kare seçicinin eldekilerin en iyisinden aldığı anahtar kare. Bağlantı karesi olamaz; haritada sarı görünür (karar 0011). |

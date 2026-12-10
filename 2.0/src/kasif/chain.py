@@ -34,6 +34,11 @@ kareye telemetriyle bağlanır. Dönüş gimbalden (önceki parçanın yönü gi
 tümlevi ve barometre). Böylece her kare ilk parçanın koordinatında da bilinir; köprünün doğruluğu telemetrininki kadar
 (kaba). Ortak görüş çıkınca döngü kapama düzeltir (Faz 5).
 
+Köprü karesi (karar 0011; sahibinin kararı, 2026-12-10): hızlı dönüşte çekilmiş kare (kayıttan kipte; canlı kip onu hiç
+almaz) zinciri bağlar ve sağlamsa çapa olur. Çapası bulunamazsa ya da şüpheli çıkarsa hiç alınmamış sayılır ("atlandı"):
+havuzda yer kaplamaz, yeni parça başlatmaz, birini çıkar'ın suçlaması da geri alınır. 31 Ekim uçuşu böyle hiç kopmadı;
+şüpheli köprü kareleri havuzu doldurunca eski çapalar düşüyor ve zincir kopuyordu. Haritaya çizilmez (kasif.replay).
+
 ToF'la ölçek (Faz 4a; kasif.scale): ölçek verilirse her pencerenin derinliği ve yer değişimleri o anki çarpanla
 (Scale.factor) çarpılır; yerleştirilen her şüphesiz kareden (zemin görünüyor, ToF geçerli) yeni bir ölçüm alınır.
 Çarpan kestirime yavaşça yaklaşır (anahtar kare başına en çok %2): birden sıçrasa çapalar pencereyi tutmazdı. Yükseklik
@@ -88,10 +93,13 @@ class Placement:
     turn_deg: float  # en yeni çapaya göre dönüşün gimbalinkinden farkı (yön); çapasızsa nan
     climb_m: float  # en yeni çapaya göre yükselmenin en yakın tanıktan farkı (dikey); tanık yoksa nan
     problems: list[str]  # tutmayan denetimler: "ortak kare", "yön", "dikey"
-    verdict: str  # "güvenilir", "yeniden ölçüldü", "şüpheli" ya da "yeni parça"
+    verdict: (
+        str  # "güvenilir", "yeniden ölçüldü", "şüpheli", "yeni parça" ya da "atlandı" (köprü karesi, zincire girmedi)
+    )
     blamed: int | None  # birini çıkar'ın suçladığı çapa (çapalığı bitti); yoksa None
     joined: Floats | None  # 4 × 4, ilk parçanın koordinatında (parça köprüleriyle); köprü kurulamadıysa None
     result: Result | None  # pencerenin sonucu (derinlik haritaya gider); yeni parçanın ilk karesinde None
+    floor: bool = False  # ToF zemini ölçtü: ölçek bu ölçümü kabul etti (yükseklik çapası; kasif.loop)
 
 
 @dataclass(frozen=True)
@@ -129,11 +137,17 @@ class Chain:
         self._rotations: dict[int, list[tuple[Floats, Floats]]] = defaultdict(list)  # parça → (zincirdeki, gimbal)
         self._joins: dict[int, Floats | None] = {}  # parça → ilk parçanın koordinatına dönüşüm
 
-    def add(self, frame_id: int, image: Image, clues: Clues, weak: bool = False) -> Placement:
-        """frame_id: karenin kimliği; clues: o anın telemetrisi; weak: zayıf kare."""
+    def add(self, frame_id: int, image: Image, clues: Clues, weak: bool = False, bridge: bool = False) -> Placement:
+        """frame_id: karenin kimliği; clues: o anın telemetrisi; weak: zayıf kare; bridge: köprü karesi (hızlı dönüşte
+        çekilmiş): bağlanamaz ya da şüpheli çıkarsa hiç alınmamış sayılır (yukarıda, "Köprü karesi")."""
         recent = [link for link in self._recent if link.anchor]  # son 3 kare içinde çapa olabilenler (karar 0011)
         view = clues.attitude[:, 2]
         anchors = [recent[k] for k in choose([(link.clues.attitude[:, 2], link.segment) for link in recent], view)]
+        if not anchors and bridge:
+            nan = math.nan
+            return Placement(
+                frame_id, np.eye(4), max(self.segments - 1, 0), [], nan, nan, nan, nan, [], "atlandı", None, None, None
+            )
         if not anchors:
             segment, self.segments = self.segments, self.segments + 1
             self._joins[segment] = self._bridge(clues)
@@ -154,7 +168,11 @@ class Chain:
                 None,
             )
         else:
+            pool = self._recent.copy()  # birini çıkar bir çapayı suçlayabilir: atlanan köprü karesinde geri alınır
             placement = self._place(frame_id, image, clues, anchors)
+            if bridge and placement.verdict == "şüpheli":
+                self._recent = pool
+                return dataclasses.replace(placement, verdict="atlandı", joined=None, result=None)
         suspect = (
             placement.verdict == "şüpheli"
         )  # yanlış olabilir: köprüye, gimbal oturtmasına ve çapalığa dayanak olmaz
@@ -177,6 +195,7 @@ class Chain:
         pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(clues.attitude[:, 2] @ self.up)))))  # bakış, ufka göre
         raw = None if floor is None else floor / self.scale.factor
         accepted = self.scale.add(clues.tof, clues.altitude, raw, pitch)
+        placement = dataclasses.replace(placement, floor=accepted)
         pairs = self._rotations[placement.segment][-RECENT * 3 :]
         if self.anchor is None or not accepted or clues.tof is None or len(pairs) < 2:
             return placement

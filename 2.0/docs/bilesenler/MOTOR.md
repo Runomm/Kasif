@@ -46,6 +46,7 @@ Boş pencere, kimlik sayısı tutmayan, renkli olmayan ya da farklı boyda karel
 | `poses` | Her karenin pozu (N × 4 × 4), kameradan pencereye; ilk karenin pozu birim matris | metre |
 | `scale` | Nested'in metrik ölçek çarpanı (bilgi için) | — |
 | `seconds`, `peak_gb` | Pencerenin süresi (ön ve son işleme dahil) ve en yüksek ekran kartı belleği | s, GB |
+| `fingerprints` | Karelerin parmak izi (N × 1024, birim uzunlukta; döngü kapama, Faz 5); motor vermezse yok | — |
 
 Kamera ekseni OpenCV düzenindedir: x sağa, y aşağı, z ileri (bakış yönü).
 
@@ -256,6 +257,10 @@ tetiklendiği için yeniden başlatılan süreçte aynı pencere yine hata verir
 - **`engine.relative(poses)`:** pozları ilk karenin kamerasına göre yazar.
 - **`NestedEngine.run(window)`:** bir pencereyi işler. **`available_gb()`:** pencereler için kullanılabilir bellek.
 - **`nested.clamped(own, known)`:** Nested'in kamerası, odağı bilinenin ±`CLAMP`'ı içine çekilmiş (yukarıda).
+- **`NestedEngine._catch`:** parmak izinin kancası (Faz 5; [DONGU](DONGU.md)). Metrik kolun (ViT-L) 23. katmanına
+  takılır; her pencerede karelerin sınıf işaretini saklar, `run` onları birim uzunluğa çevirip `fingerprints`'e koyar.
+  Metrik kol kareleri tek tek işler: iz pencereden bağımsızdır; ek hesap yok. Sahte motorun izi poza bağlı düzgün bir
+  işlev (`fake_engine.fingerprint`: yakın pozların izi benzer).
 - **`calibration.find(drone_id, size)`:** drone'un bu görüntü boyundaki kalibrasyon dosyası ya da None.
 - **`nested._load(folder, precision, device)`:** modeli kurar ve yükler; adım adım süreleri (`LoadTimes`) verir.
 - **`nested._empty_parameters()`:** model kurulurken parametreleri değersiz açar; yalnız yüklemede kullanılır.
@@ -297,8 +302,8 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 
 - **`tests/unit/test_engine.py`:** pencerenin denetimleri; işlenen boy; kamera bilgisinin çevrilmesi; ilk kareye göre
   poz.
-- **`tests/unit/test_fake_engine.py`:** sanal odanın derinliği (duvar 3 m, taban 1,5 m); sahte motor gerçek pozları ve
-  derinliği verir; kamera bilgisi verilince onu kullanır; istenen karede hata verip sürer; taşma taklidi büyük
+- **`tests/unit/test_fake_engine.py`:** sanal odanın derinliği (duvar 3 m, taban 1,5 m); sahte motor gerçek pozları,
+  derinliği ve poza bağlı parmak izini verir; kamera bilgisi verilince onu kullanır; istenen karede hata verip sürer; taşma taklidi büyük
   pencereyi yavaşlatır; tarif motoru kurar ya da bilerek kuramaz.
 - **`tests/unit/test_engine_process.py`:** ayrı süreçte sonuç; motor hatasında süreç sürer; çökmede ve takılmada
   yeniden başlar ve sonraki pencere işlenir; ölen süreç sonraki pencereden önce yeniden başlar; kurulamayan ve geç

@@ -59,6 +59,7 @@ class Result:
     scale: float  # motorun metrik ölçek çarpanı (bilgi için; sahte motorda 1)
     seconds: float  # pencerenin hesap süresi, ön ve son işleme dahil
     peak_gb: float  # pencere sırasında ayrılan en yüksek ekran kartı belleği
+    fingerprints: Floats32 | None = None  # (N, D): karelerin parmak izi, birim uzunlukta (yer tanıma; kasif.loop)
 
 
 class Engine(Protocol):

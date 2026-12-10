@@ -36,7 +36,7 @@ yollarda sürmek.
 | EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; odanın lazer taraması (ToF'un taklidi ve haritanın gerçek yüzeyi için); IMU (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
 | ICL-NUIM | `icl\living_room_trajK_frei_png` | Bilgisayarla çizilmiş oturma odası, 4 dizi (2026-12-08): renkli kare 640 × 480, 30 Hz; kusursuz derinlik; gerçek yol; odanın gerçek yüzey modeli (`icl\living_room_model`, OBJ) | Sabit (odak 481,2 / 480) |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--harita]] [--harita --boy 1 3 6]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--harita] [--dongu [--karsilastir]]] [--harita --boy 1 3 6]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
@@ -49,6 +49,12 @@ yollarda sürmek.
   - `--harita`: `--zincir` ile zincirden harita kurulur ve gerçek yüzeyle karşılaştırılır; yalnız `--harita` ile
     pencere boyu deneyi (gerçek yerle, `--boy`'daki boylarla; sonuç `harita.json`). Ölçüler ve yöntem
     [HARITA](HARITA.md)'da.
+  - `--dongu` (`--zincir` ile; Faz 5): aynı zincirin üstünde döngü kapamanın değişkenleri yan yana: döngüsüz (yalnız
+    poz grafiği) ve döngülü; `--karsilastir` ile doğrulamasız ve GNC'siz de. Her değişkenin yolu gerçekle ölçülür
+    (döngüden önce köprülü yol, sonra grafiğin yolu; aynı karelerde); döngüleri sayılır, ölçümü gerçekten 30 cm ya da
+    5°'den çok ayrılanlar "yanlış". `--harita` ile her değişkenin alt haritalı haritası da ([ALT_HARITA](ALT_HARITA.md)).
+    Sonuç `zincir.json`'da, her dizinin `loops` alanında; ekrana döngü tablosu. `zincir.json` her dizi bitince yeniden
+    yazılır (ara kayıt: uzun koşu yarıda kalırsa biten diziler kaybolmaz).
 - **Çıktı:** ekrana tablo; `data\veri_testi\<zaman>\sonuc.json`:
   - `sequences`: dizi başına kare sayısı, anahtar kare sayısı, süre (s), kamera matrisi var mı (1/0); karartmada her
     katın anahtar kare parlaklığı (`brightness_<kip>_k<kat>`, 0–255, kare seçicinin ölçüsü);
@@ -247,8 +253,9 @@ Küme özetleri ve yorum: [ZINCIR](ZINCIR.md), "Ölçüm". Denetimler ve D uçu�
 - **`datasets.find(root)`:** veri setlerindeki diziler, ada göre sıralı.
 - **`datasets.run(make_engine, root, sizes, quick, only, darken, factors)`:** seçilen dizilerde her pencere boyunu
   (karartmada her katta) ölçer; sonuç ve dizi bilgisi.
-- **`datasets.chains(make_engine, root, quick, only)`:** seçilen dizilerde zincir; `chain_score` ölçüleri;
-  `chain_table` ekrandaki tablo.
+- **`datasets.chains(make_engine, root, quick, only, tof, out, anchor, loops)`:** seçilen dizilerde zincir;
+  `chain_score` ölçüleri; `chain_table` ekrandaki tablo. `loops` verilince her değişken kendi poz grafiğini ve alt
+  haritalı haritasını kurar: `loop_score` (yolun hatası önce ve sonra, döngüler, yanlış döngüler), `loop_table`.
 - **`datasets.telemetry(sequence, times)`, `datasets.heights(pose, seconds)`:** gerçek yoldan kaba yer değişimi;
   barometre ve ToF.
 - **`euroc.load(folder)`, `euroc.camera_truth(body, body_camera)`:** EuRoC dizisi; gövdenin gerçek pozundan kameranınki.

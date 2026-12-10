@@ -93,6 +93,19 @@ def test_map_from_the_chain() -> None:
     assert float(np.mean(to_room(world, Room()))) < 0.005
 
 
+def test_bridge_frame_is_not_drawn_but_brings_the_waiting_first_frame() -> None:
+    """Köprü karesi (draw=False) kendisi çizilmez, ama penceresinde bekleyen parçanın ilk karesi çizilir."""
+    orbit = Orbit()
+    links = chain.Chain(FakeEngine(orbit))
+    placements = [
+        links.add(i, IMAGE, chain.Clues(orbit(i)[:3, :3], orbit(i)[:3, 3] - orbit(0)[:3, 3])) for i in range(2)
+    ]
+    built = mapping.Map()
+    assert not built.add(placements[0])
+    assert not built.add(placements[1], draw=False)
+    assert built.frames == 1
+
+
 def test_compare_measures_both_directions() -> None:
     """Aynı yüzey: hata 0, oranlar 1. Yüzey 10 cm kaymış: doğruluk ve tamlık 10 cm, oranlar 0. Haritada yalnız
     gerçeğin yarısı: doğruluk 0, tamlık oranı yarıdan biraz çok (sınırın 5 cm ötesi de yakın sayılır)."""

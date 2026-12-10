@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 5: alt haritalar ve döngü kapama</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  td.s, th.s { text-align: right; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#534ab7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="oky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#0f6e56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Kâşif 2.0 · Faz 5: alt haritalar ve döngü kapama</h1>
+<div class="alt">Faz sonu sunumu · 10 Aralık 2026 · Markdown kaynakları: <code>2.0/docs/raporlar/FAZ5A.md</code>,
+<code>FAZ5B.md</code> · Bileşen belgeleri: <code>ALT_HARITA.md</code>, <code>POZ_GRAFIGI.md</code>, <code>DONGU.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Harita parçalara bölündü (5a): döngü kapanınca parçalar yalnız kaydırılıyor; döngüsüz hâlde tek
+  parça haritayla aynı sonucu veriyor. Döngü kapama geldi (5b): drone eski bir yeri parmak iziyle tanıyor, Nested'le
+  doğruluyor ve biriken kaymayı bütün yola dağıtıyor. Veri setlerinde yolun hatası drone uçuşlarında yarıya indi
+  (EuRoC 45,6 → 23,9 cm); EuRoC dışında yanlış döngü yok. 31 Ekim oda uçuşunda çift duvar 16,5 cm'den 12,1 cm'ye indi;
+  D uçuşunda döngü 5°'lik yön sınırına takıldı; sınır 10° olunca başa dönüş hatası 1,87 m'den 0,60 m'ye indi. Açık sorun: hızlı drone uçuşlarında yol düzelirken harita kötüleşiyor. İndirme yapılmadı. <span class="gecti">Kapı: 471 testin 470'i, kapsam %98,00</span>; kalan tek test ortama bağlı yeniden başlama süresi (10,2 s).
+</div>
+
+<h2>1. Sorun: kayma ve çift duvar</h2>
+<p>Zincir her anahtar karenin yerini bir öncekilere göre bulur. Her adımın küçük hatası birikir: uçuşun sonunda drone
+haritada olduğundan biraz başka yerde ve biraz dönük durur. 31 Ekim oda uçuşunda uçuşun iki yarısı 4,2° ayrıydı; aynı
+duvar ve önündeki kanepe iki kez, biri öbürünün önünde çizildi (sahibinin göz denetimi).</p>
+
+<svg viewBox="0 0 680 210" role="img">
+  <title>Kayma ve döngü: tahmin edilen yol kapanmıyor, döngü yayı başı ve sonu bağlıyor, düzeltilen yol kapanıyor</title>
+  <text class="t" x="110" y="20" text-anchor="middle" fill="#3c3489">Gerçek yol</text>
+  <rect x="40" y="40" width="140" height="110" rx="6" fill="none" stroke="#1d9e75" stroke-width="2.5"/>
+  <circle cx="40" cy="150" r="5" fill="#1d9e75"/>
+  <text class="s" x="40" y="172" text-anchor="middle" fill="#444441">başlangıç = bitiş</text>
+  <text class="t" x="340" y="20" text-anchor="middle" fill="#3c3489">Zincirin yolu (kayma)</text>
+  <path d="M270 150 L410 150 L405 40 L262 32 L248 132" fill="none" stroke="#b03a2e" stroke-width="2.5" marker-end="url(#ok)"/>
+  <circle cx="270" cy="150" r="5" fill="#b03a2e"/>
+  <path d="M248 132 Q258 145 270 150" fill="none" stroke="#534ab7" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="s" x="232" y="172" fill="#534ab7">döngü: "burayı tanıyorum"</text>
+  <text class="t" x="570" y="20" text-anchor="middle" fill="#3c3489">Döngüden sonra</text>
+  <path d="M500 150 L640 150 L638 42 L500 38 L500 150" fill="none" stroke="#1d9e75" stroke-width="2.5"/>
+  <circle cx="500" cy="150" r="5" fill="#1d9e75"/>
+  <text class="s" x="570" y="172" text-anchor="middle" fill="#444441">kayma bütün yola dağıtıldı</text>
+  <line x1="190" y1="95" x2="235" y2="95" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <line x1="425" y1="95" x2="480" y2="95" stroke="#73726c" stroke-width="1.5" marker-end="url(#ok)"/>
+  <text class="xs" x="340" y="200" text-anchor="middle" fill="#5f5e5a">Şematik çizim (gizlilik: odanın görüntüsü yok)</text>
+</svg>
+
+<div class="kutu basit"><b>Benzetme.</b> Gözü kapalı bir odada adım sayarak yürümek: her adımın küçük hatası birikir.
+Duvardaki tanıdık bir tabloya elinizi değdirince "ben aslında buradayım" dersiniz; o ana kadarki adımlarınızın hepsini
+biraz düzeltirsiniz. Döngü kapama budur: tanı, doğrula, düzelt.</div>
+
+<h2 class="sayfa">2. Faz 5a: alt haritalar (yapboz)</h2>
+<p>Faz 4'ün haritası tek parçaydı: bir karenin yeri sonradan değişirse harita baştan çizilmeliydi. Artık harita
+parçalardan oluşuyor. Her parça birkaç anahtar karenin (en çok 10) gördüğü yerin haritası ve dünyada bir "taban"
+yeri var. Döngü kapanınca parçalar yalnız kaydırılıyor; parçanın içi bozulmuyor, yeniden çizilmiyor.</p>
+
+<svg viewBox="0 0 680 190" role="img">
+  <title>Alt haritalar: döngüden önce kaymış parçalar, döngüden sonra yerine oturmuş parçalar</title>
+  <text class="t" x="170" y="20" text-anchor="middle" fill="#3c3489">Döngüden önce</text>
+  <rect x="30" y="40" width="90" height="60" rx="5" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <text class="s" x="75" y="75" text-anchor="middle">parça 1</text>
+  <rect x="125" y="42" width="90" height="60" rx="5" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5" transform="rotate(4 170 72)"/>
+  <text class="s" x="170" y="77" text-anchor="middle">parça 2</text>
+  <rect x="220" y="50" width="90" height="60" rx="5" fill="#fbeaea" stroke="#b03a2e" stroke-width="1.5" transform="rotate(9 265 80)"/>
+  <text class="s" x="265" y="85" text-anchor="middle">parça 3</text>
+  <text class="s" x="170" y="140" text-anchor="middle" fill="#444441">kayma birikiyor: son parça dönük</text>
+  <line x1="330" y1="80" x2="380" y2="80" stroke="#0f6e56" stroke-width="2" marker-end="url(#oky)"/>
+  <text class="s" x="355" y="70" text-anchor="middle" fill="#0f6e56">döngü</text>
+  <text class="t" x="520" y="20" text-anchor="middle" fill="#3c3489">Döngüden sonra</text>
+  <rect x="395" y="40" width="80" height="60" rx="5" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <rect x="480" y="40" width="80" height="60" rx="5" fill="#eeedfe" stroke="#534ab7" stroke-width="1.5"/>
+  <rect x="565" y="40" width="80" height="60" rx="5" fill="#e1f5ee" stroke="#1d9e75" stroke-width="1.5"/>
+  <text class="s" x="435" y="75" text-anchor="middle">1</text>
+  <text class="s" x="520" y="75" text-anchor="middle">2</text>
+  <text class="s" x="605" y="75" text-anchor="middle">3</text>
+  <text class="s" x="520" y="140" text-anchor="middle" fill="#444441">parçalar kaydırıldı, içleri aynı</text>
+  <text class="xs" x="340" y="180" text-anchor="middle" fill="#5f5e5a">Uçuşun soruları (boş mu, en yakın engel ne kadar uzak) bütün parçalara sorulur; temkinli kural: biri "dolu" derse dolu.</text>
+</svg>
+
+<p>Kabul ölçütü: döngü kapamadan, parçalı harita tek parça haritanın sonucunu vermeli. Bütün veri setlerinde aynı
+zincirden iki harita kuruldu ve gerçek yüzeyle karşılaştırıldı (ETH3D'de gerçek derinlik yok):</p>
+<table>
+  <tr><th>Küme</th><th class="s">Doğruluk (cm): tek / parçalı</th><th class="s">F: tek / parçalı</th><th class="s">Yanlış boş</th><th class="s">Yanlış güven (30 cm)</th></tr>
+  <tr><td>TUM (14 dizi)</td><td class="s">13,6 / 13,7</td><td class="s">%27 / %27</td><td class="s">%6,2 / %6,0</td><td class="s">%1,3 / %1,5</td></tr>
+  <tr><td>ICL-NUIM (4)</td><td class="s">9,6 / 9,5</td><td class="s">%31 / %30</td><td class="s">%5,2 / %5,1</td><td class="s">%0,1 / %0,1</td></tr>
+  <tr><td>EuRoC (6)</td><td class="s">29,9 / 30,2</td><td class="s">%13 / %13</td><td class="s">%6,3 / %5,9</td><td class="s">%0,4 / %0,4</td></tr>
+</table>
+<p><span class="gecti">Kabul: geçti.</span> Dizi dizi fark en çok 0,4 cm (insanların yürüdüğü bir dizide 3 cm). Bedeli
+bellek: parçalar örtüşen yeri ayrı ayrı tutuyor (blok sayısı 2–6 kat; EuRoC'ta ~950 MB).</p>
+
+<h2 class="sayfa">3. Faz 5b: döngü kapama üç adımda</h2>
+<h3>3.1 Tanıma: parmak izi</h3>
+<p>Nested'in içinde iki kol var. Metrik kol (ViT-L) kareleri tek tek işliyor; son katmanındaki "sınıf işareti" karenin
+kısa bir özeti (1024 sayı). Bu özeti her pencerede zaten hesaplıyor: motora bir kanca taktık, ek hesap yok. Yeni
+karenin izi eski karelerinkiyle karşılaştırılıyor; en benzer 3 tanesi aday.</p>
+<div class="kutu ornek"><b>Ölçüm.</b> Bütün veri seti dizilerinde aranan yer ilk adayda %72, ilk 5'te %90 bulundu. Bütün
+izlerin büyük bir ortak bileşeni var: benzerlikler 0,95–1,00 arasına sıkışıyordu. Uçuşun izlerinin ortalaması
+çıkarılınca doğru adayın benzerliği 0,76, yanlışınki 0,41 oldu: artık ayırt edilebiliyor.</div>
+
+<h3>3.2 Doğrulama: Nested'le</h3>
+<p>Aday, yeni kareyle birlikte 2 karelik bir pencere olarak Nested'e gidiyor; iki karenin birbirine göre yeri buradan.
+Dört denetim:</p>
+<ol>
+  <li><b>Derinlik tutarlılığı</b> (Map2SLAM'in denetimi): birinin derinliği öbürüne izdüşürülüyor; piksellerin en az
+  %40'ı iki yönde de %10 içinde tutmalı.</li>
+  <li><b>Yön:</b> göreli dönüş gimbalinkini (pusulayı) 5° içinde tutmalı. Pusula zincirin kaymasından bağımsız: yanlış
+  eşleşen iki yer çoğunlukla farklı yönlere bakar.</li>
+  <li><b>Dikey:</b> yükselme barometreyi ya da ToF'u 30 cm içinde tutmalı.</li>
+  <li><b>Kayma sınırı:</b> döngünün istediği düzeltme, aradaki yolun olası kaymasını (0,5 m + yolun %25'i) aşamaz.</li>
+</ol>
+
+<h3>3.3 Düzeltme: boncuklar ve yaylar</h3>
+<svg viewBox="0 0 680 165" role="img">
+  <title>Poz grafiği: anahtar kareler boncuk, ölçümler yay, döngü kırılabilir yay</title>
+  <g fill="#eeedfe" stroke="#534ab7" stroke-width="1.5">
+    <circle cx="60" cy="90" r="12"/><circle cx="150" cy="70" r="12"/><circle cx="240" cy="60" r="12"/>
+    <circle cx="330" cy="62" r="12"/><circle cx="420" cy="72" r="12"/><circle cx="510" cy="90" r="12"/>
+    <circle cx="600" cy="108" r="12"/>
+  </g>
+  <g stroke="#73726c" stroke-width="2" fill="none">
+    <path d="M72 87 L138 73"/><path d="M162 68 L228 62"/><path d="M252 60 L318 62"/><path d="M342 63 L408 71"/>
+    <path d="M432 75 L498 87"/><path d="M522 93 L588 105"/>
+  </g>
+  <path d="M60 102 Q330 150 600 120" fill="none" stroke="#1d9e75" stroke-width="2" stroke-dasharray="6 4"/>
+  <text class="s" x="330" y="158" text-anchor="middle" fill="#0f6e56">döngü: kırılabilir yay (yanlışsa kopar)</text>
+  <text class="s" x="330" y="30" text-anchor="middle" fill="#444441">zincirin ölçümleri: yaylar · çapalar: tek boncuğu dünyaya bağlayan yaylar (yükseklik, pusula, yerçekimi)</text>
+</svg>
+<p>Her anahtar kare bir boncuk, zincirin her ölçümü iki boncuğu bağlayan bir yay. Döngü uzak iki boncuğu bağlıyor.
+Boncuklar bütün yayların gerginliği en aza inecek biçimde yerleşiyor: biriken kayma bütün yola dağılıyor (çözücü:
+Gauss-Newton, kendimiz yazdık). Yanlış döngünün yayı kırılabilir (GNC-TLS): öbür ölçümlerle çelişen yayın ağırlığı adım
+adım sıfıra iniyor.</p>
+
+<h2 class="sayfa">4. Yanlış döngüye karşı üç kat</h2>
+<div class="kutu uyari"><b>Neden bu kadar temkin?</b> Map2SLAM'in ölçümü: doğrulamasız döngü kapama, hiç kapamamaktan 5
+kat kötü (KITTI'de 15 m'ye karşı 72 m). Yanlış döngü haritayı büker.</div>
+<table>
+  <tr><th>Kat</th><th>Ne yakalar</th><th>Ne kaçırabilir</th></tr>
+  <tr><td>1. Derinlik tutarlılığı</td><td>Geometrisi tutmayan eşleşme</td><td>Düz bir duvara paralel kayma (derinlik değişmez)</td></tr>
+  <tr><td>2. Yön, dikey, kayma sınırı</td><td>Farklı yöne bakan, farklı yükseklikteki, olamayacak kadar uzak eşleşme</td><td>Kayma sınırının içinde kalan küçük yanlışlar</td></tr>
+  <tr><td>3. GNC (kırılabilir yay)</td><td>Öbür döngülerle ve zincirle çelişen döngü</td><td>Birbirini tutan iki yanlış döngü</td></tr>
+</table>
+<p>Testte (sahte motor, Nested'in yanlış göreli pozu: 1 m kaymış) hiçbir yanlış döngü kabul edilmedi: çoğu derinlikte,
+biri kayma sınırında, biri GNC'de atıldı. Doğrulama kapalıyken birbirini tutan iki yanlış döngü GNC'yi de geçti, yol
+0,5 m kaydı. Üç kat birlikte gerekli.</p>
+<table>
+  <tr><th>Dizi</th><th class="s">Döngüsüz</th><th class="s">Döngülü</th><th class="s">Doğrulamasız</th><th class="s">GNC'siz</th></tr>
+  <tr><td>ETH3D repetitive (tekrarlı doku)</td><td class="s">36,8</td><td class="s">14,0</td><td class="s">22,6</td><td class="s">14,0</td></tr>
+  <tr><td>EuRoC V1_01 / V2_02</td><td class="s">34,4 / 58,7</td><td class="s">16,8 / 26,2</td><td class="s">16,9 / 25,9</td><td class="s">16,8 / 26,2</td></tr>
+  <tr><td>TUM fr1 room / fr3 long office</td><td class="s">11,5 / 15,4</td><td class="s">8,0 / 11,8</td><td class="s">8,0 / 12,0</td><td class="s">8,0 / 11,8</td></tr>
+</table>
+<p class="xs">Yolun konum hatası (ATE, cm). Veri setlerinde (iç mekân) yanlış yer adayı az: doğrulama asıl tekrarlı dokuda
+fark yaratıyor; doğrulamadan geçen döngüler arasında GNC'nin atacağı aykırı kalmıyor. Hiçbir değişkede ölçümü 1 m ya
+da 15°'den çok ayrı (yanlış yer) döngü yok.</p>
+
+<h2 class="sayfa">5. Ölçümler: veri setleri</h2>
+<p>Bütün veri setlerinde aynı zincirin üstünde döngüsüz ve döngülü poz grafiği. Yolun konum hatası (ATE, cm; küme
+başına dizilerin ortancası):</p>
+<svg viewBox="0 0 680 230" role="img">
+  <title>Yolun konum hatası döngüden önce ve sonra: EuRoC 45,6'dan 23,9'a, ETH3D 22,5'ten 11,1'e, ICL 10,7'den 9,7'ye, TUM 9,8'den 8,1'e</title>
+  <line x1="60" y1="190" x2="660" y2="190" stroke="#73726c" stroke-width="1"/>
+  <g class="s" fill="#444441" text-anchor="middle">
+    <text x="135" y="208">EuRoC (drone)</text><text x="285" y="208">ETH3D</text><text x="435" y="208">ICL-NUIM</text><text x="585" y="208">TUM</text>
+  </g>
+  <g>
+    <rect x="100" y="8.0" width="32" height="182.0" fill="#f0997b"/><rect x="138" y="94.4" width="32" height="95.6" fill="#1d9e75"/>
+    <rect x="250" y="100.0" width="32" height="90.0" fill="#f0997b"/><rect x="288" y="145.6" width="32" height="44.4" fill="#1d9e75"/>
+    <rect x="400" y="147.2" width="32" height="42.8" fill="#f0997b"/><rect x="438" y="151.2" width="32" height="38.8" fill="#1d9e75"/>
+    <rect x="550" y="150.8" width="32" height="39.2" fill="#f0997b"/><rect x="588" y="157.6" width="32" height="32.4" fill="#1d9e75"/>
+  </g>
+  <g class="xs" fill="#2c2c2a" text-anchor="middle">
+    <text x="116" y="24">45,6</text><text x="154" y="89">23,9</text>
+    <text x="266" y="95">22,5</text><text x="304" y="140">11,1</text>
+    <text x="416" y="142">10,7</text><text x="454" y="146">9,7</text>
+    <text x="566" y="146">9,8</text><text x="604" y="152">8,1</text>
+  </g>
+  <rect x="470" y="10" width="12" height="12" fill="#f0997b"/><text class="s" x="488" y="21">döngüden önce</text>
+  <rect x="580" y="10" width="12" height="12" fill="#1d9e75"/><text class="s" x="598" y="21">sonra</text>
+</svg>
+<table>
+  <tr><th>Dizi (döngü bulunanlar)</th><th class="s">ATE önce → sonra (cm)</th><th class="s">Döngü</th><th class="s">Kaba ölçümlü*</th></tr>
+  <tr><td>EuRoC V1_01 / V1_02 / V1_03</td><td class="s">34 → 17 / 45 → 21 / 35 → 22</td><td class="s">33 / 20 / 43</td><td class="s">1 / 3 / 0</td></tr>
+  <tr><td>EuRoC V2_01 / V2_02 / V2_03</td><td class="s">47 → 31 / 59 → 26 / 102 → 31</td><td class="s">4 / 30 / 36</td><td class="s">1 / 6 / 4</td></tr>
+  <tr><td>ETH3D repetitive (tekrarlı doku)</td><td class="s">37 → 14</td><td class="s">4</td><td class="s">0</td></tr>
+  <tr><td>TUM fr1 room / fr2 desk / fr3 long office</td><td class="s">11,5 → 8,0 / 13,2 → 8,4 / 15,4 → 11,8</td><td class="s">8 / 1 / 6</td><td class="s">0</td></tr>
+  <tr><td>ICL living room 0 / 3</td><td class="s">8,6 → 6,6 / 20,9 → 14,5</td><td class="s">1 / 2</td><td class="s">0</td></tr>
+</table>
+<p class="xs">* Ölçümü gerçekten 30 cm ya da 5°'den çok ayrılan döngü: yeri doğru, ölçümü kaba (hızlı uçuş, bulanık ve
+geniş tabanlı kareler). Hepsi yine de yolu iyileştirdi; EuRoC dışında hiç yok.</p>
+<div class="kutu basit"><b>Okuma.</b> Döngü bulunan her dizide hata ya düştü ya aynı kaldı; drone uçuşlarında (EuRoC)
+yarıya indi. Kısa dizilerde (30 s'den kısa) döngü aranmıyor: yakın geçmiş zaten zincirle bağlı.</div>
+<h3>Döngülü harita</h3>
+<table>
+  <tr><th>Dizi</th><th class="s">Doğruluk (cm): döngüsüz → döngülü</th><th class="s">F</th><th class="s">Yanlış boş</th></tr>
+  <tr><td>ICL living room 3</td><td class="s">9,1 → 4,4</td><td class="s">%36 → %59</td><td class="s">%8 → %3</td></tr>
+  <tr><td>EuRoC V1_01 / V1_02 / V2_01</td><td class="s">31 → 27 / 23 → 22 / 55 → 32</td><td class="s">%13 → %16 / %16 → %20 / %4 → %8</td><td class="s">%8 → %3 / %5 → %2 / %20 → %12</td></tr>
+  <tr><td>TUM fr3 long office</td><td class="s">16,0 → 12,5</td><td class="s">%24 → %30</td><td class="s">%3 → %6</td></tr>
+  <tr><td>EuRoC V1_03 / V2_02 / V2_03 (hızlı)</td><td class="s">30 → 37 / 31 → 46 / 25 → 72</td><td class="s">%14 → %11 / %11 → %8 / %13 → %10</td><td class="s">%5 → %5 / %6 → %6 / %5 → %5</td></tr>
+</table>
+<div class="kutu uyari"><b>Açık sorun.</b> Hızlı uçuşlarda (EuRoC V1_03, V2_02, V2_03) döngü kapama yolu düzeltirken
+haritayı kötüleştiriyor. Yanlış güven yine de düşük (%0–2): harita kalınlaşıyor, ama boşluk yanlış "boş" görünmüyor.
+Kameraların yönü suçlu değil: V2_02'de döngüyle yön hatası 3,1°'den 1,5°'ye iniyor. Adaylar: uçuş başında ToF
+ölçeği oturmadan çekilen karelerin derinliği, bulanık karelerin derinliği. Ayrı bir iş olarak öneriliyor.</div>
+<div class="kutu ornek"><b>ICP inceltmesi (deneme) veride kötü çıktı.</b> Döngü ölçümünü komşu derinliklerle ICP'yle
+inceltmek, ölçüm hatasını 3 kat büyüttü (EuRoC'ta 8–12 cm'den 31–33 cm'ye). Kapalı; kaldırılması öneriliyor.</div>
+
+<h2 class="sayfa">6. Ölçümler: kendi uçuşlarımız</h2>
+<h3>31 Ekim oda uçuşu (kayıttan kip): çift duvar</h3>
+<p>Çift duvarın ölçüsü: uçuşun ilk yarısının haritası ile ikinci yarısınınki arasındaki uzaklık (çakışan yerde
+ortanca). İkisini ICP'yle zorla çakıştırınca ~7 cm kalıyor: o, Nested'in derinlik gürültüsü (düzeltilemez pay).</p>
+<svg viewBox="0 0 680 170" role="img">
+  <title>İki yarı arası uzaklık: döngüsüz 16,5 cm, döngülü 12,1 cm, düzeltilemez pay 7 cm</title>
+  <line x1="150" y1="20" x2="150" y2="140" stroke="#73726c" stroke-width="1"/>
+  <g class="s" fill="#444441" text-anchor="end">
+    <text x="140" y="45">döngüsüz</text><text x="140" y="85">döngülü</text><text x="140" y="125">ICP'yle (taban)</text>
+  </g>
+  <rect x="150" y="30" width="495" height="22" fill="#f0997b"/>
+  <rect x="150" y="70" width="363" height="22" fill="#1d9e75"/>
+  <rect x="150" y="110" width="210" height="22" fill="#d3d1c7"/>
+  <g class="s" fill="#2c2c2a">
+    <text x="638" y="46" text-anchor="end" fill="#ffffff">16,5 cm</text><text x="520" y="86">12,1 cm</text><text x="367" y="126">7 cm</text>
+  </g>
+  <text class="xs" x="400" y="162" text-anchor="middle" fill="#5f5e5a">Düzeltilebilir payın (9,5 cm) yarısı gitti; kalanı döngü ölçümünün kabalığından.</text>
+</svg>
+<table>
+  <tr><th>Değişke</th><th class="s">Döngü</th><th class="s">İki yarı arası</th><th class="s">Yarılar arası dönme</th><th class="s">Zeminin düzeyi</th><th class="s">Zeminin kalınlığı</th></tr>
+  <tr><td>Döngüsüz, çapasız (Faz 4)</td><td class="s">0</td><td class="s">16,5 cm</td><td class="s">4,25°</td><td class="s">−1,42 m</td><td class="s">20,8 cm</td></tr>
+  <tr><td><b>Döngülü + yükseklik çapası (Faz 5)</b></td><td class="s">12</td><td class="s">12,1 cm</td><td class="s">3,3°</td><td class="s">−1,33 m</td><td class="s">23,8 cm</td></tr>
+  <tr><td>+ pusula (yön çapası)</td><td class="s">12</td><td class="s">11,9 cm</td><td class="s">2,9°</td><td class="s">—</td><td class="s">—</td></tr>
+  <tr><td>+ eğim çapası</td><td class="s">12</td><td class="s">12,6 cm</td><td class="s">2,4°</td><td class="s">−1,42 m</td><td class="s">30,8 cm</td></tr>
+  <tr><td>+ pusula + eğim</td><td class="s">12</td><td class="s">12,2 cm</td><td class="s">1,7°</td><td class="s">−1,42 m</td><td class="s">30,3 cm</td></tr>
+</table>
+<div class="kutu basit"><b>Okuma.</b> Döngü kapama çift duvarı azaltıyor ama silmiyor. Yükseklik çapası zemini ToF'un
+gösterdiği yere koyuyor (Nested tek başına ~9 cm aşağıda çiziyordu). Bu kayıtta yerde bilerek bırakılmış eşyalar var:
+zeminin düzlüğü ölçülemez; "kalınlık" sütunu eşyaları da sayıyor. Eğim çapası dönmeyi azaltıyor, zeminin tepe noktası
+yayılıyor: karar göz denetimine kaldı.</div>
+
+<h3>D uçuşu (dış mekân, başa dönüş): 5°'lik yön sınırında döngü yok, 10°'de var</h3>
+<p>Uçuşun sonu başlangıcı tanıdı (benzerlik 0,84–0,87; derinlikler %60–68 tuttu; istenen düzeltme ~2 m, yani zincirin
+bilinen başa dönüş hatası). Ama yön denetimi eledi: Nested'in dönüşü gimbalinkinden 8,5–9,3° farklıydı (sınır 5°).
+Başa dönüş hatası değişmedi: 1,87 m. Sınır 10° olunca o döngü kabul edildi: <b>başa dönüş hatası 1,87 m'den 0,60
+m'ye</b> indi (tek döngü zinciri 2,3 m kaydırdı).</p>
+
+<h2>7. Çapalar</h2>
+<table>
+  <tr><th>Çapa</th><th>Ne yapar</th><th>Durum</th></tr>
+  <tr><td>Yükseklik (ToF)</td><td>Bütün uçuşta tek zemin: kameranın zeminden yüksekliği ToF'tan. Faz 4'teki parça başına
+  basamak (7–11 cm) yok.</td><td>Açık (sahibinin kararı)</td></tr>
+  <tr><td>Yön (pusula)</td><td>Uçuş boyunca biriken dönmeyi pusulaya bağlar.</td><td>Kapalı; 31 Ekim'de küçük iyileşme,
+  D'de döngüyle çekişip başa dönüşü kötüleştiriyor (0,60 → 0,70 m)</td></tr>
+  <tr><td>Eğim (yerçekimi)</td><td>Kameranın eğimini gimbale bağlar.</td><td>Kapalı; dönmeyi azaltıyor, D'de dış zemini
+  düzleştiriyor; 31 Ekim'de zeminin tepe noktası yayılıyor: göz denetimine göre</td></tr>
+</table>
+
+<h2 class="sayfa">8. Kalite kapısı</h2>
+<table>
+  <tr><th>Adım</th><th>Sonuç</th></tr>
+  <tr><td>Stil, biçim (ruff)</td><td class="gecti">temiz</td></tr>
+  <tr><td>Tip (mypy --strict)</td><td class="gecti">temiz (38 kaynak dosya)</td></tr>
+  <tr><td>Testler (birim, entegrasyon, ekran kartı)</td><td>471 testin 470'i geçti</td></tr>
+  <tr><td>Kapsam</td><td>%98,00</td></tr>
+</table>
+<p>Kalan tek test ortama bağlı yeniden başlama süresi (`test_process_restarts_after_a_crash`, eşik ≤ 10 s): 10,2 s (kurulum 8,1 s, ısınma 1,8 s). Sahibinin 2026-12-09'da kabul ettiği aşım (Faz 4'te 11,0 s); Faz 5'in kodu motor sürecinin yoluna dokunmuyor (parmak izinin kancası yüklemede bir kez takılıyor).</p>
+
+<h2>9. Sahibin kararını bekleyenler</h2>
+<p>Sahibinin gece talimatıyla birlikte soruldu; sahibi gerekçeleri sordu (10 Aralık öğle), kararlar bekliyor:</p>
+<ol>
+  <li><b>Commit:</b> Faz 4'ün kapanışı ve Faz 5'in bütün işi çalışma kopyasında.</li>
+  <li><b>Eğim çapası:</b> göz denetiminde döngülü ve döngülü+eğim haritaları karşılaştırılsın; çift yüzey yoksa açılsın.</li>
+  <li><b>Yön çapası (pusula):</b> kapalı kalsın mı? (önerim: evet; D'de döngüyle çekişiyor)</li>
+  <li><b>ICP inceltmesi:</b> veride döngünün ölçüm hatası 3 kat büyüdü; kaldırılsın mı? (önerim: evet)</li>
+  <li><b>Döngünün yön sınırı:</b> 5°'den 10°'ye çıksın mı? (D'de başa dönüş 1,87 → 0,60 m; önerim: evet)</li>
+  <li><b>KALITE'nin Faz 5 eşikleri</b> (öneri): döngülü ATE döngüsüzden en çok 1 cm kötü; ATE ortancası TUM ≤ 10,
+  ICL ≤ 12, ETH3D ≤ 15, EuRoC ≤ 30 cm; yanlış yer döngüsü 0.</li>
+  <li><b>31 Ekim'in döngülü haritasına göz denetimi:</b> çift duvar azaldı mı?</li>
+  <li><b>D uçuşu:</b> başlangıcı aynı yönden görerek inen bir rotayla yeniden uçulsun mu? (uçuş kararı sahibinin)</li>
+</ol>
+
+<h2>10. Sonraki faz: Faz 6</h2>
+<p>Sistem ve uçuş: TensorRT, canlı izleme, emniyet denetçisi, sade arayüz. Döngü kapama canlıda ayrı bir iş
+parçacığında çalışacak (doğrulama, zincirle aynı ekran kartını sırayla kullanır).</p>
+
+</body>
+</html>

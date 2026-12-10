@@ -223,19 +223,67 @@ def test_main_measures_the_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     calls: list[tuple[object, ...]] = []
     score = datasets.chain_score([], [])
 
-    def fake_chains(make_engine, root, quick, only, tof, out, anchor):
-        calls.append((root, quick, tuple(only), tof, out, anchor))
+    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress):
+        calls.append((root, quick, tuple(only), tof, out, anchor, loops))
+        progress({"yarim": score}, {})  # ara kayıt: dizi bitince
         return {"tum/freiburg1_desk": score}, {"tum/freiburg1_desk": {"frames": 12.0}}
 
     monkeypatch.setattr(datasets, "chains", fake_chains)
     assert datasets.main(["--zincir", "--hizli", "--dizi", "tum"]) == 0
-    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False)]
+    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False, None)]
     written = list((tmp_path / "data" / "veri_testi").glob("*/zincir.json"))
     assert len(written) == 1
     content = json.loads(written[0].read_text(encoding="utf-8"))
     assert content["sequences"]["tum/freiburg1_desk"]["frames"] == 12.0
     assert content["chains"]["tum/freiburg1_desk"]["keyframes"] == 0
     assert "tum/freiburg1_desk" in capsys.readouterr().out
+
+
+def test_chains_with_loop_variants(tmp_path: Path, tum_maker) -> None:
+    """Döngü değişkenleri aynı zincirle: her biri kendi poz grafiğini ve alt haritalı haritasını kurar; döngüsüzde
+    döngü yok, yolun hatası önce ve sonra aynı; ölçüler tabloya ve harita tablosuna girer."""
+    tum_maker(tmp_path / "veri" / "tum" / "rgbd_dataset_freiburg3_uzun", frames=13, size=(160, 120))
+    truth = tum.load(datasets.find(tmp_path / "veri")[0][1])
+
+    def make_engine(precision: str) -> Engine:
+        return FakeEngine(truth.pose)
+
+    variants = datasets.LOOPS | datasets.COMPARE
+    scores, _ = datasets.chains(make_engine, tmp_path / "veri", out=tmp_path / "cikti", loops=variants)
+    found = scores["tum/freiburg3_uzun"]["loops"]
+    assert set(found) == set(variants)
+    plain = found["dongusuz"]
+    assert plain["loops"] == 0
+    assert plain["ate_after_m"] == pytest.approx(plain["ate_before_m"], abs=1e-6)
+    assert plain["map_frames"] >= datasets.MIN_SEGMENT
+    assert set(plain["map_se3"]) == {c[0] for c in datasets.MAP_COLUMNS} | {"f"}
+    assert "tum/freiburg3_uzun dongulu" in datasets.loop_table(scores)
+    assert "tum/freiburg3_uzun dongusuz se3" in datasets.map_table(scores)
+
+
+def test_loop_score_counts_wrong_loops() -> None:
+    """Grafikte kalan döngünün ölçümü gerçekten 0,3 m'den çok ayrılıyorsa yanlış sayılır; GNC'nin attığı sayılmaz."""
+    from kasif.chain import Placement
+    from kasif.graph import LOOP, information
+
+    eye = np.eye(4)
+    nan = math.nan
+    placements = [Placement(i, eye, 0, [], nan, nan, nan, nan, [], "güvenilir", None, eye, None) for i in range(4)]
+    truth = [eye.copy() for _ in range(4)]
+    closer = datasets.Loops(FakeEngine(Orbit()))
+    for p in placements:
+        closer.graph.add(p.id, eye)
+    for a in range(3):
+        closer.graph.link(a, a + 1, eye, information(0.02, 0.5))
+    shifted = eye.copy()
+    shifted[0, 3] = 0.5
+    closer.graph.link(0, 3, shifted, information(0.03, 1.0), LOOP)
+    closer.graph.link(1, 3, eye, information(0.03, 1.0), LOOP).weight = 0.0
+    score = datasets.loop_score(closer, placements, truth)
+    assert score["loops"] == 1
+    assert score["rejected"] == 1
+    assert score["wrong"] == 1
+    assert score["loop_error_m"] == pytest.approx(0.5)
 
 
 def test_true_depth_from_a_scan(tmp_path: Path, tum_maker) -> None:

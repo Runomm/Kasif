@@ -74,6 +74,39 @@ Kalan tek test ortama bağlı yeniden başlama süresi (`test_process_restarts_a
   Döngü kapama (Faz 5) kaymayı küçültünce pay küçülebilir.
 - Hareket eden şeyler: haritada kalan iz yanlış güven doğurabilir (insanlı ortamda uçuşta dikkat).
 
+## Sahibin kararları (Faz 4)
+
+Sahibi kararlarını Faz 4'ün sonunda birlikte verdi (2026-12-09/10; DURUM, "Sahibin kararları"):
+
+- **ToF'la ölçek:** açık (dik zemin, benzer bakış). D uçuşundan çıkan kural eklendi: bir bakışta henüz 3 ölçüm yokken
+  gelen ölçüm öbür bakışların ölçeğinden %35'ten çok ayrılırsa alınmaz (D'de ölçek 1,58 → 1,10; OLCEK).
+- **Yükseklik çapası:** tek zeminli hâli Faz 5'te poz grafiğinde (her parçaya ayrı zemin, parçalar arasında 7–11 cm
+  basamak açıyordu); şimdilik kapalı.
+- **Yön çapası** (DJI'ın pusulası): Faz 5'te döngü kapamayla birlikte denenecek (sahibinin isteği).
+- **6 karelik arka plan katmanı ve yatay hata:** döngü kapamadan sonra yeniden değerlendirilecek.
+- **Yeniden başlama testi:** ~1 s aşım kabul (ortama bağlı; 10,1–11,0 s).
+- **Güvenlik payı:** drone'un yarıçapı (~20 cm) artı en az 30 cm, yani sorguda ~50 cm; döngü kapamadan sonra yeniden.
+- **Haritanın başlangıç değerleri:** onaylandı (küp 4 cm, en uzak derinlik 6 m, en az 1 kare).
+- **Köprü karesi:** kayıttan kipte kalıcı: hızlı dönüş karesi zinciri bağlar, haritaya çizilmez; şüpheli ya da
+  bağlanamazsa hiç alınmamış sayılır (ZINCIR). Canlıda karar Faz 6'da.
+- **İnsan tespiti** (sahibinin fikri): son rötuşta.
+- **`main`'e birleştirme:** ilk hesaptaki model yapacak.
+
+## Göz denetimi ve rapordan sonraki ölçümler
+
+- **Göz denetimi (31 Ekim oda uçuşu):** bir duvar ve önündeki kanepe iki kez çizilmiş; zincir iki parçaydı ve birleşme
+  yerinde kayma var. Asıl neden uçuş boyunca biriken dönme kayması: zincir hiç kopmasa da (köprü kareleriyle) uçuşun
+  iki yarısı 4,2° ve 16 cm ayrı. ICP ile çakıştırınca kopyalar arası ~7 cm'ye iniyor (döngü kapamanın kaba
+  önizlemesi). Kayıttan kipin sınırları daha da gevşetilmez.
+- **Yükseklik çapası açık ve kapalı:** parça içinde zemin ToF'un düzeyine oturuyor (çapasız ~10 cm aşağıda), ama
+  parçalar arasında 7–11 cm basamak açılıyor; zinciri ve yatay doğruluğu değiştirmiyor.
+- **Köprü kareleri:** 353. saniyedeki kopmayı kaldırdı; havuz kuralıyla (şüpheli köprü karesi atlanır) 31 Ekim
+  kopmadan geçti. 70°'lik sıçrama sınırı yardım etmedi.
+- **Zemin:** yatay yüzeylerin orta yarısı ~20 cm'lik bantta; çapa bunu değiştirmiyor. Düzeltme: 31 Ekim'de yerde bilerek
+  bırakılmış eşyalar var (sahibinin bilgisi, 2026-12-10); bandın çoğu gerçek cisimler, hata değil. Bu kayıtta zeminin
+  düzlüğü ölçü olarak kullanılmaz.
+- Betikler ve sonuçlar depo dışında: `data\araclar\goz_20261209\`, `olcek_20261209\`, `kopru_20261210\`.
+
 ## Sonraki faz
 
 Faz 4 bitti (4a, 4b, 4c). Sırada Faz 5: alt haritalar ve döngü kapama (karar 0012, yol A).

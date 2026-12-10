@@ -60,6 +60,20 @@ def test_results_have_the_documented_shapes(engine: NestedEngine, frames: list[I
     assert 3.0 < engine.available_gb() < 8.0
 
 
+def test_fingerprints_belong_to_each_frame_alone(engine: NestedEngine, frames: list[Image]) -> None:
+    """Parmak izi (Faz 5; kasif.loop): kare başına birim uzunlukta bir vektör, metrik koldan. O kol kareleri tek tek
+    işler: aynı karenin izi hangi pencerede olursa olsun aynı (16 bitlik sayıların gürültüsü kadar farkla); komşu iki
+    kare birbirine uzak bir kareden daha benzer."""
+    first = engine.run(Window(frames[:3], [0, 1, 2]))
+    second = engine.run(Window([frames[2], frames[30], frames[31]], [2, 30, 31]))
+    assert first.fingerprints is not None
+    assert second.fingerprints is not None
+    assert first.fingerprints.shape == (3, 1024)
+    assert np.allclose(np.linalg.norm(first.fingerprints, axis=1), 1.0, atol=1e-4)
+    assert float(first.fingerprints[2] @ second.fingerprints[0]) > 0.99
+    assert float(first.fingerprints[1] @ first.fingerprints[2]) > float(first.fingerprints[2] @ second.fingerprints[2])
+
+
 def test_budget_without_camera_information(
     engine: NestedEngine, frames: list[Image], record_property: Property
 ) -> None:

@@ -299,3 +299,36 @@ def test_old_anchor_leaves_the_pool_after_three_suspects() -> None:
     assert placements[6].verdict == "yeni parça"
     assert placements[7].anchors == [6]
     assert links.segments == 2
+
+
+def test_suspect_bridge_frames_leave_the_pool_alone() -> None:
+    """Aynı üç kare köprü karesiyse (hızlı dönüşte çekilmiş) şüpheli çıkınca hiç alınmamış sayılır: havuzda yer
+    kaplamaz, eski çapa kalır, zincir kopmaz (31 Ekim uçuşu, 2026-12-10)."""
+    orbit = Orbit(step_deg=10.0)
+    links = chain.Chain(Liar(orbit, bad={3, 4, 5}, turn=10.0))
+    placements = [links.add(i, IMAGE, clues(orbit, i), bridge=i in {3, 4, 5}) for i in range(8)]
+    assert [p.verdict for p in placements[3:6]] == ["atlandı"] * 3
+    assert all(p.joined is None and p.result is None for p in placements[3:6])
+    assert placements[6].verdict == "güvenilir"
+    assert placements[6].anchors == [2]
+    assert links.segments == 1
+
+
+def test_unlinkable_bridge_frame_is_skipped() -> None:
+    """Çapası bulunamayan köprü karesi (bakış 45°'den çok sıçramış) yeni parça başlatmaz, atlanır."""
+    orbit = Orbit(step_deg=60.0)
+    links = chain.Chain(FakeEngine(orbit))
+    assert links.add(0, IMAGE, clues(orbit, 0)).verdict == "yeni parça"
+    skipped = links.add(1, IMAGE, clues(orbit, 1), bridge=True)
+    assert skipped.verdict == "atlandı"
+    assert skipped.joined is None
+    assert links.segments == 1
+
+
+def test_sound_bridge_frame_links_the_chain() -> None:
+    """Sağlam köprü karesi olağan kare gibi yerleşir ve sonraki karelere çapa olur."""
+    orbit = Orbit(step_deg=10.0)
+    links = chain.Chain(FakeEngine(orbit))
+    placements = [links.add(i, IMAGE, clues(orbit, i), bridge=i == 2) for i in range(4)]
+    assert placements[2].verdict == "güvenilir"
+    assert 2 in placements[3].anchors

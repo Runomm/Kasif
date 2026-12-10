@@ -1,7 +1,7 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-09, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-10, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
@@ -11,12 +11,18 @@
   tam kapı geçti. Ertelenenler: arka plan katmanı ve ToF'la ölçek Faz 4a'ya, poz grafiği Faz 5'e, hız ve yatay denetim
   Faz 6'ya. `main`'e birleştirmeyi ve GitHub'a gönderimi bir önceki model (ilk hesap) yapacak (sahibinin kararı;
   aşağıda, "Devir").
+- **Faz 5 bitti (2026-12-10; sahibinin gece talimatıyla, indirmesiz; commit sahibinin onayını bekliyor):** alt
+  haritalar (5a), poz grafiği ve döngü kapama (5b). Raporlar [FAZ5A.md](raporlar/FAZ5A.md),
+  [FAZ5B.md](raporlar/FAZ5B.md), sunum `raporlar\FAZ5.pdf`; commit'li (sahibinin isteği, 2026-12-10 öğle). Veri setlerinde ATE'nin ortancası EuRoC 45,6 → 23,9 cm;
+  EuRoC dışında yanlış döngü yok; 31 Ekim'de çift duvar 16,5 → 12,1 cm; D'de döngü 5°'lik yön sınırında elendi,
+  10°'de başa dönüş 1,87 → 0,60 m. Açık sorun: hızlı EuRoC uçuşlarında yol düzelirken harita kötüleşiyor. Kapı:
+  471 testin 470'i, kapsam %98,00; kalan tek test yeniden başlama süresi (10,2 s; kabul edilen aşım). Sahibinin kararını bekleyenler: "Yarın sahibine sorulacaklar".
 - **Faz 4 bitti (2026-12-09; 4b ve 4c sahibinin talimatıyla gece, indirmesiz):** harita boş, dolu ve bilinmeyeni
   ayırıyor, sarı alanı işaretliyor, engel mesafesini ve güvenlik sorgusunu veriyor; raporlar
   [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), sunum `raporlar\FAZ4BC.pdf`. Kapı: 433 testin
   432'si, kapsam %98,37; kalan tek test ortama bağlı yeniden başlama süresi (11,0 s > 10 s; sahibi kabul etti,
-  2026-12-09). Sahibi göz denetimini yaptı ve kararların bir kısmını verdi ("Sahibin kararları (2026-12-09,
-  öğleden sonra)"); kalanlar "Sahibin kararını bekleyenler"de. 4b–4c'nin işi bu dalda, sahibinin isteğiyle
+  2026-12-09). Sahibi göz denetimini yaptı ve bütün kararlarını
+  verdi (2026-12-09/10; FAZ4C, "Sahibin kararları (Faz 4)"). 4b–4c'nin işi bu dalda, sahibinin isteğiyle
   commit'li (`94b0cd4`).
 - **Faz 4a bitti (2026-12-09):** ToF'la ölçek ve tek parça TSDF haritası; rapor [FAZ4A.md](raporlar/FAZ4A.md), sunum
   `raporlar\FAZ4A.pdf`. Kapı: 428 testin 427'si, kapsam %98,44; kalan tek test ortama bağlı yeniden başlama süresi
@@ -35,7 +41,8 @@
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
-- **Sıradaki:** sahibinin kalan Faz 4 kararları, sonra Faz 5 (aşağıda, "Sıradaki işler" 13).
+- **Sıradaki:** sahibinin Faz 5 kararları ("Yarın sahibine sorulacaklar"; göz denetimi dahil), sonra Faz 6 (sistem ve
+  uçuş).
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -69,6 +76,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-09 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4a bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3 ve Faz 4a'nın işi bu dalda, commit'li (Faz 4a sahibinin isteğiyle, 2026-12-09) | Sahibinin Faz 4a kararları, göz denetimi, kapının yeniden başlama testi (makine dinlenikken), sonra Faz 4b ("Sıradaki işler" 12) |
 | 2026-12-09 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; Faz 3, 4a (`0738a94`) ve 4b–4c (dalın son commit'i: git log) bu dalda, sahibinin isteğiyle commit'li | Sahibinin bütün Faz 4 kararları (birlikte), `main`'e birleştirme (bir önceki model), sonra Faz 5 ("Sıradaki işler" 13) |
 | 2026-12-09 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4'ün kararları verildi | Sıradaki oturum (ilk hesap: `main`'e birleştirme) | `main` hâlâ `c3e8677`; Faz 3, 4a, 4b–4c ve Faz 4'ün kararları bu dalda, commit'li (dalın son commit'i: git log) | `main`'e birleştirme (ilk hesabın modeli), sonra Faz 5 ("Sıradaki işler" 13) |
+| 2026-12-10 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; dalın son commit'i `311918a`; köprü karesinin kalıcı hâli, Faz 4'ün kapanışı ve Faz 5'in bütün işi bu dalda, sahibinin isteğiyle commit'li (dalın son commit'i: git log) | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
 
 ## Sıradaki işler (sırayla)
 
@@ -194,9 +202,72 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 1. Kaynak ve kayıt | Bitti; GitHub'da | [FAZ1.md](raporlar/FAZ1.md), [FAZ1.pdf](raporlar/FAZ1.pdf) |
 | 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
 | 3. Konum | Bitti (2026-12-07, sahibinin onayıyla); `main`'e birleştirme bir önceki modelde | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
-| 4. Harita (4a–4c) | Bitti (2026-12-09); sahibinin kararları Faz 4'ün sonunda birlikte | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
-| 5. Döngü kapama (5a–5b) | Bekliyor | — |
+| 4. Harita (4a–4c) | Bitti ve kapandı (2026-12-09/10): sahibinin kararları verildi (FAZ4C, "Sahibin kararları (Faz 4)") | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
+| 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); commit'li; sahibinin kararlarını bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
 | 6. Sistem ve uçuş | Bekliyor | — |
+
+## Faz 5 işleri
+
+Sahibinin gece talimatıyla başladı (2026-12-10). Tasarım karar 0005 ve 0012'ye göre; ayrıntısı bileşen belgelerinde.
+
+- **5a, alt haritalar** (`kasif.submaps`): her alt harita bir TSDF (`Map`) ve bir taban pozu. Alt harita en çok 10
+  anahtar kare; zincirin yeni parçasında ve döngü kapanınca yenisi açılır. Kare, alt haritaya tabanına göre işlenir.
+  Döngü kapanınca taban, üye karelerin yeni pozlarına katı olarak uydurulur: parçanın içi bozulmaz. Sorgular bütün alt
+  haritalardan: durum (dolu > boş > bilinmiyor), engeller (kıyı birleşik durumda), uzaklık. Ağ ve sarı alan, bütün
+  karelerin güncel pozlarla yeniden işlenmesiyle (birleşik harita).
+- **5b, poz grafiği** (`kasif.graph`): anahtar kare başına SE(3). Ölçek metrik (Nested ve ToF): Nested her pencerenin
+  ölçeğini ayrı bulduğu için ölçek hatası birikmiyor, Sim(3) gerekmiyor. Kenarlar: zincir (çapadan yeni kareye), parça
+  köprüsü (gevşek yay), döngü (GNC-TLS: kırılabilir yay). Çapalar: yükseklik (ToF, tek zemin), yön (pusula), eğim
+  (yerçekimi; öneri). Çözücü kendimiz: Gauss-Newton, numpy (GTSAM ve scipy kurulu değil). İlk anahtar kare sabit.
+- **5b, döngü kapama** (`kasif.loop`): parmak izi Nested'in metrik kolundan. O kol (ViT-L) kareleri tek tek işler, iz
+  pencereden bağımsızdır; kanca ek hesap istemez. Aday: en az 30 s eski, bakış 45° içinde, benzerlik eşiği aşılmış, en
+  iyi 3. Doğrulama: 2 karelik Nested penceresi; iki yönlü derinlik tutarlılığı (%10 içinde, iki yönde ≥ %40, ≥ 50
+  piksel); yön (gimbal); dikey (barometre, ToF); kayma sınırı (düzeltme ≤ 0,5 m + aradaki yolun %25'i). Sonra GNC.
+- Dünyanın koordinatı: ilk anahtar karenin kamerası, yönleri gimbale göre (KDA). Harita dışa doğu-kuzey-yukarı yazılır.
+
+Adımlar:
+1. [x] 5a: alt haritalar (`kasif.submaps`, 7 test; `Map.edges`, `mapping.clearance`, `mapping.Space`). Kabul
+   ölçümü veri setlerinde (adım 4'teki koşu: döngüsüz alt haritalı harita = tek parça harita); fr3 long_office'te
+   denendi: aynı (F %22).
+2. [x] Poz grafiği (`kasif.graph`, 9 test; bilerek yanlış döngü: GNC atıyor, GNC'siz yol bükülüyor).
+3. [x] Parmak izi: Nested'in metrik kolunun 23. katmanına kanca (`NestedEngine._catch`, `Result.fingerprints`; sahte
+   motorda `fake_engine.fingerprint`). Deney: `data\araclar\faz5_20261210\parmak_izi.py` (ilk 1 %72, ilk 5 %90; ortalaması çıkarılmış
+   izle ilk 3'te %79).
+4. [x] Döngü kapama (`kasif.loop`, 7 test; `datasets --dongu`, 2 test; `replay`'de varsayılan, 1 test). Bütün veri
+   setlerinde koştu (sonuç `data\veri_testi\20261210_043752\zincir.json`, tablo aracı `data\araclar\faz5_20261210\dongu_tablo.py`):
+   ATE'nin ortancası EuRoC 45,6 → 23,9 cm (V2_03 101,8 → 31,3), ETH3D 22,5 → 11,1, ICL 10,7 → 9,7, TUM 9,8 → 8,1;
+   EuRoC dışında yanlış döngü yok (EuRoC'ta 166 döngünün 15'inin ölçümü gerçekten > 30 cm ya da 5° ayrı). 5a'nın kabulü
+   geçti: döngüsüz alt haritalı harita bütün dizilerde tek parçayla aynı. Döngülü harita çoğunda iyileşti (ICL traj3 F
+   %36 → %60; EuRoC V1'de yanlış boş %8 → %3), ama EuRoC V1_03, V2_02, V2_03'te kötüleşti (V2_03 24,8 → 70,1 cm), fr3
+   long_office'te yanlış boş %3 → %6. Düzeltme (2026-12-10 sabah): düzeltme parçanın içinde katı değilse alt harita
+   saklanan karelerinden yeniden kuruluyor (`Atlas.move`, `RIGID_M`, `RIGID_DEG`; 1 test). Bu dizilerde yeniden
+   ölçülüyor (sıra aşağıda).
+   - ICP inceltmesi (`Settings.refine`, deneme, varsayılan kapalı): kutu odada düz duvarda 48 cm kaydı; dejenerelik
+     denetimi eklendi (`ICP_SPREAD`). Veride kötü (ölçüm hatası 3 kat): kapalı, kaldırılması sahibine soruluyor.
+   - Harita alt kümesi son kodla (`data\veri_testi\20261210_100140\zincir.json`): yeniden kurma EuRoC V1_03, V2_02,
+     V2_03'teki harita bozulmasını çözmedi (V2_03 72 cm); yol düzelirken harita kötüleşiyor. Teşhis için ölçüye
+     kameraların yön hatası eklendi (`loop_score`: `turn_before_deg`, `turn_after_deg`); karşılaştırma koşusu ölçüyor.
+5. [x] Kendi uçuşlarımız (`data\araclar\faz5_20261210\ucus_dongu.py`). D: dış mekânda hiç döngü kurulamadı (adaylar derinlik ve yön
+   denetiminde elendi), başa dönüş 1,87 m (değişmedi). 31 Ekim (ICP'li ara kodla, sonuç `..._dongu_ara_kod.json`): iki
+   yarı arası 16,6 → 10–11 cm, yarılar arası dönme 4,2° → 2,8° (eğim çapasıyla 0,5°), zemin aralığı 50 → 14–23 cm
+   (çapasız 61 cm). Son kodla (2026-12-10 08:32; `data\analiz\harita\faz5_20261210\20261031_000429_514_kayit_dongu.json`):
+   12 döngü, GNC hiçbirini atmadı, 16 parça yeniden kuruldu; iki yarı arası 16,5 → 12,1 cm (ICP'li 11,2; ICP'yle
+   çakıştırınca 7 cm: kalan payın yarısı gitti), yarılar arası dönme 4,25° → 3,3° (pusula ve eğimle 1,7°). Zemin
+   (yatay yüzeylerin yükseklik dağılımı, `data\araclar\faz5_20261210\zemin_kalinlik.py`): düzey ToF'unkine oturuyor (−1,42 → −1,33 m), ama
+   kalınlık düzelmiyor (%10–%90 aralığı 20,8 → 23,8 cm; eğim çapasıyla 30,8). parca_olcumu'nun kare tabanlı zemin
+   ölçüsü bu koşuda kararsız (döngülüde 3 kare kaldı); kullanılmadı.
+   - **Sıra** (`data\araclar\faz5_20261210\sira6.sh`, günlük `sira6.log`; 10:01'de yeniden başladı: GNC hızlandı): harita alt kümesi (V2_03, V2_02, V1_03,
+     fr3 long_office, ICL traj3; döngüsüz, döngülü, ICP'li; `harita_alt.log`) → karşılaştırma (doğrulamasız, GNC'siz;
+     8 dizi; `karsilastir.log`) → D'de yön sınırı 10° (`ucus_d_yon.log`) → tam kapı (`kapi.log`) → 31 Ekim canlı
+     (`ucus2_canli.log`). Sonuçlar `data\veri_testi\<zaman>\zincir.json` ve
+     `data\analiz\harita\faz5_20261210\`. Önceki sıralar (sira3, sira5) yeniden kurmanın yavaşlığı yüzünden
+     durduruldu: yeniden kurma artık tembel (parça eskir, ilk sorguda bir kez kurulur). 09:11'deki koşu da durduruldu:
+     ICP'li değişkede GNC her döngüde baştan onlarca aşama koşuyordu (EuRoC'ta saatler). Çözücü artık önceki
+     ağırlıklarla başlıyor, sınıflama tutarlıysa GNC'ye girmiyor; aşama başına en çok 5 adım (`kasif.graph`, 1 test).
+6. [x] Belgeler, raporlar (FAZ5A, FAZ5B), sunum (`raporlar\FAZ5.pdf`), kapı (471 testin 470'i, kapsam %98,00; kalan yeniden başlama 10,2 s). Önceki not: ALT_HARITA,
+   POZ_GRAFIGI, DONGU yazıldı; HARITA, MOTOR, ZINCIR, VERI_TESTI, SOZLUK güncellendi.
+   Kalanlar: ölçüm sonuçları belgelere, KALITE'nin eşikleri (öneri), FAZ5A ve FAZ5B raporları, FAZ5 sunumu ve PDF,
+   tam kapı (GPU testleri dahil; parmak izinin GPU testi `test_nested.py`'de yazıldı, henüz koşmadı).
 
 ## Faz 3 işleri
 
@@ -454,6 +525,55 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-10 öğle)
+
+- **Commit:** köprü karesinin kalıcı hâli, Faz 4'ün kapanışı ve Faz 5'in bütün işi commit'lendi (sahibinin isteği;
+  dalın son commit'i: git log). Push ayrıca onay ister.
+- **31 Ekim'in zemini düz değil:** sahibi yere bilerek eşya bırakmış; zemindeki "dalga" ve "kalınlık" gerçek cisimler,
+  hata değil. Bu kayıtta zeminin düzlüğü ölçü olarak kullanılmaz (FAZ4C, OLCEK, HARITA, FAZ5B ve sunum düzeltildi).
+- Sahibi kalan önerilerin gerekçelerini sordu; yanıtlandı. Kararlar "Sahibine sorulacaklar"da bekliyor. Gerekçeler
+  için D'de pusula çapası da denendi (`data\araclar\faz5_20261210\ucus_d_pusula.log`).
+
+## Sahibin kararları (2026-12-10)
+
+- **Ölçek kuralı ve belgeler commit'lendi** (`311918a`, sahibinin isteğiyle).
+- **Köprü karesi kayıttan kipte kalıcı:** hızlı dönüş kareleri zinciri bağlar, haritaya çizilmez; şüpheli ya da
+  bağlanamazsa hiç alınmamış sayılır (`kasif.chain`, `kasif.replay`, `Map.add(draw=False)`; ZINCIR, HARITA, karar
+  0011). Canlı kipte karar Faz 6'da. Kodla ölçüldü (31 Ekim, kayıttan kip): tek parça, 108 anahtar kare, 9 köprü karesi
+  (2'si atlandı); iki yarı yine 4,2° ayrı (döngü kapamayı bekliyor). Tam kapı 439/440: kalan tek test yeniden
+  başlama (11,0 s; sahibinin 2026-12-09'da kabul ettiği aşım).
+
+## Sahibin talimatı (2026-12-10 gece)
+
+Sahibinin sözü: "faz 5 bitene kadar durma, 100mb'den büyük indirme yapma, kullanımın biterse yenileninceye kadar devam
+et ... bana sorman gereken onayımı almak gereken bir şey olursa yarın tek seferde hepsini bana sorarsın".
+
+- Faz 5 (alt haritalar ve döngü kapama) bitene kadar çalışılır; kullanım sınırında yenilenince kaldığı yerden sürer.
+- İndirme 100 MB'ı geçmez; daha büyüğü gerekirse iş orada bekler ve yarın sorulur.
+- Onay gerektiren her şey aşağıdaki listeye yazılır, yarın sahibine topluca sorulur. Commit yalnız sahibinin isteğiyle:
+  iş çalışma kopyasında birikir.
+
+### Sahibine sorulacaklar (topluca; sahibi gerekçeleri sordu, 2026-12-10 öğle; kararlar bekliyor)
+
+1. **Eğim çapası** (öneri: yerçekimi, gimbalden): ölçüler iki yönlü. 31 Ekim'de yarılar arası dönme 3,3° → 2,4°
+   (pusulayla 1,7°); D'de dış zeminin eğimi 2,1° → 0,5°, dikey başa dönüş tahtaya yakın (+9 → +19 cm; tahta +26). Ama 31
+   Ekim'de zeminin tepe noktası yayılıyor (±5 cm içindeki pay %44 → %28; yerdeki eşyalar iki haritada da aynı, fark
+   karelerin zeminlerinin birbirini daha az tutmasından olabilir). Önerim: göz denetiminde döngülü ile döngülü+eğim
+   haritalarını karşılaştır; zeminde ve masada çift yüzey görmüyorsan açılsın.
+2. **Yön çapası** (pusula): 31 Ekim'de küçük iyileşme (dönme 3,3° → 2,9°); D'de tek başına etkisiz (başa dönüş 1,87 m),
+   döngüyle kötüleştiriyor (0,60 → 0,70 m): pusula ile görüntü D'de ~9° anlaşamıyor. Önerim: kapalı kalsın.
+3. **ICP inceltmesi** (deneme, kapalı): veri setlerinde döngünün ölçüm hatası 3 kat büyüdü (EuRoC 8–12 → 31–33 cm),
+   ATE kötüleşti. Önerim: kod kaldırılsın (FAZ5B, "ICP inceltmesi").
+4. **KALITE'nin Faz 5 eşikleri** (öneri, KALITE "Eşiklere notlar"): gerileme koruması (döngülü ATE döngüsüzden en çok 1
+   cm kötü), ATE ortancası (TUM ≤ 10, ICL ≤ 12, ETH3D ≤ 15, EuRoC ≤ 30 cm), yanlış yer döngüsü 0.
+5. **Döngünün yön sınırı:** D'de doğru görünen döngüler yön denetiminde (8,5–9,3° > 5°) elendi; sınır 10° olunca tek
+   döngü başa dönüş hatasını 1,87 m'den 0,60 m'ye indirdi. Önerim: 10° (`kasif.loop.LOOP_TURN_DEG`).
+6. **31 Ekim'in döngülü haritasına göz denetimi** (çift duvar azaldı mı?). `C:\Projects\DroneHaritalama\2.0\data\analiz\harita\faz5_20261210\` altında: `..._kayit_dongulu.ply`
+   (Faz 5'in varsayılanı), `_dongusuz.ply` (karşılaştırma), `_dongulu_iki_yari.ply` (iki renk: uçuşun ilk yarısı
+   kırmızı, ikincisi mavi), `_dongulu_egim.ply` (eğim çapasıyla). Açmak için: `& C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python.exe C:\Projects\DroneHaritalama\.claude\worktrees\sleepy-newton-1d052f\2.0\scripts\harita.py --ac
+   C:\Projects\DroneHaritalama\2.0\data\analiz\harita\faz5_20261210\20261031_000429_514_kayit_dongulu.ply`
+7. **Hızlı uçuşta haritanın bozulması** (açık sorun; EuRoC V1_03, V2_02, V2_03): ayrı bir iş olarak incelensin mi?
+
 ## Sahibin kararları (2026-12-09, akşam)
 
 - **Yükseklik çapası:** tek zeminli çapa (bütün parçalar ilk parçanın zeminine bağlı) Faz 5'te poz grafiğinde kurulur;
@@ -697,7 +817,7 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
   9. Köprü kareleri: deneme yapıldı (2026-12-10): şüpheli ya da bağlanamayan köprü karesi hiç alınmamış sayılınca 31
      Ekim kopmadan geçti. Kalıcı hâli: öneri kayıttan haritada şimdi (hızlı kareler zinciri bağlar, haritaya çizilmez),
      canlı kipte Faz 6'da (hızlı dönüşte saniyenin altında ~4 kare gelir, Nested her birine ~0,6 s harcar; ekran
-     kartının yetişmesi ölçülerek). Sahibinin kararı bekleniyor.
+     kartının yetişmesi ölçülerek). Karar (sahibi, 2026-12-10): kayıttan kipte kalıcı oldu; canlıda Faz 6'da.
 
 - **Faz 3'ten kalan sorular** (2026-12-07; kapanış ve `main` kararlaştı, yukarıda "Sahibin kararları"):
   1. **Döngü kapamanın yolu** ("Sıradaki işler" 11): öneri, Map2SLAM'in tasarımını Nested'le kurmak (inceleme, bölüm 5
@@ -711,7 +831,8 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
      ikinci parçayı 4,5° dönük koydu (çift duvar); kayıttan kip aynı dönüşü dört hızlı kareyle tutarlı geçti. 470.
      saniyedeki dönüşte ise iki hızlı kare şüpheli çıktı (denetimler yakaladı). Deneme (2026-12-09 akşam, sahibinin
      isteğiyle; canlı kip, hızlı kareler basamak, haritaya çizilmez): 353. saniyedeki kopma kalktı, 470. saniyedeki
-     kaldı (yukarıda, "Sahibin kararları (2026-12-09, akşam)").
+     kaldı (yukarıda, "Sahibin kararları (2026-12-09, akşam)"). Havuz kuralıyla 31 Ekim kopmadan geçti; kayıttan
+     kipte kalıcı oldu (sahibinin kararı, 2026-12-10); canlıda Faz 6.
   3. (Eski 4) **Şüpheli kare ve harita:** karar 0011'e göre çizilmez (öneri: böyle kalsın; yeri yanlış olabilecek bir
      kare sarı da çizilse duvarı yanlış yere koyabilir, 31 Ekim'deki çift duvar gibi).
   4. (Eski 5) **Denetimlerin eşikleri:** ortak kare 10 cm / 3°, yön 5° (ilk değer 3°; 3°'de yanlış alarm iki kat),
@@ -906,3 +1027,6 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararı: tek zeminli yükseklik çapası Faz 5'te poz grafiğinde (DURUM, PLAN); zemin basamağı şekille anlatıldı. Sahibinin isteğiyle köprü kareleri sınandı (31 Ekim, canlı kip, `canli_kopru`): 353. saniyedeki kopma kalktı, 470. saniyedeki kaldı (iki hızlı kare şüpheli); hızlı kareleri haritaya çizmemek parça içini iyileştirdi. Faz 4'te kalanlar sahibine sıralandı. Commit'lenmedi. |
 | 2026-12-09 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: başlangıç değerleri onaylandı, insan tespiti son rötuşta, `main`'e birleştirme ilk hesabın modelinde, commit. Sahibinin isteğiyle D'nin ölçek pürüzü ölçüldü (`data\araclar\olcek_20261209\olcek_dikey.py`): neden dikey hız değil, eğik bakışta ToF ile kameranın farklı yüzeyleri ölçmesi; önerilen kural benzetimde 1,58 → 1,06, 31 Ekim'e dokunmuyor. 70°'lik sıçrama sınırı yardım etmedi (üç şüpheli kare çapa havuzunu boşalttı). Günün belge değişiklikleri commit'lendi. |
 | 2026-12-10 | Claude (Opus 5.5), aynı oturum | Sahibinin onayıyla ölçek kuralı koda girdi (`kasif.scale`, iki test): D 1,58 → 1,10, 31 Ekim ve EuRoC değişmedi; tam kapı 434/435 (yeniden başlama 10,1 s, kabul içinde). Köprü havuzu denemesi: 31 Ekim kopmadan geçti; ama uçuşun iki yarısı yine 4,2° ayrı, çift duvarın asıl kaynağı köprü değil biriken dönme kayması (düzeltildi: DURUM, HARITA, ZINCIR, karar 0011). Commit'lenmedi. |
+| 2026-12-10 gece | Claude (Opus 5.5), aynı oturum | Sahibinin kararıyla köprü karesi kayıttan kipte kalıcı (`kasif.chain` atlandı hükmü, `Map.add(draw=False)`, `kasif.replay`; 5 yeni test; ZINCIR, HARITA, SOZLUK, karar 0011). 31 Ekim kayıttan kip tek parça (108 kare, 9 köprü karesi, 2 atlandı); iki yarı yine 4,2° ayrı. Tam kapı 439/440 (yeniden başlama 11,0 s, kabul). Faz 4'ün kapanışı: kararlar FAZ4C ve FAZ4A'ya, FAZ4BC sunumuna (PDF yeniden), DURUM ve PLAN. Sahibinin gece talimatıyla Faz 5'e geçildi. Günlükler `data\araclar\kopru_20261210\`. |
+| 2026-12-10 sabah | Claude (Opus 5.5), aynı oturum (kullanım sınırından sonra 08:10'da sürdü) | Faz 5: alt haritalar (`kasif.submaps`), poz grafiği (`kasif.graph`), döngü kapama (`kasif.loop`; parmak izi Nested'in metrik kolundan), veri testi `--dongu`, kayıttan harita döngülü. Bütün veri setlerinde koştu: ATE EuRoC 45,6 → 23,9 cm; 5a'nın kabulü geçti. Haritanın EuRoC V2'de bozulması için alt haritaların yeniden kurulması eklendi; ICP inceltmesi deneme olarak kapalı. D'de döngü yok; 31 Ekim'de çift duvar 16,6 → ~10 cm. Son kodla sıra sürüyor (`data\araclar\faz5_20261210\sira3.sh`). |
+| 2026-12-10 öğle | Claude (Opus 5.5), aynı oturum | Faz 5'in son ölçümleri ve kapanışı: alt haritaların tembel yeniden kurulması, GNC'nin hızlanması (önceki ağırlıklarla), veri testinde ara kayıt ve yön hatası; ICP inceltmesi veride kötü (kapalı, kaldırılması soruluyor); karşılaştırma (doğrulama tekrarlı dokuda şart, GNC'siz aynı); D'de yön sınırı 10°'de başa dönüş 1,87 → 0,60 m; hızlı EuRoC'ta haritanın bozulması açık sorun. Raporlar FAZ5A, FAZ5B, sunum FAZ5.pdf; kapı: 471 testin 470'i, kapsam %98,00; kalan yeniden başlama 10,2 s. Commit sahibinin onayını bekliyor. |

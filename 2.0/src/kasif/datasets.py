@@ -20,12 +20,20 @@ parça kendi başına, katı ve ölçekli hizalamayla; ayrıca parça köprüler
 kayma, parça sayısı, sağlamlık denetimlerinin hükümleri; kare başına ortak kare farkı, yön farkı ve adımın hatası
 (denetimlerin ayarı için).
 
+Döngü kapama (--dongu; Faz 5, kasif.loop): zincirin üstüne poz grafiği ve döngü kapama; aynı zincirle birkaç
+"değişke" yan yana: döngüsüz (yalnız grafik) ve döngülü; --icp ile döngü ölçümü ICP'yle inceltilen (deneme);
+--karsilastir ile doğrulamasız ve GNC'siz de (Map2SLAM'in
+tablosunun karşılığı). Her değişkenin yolu gerçekle ölçülür (döngüden önce: köprülü yol; sonra: grafiğin yolu; aynı
+karelerde), döngüleri sayılır (gerçeğe göre yanlış olanlar ayrıca). --harita ile her değişkenin alt haritalı haritası
+(kasif.submaps) kurulur ve ölçülür.
+
 Karartma (--karart; kasif.darkness): her dizi, ışığı doğrusal ışıkta 1; 0,5; ...; 0,03 katına kısılarak yeniden
 ölçülür. Her katta anahtar karelerin parlaklığı da yazılır (kare seçicinin ölçüsüyle): bozulmanın başladığı kat,
 seçicinin karanlık sınırını (selector.DARK_MEAN) verir.
 
 Kullanım (2.0 klasöründe): .venv/Scripts/python scripts/veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]
-[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita]] [--harita --boy 1 3 6]"""
+[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita] [--dongu [--icp] [--karsilastir]]]
+[--harita --boy 1 3 6]"""
 
 from __future__ import annotations
 
@@ -47,10 +55,13 @@ import numpy as np
 from kasif import config, darkness, euroc, evaluation, icl, quality, scale, selector, tum
 from kasif.chain import Chain, Clues, Placement
 from kasif.engine import Engine, Floats, Floats32, Image, Window, scale_intrinsics
+from kasif.graph import LOOP
+from kasif.loop import Loops, Settings
 from kasif.scale import Anchor, Scale
 
 if TYPE_CHECKING:
-    from kasif.mapping import Map
+    from kasif.mapping import Map, Space
+    from kasif.submaps import Atlas
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +77,10 @@ BARO_DRIFT = 0.004  # m/s: barometrenin kayması (kayıtlarda dakikada 0,2–0,3
 REFERENCE_VOXEL_M = 0.02  # gerçek yüzeyin haritası: haritanınkinden ince küp
 SCAN_SHRINK = 4  # EuRoC: taramadan derinlik bu kat küçük karede
 MIN_RATIO_PIXELS = 100  # pencere haritası: ölçek oranı için karede en az bu kadar gerçek derinlikli piksel
+WRONG_LOOP_M, WRONG_LOOP_DEG = 0.3, 5.0  # döngünün ölçümü gerçekten bundan çok ayrılıyorsa yanlış döngü
+LOOPS = {"dongusuz": Settings(search=False), "dongulu": Settings()}  # --dongu'nun değişkenleri
+COMPARE = {"dogrulamasiz": Settings(verify=False), "gncsiz": Settings(robust=False)}  # --karsilastir
+REFINED = {"dongulu_icp": Settings(refine=True)}  # --icp
 
 
 def find(root: Path) -> list[tuple[str, Path]]:
@@ -136,13 +151,17 @@ def chains(
     tof: bool = False,
     out: Path | None = None,
     anchor: bool = False,
+    loops: dict[str, Settings] | None = None,
+    progress: Callable[[dict[str, dict[str, Any]], dict[str, dict[str, float]]], None] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
     """Seçilen dizilerde anahtar kareleri sırayla zincire ekler ve zinciri gerçek konuma göre ölçer (chain_score).
     tof: zincir ToF'la ölçeği düzeltir (kasif.scale; yalnız EuRoC'ta, dünyanın yukarısı bilindiği için); ölçüye son
     ölçek ve ölçüm sayısı eklenir. anchor: ToF'la ölçeğe ek olarak yükseklik çapası (scale.Anchor). out: verilirse
     zincirden harita da kurulur (kasif.mapping), gerçek yüzeyle karşılaştırılır (map_scores) ve iki ağ out'a yazılır
-    (<dizi>_harita.ply gerçeğe oturtulmuş, <dizi>_gercek.ply). Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki
-    gibi)."""
+    (<dizi>_harita.ply gerçeğe oturtulmuş, <dizi>_gercek.ply). loops: döngü kapamanın değişkenleri (ad → ayarlar);
+    her biri aynı zincirle kendi poz grafiğini (ve out verilince alt haritalı haritasını) kurar; ölçüleri
+    ölçülerin "loops" alanında, değişkenin adıyla (loop_score, map_scores). progress: her dizi bitince o ana kadarki
+    sonuçlarla çağrılır (ara kayıt). Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki gibi)."""
     chosen = [(name, folder) for name, folder in find(root) if not only or any(o in name for o in only)]
     scores: dict[str, dict[str, Any]] = {}
     info: dict[str, dict[str, float]] = {}
@@ -161,10 +180,13 @@ def chains(
             up = np.array([0.0, 0.0, 1.0]) if gravity else None
             chain = Chain(engine, sequence.intrinsics, up, measure, Anchor() if anchor and measure else None)
             built = None
+            closers = {k: Loops(engine, sequence.intrinsics, up, measure, v) for k, v in (loops or {}).items()}
+            atlases: dict[str, Atlas] = {}
             if out is not None:
-                from kasif import mapping  # Open3D: yalnız harita istenince
+                from kasif import mapping, submaps  # Open3D: yalnız harita istenince
 
                 built = mapping.Map()
+                atlases = {k: submaps.Atlas() for k in closers}
             placements, truth, dark = [], [], 0
             moved = telemetry(sequence, [sequence.time(i) for i in keys])
             for i, shift in zip(keys, moved, strict=True):
@@ -175,18 +197,32 @@ def chains(
                     continue
                 seconds = sequence.time(i) - sequence.time(keys[0])
                 altitude, below = heights(pose, seconds, ground) if gravity else (None, None)
-                placements.append(chain.add(i, image, Clues(pose[:3, :3], shift, altitude, below)))
+                clues = Clues(pose[:3, :3], shift, altitude, below)
+                placements.append(chain.add(i, image, clues))
                 truth.append(pose)
                 if built is not None:
                     built.add(placements[-1])
+                for kind, closer in closers.items():
+                    changed = closer.add(placements[-1], image, clues, seconds)
+                    if kind in atlases:
+                        if changed:
+                            atlases[kind].move(closer.poses)
+                        atlases[kind].add(placements[-1], closer.poses)
             scores[name] = chain_score(placements, truth, dark)
             if measure is not None:
                 scores[name] |= {"tof_scale": measure.value, "tof_samples": measure.count}
+            scores[name]["loops"] = {kind: loop_score(closer, placements, truth) for kind, closer in closers.items()}
             if built is not None and out is not None:
                 surface = reference(sequence, source, keys, ground)
                 space = truth_map(sequence, source, keys, ground, built.voxel)  # boş ve engel için haritanın küpüyle
                 scores[name] |= map_scores(built, placements, truth, surface, out, name, space)
+                for kind, atlas in atlases.items():
+                    poses = closers[kind].poses
+                    found = map_scores(atlas, placements, truth, surface, out, f"{name}_{kind}", space, poses)
+                    scores[name]["loops"][kind] |= found
             log.info("%s: %d anahtar kare, %d parça", name, len(keys), chain.segments)
+            if progress is not None:
+                progress(scores, info)
     finally:
         engine.close()
     return scores, info
@@ -340,22 +376,27 @@ def _pose(source: quality.TumSource, index: int) -> Floats:
 
 
 def map_scores(
-    built: Map,
+    built: Map | Atlas,
     placements: list[Placement],
     truth: list[Floats],
     surface: Floats | None,
     out: Path,
     name: str,
     space: Map | None = None,
+    poses: dict[int, Floats] | None = None,
 ) -> dict[str, Any]:
     """Zincirden kurulan haritanın ölçüleri. Harita gerçeğe, haritaya giren karelerin yolu üzerinden oturtulur: katı
     (map_se3: Nested'in ölçek hatası da hataya girer) ve ölçekli (map_sim3: yalnız şekil). Gerçek yüzey yoksa yalnız
     haritanın büyüklüğü yazılır. Ağlar out'a: gerçeğe ölçekli oturtulmuş harita ve gerçek yüzey. space (gerçek
     derinlikle, haritanın küpüyle kurulmuş harita) verilirse boş alan (space_se3, space_sim3; mapping.compare_space) ve
-    engel mesafesi (clear_se3, clear_sim3; mapping.compare_clearance) de ölçülür."""
+    engel mesafesi (clear_se3, clear_sim3; mapping.compare_clearance) de ölçülür. poses: haritanın koordinatında
+    karelerin yeri (alt haritalı haritada poz grafiğinin pozları); verilmezse köprülü yol (joined)."""
     from kasif import mapping
 
-    mapped = [(p.joined, t) for p, t in zip(placements, truth, strict=True) if _mapped(p) and p.joined is not None]
+    if poses is None:
+        mapped = [(p.joined, t) for p, t in zip(placements, truth, strict=True) if _mapped(p) and p.joined is not None]
+    else:
+        mapped = [(poses[p.id], t) for p, t in zip(placements, truth, strict=True) if _mapped(p) and p.id in poses]
     score: dict[str, Any] = {"map_frames": built.frames, "map_blocks": built.blocks}
     points = built.points()
     if surface is None or len(mapped) < MIN_SEGMENT:
@@ -371,11 +412,62 @@ def map_scores(
         score[f"map_{kind}"] = mapping.compare(mapping.transformed(points, transform), surface)
         if space is not None:
             to_ours = np.linalg.inv(transform)
-            score[f"space_{kind}"] = mapping.compare_space(built, space, to_ours)
+            queried: Space = built
+            score[f"space_{kind}"] = mapping.compare_space(queried, space, to_ours)
             score[f"clear_{kind}"] = mapping.compare_clearance(built, space, to_ours)
         if with_scale:
             mapping.save(mapping.moved(built.mesh(), transform), out / f"{stem}_harita.ply")
     mapping.save_points(surface, out / f"{stem}_gercek.ply")
+    return score
+
+
+def loop_score(closer: Loops, placements: list[Placement], truth: list[Floats]) -> dict[str, Any]:
+    """Döngü kapamanın ölçüleri. Yolun konum hatası (ATE, katı hizalama) aynı karelerde iki kez: döngüden önce (köprülü
+    yol, joined) ve sonra (poz grafiği); ölçekli hizalamayla da; kameraların yön hatasının ortancası (aynı hizalamayla:
+    ATE yalnız yeri ölçer, yön hatası haritanın duvarlarını kaydırır). Döngüler: grafikte kalan ve GNC'nin attığı;
+    kalanlardan ölçümü gerçekten WRONG_LOOP_M ya da WRONG_LOOP_DEG'den çok ayrılanlar (yanlış döngü); ölçümün
+    gerçekten farkının ortancası ve döngü döngü listesi (m, °). Adayların doğrulama hükümleri ve doğrulamanın toplam
+    süresi."""
+    true = {p.id: t for p, t in zip(placements, truth, strict=True)}
+    joined = {p.id: p.joined for p in placements if p.joined is not None}
+    poses = closer.poses
+    ids = [i for i in poses if i in true and i in joined]
+    nan = math.nan
+    score: dict[str, Any] = {"nodes": float(len(ids)), "ate_before_m": nan, "ate_after_m": nan}
+    score |= {"ate_before_scaled_m": nan, "ate_after_scaled_m": nan, "turn_before_deg": nan, "turn_after_deg": nan}
+    if len(ids) >= MIN_SEGMENT:
+        goal = np.stack([true[i][:3, 3] for i in ids])
+        for when, found in (("before", joined), ("after", poses)):
+            estimate = np.stack([found[i][:3, 3] for i in ids])
+            score[f"ate_{when}_m"] = _rms(list(evaluation.trajectory_errors(estimate, goal, False)[0]))
+            score[f"ate_{when}_scaled_m"] = _rms(list(evaluation.trajectory_errors(estimate, goal, True)[0]))
+            rotation, _, _ = evaluation.umeyama(estimate, goal, False)  # yerlerle hizalama: yön hatası da onunla
+            turns = [evaluation.angle((rotation @ found[i][:3, :3]).T @ true[i][:3, :3]) for i in ids]
+            score[f"turn_{when}_deg"] = _median(turns)
+    edges = [e for e in closer.graph.edges if e.kind == LOOP]
+    kept = [e for e in edges if e.weight > 0]
+    errors = []
+    for edge in kept:
+        real = np.linalg.inv(true[edge.a]) @ true[edge.b]
+        errors.append(
+            (
+                float(np.linalg.norm(edge.measured[:3, 3] - real[:3, 3])),
+                evaluation.angle(edge.measured[:3, :3].T @ real[:3, :3]),
+            )
+        )
+    verdicts: dict[str, int] = defaultdict(int)
+    for event in closer.events:
+        verdicts[event.verdict] += 1
+    score |= {
+        "loops": float(len(kept)),
+        "rejected": float(len(edges) - len(kept)),
+        "wrong": float(sum(m > WRONG_LOOP_M or d > WRONG_LOOP_DEG for m, d in errors)),
+        "loop_error_m": _median([m for m, _ in errors]),
+        "loop_error_deg": _median([d for _, d in errors]),
+        "loop_errors": [[round(m, 3), round(d, 2)] for m, d in errors],  # her döngünün ölçümünün gerçekten farkı
+        "verdicts": dict(verdicts),
+        "verify_s": float(sum(e.seconds for e in closer.events)),
+    }
     return score
 
 
@@ -540,6 +632,35 @@ MAP_COLUMNS = (
 )
 
 
+LOOP_COLUMNS = (
+    ("nodes", "düğüm", "{:.0f}", 1.0),
+    ("ate_before_m", "önce cm", "{:.1f}", 100.0),
+    ("ate_after_m", "sonra cm", "{:.1f}", 100.0),
+    ("ate_after_scaled_m", "ölçekli cm", "{:.1f}", 100.0),
+    ("turn_before_deg", "yön önce °", "{:.2f}", 1.0),
+    ("turn_after_deg", "yön sonra °", "{:.2f}", 1.0),
+    ("loops", "döngü", "{:.0f}", 1.0),
+    ("rejected", "atılan", "{:.0f}", 1.0),
+    ("wrong", "yanlış", "{:.0f}", 1.0),
+    ("loop_error_m", "döngü cm", "{:.1f}", 100.0),
+    ("verify_s", "doğrulama s", "{:.0f}", 1.0),
+)
+
+
+def loop_table(scores: dict[str, dict[str, Any]]) -> str:
+    """Ekrana basılan döngü tablosu: dizi ve değişken başına bir satır."""
+    rows = {f"{name} {kind}": score for name, s in scores.items() for kind, score in s.get("loops", {}).items()}
+    width = max([24, *(len(name) + 1 for name in rows)])
+    lines = ["dizi".ljust(width) + "".join(c[1].rjust(12) for c in LOOP_COLUMNS)]
+    for name, measured in rows.items():
+        cells = []
+        for key, _, form, factor in LOOP_COLUMNS:
+            value = measured[key] * factor
+            cells.append(("—" if math.isnan(value) else form.format(value)).rjust(12))
+        lines.append(name.ljust(width) + "".join(cells))
+    return "\n".join(lines)
+
+
 def map_table(scores: dict[str, dict[str, Any]]) -> str:
     """Ekrana basılan harita tablosu. Zincirin ölçülerinde her dizi katı (se3) ve ölçekli (sim3) oturtmayla; pencere
     haritasının ölçülerinde ("dizi nN" → ölçüler) satır başına bir boy."""
@@ -547,9 +668,10 @@ def map_table(scores: dict[str, dict[str, Any]]) -> str:
     for name, score in scores.items():
         if "accuracy_m" in score:
             rows[name] = score
-        for kind in ("se3", "sim3"):
-            if f"map_{kind}" in score:
-                rows[f"{name} {kind}"] = score[f"map_{kind}"]
+        for label, found in [(name, score)] + [(f"{name} {k}", v) for k, v in score.get("loops", {}).items()]:
+            for kind in ("se3", "sim3"):
+                if f"map_{kind}" in found:
+                    rows[f"{label} {kind}"] = found[f"map_{kind}"]
     width = max([24, *(len(name) + 1 for name in rows)])
     lines = ["dizi".ljust(width) + "".join(c[1].rjust(13) for c in MAP_COLUMNS)]
     for name, measured in rows.items():
@@ -615,6 +737,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zincir", action="store_true", help="pencereler yerine canlı katmanın zincirini ölç")
     parser.add_argument("--olcek", action="store_true", help="zincirde ToF'la ölçek düzeltmesi (yalnız EuRoC)")
     parser.add_argument("--capa", action="store_true", help="--olcek'e ek olarak yükseklik çapası")
+    parser.add_argument("--dongu", action="store_true", help="--zincir'e ek olarak döngü kapama: döngüsüz ve döngülü")
+    parser.add_argument("--karsilastir", action="store_true", help="--dongu'ya ek olarak doğrulamasız ve GNC'siz")
+    parser.add_argument(
+        "--icp", action="store_true", help="--dongu'ya ek olarak döngü ölçümü ICP'yle inceltilen (deneme)"
+    )
     parser.add_argument(
         "--harita",
         action="store_true",
@@ -634,11 +761,21 @@ def main(argv: list[str] | None = None) -> int:
     out = data / "veri_testi" / datetime.now().strftime("%Y%m%d_%H%M%S")
     if args.zincir:
         maps = out if args.harita else None
-        scores, info = chains(make_engine, data / "veri_setleri", args.hizli, args.dizi, args.olcek, maps, args.capa)
-        out.mkdir(parents=True, exist_ok=True)
-        content = {"sequences": info, "chains": scores}
-        (out / "zincir.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
+        extra = (COMPARE if args.karsilastir else {}) | (REFINED if args.icp else {})
+        variants = (LOOPS | extra) if args.dongu else None
+
+        def write(scores: dict[str, dict[str, Any]], info: dict[str, dict[str, float]]) -> None:
+            out.mkdir(parents=True, exist_ok=True)
+            content = {"sequences": info, "chains": scores}
+            (out / "zincir.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
+
+        scores, info = chains(
+            make_engine, data / "veri_setleri", args.hizli, args.dizi, args.olcek, maps, args.capa, variants, write
+        )
+        write(scores, info)
         print(chain_table(scores))
+        if args.dongu:
+            print("\n" + loop_table(scores))
         if args.harita:
             print("\n" + map_table(scores))
         print(f"\nsonuç: {out / 'zincir.json'}")

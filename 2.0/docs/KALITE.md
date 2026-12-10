@@ -46,6 +46,13 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   ortanca uzaklığı TUM'da 9,1 cm, ICL-NUIM'de 10,3, EuRoC'ta 30,5 cm (ölçekli oturtma); 10 cm içinde F %58, %52, %27.
   Yerler gerçekken (yalnız Nested'in derinliği) 3 karelik pencereyle 11,5 cm, 6 kareyle 11,0 cm. Eşik döngü kapamadan
   (Faz 5) sonra bu sayılara göre konur ([HARITA](bilesenler/HARITA.md), "Ölçüm").
+- **Döngü kapamadan sonra** (İşlevsel uygunluk, Güvenilirlik; Faz 5, 2026-12-10; [DONGU](bilesenler/DONGU.md),
+  FAZ5B): yolun konum hatasının (ATE) ortancası döngüden önce ve sonra TUM 9,8 → 8,1 cm, ETH3D 22,5 → 11,1, ICL-NUIM
+  10,7 → 9,7, EuRoC 45,6 → 23,9 cm. Döngü bulunan hiçbir dizide ATE kötüleşmedi. Yanlış döngü EuRoC dışında yok.
+  **Önerilen eşikler** (sahibinin onayını bekliyor; DURUM, "Yarın sahibine sorulacaklar"):
+  - gerileme koruması: döngü bulunan her dizide döngülü ATE, döngüsüzünden en çok 1 cm kötü;
+  - ATE ortancası: TUM ≤ 10 cm, ICL-NUIM ≤ 12 cm, ETH3D ≤ 15 cm, EuRoC ≤ 30 cm (ölçülenin ~%25 üstü);
+  - yanlış yer döngüsü (ölçümü gerçekten 1 m ya da 15°'den çok ayrı): 0.
 - **Pencere süresi veri setlerinde:** 4:3 kareler 504 × 378'e küçülüyor (Mini 3'ün 16:9 karesi 504 × 280); süre
   ortancası 0,65–0,80 s. Bütçe (≤ 0,7 s) Mini 3'ün karesi için ve orada tutuyor (`test_nested.py`).
 

@@ -32,6 +32,7 @@ boş ve en yakın engel en az r uzakta mı."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Protocol
 
 import cv2
 import numpy as np
@@ -60,8 +61,13 @@ class Map:
     """Tek parça TSDF haritası."""
 
     def __init__(
-        self, voxel: float = VOXEL_M, truncation: float = TRUNCATION_VOXELS, max_depth: float = MAX_DEPTH_M
+        self,
+        voxel: float = VOXEL_M,
+        truncation: float = TRUNCATION_VOXELS,
+        max_depth: float = MAX_DEPTH_M,
+        blocks: int = BLOCKS,
     ) -> None:
+        """blocks: başlangıçta ayrılan blok yeri (blok başına ~10 KB; dolunca Open3D büyütür)."""
         self.voxel, self.truncation, self.max_depth = voxel, truncation, max_depth
         self._grid = o3d.t.geometry.VoxelBlockGrid(
             attr_names=("tsdf", "weight", "color"),
@@ -69,7 +75,7 @@ class Map:
             attr_channels=((1), (1), (3)),
             voxel_size=voxel,
             block_resolution=BLOCK,
-            block_count=BLOCKS,
+            block_count=blocks,
             device=CPU,
         )
         self._waiting: dict[int, tuple[Floats, Image | None, bool]] = {}  # parçanın ilk kareleri: (yer, renk, zayıf)
@@ -111,9 +117,10 @@ class Map:
         self._cache, self._trees = None, {}
         self.frames += 1
 
-    def add(self, placement: Placement, image: Image | None = None, weak: bool = False) -> bool:
+    def add(self, placement: Placement, image: Image | None = None, weak: bool = False, draw: bool = True) -> bool:
         """Zincirin yerleştirdiği kareyi haritaya işler; işlendiyse True. image: karenin RGB'si (renkli harita için);
-        weak: zayıf kare (kare seçici)."""
+        weak: zayıf kare (kare seçici); draw: kare kendisi çizilsin mi (köprü karesi çizilmez, ama penceresinde bekleyen
+        parçanın ilk karesi çizilir; kasif.replay)."""
         if placement.verdict == "şüpheli" or placement.joined is None:
             return False
         result = placement.result
@@ -124,6 +131,8 @@ class Map:
             if frame in self._waiting:
                 pose, picture, faint = self._waiting.pop(frame)
                 self.integrate(result.depth[k], result.intrinsics[k], pose, picture, faint)
+        if not draw:
+            return False
         self.integrate(result.depth[-1], result.intrinsics[-1], placement.joined, image, weak)
         return True
 
@@ -141,36 +150,33 @@ class Map:
         """Engellerin küp merkezleri (N, 3): dolu küpler ve shore ise bilinen bölgenin kıyısı (altı komşusundan biri
         bilinmeyen olan boş küp: arkası görülmedi, orada engel olabilir)."""
         keys, tsdf, weight = self._voxels()
-        seen = weight > 0
-        occupied = _cells(keys[seen & (tsdf < FREE_TSDF)])
+        occupied = _cells(keys[(weight > 0) & (tsdf < FREE_TSDF)])
         if not shore:
             walls: Floats = occupied.astype(np.float64) * self.voxel
             return walls
-        free = seen & (tsdf >= FREE_TSDF)
-        cells = _cells(keys[free])
-        edge = np.zeros(len(cells), bool)
+        cells, _ = self.edges()
+        out: Floats = np.vstack([occupied, _cells(np.unique(_key(cells)))]).astype(np.float64) * self.voxel
+        return out
+
+    def edges(self) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+        """Kıyının adayları: komşusu bu haritada bilinmeyen boş küpler. Sonuç: (boş küp, bilinmeyen komşusu) çiftleri,
+        tamsayı küp konumu, (M, 3) ve (M, 3); bir küp her bilinmeyen komşusu için bir kez. Alt haritalı haritada
+        (kasif.submaps) komşu öbür alt haritalarda da bilinmiyorsa kıyıdır."""
+        keys, tsdf, weight = self._voxels()
+        cells = _cells(keys[(weight > 0) & (tsdf >= FREE_TSDF)])
+        inner, outer = [], []
         for side in SIDES:
             found, index = _find(keys, _key(cells + side))
-            edge |= ~(found & (weight[index] > 0))
-        out: Floats = np.vstack([occupied, cells[edge]]).astype(np.float64) * self.voxel
-        return out
+            unknown = ~(found & (weight[index] > 0))
+            inner.append(cells[unknown])
+            outer.append(cells[unknown] + side)
+        return np.vstack(inner), np.vstack(outer)
 
     def clearance(self, points: Floats, shore: bool = True) -> Floats:
         """Noktaların en yakın engele uzaklığı, m (engel: obstacles; shore: bilinen bölgenin kıyısı da engel). Boş
         olmayan (dolu ya da bilinmeyen) noktada 0. Engel yoksa sonsuz. Engellerin arama ağacı ilk sorguda kurulur,
         harita değişene kadar saklanır."""
-        out = np.zeros(len(points))
-        free = self.state(points) == FREE
-        if shore not in self._trees:
-            walls = self.obstacles(shore)
-            self._trees[shore] = o3d.geometry.KDTreeFlann(_cloud(walls)) if len(walls) else None
-        tree = self._trees[shore]
-        if free.any():
-            if tree is None:
-                out[free] = np.inf
-            else:
-                out[free] = [np.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points[free]]
-        return out
+        return clearance(self, points, shore, self._trees)
 
     def safe(self, position: Floats, radius: float) -> bool:
         """Güvenlik sorgusu: position (3,) boş ve en yakın engel en az radius (m) uzakta mı."""
@@ -228,6 +234,33 @@ class Map:
     def blocks(self) -> int:
         """Açılmış blok sayısı (bellek: blok başına 8³ küp × 5 sayı × 4 bayt ≈ 10 KB)."""
         return int(self._grid.hashmap().size())
+
+
+class Space(Protocol):
+    """Durumu ve engel mesafesi sorulabilen harita: tek parça (Map) ya da alt haritalı (kasif.submaps.Atlas)."""
+
+    def state(self, points: Floats) -> npt.NDArray[np.int8]: ...
+
+    def obstacles(self, shore: bool = True) -> Floats: ...
+
+    def clearance(self, points: Floats, shore: bool = True) -> Floats: ...
+
+
+def clearance(space: Space, points: Floats, shore: bool, trees: dict[bool, o3d.geometry.KDTreeFlann | None]) -> Floats:
+    """Map.clearance'ın hesabı (alt haritalı harita da kullanır). trees: engellerin arama ağacının önbelleği (shore →
+    ağaç); harita değişince boşaltılmalı."""
+    out = np.zeros(len(points))
+    free = space.state(points) == FREE
+    if shore not in trees:
+        walls = space.obstacles(shore)
+        trees[shore] = o3d.geometry.KDTreeFlann(_cloud(walls)) if len(walls) else None
+    tree = trees[shore]
+    if free.any():
+        if tree is None:
+            out[free] = np.inf
+        else:
+            out[free] = [np.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points[free]]
+    return out
 
 
 def compare(points: Floats, reference: Floats, near: float = NEAR_M) -> dict[str, float]:
@@ -291,7 +324,7 @@ def save_points(points: Floats, path: Path) -> None:
     o3d.io.write_point_cloud(str(path), _cloud(points))
 
 
-def compare_space(ours: Map, truth: Map, to_ours: Floats, samples: int = 200_000) -> dict[str, float]:
+def compare_space(ours: Space, truth: Map, to_ours: Floats, samples: int = 200_000) -> dict[str, float]:
     """Boş ve dolu alanın karşılaştırılması (4b). Gerçek haritanın durumu bilinen küplerinden (en çok samples tanesi,
     eşit aralıkla) merkezleri haritanın koordinatına çevrilir (to_ours: 4 × 4, gerçekten haritaya; ölçekli olabilir) ve
     haritada sorulur. Sonuç: yanlış boş (gerçekte dolu küplerin haritada boş görünen payı: drone'u çarptıracak hata),
@@ -316,7 +349,7 @@ def compare_space(ours: Map, truth: Map, to_ours: Floats, samples: int = 200_000
 
 
 def compare_clearance(
-    ours: Map, truth: Map, to_ours: Floats, radii: tuple[float, ...] = (0.3, 0.5), samples: int = 20_000
+    ours: Space, truth: Map, to_ours: Floats, radii: tuple[float, ...] = (0.3, 0.5), samples: int = 20_000
 ) -> dict[str, float]:
     """Engel mesafesinin karşılaştırılması (4c). Gerçek haritanın boş küplerinden samples tanesinde iki harita sorulur
     (haritanınki to_ours'un ölçeğiyle metreye çevrilir). Engel burada yalnız dolu küplerdir: kıyı, iki haritanın gördüğü

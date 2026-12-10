@@ -20,6 +20,11 @@ import numpy as np
 from kasif.engine import Floats, Floats32, Result, Window, processed_size, relative, scale_intrinsics
 
 FOCAL_RATIO = 0.75  # kamera bilgisi verilmezse odak = 0,75 × genişlik (~67° yatay görüş; Mini 3'e yakın)
+PRINT_SIZE = 256  # sahte parmak izinin uzunluğu
+PRINT_SCALE_M = 0.5  # sahte iz: yer ya da bakış (1 m'lik vektör) bu kadar değişince benzerlik belirgin düşer
+_PRINT = np.random.default_rng(7)
+_PRINT_AXES = _PRINT.normal(size=(PRINT_SIZE, 6)) / PRINT_SCALE_M
+_PRINT_PHASES = _PRINT.uniform(0.0, 2 * np.pi, PRINT_SIZE)
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,7 @@ class FakeEngine:
             scale=1.0,
             seconds=time.perf_counter() - start,
             peak_gb=self.base_gb + count * self.frame_gb,
+            fingerprints=np.stack([fingerprint(pose) for pose in world]),
         )
 
     def available_gb(self) -> float:
@@ -152,6 +158,14 @@ class FakeSpec:
             overflow_above=self.overflow_above,
             overflow_factor=self.overflow_factor,
         )
+
+
+def fingerprint(pose: Floats) -> Floats32:
+    """Sahte parmak izi: kameranın yerinin ve bakışının düzgün bir işlevi (rastgele Fourier öznitelikleri, birim
+    uzunlukta). Yakın pozların izi benzer; aynı pozunki aynı."""
+    values = np.cos(_PRINT_AXES @ np.concatenate([pose[:3, 3], pose[:3, 2]]) + _PRINT_PHASES)
+    out: Floats32 = (values / np.linalg.norm(values)).astype(np.float32)
+    return out
 
 
 def look_at(position: Floats, target: Floats) -> Floats:

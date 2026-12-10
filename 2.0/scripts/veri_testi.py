@@ -3,7 +3,8 @@
 python scripts/veri_testi.py                  # bütün diziler, 3 karelik pencere
 python scripts/veri_testi.py --hizli          # her dizide birkaç pencere (deneme)
 python scripts/veri_testi.py --dizi eth3d     # yalnız adında "eth3d" geçen diziler
-python scripts/veri_testi.py --boy 3 6        # 3 ve 6 karelik pencereler"""
+python scripts/veri_testi.py --boy 3 6        # 3 ve 6 karelik pencereler
+python scripts/veri_testi.py --zincir --olcek --dongu --harita  # zincir, döngü kapama ve alt haritalı harita"""
 
 import sys
 from pathlib import Path

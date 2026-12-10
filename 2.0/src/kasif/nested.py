@@ -44,6 +44,8 @@ PRECISIONS = ("bf16", "fp32")
 CLAMP = 0.10  # bilinen kamera verilince Nested'in odağı bilinenin 1/1,1 ile 1,1 katı arasında tutulur (oranda ±%10).
 # Ölçüm (2026-12-05): normal bakışta Nested'in odağı kalibrasyondan en çok %4 sapıyor, yere dik bakışta %42; arada
 # geniş, güvenli bir bant var. Kırpma ölçeği düzeltmez; asıl düzeltme ToF (karar 0011); ToF gelince yeniden bakılır.
+FINGERPRINT_BLOCK = 23  # parmak izi: metrik kolun (ViT-L; kareleri tek tek işler) bu katmanının sınıf işareti. Deney
+# (2026-12-10; DONGU): döngülü veri setlerinde aranan yer ilk 3 adayda %79 (ortalaması çıkarılmış izle, eşik 0,4).
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,8 @@ class NestedEngine:
         self.mean = torch.tensor(MEAN, device=self.device)[:, None, None]
         self.std = torch.tensor(STD, device=self.device)[:, None, None]
         self.shape: tuple[int, ...] | None = None  # son pencerenin biçimi: (kare sayısı, yükseklik, genişlik)
+        self._print: torch.Tensor | None = None  # kancanın yakaladığı sınıf işaretleri (parmak izi)
+        self.net.da3_metric.backbone.pretrained.blocks[FINGERPRINT_BLOCK].register_forward_hook(self._catch)
         log.info(
             "Nested yüklendi (%s): %.1f s (dosya %.1f, kurulum %.1f, yerleşme %.1f); %.2f GB",
             precision,
@@ -99,8 +103,10 @@ class NestedEngine:
             if window.intrinsics is not None:
                 scaled = scale_intrinsics(window.intrinsics, (width, height), size)
                 known = torch.tensor(np.broadcast_to(scaled, (len(window.images), 3, 3)), device=self.device)[None]
+            self._print = None
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.precision == "bf16"):
                 out = self._forward(x, known)
+            prints = None if self._print is None else functional.normalize(self._print.float(), dim=-1).cpu().numpy()
             depth = out.depth[0].float().cpu().numpy()
             confidence = out.depth_conf[0].float().cpu().numpy()
             intrinsics = out.intrinsics[0].double().cpu().numpy()
@@ -118,6 +124,7 @@ class NestedEngine:
             scale=float(out.get("scale_factor", 1.0)),
             seconds=time.perf_counter() - start,
             peak_gb=torch.cuda.max_memory_allocated(self.device) / 2**30,
+            fingerprints=prints,
         )
 
     def available_gb(self) -> float:
@@ -125,6 +132,10 @@ class NestedEngine:
         seçmek için (kasif.sizer); öteki uygulamaların kullandığı düşülmüş olur."""
         free, _ = torch.cuda.mem_get_info(self.device)
         return (torch.cuda.memory_reserved(self.device) + free) / 2**30
+
+    def _catch(self, module: torch.nn.Module, inputs: tuple[Any, ...], output: torch.Tensor) -> None:
+        """Metrik kolun FINGERPRINT_BLOCK katmanının çıktısı ((kare, işaret, C)): karelerin sınıf işareti saklanır."""
+        self._print = output[:, 0].detach()
 
     def close(self) -> None:
         del self.net

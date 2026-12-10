@@ -43,7 +43,9 @@ flowchart LR
    (4b) ~50 ms; ekran kartı Nested'e kalır.
 2. **Zincirden harita** (`Map.add`): şüpheli kare girmez (karar 0011: yeri yanlış olabilir; yanlış duvar çizer).
    Köprüsüz parçanın karesi yerini bilmediği için girmez. Parçanın ilk karesinin penceresi yok; derinliği, çapa olarak
-   girdiği ilk pencereden alınır. Zayıf kare girer; işaretlenmesi (sarı alanlar) 4b'de.
+   girdiği ilk pencereden alınır. Zayıf kare girer; işaretlenmesi (sarı alanlar) 4b'de. Köprü karesi (kayıttan
+   kipte hızlı dönüşte çekilmiş kare; [ZINCIR](ZINCIR.md), "Köprü karesi") çizilmez: `Map.add(..., draw=False)`;
+   penceresinde bekleyen parçanın ilk karesi yine çizilir (sahibinin kararı, 2026-12-10).
 3. **Yüzey** (`Map.mesh`): küplerin kenarlarında işaretin döndüğü yerlerden üçgen ağı (marching cubes). En az bir karenin
    gördüğü küpler (`MIN_SEEN`; 2 ile karşılaştırma ölçümde).
 4. **Doğrultma** (`replay.survey`): zincirin koordinatı ilk karenin kamerasıdır, eğik olabilir. Haritaya giren karelerin
@@ -124,16 +126,23 @@ Nested'in genel ölçek hatası (canlıda ToF'un düzelttiği) her boyda ayrı, 
 ## Önemli işlevler
 
 - `mapping.Map.integrate(depth, intrinsics, pose, image=None)`: bir kareyi işler.
-- `mapping.Map.add(placement, image=None)`: zincirin karesini kuralına göre işler; işlendiyse True.
+- `mapping.Map.add(placement, image=None, weak=False, draw=True)`: zincirin karesini kuralına göre işler;
+  işlendiyse True. `draw=False`: kare çizilmez (köprü karesi), penceresinde bekleyen ilk kare çizilir.
 - `mapping.Map.mesh(seen)`, `Map.points(seen)`: yüzey.
 - `mapping.compare(points, reference)`: doğruluk ölçüleri.
 - `mapping.scan_depth(points, intrinsics, pose, size)`: nokta bulutunun kameradan görünen derinliği.
 - `mapping.Map.state(points)`: küplerin durumu (bilinmiyor, boş, dolu).
 - `mapping.Map.weak_points()`: sarı alan.
 - `mapping.Map.obstacles(shore)`, `Map.clearance(points, shore)`, `Map.safe(position, radius)`: engel mesafesi ve
-  güvenlik sorgusu.
+  güvenlik sorgusu. Uzaklığın hesabı `mapping.clearance(space, ...)`: tek parça harita da alt haritalı harita da
+  (`mapping.Space`) kullanır.
+- `mapping.Map.edges()`: kıyının adayları (bilinmeyen komşusu olan boş küpler, komşusuyla); alt haritalı harita
+  komşunun öbür parçalardaki durumuna bakar ([ALT_HARITA](ALT_HARITA.md), Faz 5a).
 - `mapping.compare_space`, `mapping.compare_clearance`: boş alanın ve engel mesafesinin gerçeğe göre ölçüsü.
-- `replay.survey(rec, engine, limits, camera, ...)`: kayıt → seçici → zincir (ToF'la ölçek) → harita.
+- `replay.survey(rec, engine, limits, camera, ..., loops)`: kayıt → seçici → zincir (ToF'la ölçek) → harita.
+  Faz 5'ten beri (loops verilince; `scripts/harita.py`'de varsayılan) poz grafiği, döngü kapama ve alt haritalı
+  harita ([DONGU](DONGU.md), [ALT_HARITA](ALT_HARITA.md)); `--dongusuz` Faz 4'teki tek parça harita. Çapaları
+  karşılaştırmak için `--capasiz`, `--pusula`, `--egim`.
 - `datasets.reference`, `datasets.map_scores`, `datasets.window_maps`: veri setlerinde ölçüm.
 
 ## Ayarlar
@@ -168,10 +177,12 @@ Birim:
 
 - `test_mapping.py`: kusursuz derinlikle yüzey odanın duvarlarında (ortalama hata < 2 mm, en çok < 1 cm); tek karenin
   gördüğü yer `seen=2`'de çıkmaz; uzak, sıfır ve nan derinlik girmez; zincirden harita (ilk kare çapa olduğu pencereden
-  girer, şüpheli ve köprüsüz kare girmez); karşılaştırma ölçüleri (aynı yüzey, 10 cm kaymış yüzey, yarım yüzey);
+  girer, şüpheli ve köprüsüz kare girmez; köprü karesi çizilmez, penceresindeki bekleyen ilk kare çizilir);
+  karşılaştırma ölçüleri (aynı yüzey, 10 cm kaymış yüzey, yarım yüzey);
   nokta bulutundan derinlik (öndeki nokta kazanır).
 - `test_replay.py`: yapay kayıt (dokulu kareler, dönen gimbal) gerçek seçiciden (canlı ve kayıttan kipi), zincirden ve
-  haritadan geçer; doğrultulmuş haritada zemin kameranın 1,5 m altında (±2 cm).
+  haritadan geçer; doğrultulmuş haritada zemin kameranın 1,5 m altında (±2 cm); hızlı dönüşte çekilen kareler
+  kayıttan kipte köprü karesi olarak çizilmeden geçer, canlı kip onları almaz.
 - `test_datasets.py`: zincirden harita ve gerçek yüzeyle karşılaştırma; pencere haritası (her boyda aynı kareler;
   gerçek derinlik motorunkiyle aynıyken ölçek 1, hata < 1 cm).
 
@@ -247,17 +258,21 @@ yanlış boş ayrıca katı; dizilerin ortancası):
 108, canlı kip 101 anahtar kare (seçici canlıda 112 kareyi hızlı dönüş yüzünden reddetti); ikisi de 2 parça. Harita
 yerçekimine göre doğrultulunca zeminin düzeyi ilk kameranın ~1,40–1,50 m altında (ToF 1,32 m diyor: çapasız harita
 zemini ~10 cm aşağıda çiziyor) ve zemin tek bir düzlem değil (yatay yüzeylerin orta yarısı ~20 cm'lik bantta;
-2026-12-09, OLCEK); haritanın boyu 6,6–7,0 × 8,7–8,9 m,
-yüksekliği 3,3 m. 4b'den sonra (boşlukla) blok sayısı
-3 100–3 300'den ~6 000–6 100'e çıktı (~60 MB); iki kipte de zayıf kare çıkmadığı için sarı alan yok. Sahibinin göz
-denetimi (2026-12-09): iki kipte de bir duvar ve önündeki kanepe iki kez çizilmiş, biri öbürünün önünde. Neden
-(ölçüldü, sahibi doğruladı): zincir iki parçaydı ve birleşme yerinde kayma görünüyor; asıl kaynak zincirin uçuş boyunca biriken dönme
-kayması (kopmasız zincirde de uçuşun iki yarısı 4,2° ve 16 cm ayrı, 2026-12-10; [ZINCIR](ZINCIR.md)); döngü
-kapama düzeltecek (Faz 5). Kayıttan kipte kapılı duvar ve bir köşenin duvarları kaymış, canlı
-kipte hizalı: kayıttan kipin sınırları daha da gevşetilmez (karar 0011). Ölçüm (2026-12-09): iki kipte de zincir
-bir kez kopuyor, farklı dönüşlerde; köprü ikinci parçayı 2,9–4,5° dönük koyuyor; iki kopya arası uzaklığın ortancası
-13–20 cm, ICP'yle ~7 cm. Kayıttan kipte kayan duvarlar büyük olasılıkla o kipin kendi kopmasından (470. saniye)
-sonra görülenler (DURUM, "Sahibin kararları (2026-12-09, öğleden sonra)").
+2026-12-09, OLCEK; bandın çoğu gerçek cisimler: yerde bilerek bırakılmış eşyalar, sahibinin bilgisi, 2026-12-10);
+haritanın boyu 6,6–7,0 × 8,7–8,9 m, yüksekliği 3,3 m. 4b'den sonra (boşlukla) blok sayısı 3 100–3 300'den ~6 000–6 100'e
+çıktı (~60 MB); iki kipte de zayıf kare çıkmadığı için sarı alan yok. Sahibinin göz denetimi (2026-12-09): iki kipte de
+bir duvar ve önündeki kanepe iki kez çizilmiş, biri öbürünün önünde. Neden (ölçüldü, sahibi doğruladı): zincir iki
+parçaydı ve birleşme yerinde kayma görünüyor; asıl kaynak zincirin uçuş boyunca biriken dönme kayması (kopmasız zincirde
+de uçuşun iki yarısı 4,2° ve 16 cm ayrı, 2026-12-10; [ZINCIR](ZINCIR.md)); döngü kapama düzeltecek (Faz 5). Kayıttan
+kipte kapılı duvar ve bir köşenin duvarları kaymış, canlı kipte hizalı: kayıttan kipin sınırları daha da gevşetilmez
+(karar 0011). Ölçüm (2026-12-09): iki kipte de zincir bir kez kopuyor, farklı dönüşlerde; köprü ikinci parçayı 2,9–4,5°
+dönük koyuyor; iki kopya arası uzaklığın ortancası 13–20 cm, ICP'yle ~7 cm. Kayıttan kipte kayan duvarlar büyük
+olasılıkla o kipin kendi kopmasından (470. saniye) sonra görülenler (DURUM, "Sahibin kararları (2026-12-09, öğleden
+sonra)"). Köprü karesi kayıttan kipte kalıcı olunca (2026-12-10) kayıttan kip tek parça: 108 anahtar kare (9 köprü
+karesi, 2'si atlandı), 98 kare çizildi; zeminin eğimi 2,0°, dalgası 7,3 cm. Uçuşun iki yarısı yine 4,2° ve 17 cm ayrı
+(ICP'yle 7 cm): kayma döngü kapamayı bekliyor. Döngü kapamayla (Faz 5, 2026-12-10; alt haritalı harita, yükseklik
+çapası): 12 döngü; iki yarı arası 16,5 → 12,1 cm, yarılar arası dönme 4,25° → 3,3°; zemin ToF'un düzeyinde (−1,33 m);
+yerdeki eşyalar yüzünden zeminin düzlüğü bu kayıtta ölçülemiyor (FAZ5B, "Kendi uçuşlarımız").
 
 ## Bilinen sınırlar
 

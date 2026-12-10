@@ -44,8 +44,10 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
     yok);
   - `anchors`: penceredeki çapalar; `spread_m`, `spread_deg`: iki çapadan bulunan yerlerin farkı (ortak kare);
     `turn_deg`: yön farkı; `climb_m`: yükselmenin en yakın tanıktan farkı;
-  - `problems`, `verdict` ("güvenilir", "yeniden ölçüldü", "şüpheli", "yeni parça"), `blamed` (suçlanan çapa);
+  - `problems`, `verdict` ("güvenilir", "yeniden ölçüldü", "şüpheli", "yeni parça", "atlandı"), `blamed` (suçlanan çapa);
   - `result`: pencerenin sonucu (derinlik haritaya gidecek, Faz 4).
+  - `floor`: ToF zemini ölçtü, yani ölçek bu ölçümü kabul etti ([OLCEK](OLCEK.md)); poz grafiğinin yükseklik çapası
+    bunu kullanır (Faz 5; [DONGU](DONGU.md)).
 
 ## Nasıl çalışır
 
@@ -84,6 +86,11 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
    dönme, en küçük kareler); yeni karenin yönü gimbalden, yer değişimi `moved` farkından. Böylece her kare ilk parçanın
    koordinatında da bilinir (`joined`), ama köprü telemetri kadar kaba: hız 0,1 m/s adımla geliyor, yavaş hareketi
    görmüyor. Ortak görüş çıkınca döngü kapama düzeltecek (Faz 5).
+9. **Köprü karesi** (karar 0011; sahibinin kararı, 2026-12-10): hızlı dönüşte çekilmiş kare (kayıttan kipte; canlı kip
+   onu almaz, karar Faz 6'da) zinciri bağlar ve sağlamsa çapa olur. Çapası bulunamazsa ya da şüpheli çıkarsa hiç
+   alınmamış sayılır ("atlandı"): havuzda yer kaplamaz, yeni parça başlatmaz, birini çıkar'ın suçlaması geri alınır.
+   Benzetme: hızlı geçerken aceleyle atılan taş sağlam düşerse basamak olur; sallanıyorsa hiç atılmamış sayılır ki
+   arkadaki sağlam taş yerinde kalsın. Haritaya çizilmez ([HARITA](HARITA.md)).
 
 **Seçilmeyenler:**
 - **Yalnız en yeni çapadan yer:** daha basit, ama ortak kare denetiminin ölçüsü olmazdı; iki kestirimin ortalaması
@@ -126,7 +133,7 @@ Yok; sabitler kodda (karar 0011'in değerleri ve veri testinin ölçümü):
 
 ## Testler
 
-`tests/unit/test_chain.py`, 16 test, ~2 s; sahte motor (pozları kesin) ve "yalancı" motor (belirli bir karede
+`tests/unit/test_chain.py`, 19 test, ~2 s; sahte motor (pozları kesin) ve "yalancı" motor (belirli bir karede
 bilerek yanlış poz):
 - sıçrama kuralı: aday seçimi, en yeni ikili, ikilisi olmayan aday, tam 45°'nin dışı, parçaların karışmaması;
 - zincir gerçek yolu kesin buluyor; denetimler tutuyor;
@@ -139,6 +146,8 @@ bilerek yanlış poz):
   yeni kare eski çapayla gerçek yerine konuyor;
 - tek çapalı pencerede yön tutmazsa şüpheli;
 - art arda üç şüpheli kareden sonra eski çapalar havuzdan düşüyor, yeni parça başlıyor;
+- köprü karesi: şüpheli köprü kareleri havuzu boşaltmıyor, zincir kopmuyor; bağlanamayan köprü karesi yeni
+  parça başlatmıyor; sağlam köprü karesi çapa oluyor;
 - üçlü pencere yeni kareyi 0,5 m aşağı koyunca dikey tutmuyor, yer yeniden ölçülüyor; ToF tek başına sıçrayınca
   (eşya) sorun sayılmıyor; dünyanın yukarısı verilmezse denetim yok;
 - ortalama, ortak kare farkı ve en yakın dönme; anahtar kareden telemetri.
@@ -183,7 +192,9 @@ en küçük ve en büyük:
   yardım etmedi (kopma 3,7 s kaydı): 470. saniyede üç şüpheli kare art arda gelince "son 3 kare" kuralı eski çapaları
   havuzdan düşürdü. Şüpheli ya da bağlanamayan köprü karesi hiç alınmamış sayılınca (havuzu boşaltmayınca)
   zincir 31 Ekim'in tamamında kopmadı (2026-12-10; deneme, kod değişmedi): 108 kare tek parça, iki köprü karesi
-  atlandı, zeminin eğimi 3,0° → 1,8°.
+  atlandı, zeminin eğimi 3,0° → 1,8°. Kayıttan kipte kalıcı oldu (sahibinin kararı, 2026-12-10; "Nasıl
+  çalışır" 9); canlıda karar Faz 6'da. Kodla ölçüm (kayıttan kip, 2026-12-10): 108 anahtar kare tek parça; 9 köprü
+  karesinden 7'si güvenilir, 2'si atlandı; 1 şüpheli kare. Uçuşun iki yarısı 4,15° ve 16,8 cm ayrı (ICP'yle 7,1 cm).
 
 **Denetimler** (son ölçüm, 2187 adım; betik `data\araclar\zincir_20261206\cozumle.py`):
 

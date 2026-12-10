@@ -193,14 +193,14 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
   biraz arttı (dizilerin üçünde iyi, üçünde kötü); D'de ToF ölçümü olmadığı için etkisiz. Belirgin kazanç da zarar da yok;
   EuRoC'un uçuşları kısa (1,5–2,5 dk), dikey kayma birikmiyor. İlk öneri "canlıda kapalı"ydı; sahibinin itirazıyla
   (2026-12-09) öneri "açık": önce kendi uçuşumuzda açık ve kapalı karşılaştırılır, sonra tahtayla iç mekânda (DURUM).
-- **Yükseklik çapası, kendi uçuşumuzda** (31 Ekim, 11,7 dk, iki kip; 2026-12-09; `data\araclar\goz_20261209\`):
-  zinciri, köprünün dönmesini ve parça içi kaymayı değiştirmiyor. Düzeltmelerin ortancası 1,3–1,4 cm, en büyüğü 16–19
-  cm; bir parça boyunca toplamları 17–31 cm (zincirin dikeyi kayıyor). İlk parçanın zemini ToF'un düzeyine oturuyor
-  (zemin ilk kameranın altında: çapasız 1,40–1,44 m, çapalı 1,31–1,33 m; ToF 1,32 m). Ama çapa her parçanın zeminini
-  ayrı kurduğu için iki parçanın zeminleri arasında 7–11 cm basamak açılıyor (çapasız 1–2 cm): köprünün dikey hatası
-  artık örtülmüyor. Zeminin dalgası (yatay yüzeylerin orta yarısı ~20 cm'lik bantta) değişmiyor: kameranın
-  yüksekliğinden gelmiyor. Öneri: tek zeminli çapa (bütün parçalar ilk parçanın zeminine bağlı), Faz 5'te poz
-  grafiğinde.
+- **Yükseklik çapası, kendi uçuşumuzda** (31 Ekim, 11,7 dk, iki kip; 2026-12-09; `data\araclar\goz_20261209\`): zinciri,
+  köprünün dönmesini ve parça içi kaymayı değiştirmiyor. Düzeltmelerin ortancası 1,3–1,4 cm, en büyüğü 16–19 cm; bir
+  parça boyunca toplamları 17–31 cm (zincirin dikeyi kayıyor). İlk parçanın zemini ToF'un düzeyine oturuyor (zemin ilk
+  kameranın altında: çapasız 1,40–1,44 m, çapalı 1,31–1,33 m; ToF 1,32 m). Ama çapa her parçanın zeminini ayrı kurduğu
+  için iki parçanın zeminleri arasında 7–11 cm basamak açılıyor (çapasız 1–2 cm): köprünün dikey hatası artık
+  örtülmüyor. Zeminin dalgası (yatay yüzeylerin orta yarısı ~20 cm'lik bantta) değişmiyor: kameranın yüksekliğinden
+  gelmiyor; bandın çoğu gerçek cisimler (yerde bilerek bırakılmış eşyalar; sahibinin bilgisi, 2026-12-10). Öneri:
+  tek zeminli çapa (bütün parçalar ilk parçanın zeminine bağlı), Faz 5'te poz grafiğinde.
 - **D uçuşunun ölçek pürüzü** (kayıttan kipte 7 ölçümün ortancası 1,58; 2026-12-09, sahibinin isteğiyle;
   `data\araclar\olcek_20261209\olcek_dikey.py`): neden dikey hız değil (7 ölçümün hepsi |dikey hız| ≤ 0,2 m/s;
   "dikeyde durgunken ölç" kuralı hiçbir ölçümü atmıyor). İyi iki ölçüm tam aşağı bakışta (−90°; oran 1,02–1,10),

@@ -44,6 +44,9 @@
       zincir 470. saniyede, iki şüpheli hızlı dönüş karesinden sonra koptu. Aynı kip 353. saniyedeki çok hızlı dönüşü
       dört hızlı kareyle tutarlı geçti; canlı kip orada koptu (DURUM). Düzeltme (2026-12-10): kayma köprüden değil,
       zincirin biriken dönme kaymasından; kopmasız zincirde de uçuşun iki yarısı 4,2° ayrı.
+      Köprü karesi (sahibinin kararı, 2026-12-10): kayıttan kipte hızlı dönüşte çekilen kare zinciri bağlar ama
+      haritaya çizilmez; şüpheli ya da bağlanamazsa hiç alınmamış sayılır (ZINCIR, "Köprü karesi"). Canlı
+      kipte karar Faz 6'da (ekran kartının yetişmesi ölçülerek).
     - **Deney:** bir şey sınanırken tek değişken değişir; Nested ya da zincir sınanırken seçicinin sınırları
       kaldırılabilir. Kendi uçuş ve sistem testlerimizde seçici canlıdaki gibi çalışır.
     - **Eşikler kalıcı değil:** sahibinin onayladığı değerler (zincirin denetimleri dahil) başlangıçtır; iş ilerledikçe

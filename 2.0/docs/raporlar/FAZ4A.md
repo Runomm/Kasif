@@ -77,7 +77,7 @@ sahibinin kararı; makine dinlenikken (yeniden başlatıldıktan sonra) yeniden 
 | Performans: haritaya işleme | kare başına ~2 ms, işlemcide | ekran kartı Nested'e kalır |
 | Kaynak: haritanın belleği | blok başına ~10 KB; 31 Ekim oda haritası ~3 100–3 300 blok (~32 MB) | |
 
-## Sahibin kararını bekleyenler
+## Sahibin kararını bekleyenler (rapor yazılırken)
 
 1. **Göz denetimi** (açık iş): 31 Ekim oda uçuşunun haritası iki kipte; çift duvar, ortada duvar, boşluk; kayıttan kip
    canlıdan kötü mü; odanın gerçek boyu 6,6–7,0 × 8,7–8,9 m'yi tutuyor mu.
@@ -85,6 +85,10 @@ sahibinin kararı; makine dinlenikken (yeniden başlatıldıktan sonra) yeniden 
 3. **Yükseklik çapası:** belirgin kazanç yok. Öneri: canlıda kapalı; tahtayla iç mekânda yeniden ölçülsün.
 4. **ToF'la ölçek:** öneri: açık, iki yeni kuralıyla (dik zemin, benzer bakış).
 5. **Haritanın başlangıç değerleri:** küp 4 cm, en uzak derinlik 6 m, en az 1 kare (veriyle iyileştirilir).
+
+## Sahibin kararları
+
+Faz 4'ün sonunda birlikte verildi (2026-12-09/10): [FAZ4C](FAZ4C.md), "Sahibin kararları (Faz 4)".
 
 ## Plandan sapmalar
 
