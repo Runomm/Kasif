@@ -83,7 +83,8 @@ buna sorar (karar 0005'in ESDF'i).
   KD-ağacı). Dolu ya da bilinmeyen noktada 0.
 - **Güvenlik sorgusu** (`Map.safe(konum, r)`): nokta boş ve en yakın engel en az r uzakta mı.
 - Seçilmeyen yol: bütün harita için önceden ESDF ızgarası (Voxblox gibi). Bugün sorgu anında, yalnız istenen noktalar
-  için hesaplanıyor; canlıda hızlı güncellenen bir ızgara gerekirse Faz 6'da (uçuşun hızına göre).
+  için hesaplanıyor. Faz 6'da da ızgara gerekmedi: alt haritalı haritanın sorguları önbellekli
+  ([ALT_HARITA](ALT_HARITA.md), "Sorguların önbelleği").
 
 ## Doğruluk nasıl ölçülür
 
@@ -282,7 +283,7 @@ yerdeki eşyalar yüzünden zeminin düzlüğü bu kayıtta ölçülemiyor (FAZ5
 - Süreler (ICL-NUIM oda haritası, 4 cm, 2026-12-09): boşlukla haritaya işleme kare başına ~50 ms (640 × 480
   derinlik; yalnız yüzeyken ~2 ms). Engellerin arama ağacı harita değişince ilk sorguda kurulur (~0,75 s, 334 000
   engel küpü); sonraki güvenlik sorgusu 0,1 ms, 20 000 noktalık uzaklık sorgusu 0,25 s. Canlıda her anahtar karede ağaç
-  yeniden kurulur; sürekli güncellenen bir ızgara gerekirse Faz 6'da.
+  yeniden kurulur. Canlıda kullanılan alt haritalı haritada ağaç parça başına ve kıyı artımlı (Faz 6; ALT_HARITA).
 - Sarı alan yalnız sorulunca hesaplanır (zayıf kareler ayrı haritaya işlenir); zayıf kare çoksa yavaşlar.
 - Yükseklik çapası zincirde ([OLCEK](OLCEK.md)); haritanın zemini ayrıca z = 0'a oturtulmuyor (doğrultulmuş haritada
   başlangıç ilk kameranın yeri).

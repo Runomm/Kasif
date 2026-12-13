@@ -71,23 +71,32 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
    içinde tutmalı. Üç tanıktan ikisi kuralı: barometre ve ToF birbirini tutup Nested ayrılırsa Nested şüpheli;
    tanıklar ayrılırsa (ToF eşyanın üstünde sıçrar) Nested'in biriyle tutması yeter; ikisiyle de tutmazsa pencere
    yeniden ölçülür. Tanık ya da dünyanın yukarısı yoksa denetim yok.
-6. **Birini çıkar** (denetimlerden biri tutmazsa; karar 0011):
+6. **Hız ve yatay denetimleri** (karar 0011; Faz 6g; köprü 3.0.0'ın telemetrisiyle): yeni karenin çapaya göre
+   yer değişimi parça gimbale oturtularak dünyaya çevrilir (`travel`), yatay bileşenine bakılır.
+   - **Hız:** DJI'ın konum kaynağı iki kare boyunca güvenilirse (GPS, görüş ya da RTK; seçicinin `steady_since`'i),
+     Nested'in yatay yolu DJI'ın hızının tümlevinin 1,5 katı + 0,3 m'yi aşamaz. Aşarsa sıçramadır (k55 gibi).
+   - **Yatay:** iki kare boyunca DJI konum tutuyorsa (güvenilir kaynak ve sağ çubuk ortada; `held_since`) drone 0,4
+     m'lik çemberin dışına çıkmaz; kameranın yerinde dönüşte çizdiği küçük çember payıyla sınır 0,56 m. DJI'ın
+     gerçek ±0,3 m'si odada konum tutma denemesiyle (OPTI) ölçülecek.
+   - Koşul iki kare boyunca sürmediyse (eski kayıt, ATTI, pilot çubuğu itiyor) denetim uygulanmaz: eski kayıtların ve
+     veri setlerinin sonuçları değişmez.
+7. **Birini çıkar** (denetimlerden biri tutmazsa; karar 0011):
    - Çapalar kendi başına (iki karelik pencere) ölçülür. Zincirdeki göreli yerlerini tutmuyorlarsa suçlu en yeni
      çapadır (yeri en az doğrulanmış olan): çapalığı biter; yeni kare eski çapayla ölçülür.
    - Tutuyorlarsa yeni kare her çapayla ayrı ölçülür. İki ölçüm birbirini, gimbali ve dikey tanıkları tutuyorsa yer
      onların ortalaması ("yeniden ölçüldü": üçlü pencere yanılmıştı). Tutmuyorsa suçlu yeni karedir: "şüpheli".
    - Tek çapalı pencerede çıkarılacak kare yok (aynı pencere aynı sonucu verir): yön tutmazsa yeni kare şüpheli.
    - Ek pencereler yalnız denetim tutmayınca çalışır (en çok üç iki karelik pencere, ~1,2 s).
-7. **Şüpheli kare** yerine konur (kaydı tutulur), ama haritaya girmez (karar 0011: birini çıkar'ı geçemeyen kare
+8. **Şüpheli kare** yerine konur (kaydı tutulur), ama haritaya girmez (karar 0011: birini çıkar'ı geçemeyen kare
    çizilmez) ve sonraki karelere çapa olmaz; parça köprüsüne ve gimbal oturtmasına da girmez (yeri ve yönü yanlış
    olabilir). Zayıf kare yerine konur ve çapa olmaz.
-8. **Parça köprüsü** (karar 0011, "Yeni parça ve telemetri köprüsü"): yeni parçanın ilk karesi, son yerleştirilen
+9. **Parça köprüsü** (karar 0011, "Yeni parça ve telemetri köprüsü"): yeni parçanın ilk karesi, son yerleştirilen
    şüphesiz kareye telemetriyle bağlanır. Önceki parçanın kameraları gimbalin yönlerine oturtulur (parçadan dünyaya
    dönme, en küçük kareler); yeni karenin yönü gimbalden, yer değişimi `moved` farkından. Böylece her kare ilk parçanın
    koordinatında da bilinir (`joined`), ama köprü telemetri kadar kaba: hız 0,1 m/s adımla geliyor, yavaş hareketi
    görmüyor. Ortak görüş çıkınca döngü kapama düzeltecek (Faz 5).
-9. **Köprü karesi** (karar 0011; sahibinin kararı, 2026-12-10): hızlı dönüşte çekilmiş kare (kayıttan kipte; canlı kip
-   onu almaz, karar Faz 6'da) zinciri bağlar ve sağlamsa çapa olur. Çapası bulunamazsa ya da şüpheli çıkarsa hiç
+10. **Köprü karesi** (karar 0011; sahibinin kararı, 2026-12-10): hızlı dönüşte çekilmiş kare (kayıttan kipte; canlı kip
+   onu almaz; öneri kapalı kalması, sahibinin kararı bekliyor) zinciri bağlar ve sağlamsa çapa olur. Çapası bulunamazsa ya da şüpheli çıkarsa hiç
    alınmamış sayılır ("atlandı"): havuzda yer kaplamaz, yeni parça başlatmaz, birini çıkar'ın suçlaması geri alınır.
    Benzetme: hızlı geçerken aceleyle atılan taş sağlam düşerse basamak olur; sallanıyorsa hiç atılmamış sayılır ki
    arkadaki sağlam taş yerinde kalsın. Haritaya çizilmez ([HARITA](HARITA.md)).
@@ -133,7 +142,11 @@ Yok; sabitler kodda (karar 0011'in değerleri ve veri testinin ölçümü):
 
 ## Testler
 
-`tests/unit/test_chain.py`, 19 test, ~2 s; sahte motor (pozları kesin) ve "yalancı" motor (belirli bir karede
+- Hız ve yatay denetimleri (Faz 6g; `tests/unit/test_chain.py`): Nested 4. kareyi 1 m kaydırır; konum tutulurken iki
+  denetim de, pilot çubuğu iterken yalnız hız, konum kaynağı yokken hiçbiri tutmaz; koşul iki kare boyunca sürmediyse
+  bakılmaz; çember payı içindeki kayma sorun değil; hızın tümlevi yoksa hız denetimi yok.
+
+`tests/unit/test_chain.py`, 23 test, ~2 s; sahte motor (pozları kesin) ve "yalancı" motor (belirli bir karede
 bilerek yanlış poz):
 - sıçrama kuralı: aday seçimi, en yeni ikili, ikilisi olmayan aday, tam 45°'nin dışı, parçaların karışmaması;
 - zincir gerçek yolu kesin buluyor; denetimler tutuyor;
@@ -193,7 +206,7 @@ en küçük ve en büyük:
   havuzdan düşürdü. Şüpheli ya da bağlanamayan köprü karesi hiç alınmamış sayılınca (havuzu boşaltmayınca)
   zincir 31 Ekim'in tamamında kopmadı (2026-12-10; deneme, kod değişmedi): 108 kare tek parça, iki köprü karesi
   atlandı, zeminin eğimi 3,0° → 1,8°. Kayıttan kipte kalıcı oldu (sahibinin kararı, 2026-12-10; "Nasıl
-  çalışır" 9); canlıda karar Faz 6'da. Kodla ölçüm (kayıttan kip, 2026-12-10): 108 anahtar kare tek parça; 9 köprü
+  çalışır" 9); canlıda kapalı (öneri; sahibinin kararı bekliyor, DURUM). Kodla ölçüm (kayıttan kip, 2026-12-10): 108 anahtar kare tek parça; 9 köprü
   karesinden 7'si güvenilir, 2'si atlandı; 1 şüpheli kare. Uçuşun iki yarısı 4,15° ve 16,8 cm ayrı (ICP'yle 7,1 cm).
 
 **Denetimler** (son ölçüm, 2187 adım; betik `data\araclar\zincir_20261206\cozumle.py`):

@@ -34,6 +34,7 @@ $env:PIP_CONFIG_FILE = "nul"
   (xformers, numpy<2…) kurulmaz; nedeni [docs/karar/0009](docs/karar/0009-da3-kutuphanesi.md).
 - Open3D haritanın kütüphanesi ([docs/karar/0013](docs/karar/0013-harita-kutuphanesi.md)); içe aktarılırken istediği
   plotly ve dash da kilit dosyasında. Jupyter paketleri kurulmaz.
+- scipy poz grafiğinin seyrek çözücüsü (Faz 6; [POZ_GRAFIGI](docs/bilesenler/POZ_GRAFIGI.md)).
 
 Model ağırlığı `models/DA3NESTED-GIANT-LARGE-1.1/` altında durur (`config.json`, `model.safetensors`; kaynak:
 huggingface.co/depth-anything). Dosyanın bozulmadığını ortam testi SHA-256 ile denetler. Ağırlıkların lisansı
@@ -93,6 +94,21 @@ Pencere boyu, sayı duyarlığı, adım boyu, kare seçici ve kamera bilgisi; TU
 (`data\veri_setleri\tum`) ve 31 Ekim oda uçuşu. Sonuç `data\kalite_testi\<an>\sonuc.json`
 ([KALITE_TESTI](docs/bilesenler/KALITE_TESTI.md)). Ölçerken öteki uygulamalar ekran kartını kullanmamalı: süreler
 ±%50 oynuyor.
+
+## Yer istasyonu (Faz 6)
+
+```powershell
+.venv\Scripts\python scripts\istasyon.py <kayıt adı>                     # kayıt gerçek hızda, pencereyle (drone'suz)
+.venv\Scripts\python scripts\istasyon.py <kayıt adı> --olc               # ölçüm: pencere yok; izleme günlüğü ve özet
+.venv\Scripts\python scripts\istasyon.py <kayıt adı> --olc --hiz 4 --tekrar 10  # uzun oynatma (güvenilirlik)
+.venv\Scripts\python scripts\istasyon.py --canli 192.168.43.1 --kaydet   # uçuş: canlı köprü; kayıt ve iki günlük
+.venv\Scripts\python scripts\istasyon.py <kayıt adı> --ozet              # canlı uçuştan sonra kaydın özeti
+```
+
+Pencere: kameranın görüntüsü, üstten harita, emniyetin renkli şeridi, pilot öğütleri ve durum satırları
+([ARAYUZ](docs/bilesenler/ARAYUZ.md)). Canlı hat ve ölçümleri [ISTASYON](docs/bilesenler/ISTASYON.md), emniyet
+bekçisi [EMNIYET](docs/bilesenler/EMNIYET.md), uçuş testlerinin adımları [UCUS_PLANI](docs/UCUS_PLANI.md).
+Köprü 3.0.0 gerekir (her satır imzalı; eski köprüyle bağlanmaz).
 
 ## Faz sunumu (PDF)
 

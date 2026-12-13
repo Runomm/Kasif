@@ -1,14 +1,21 @@
 """kasif.selector: anahtar kare seçimi (karar 0011). Sentetik kareler: 30 kare/s; bakış gimbalin açılarından; görüntü
 dokulu (net), bulanık ya da düz (düz duvar)."""
 
+import json
+import math
+from pathlib import Path
+from typing import Any
+
 import av
 import cv2
 import numpy as np
 import pytest
 
+from kasif import recording
 from kasif.selector import (
     CLIMB_M,
     DARK_MEAN,
+    LIVE,
     MOVE_M,
     REPLAY,
     SILENCE_MS,
@@ -18,7 +25,7 @@ from kasif.selector import (
     brightness,
     sharpness,
 )
-from kasif.source import Frame
+from kasif.source import Frame, RecordingSource
 
 FPS = 30.0
 TEXTURE = np.random.default_rng(0).integers(0, 256, (180, 320, 3), dtype=np.uint8)
@@ -219,3 +226,39 @@ def test_brightness_is_the_mean_of_the_small_gray_image() -> None:
     assert brightness(np.zeros((180, 320), np.uint8)) == 0.0
     assert brightness(np.full((720, 1280), 128, np.uint8)) == pytest.approx(128.0)
     assert brightness(cv2.cvtColor(DARK, cv2.COLOR_RGB2GRAY)) < DARK_MEAN
+
+
+def test_selector_tracks_since_when_dji_holds_position(
+    tmp_path: Path, texture_frames: Any, encode_frames: Any, recording_maker: Any
+) -> None:
+    """Köprü 3.0.0'ın telemetrisi: konum kaynağı görüş (MVO), 1,0–1,4 s arası sağ çubuk ileri, 3,4 s'den sonra konum
+    kaynağı yok. Anahtar kare, konumun ne zamandan beri güvenilir olduğunu ve dronun ne zamandan beri tutulduğunu taşır
+    (zincirin hız ve yatay denetimleri; kasif.chain)."""
+    images = texture_frames([(2.0 * k, 0.0) for k in range(120)])
+    folder = recording_maker(
+        tmp_path / "kayit",
+        encode_frames(images),
+        yaw=lambda t: 0.6 * t * 30 / 1000,  # 18°/s: ~0,8 s'de bir anahtar kare
+        size=(images[0].shape[1], images[0].shape[0]),
+    )
+    path = folder / "telemetry.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    t0 = rows[0]["t"] + 500.0  # kayıt telemetriyi karelerden 0,5 s önce başlatır
+    for row in rows:
+        moment = row["t"] - t0
+        row["pos_src"] = "MVO" if moment < 3400 else "NONE"
+        row["rc"] = [0.0, 0.0, 0.0, 0.6 if 1000 <= moment < 1400 else 0.0]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    selector = Selector(LIVE)
+    keys = [key for frame in RecordingSource(recording.load(folder)) for key in selector.push(frame)]
+    keys += selector.finish()
+    assert keys[0].held_since == keys[0].steady_since == t0  # ilk kareden (t0) beri
+    later = [key for key in keys if 1800 < key.frame.t - t0 < 3300]
+    assert later
+    for key in later:
+        assert key.steady_since == t0  # konum kaynağı başından beri güvenilir
+        assert key.held_since - t0 >= 1400  # çubuk bırakıldıktan sonra yeniden başladı
+    for key in keys:
+        if key.frame.t - t0 > 3800:
+            assert math.isinf(key.steady_since)
+            assert math.isinf(key.held_since)

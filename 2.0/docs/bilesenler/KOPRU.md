@@ -75,8 +75,9 @@ sequenceDiagram
     Note over K: kanıt tutmazsa "kimlik doğrulanamadı" ve kapanır
     K->>PC: hello: köprünün kanıtı, video bağlantı noktası
     Note over PC: kanıt tutmazsa bağlantı bırakılır
-    PC->>K: ping (0,5 s'de bir), komutlar
-    PC->>K: video bağlantısı (9001), yalnız aynı adresten
+    PC->>K: imzalı ping (0,5 s'de bir), imzalı komutlar
+    K->>PC: imzalı telemetri, olay, yanıt
+    PC->>K: video bağlantısı (9001), yalnız aynı adresten; her kare imzalı
 ```
 
 - **Kanıt:** HMAC-SHA256(anahtar, `kasif <etiket> <soru1> <soru2>`), onaltılık.
@@ -89,6 +90,8 @@ sequenceDiagram
   kapatılır.
 - **Video:** 9001 yalnız kimliğini kanıtlamış yer istasyonunun adresinden bağlantı kabul eder. Yer istasyonu 9000'den
   koparsa video da biter.
+- **Her mesajın imzası (sözleşme 3, Faz 6; "ilk uçuş komutundan önce"):** el sıkışmadan sonra her satır ve her
+  video karesi bir oturum anahtarıyla imzalanır. Aşağıda, "İmzalı satırlar ve video".
 - **Anahtar:** 32 rastgele bayt. `scripts/anahtar.py` bir kez üretir ve iki git dışı dosyaya yazar: `kasif.local.toml`
   (`[bridge] key`) ve `android_bridge/local.properties` (`BRIDGE_KEY`). Köprü onu derlenirken alır. Anahtar yoksa
   köprü derlenir ama kimseyi doğrulamaz; telefon ekranı "ANAHTAR YOK" yazar.
@@ -113,7 +116,30 @@ geçemez. Denetim arayüz adlarına (wlan0, rmnet…) bakmaz, çünkü adlar ür
 4. Pilot kumandada Duraklat'a basarsa ya da DJI yetkiyi geri alırsa sanal çubuk düşer ve `authority` olayı yollanır.
    Pilot her zaman önceliklidir.
 
-## İletişim sözleşmesi (sürüm 2)
+### İmzalı satırlar ve video (sözleşme 3)
+
+Sürüm 2'de el sıkışma kimliği kanıtlıyordu, ama sonraki satırlar imzasızdı: trafiğin arasına girebilen biri (hotspot'un
+şifresini bilen) bir komut sokabilir ya da telemetriyi değiştirebilirdi. Sürüm 3'te her mesaj imzalı (2026-12-11).
+
+Benzetme: her mektubun zarfına sıra numarası ve mühür basılır. Numarası atlayan ya da mührü tutmayan mektup açılmaz;
+mühür her görüşmede yeni olduğu için eski bir mektup yeniden yollanamaz.
+
+- **Oturum anahtarı:** HMAC-SHA256(anahtar, `kasif oturum <köprünün sorusu> <PC'nin sorusu>`). İki taraf da el
+  sıkışmadaki iki soruyu bilir; asıl anahtar gibi ağda dolaşmaz. Her bağlantıda yenidir.
+- **İmzalı satır:** `<sıra> <imza> <json>`. Sıra her yönde 1'den başlar ve birer artar. İmza, HMAC-SHA256(oturum,
+  `<yön> <sıra> <json>`)'un ilk 16 baytıdır (onaltılık, 32 karakter); yön PC'nin yazdığında `gs`, köprünün yazdığında
+  `bridge`. JSON'a dokunulmaz: imza metnin baytları üstündedir, iki dilin JSON yazımı farklı olsa da tutar.
+- **Video karesi:** başlık + kare + imza. İmza, HMAC-SHA256(oturum, `video` + başlık + kare)'nin ilk 16 baytıdır
+  (ham bayt). PC, köprünün saati geri giden kareyi de (yeniden yollanmış eski kare) reddeder.
+- **Tutmazsa:** imzasız, sırası atlamış ya da imzası tutmayan satır bağlantıyı bitirir (iki tarafta da); PC yeniden
+  bağlanır, yeni oturum anahtarıyla. İmzası tutmayan video karesi video bağlantısını bitirir; PC yenisini kurar, köprü
+  I-kareden başlar. Köprünün ekranı imzası tutmayan satırları sayar.
+- **El sıkışmanın kendisi** (challenge, auth, hello, "meşgul", "kimlik doğrulanamadı") imzasızdır: oturum anahtarı
+  ancak hello'dan sonra bilinir; bu satırlar zaten kanıt taşır.
+- Şifreleme yok: görüntü ve telemetri okunabilir (sahibinin kararı, 2026-11-26). İmza değiştirilmeyi ve araya
+  girilmeyi önler, gizlemez.
+
+## İletişim sözleşmesi (sürüm 3)
 
 ### Zaman
 
@@ -143,8 +169,9 @@ geçemez. Denetim arayüz adlarına (wlan0, rmnet…) bakmaz, çünkü adlar ür
 
 2.0 Faz 1'de `auth`, `ping` ve masa testinde `cmd gimbal` yollar: `{"pitch": derece}`; köprü açıyı −90…+20'ye
 sınırlar ve gimbali 1 s'de, yumuşakça döndürür. Komutlar köprüde 1.0'dan beri var; 2.0'da yalnız kimliğini
-kanıtlamış bağlantıdan kabul edilir. Öteki komutlar ve çubuk Faz 6'da kullanılacak; bu bölüm o zaman her komutun
-argümanlarıyla genişletilir.
+kanıtlamış bağlantıdan kabul edilir. Faz 6'da PC `gimbal` (fark taraması) ve `stop` (emniyet bekçisi, otonomda)
+yollar; öteki komutlar ve çubuk planlama ve keşifle kullanılacak, bu bölüm o zaman her komutun argümanlarıyla
+genişletilir.
 
 ### Köprü → PC
 
@@ -175,6 +202,8 @@ kaldırılmış bir `leds` alanı var. Kural: alanlar yalnız eklenir, var olanl
 | `gps`, `sats`, `gps_level` | `[enlem, boylam, uydu]` (konum kilidi yoksa null), uydu sayısı, sinyal düzeyi 0–5 |
 | `connected`, `flying`, `motors`, `mode` | Drone bağlı mı, uçuyor mu, motorlar dönüyor mu, uçuş modu |
 | `bat` | Batarya, % |
+| `rc` | Kumanda çubukları `[sol yatay, sol dikey, sağ yatay, sağ dikey]`, −1…1 (MSDK'nın −660…660'ı); köprü 3.0.0 |
+| `pos_src`, `vision` | DJI'ın konum kaynağı (`GPS`, `MVO` görüş, `RTK`, `NONE`, `UNKNOWN`) ve görüşle konum tutuyor mu; köprü 3.0.0 |
 | `vs` | Sanal çubuk: `on`, `adv` (gelişmiş mod), `auth` (kontrol kimde) |
 | `status` | DJI durum çubuğu: `name`, `level`, `text` |
 | `sim`, `land_confirm` | Simülatör açık mı; iniş onay bekliyor mu |
@@ -192,8 +221,8 @@ kaldırılmış bir `leds` alanı var. Kural: alanlar yalnız eklenir, var olanl
 
 ### Video çerçevesi (9001)
 
-Her kare, 32 baytlık bir başlık ve ardından ham bitstream (Annex-B) olarak gelir. Bütün alanlar big-endian;
-Python'da `struct.Struct(">4sBBHHHqqI")`.
+Her kare, 32 baytlık bir başlık, ardından ham bitstream (Annex-B) ve 16 baytlık imza olarak gelir (sözleşme 3).
+Bütün alanlar big-endian; Python'da `struct.Struct(">4sBBHHHqqI")`.
 
 | Konum | Bayt | Alan |
 |---|---|---|
@@ -292,7 +321,8 @@ K1 köprü 2.0.1'de düzeltildi (2026-11-27). K4 ve K5 açık; ikisini de PC hes
 - **K4:** kare zamanı `t_bridge`.
 - **K5:** ölçüm aracından sonraki değerlendirme (2026-11-29): köprüde değişiklik gerekmiyor. PC saat farkını yarım
   saniyede bir yeniden ölçüyor; son 10 s'lik pencere kaydığı için kayma da izleniyor ([KAYNAK](KAYNAK.md)). Ölçülen
-  kayma milyonda −227 ile +13 arasında ([OLCUM](OLCUM.md)). Faz 6'da gecikme telafisi yazılırken yeniden bakılır.
+  kayma milyonda −227 ile +13 arasında ([OLCUM](OLCUM.md)). Faz 6'nın gecikme telafisi (emniyet) köprünün saatiyle
+  çalışır; fark yarım saniyede bir ölçüldüğü için kayma etkisiz.
 
 **Doğru bulunanlar:**
 - Bekçi kararı saf bir işlev; birim testi var.
@@ -331,7 +361,8 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 
 ## Testler
 
-- **`ProtocolTest.kt` (10 test):** bekçi kararları, tehlikeli ayarlar, video başlığında sıra numarası, kimlik kanıtı
+- **`ProtocolTest.kt` (12 test; sözleşme 3'ün ikisi 2026-12-11'de eklendi: oturum anahtarı, imzalı satır ve video
+  imzası PC'yle aynı; imzasız, sırası atlamış, yönü ters, değiştirilmiş ya da başka oturumun satırı reddedilir):** bekçi kararları, tehlikeli ayarlar, video başlığında sıra numarası, kimlik kanıtı
   (PC ile ortak örnek), kanıtın öteki taraf için kullanılamaması, PC'nin kanıtının denetimi, soru ve anahtar biçimi,
   yerel ağ denetimi (hotspot, /28, mobil veri /32, taşıyıcı adresleri, IPv6), sınırlı satır okuma. JVM'de Gradle ile
   çalışır. 2026-11-26'da 10/10 geçti; derleyici uyarısı yok. Kalite kapısında değil, çünkü Android SDK istiyor.
@@ -362,9 +393,12 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 ## Bilinen sınırlar
 
 - Köprüdeki her değişiklik derleme ve telefona kurulum ister; sahibiyle birlikte yapılır.
-- **Bağlantı kurulduktan sonraki mesajlar imzalanmıyor ve şifrelenmiyor.** Trafiğin arasına girebilen biri mesajları
-  değiştirebilir ya da görüntüyü izleyebilir. Bunun için önce hotspot'un Wi-Fi şifresini bilmesi gerekir; bu şifre
-  güçlü tutulmalı.
+- **Mesajlar imzalı ama şifrelenmiyor** (sözleşme 3, 2026-12-11). Trafiğin arasına girebilen biri görüntüyü
+  izleyebilir, ama mesajları değiştiremez ve araya mesaj sokamaz. Bunun için de önce hotspot'un Wi-Fi şifresini bilmesi
+  gerekir; bu şifre güçlü tutulmalı.
+- **Sözleşme 3'ün köprüsü telefona kurulmadı** (2026-12-11 gece): Kotlin birim testleri geçti (12/12), PC tarafı sahte
+  köprüyle uçtan uca sınandı. Kurulum ve telefonda el sıkışma sahibiyle (Faz 6'nın uçuş planı). Eski köprü (2.0.1)
+  yeni PC'yle bağlanmaz: sürümler uyuşmaz, PC "köprü güncellenmeli" der.
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`

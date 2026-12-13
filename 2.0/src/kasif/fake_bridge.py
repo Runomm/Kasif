@@ -2,6 +2,8 @@
 
 Canlı kaynak drone'suz test edilsin diye. Gerçek köprünün davranışını taklit eder (BridgeServer.kt, VideoForwarder.kt):
 - bağlanan önce kimliğini kanıtlar (ortak anahtarla sorgu-yanıt); kanıtlayamayan geri çevrilir;
+- el sıkışmadan sonra her satır ve video karesi oturum anahtarıyla imzalanır (sözleşme 3); imzası tutmayan satır
+  bağlantıyı bitirir;
 - tek yer istasyonu kabul edilir; ikincisine "meşgul" denir;
 - 1,5 s mesaj yollamayan yer istasyonu düşürülür;
 - video yalnız kimliğini kanıtlamış yer istasyonunun adresine verilir; yeni video istemcisine I-kareden başlanır;
@@ -30,13 +32,14 @@ Event = tuple[float, protocol.Telemetry | None, int, bytes]  # an, telemetri ya 
 
 AUTH_TIMEOUT_S = 2.0  # köprüdeki gibi: PC bu sürede kimliğini kanıtlamazsa bağlantı kapanır
 MAX_LINE_BYTES = 64 * 1024  # köprüdeki satır sınırı
-COMMANDS = frozenset({"gimbal"})  # sahte köprünün yaptığı komutlar; gerçek köprününkiler KOPRU.md'de
+COMMANDS = frozenset({"gimbal", "stop"})  # sahte köprünün kabul ettiği komutlar; gerçek köprününkiler KOPRU.md'de
 VALUE_TIMES = ("att_t", "gimbal_t")  # değerlerin köprüye vardığı anlar (KOPRU.md, K1)
 
 
-def authenticate(sock: socket.socket, key: bytes) -> str | None:
+def authenticate(sock: socket.socket, key: bytes) -> tuple[str, bytes] | None:
     """Köprü tarafının sorgu-yanıtı (BridgeServer.kt). Soruyu yollar, PC'nin yanıtını denetler. PC kanıtlarsa köprünün
-    kendi kanıtını döndürür (hello'ya girer); kanıtlayamazsa "kimlik doğrulanamadı" yollar ve None döndürür."""
+    kendi kanıtını (hello'ya girer) ve oturum anahtarını döndürür; kanıtlayamazsa "kimlik doğrulanamadı" yollar ve
+    None döndürür."""
     bridge_nonce = protocol.nonce()
     sock.sendall(protocol.encode({"type": "challenge", "proto": protocol.VERSION, "nonce": bridge_nonce}))
     sock.settimeout(AUTH_TIMEOUT_S)
@@ -54,7 +57,7 @@ def authenticate(sock: socket.socket, key: bytes) -> str | None:
         with contextlib.suppress(OSError):
             sock.sendall(protocol.encode({"type": "log", "msg": "kimlik doğrulanamadı"}))
         return None
-    return protocol.proof(key, "bridge", pc_nonce, bridge_nonce)
+    return protocol.proof(key, "bridge", pc_nonce, bridge_nonce), protocol.session_key(key, bridge_nonce, pc_nonce)
 
 
 def _read_line(sock: socket.socket) -> bytes:
@@ -80,17 +83,23 @@ class FakeBridge:
         offset_ms: float = -1234.5,
         host: str = "127.0.0.1",
         gimbal_moves: bool = True,
+        forge: Collection[int] = (),
     ) -> None:
         """key: ortak gizli anahtar; verilmezse rastgele. drop: yolda kaybolan paketler (drone ile kumanda arasındaki
         radyo; köprüye hiç ulaşmazlar). overflow: bu paketlerde köprünün kuyruğu taşar; kare atılır ve sonraki I-kare
         beklenir. cut: bu paketten hemen önce bağlantılar kesilir (Wi-Fi kopması). offset_ms: köprü saati − PC saati.
         gimbal_moves: gimbal komutla verilen açıya döner (telemetride görünür); False: komut kabul edilir ama gimbal
-        kımıldamaz (takılı gimbal; gerçek köprüde GIMBAL_STUCK)."""
+        kımıldamaz (takılı gimbal; gerçek köprüde GIMBAL_STUCK). forge: bu paketlerin imzası bozuk yollanır (araya
+        girilmiş kare taklidi)."""
         if rec.packets is None:
             raise ValueError(f"{rec.path.name}: kayıtta video yok")
         self._rec, self._packets = rec, rec.packets
         self.key = secrets.token_bytes(protocol.KEY_BYTES) if key is None else key
         self._drop, self._overflow, self._cut = frozenset(drop), frozenset(overflow), frozenset(cut)
+        self._forge = frozenset(forge)
+        self._channel: protocol.Channel | None = None  # bağlı yer istasyonunun imzalı kanalı
+        self._session_key: bytes | None = None  # ... oturum anahtarı (video kareleri de onunla imzalanır)
+        self.bad_signatures = 0  # imzası ya da sırası tutmayan satır (bağlantı kapatıldı)
         self.offset_ms = offset_ms
         self.commands: list[dict[str, Any]] = []  # yer istasyonundan gelen komutlar, geliş sırasıyla
         self._gimbal_moves = gimbal_moves
@@ -144,16 +153,19 @@ class FakeBridge:
     def _session(self, sock: socket.socket) -> None:
         """Bir bağlantı: önce kimlik, sonra tek yer istasyonu yeri, sonra mesajlar."""
         with contextlib.suppress(OSError):
-            mac = authenticate(sock, self.key)
-            if mac is None:
+            proven = authenticate(sock, self.key)
+            if proven is None:
                 sock.close()
                 return
+            mac, session = proven
             hello = {"type": "hello", "role": "bridge", "proto": protocol.VERSION, "drone_id": "sahte"}
             with self._lock:
                 busy = self._client is not None
                 if not busy:  # hello telemetriden önce gider: yer istasyonu ancak ondan sonra görünür
                     sock.sendall(protocol.encode({**hello, "video_port": self.video_port, "mac": mac}))
                     self._client, self._client_address = sock, sock.getpeername()[0]
+                    self._channel = protocol.Channel(session, protocol.BRIDGE, protocol.PC)
+                    self._session_key = session
                     self.connections += 1
             if busy:
                 sock.sendall(protocol.encode({"type": "log", "msg": "meşgul: başka bir yer istasyonu bağlı"}))
@@ -163,15 +175,22 @@ class FakeBridge:
         self._forget(sock)
 
     def _listen(self, sock: socket.socket) -> None:
-        """Yer istasyonunun satırları: ping'e pong; komuta ack (gimbal yapılır, öteki adlar bilinmez). 1,5 s hiçbir
-        şey gelmezse bağlantı kopmuş sayılır."""
+        """Yer istasyonunun satırları: ping'e pong; komuta ack (gimbal yapılır, dur kabul edilir, öteki adlar
+        bilinmez). 1,5 s hiçbir şey gelmezse bağlantı kopmuş sayılır."""
         sock.settimeout(protocol.CLIENT_SILENCE_MS / 1000)
         buffer = b""
+        channel = self._channel
+        assert channel is not None
         with contextlib.suppress(OSError, ValueError):
             while data := sock.recv(65536):
                 *lines, buffer = (buffer + data).split(b"\n")
                 for line in filter(None, lines):
-                    message = json.loads(line)
+                    try:
+                        body = channel.open(line)
+                    except protocol.SignatureError:
+                        self.bad_signatures += 1  # köprüdeki gibi: bağlantı kapanır
+                        return
+                    message = json.loads(body)
                     if message.get("type") == "ping":
                         pong = {"type": "pong", "seq": message.get("seq"), "t_pc": message.get("t_pc")}
                         self._send(sock, {**pong, "t_bridge": self.now()})
@@ -242,9 +261,12 @@ class FakeBridge:
             yield rest.t, rest, -1, b""
 
     def _send(self, sock: socket.socket, message: dict[str, Any]) -> None:
+        """İmzalı satır: sıra numarası yazılış sırasıyla verilir (kilit altında)."""
         try:
             with self._lock:
-                sock.sendall(protocol.encode(message))
+                if self._client is not sock or self._channel is None:
+                    return
+                sock.sendall(self._channel.seal(protocol.encode(message)))
         except OSError:
             self._forget(sock)
 
@@ -252,19 +274,23 @@ class FakeBridge:
         seq, self._seq = self._seq, (self._seq + 1) % protocol.SEQ_MODULO
         keyframe = bool(self._packets.keyframe[index])
         with self._lock:
-            sock = self._video
+            sock, session = self._video, self._session_key
             if index in self._overflow:  # kuyruk taştı: kare atılır, sonraki I-kare beklenir
                 self._wait_keyframe = True
                 return
-            if sock is None or (self._wait_keyframe and not keyframe):
+            if sock is None or session is None or (self._wait_keyframe and not keyframe):
                 return
             self._wait_keyframe = False
         width, height = self._packets.width, self._packets.height
         header = protocol.VideoHeader(
             protocol.CODEC_H264, keyframe, width, height, round(stamp), round(stamp), len(payload), seq
         )
+        raw = header.pack()
+        tag = protocol.video_tag(session, raw, payload)
+        if index in self._forge:
+            tag = bytes(b ^ 0xFF for b in tag)  # araya girilmiş kare: imzası tutmaz
         try:
-            sock.sendall(header.pack() + payload)
+            sock.sendall(raw + payload + tag)
         except OSError:
             with self._lock:
                 if self._video is sock:
@@ -276,6 +302,7 @@ class FakeBridge:
             video = None
             if self._client is sock:
                 self._client = self._client_address = None
+                self._channel = self._session_key = None
                 video, self._video = self._video, None
         for closing in (sock, video):
             if closing is not None:
@@ -285,6 +312,7 @@ class FakeBridge:
         """Wi-Fi kopması: iki bağlantı birden kapanır."""
         with self._lock:
             sockets, self._client, self._client_address, self._video = (self._client, self._video), None, None, None
+            self._channel = self._session_key = None
         for sock in sockets:
             if sock is not None:
                 with contextlib.suppress(OSError):

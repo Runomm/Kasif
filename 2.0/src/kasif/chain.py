@@ -68,6 +68,9 @@ TURN_DEG = 5.0  # penceredeki dönüş gimbalinkinden bundan çok ayrılırsa y�
 # yanlış alarm iki katıydı; ETH3D large_loop'ta karanlıktan sonraki iki iyi kare şüpheli sayıldı, yol 30 cm kaydı.
 CLIMB_M = 0.15  # Nested'in yükselmesi tanıklarınkinden bundan çok ayrılırsa dikey tutmuyor (ToF 0,1 m adımlı)
 UP_NED = (0.0, 0.0, -1.0)  # KDA'da yukarı
+HOLD_M = 0.4  # DJI konum tutarken drone bu çemberin dışına çıkmaz (karar 0011; ±0,3 m'si OPTI denemesiyle ölçülecek)
+CAMERA_ARM_M = 0.08  # kamera gövdenin dönme ekseninden bu kadar önde: yerinde dönüşte en çok iki katı kadar kayar
+SPEED_FACTOR, SPEED_MARGIN_M = 1.5, 0.3  # Nested'in yatay yolu DJI'ınkinin 1,5 katı + 0,3 m'yi aşamaz (hız denetimi)
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,9 @@ class Clues:
     moved: Floats | None = None  # m, dünyada: başlangıçtan beri yer değiştirme (hızın tümlevi, barometre); kaba
     altitude: float | None = None  # m, barometrik yükseklik (yukarı artı); dikey denetimin tanığı
     tof: float | None = None  # m, alttaki ilk yüzeye (ToF); dikey denetimin tanığı
+    t: float = math.nan  # karenin anı (köprü saati, ms)
+    steady_since: float = math.inf  # DJI'ın konum kaynağı ne zamandan beri güvenilir (hız denetimi; kasif.selector)
+    held_since: float = math.inf  # ... ne zamandan beri konum tutuyor: çubuk ortada (yatay denetim)
 
 
 @dataclass(frozen=True)
@@ -92,7 +98,7 @@ class Placement:
     spread_deg: float  # ... yönlerin farkı
     turn_deg: float  # en yeni çapaya göre dönüşün gimbalinkinden farkı (yön); çapasızsa nan
     climb_m: float  # en yeni çapaya göre yükselmenin en yakın tanıktan farkı (dikey); tanık yoksa nan
-    problems: list[str]  # tutmayan denetimler: "ortak kare", "yön", "dikey"
+    problems: list[str]  # tutmayan denetimler: "ortak kare", "yön", "dikey", "hız", "yatay"
     verdict: (
         str  # "güvenilir", "yeniden ölçüldü", "şüpheli", "yeni parça" ya da "atlandı" (köprü karesi, zincire girmedi)
     )
@@ -212,7 +218,14 @@ class Chain:
         pose, spread_m, spread_deg = locate([a.pose for a in anchors], result.poses)
         turn = turn_error(anchors[-1], pose, clues.attitude)
         climb = self._climb(anchors[-1], pose, clues)
-        checks = (("ortak kare", _apart(spread_m, spread_deg)), ("yön", turn > TURN_DEG), ("dikey", climb > CLIMB_M))
+        road = travel(anchors[-1], pose)
+        checks = (
+            ("ortak kare", _apart(spread_m, spread_deg)),
+            ("yön", turn > TURN_DEG),
+            ("dikey", climb > CLIMB_M),
+            ("hız", too_fast(anchors[-1].clues, clues, road)),
+            ("yatay", drifted(anchors[-1].clues, clues, road)),
+        )
         problems = [name for name, failed in checks if failed]
         verdict, blamed, used = "güvenilir", None, [a.id for a in anchors]
         if problems:
@@ -305,11 +318,41 @@ class Chain:
 
 
 def clues(keyframe: Keyframe) -> Clues:
-    """Kare seçicinin anahtar karesinden zincirin telemetrisi: gimbalin yönü, kaba yer değişimi (KDA), barometre ve
-    ToF."""
+    """Kare seçicinin anahtar karesinden zincirin telemetrisi: gimbalin yönü, kaba yer değişimi (KDA), barometre,
+    ToF, karenin anı ve DJI'ın konum tutması."""
     gimbal = keyframe.frame.gimbal
     assert gimbal is not None  # seçici açıları bilinmeyen kareyi almaz
-    return Clues(camera_rotation(gimbal[1], gimbal[2]), keyframe.moved, keyframe.frame.altitude, keyframe.frame.tof)
+    frame = keyframe.frame
+    rotation = camera_rotation(gimbal[1], gimbal[2])
+    return Clues(
+        rotation, keyframe.moved, frame.altitude, frame.tof, frame.t, keyframe.steady_since, keyframe.held_since
+    )
+
+
+def travel(anchor: _Link, pose: Floats) -> Floats:
+    """Yeni karenin çapaya göre yer değişimi, dünyada (KDA): parçanın yönü çapanın gimbaline oturtulur."""
+    to_world = anchor.clues.attitude @ anchor.pose[:3, :3].T
+    out: Floats = to_world @ (pose[:3, 3] - anchor.pose[:3, 3])
+    return out
+
+
+def too_fast(before: Clues, now: Clues, road: Floats) -> bool:
+    """Hız denetimi (karar 0011): Nested'in iki kare arasında bulduğu yatay yol, DJI'ın hızının tümlevinden çok
+    uzunsa yanılıyordur. Yalnız DJI'ın konum kaynağı iki kare boyunca güvenilirken (GPS, görüş ya da RTK); yoksa hızın
+    tümlevi cetvel olamaz."""
+    if before.moved is None or now.moved is None or not now.steady_since <= before.t:
+        return False
+    dji = float(np.linalg.norm((now.moved - before.moved)[:2]))
+    return float(np.linalg.norm(road[:2])) > SPEED_FACTOR * dji + SPEED_MARGIN_M
+
+
+def drifted(before: Clues, now: Clues, road: Floats) -> bool:
+    """Yatay denetim (karar 0011): iki kare boyunca DJI konum tutuyorsa (konum kaynağı güvenilir, sağ çubuk ortada)
+    drone 0,4 m'lik çemberin dışına çıkmaz; Nested çıkarırsa yanılıyordur. Kameranın yerinde dönüşte çizdiği küçük
+    çember payı eklenir."""
+    if not now.held_since <= before.t:
+        return False
+    return float(np.linalg.norm(road[:2])) > HOLD_M + 2 * CAMERA_ARM_M
 
 
 def choose(recent: Sequence[tuple[Floats, int]], view: Floats, limit: float = JUMP_DEG) -> list[int]:

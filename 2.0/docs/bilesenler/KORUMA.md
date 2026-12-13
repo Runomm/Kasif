@@ -79,7 +79,8 @@ gösterir. İkinci ipucu zaman: 16 kare en az 16 × 33 = 533 ms sürer. Sınır 
   yönde bir bedel.
 
 **3. Atılan kareler sayılır ve günlüğe yazılır.** Kayıp başlarken uyarı, bitince kaç kare atıldığı yazılır. Faz 6'daki
-emniyet denetçisi bunu kullanacak: kayıp sıklaşırsa (ör. drone uzaklaştıkça radyo zayıfladığında) pilotu uyarır.
+emniyet denetçisi görüntünün yaşına bakıyor (1 s'de uyarı, 3 s'de dur; [EMNIYET](EMNIYET.md)); kaybın sıklığına göre
+ayrı bir uyarı yazılmadı (gerekirse 6B'nin uçuş verisiyle).
 
 **4. Köprünün kendi fişi (sözleşme sürüm 2).** Köprü, kuyruğu dolunca kareleri bilerek atar ve sonraki I-kareyi
 bekler. Bu bozulmaya yol açmaz, ama numara olmadan PC bunu radyodaki kayıptan ayıramazdı. Köprü DJI'dan aldığı her

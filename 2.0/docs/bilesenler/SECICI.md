@@ -106,6 +106,15 @@ alındı (96 → 104); zincirin parça sayısı ve başa dönüş hatası bu uç
   kamerayla aynı puanı aldı).
 - **15°'de hemen almak:** eski seçim böyleydi; dönüşün ortasında bulanık kare alındı (k50, k55).
 
+### DJI'ın konum tutması (Faz 6g)
+
+Köprü 3.0.0 kumanda çubuklarını ve DJI'ın konum kaynağını yollar. Seçici her karede izler ve anahtar kareye yazar:
+- `steady_since`: DJI'ın konum kaynağı ne zamandan beri güvenilir (GPS, MVO yani görüş, RTK); değilse sonsuz;
+- `held_since`: ne zamandan beri konum tutuyor: kaynak güvenilir ve sağ çubuk (Mod 2'de yatay hareket) ortada
+  (±0,05); değilse sonsuz.
+Zincirin hız ve yatay denetimleri bu anlara bakar ([ZINCIR](ZINCIR.md)). Eski kayıtlarda alanlar yok: ikisi de
+sonsuz, denetimler uygulanmaz. Kumandanın Mod 2'de olduğu varsayılır (DJI'ın varsayılanı).
+
 ## Önemli işlevler
 
 - **`Selector.push(frame)`:** kareyi alır; kararı verilebilen karelere (0,15 s eskiler) karar verir; seçilen anahtar
@@ -152,7 +161,7 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 
 ## Testler
 
-`tests/unit/test_selector.py`, 15 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
+`tests/unit/test_selector.py`, 16 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
 karanlık.
 
 - 10°/s'lik yavaş dönüş: her 15°'de bir anahtar kare, hiçbiri zayıf değil, hiçbir kare reddedilmiyor.
@@ -170,6 +179,9 @@ karanlık.
 - Işık 1–5 s arası sönünce: karanlık kareler reddediliyor, zayıf kare olarak da gitmiyor; ışık gelince ilk iyi kare
   alınıyor.
 - Parlaklık: küçültülmüş gri görüntünün ortalaması; karanlık kare `DARK_MEAN`'in altında.
+- Konum tutma izlemesi (Faz 6g): telemetriye çubuk ve konum kaynağı eklenmiş yapay kayıtta anahtar kare, konumun ne
+  zamandan beri güvenilir ve dronun ne zamandan beri tutulduğunu taşır; çubuk itilince tutma yeniden başlar, kaynak
+  gidince ikisi de sonsuz.
 
 ## Gerçek kayıtta (2026-12-02)
 

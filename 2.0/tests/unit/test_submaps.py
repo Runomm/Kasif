@@ -184,3 +184,56 @@ def test_suspect_skipped_and_unplaced_frames_stay_out() -> None:
     assert atlas.frames == 1
     assert atlas.blocks > 0
     assert len(submaps.Atlas().obstacles()) == 0
+
+
+def full_obstacles(atlas: submaps.Atlas) -> np.ndarray:
+    """Engeller önbelleksiz (Faz 4c-5'in yolu): her parçanın dolu küpleri ve kıyı adaylarından komşusu hiçbir parçada
+    bilinmeyenler, her sorguda baştan."""
+    found = [np.zeros((0, 3))]
+    for submap in atlas.submaps:
+        found.append(mapping.transformed(submap.map.obstacles(shore=False), submap.base))
+        inner, outer = (cells.astype(np.float64) * atlas.voxel for cells in submap.map.edges())
+        unknown = atlas.state(mapping.transformed(outer, submap.base)) == mapping.UNKNOWN
+        found.append(mapping.transformed(np.unique(inner[unknown], axis=0), submap.base))
+    return np.vstack(found)
+
+
+def as_set(points: np.ndarray) -> np.ndarray:
+    rounded = np.round(points, 9)
+    return rounded[np.lexsort(rounded.T[::-1])]
+
+
+def test_cached_shore_and_clearance_match_a_full_recount() -> None:
+    """Emniyetin sorguları önbellekli (artımlı kıyı, parça başına arama ağacı): her karede, katı kaydırmadan ve
+    parçanın yeniden kurulmasından sonra engeller önbelleksiz hesapla aynı küme; uzaklık, bütün engellerin tek ağacıyla
+    aynı."""
+    placed = placements(16)
+    poses = world_poses(placed)
+    atlas = submaps.Atlas(keys=3)
+    points = np.array([AHEAD, [0.4, 0.3, 1.2], [-0.5, 0.6, 0.8], [0.2, -0.7, 1.5], [3.5, 0.0, 1.0]])
+
+    def same() -> None:
+        cached = atlas.obstacles()
+        assert as_set(cached) == pytest.approx(as_set(full_obstacles(atlas)), abs=1e-9)
+        free = atlas.state(points) == mapping.FREE
+        expected = np.zeros(len(points))
+        if len(cached):
+            expected[free] = [np.min(np.linalg.norm(cached - p, axis=1)) for p in points[free]]
+        assert atlas.clearance(points) == pytest.approx(expected, abs=1e-9)
+
+    for p in placed:
+        atlas.add(p, poses)
+        if len(atlas.submaps):
+            same()
+    turn = np.eye(4)
+    turn[:3, :3] = chain.nearest_rotation(np.array([[1.0, -0.05, 0.0], [0.05, 1.0, 0.0], [0.0, 0.0, 1.0]]))
+    turn[:3, 3] = [0.1, -0.05, 0.02]
+    atlas.move({i: turn @ pose for i, pose in poses.items()})
+    same()
+    bent = {i: turn @ pose for i, pose in poses.items()}
+    for i in bent:
+        if i % 3 == 1:
+            bent[i][0, 3] += 0.10  # her parçada bir kare kayar: katı olmayan düzeltme, parçalar yeniden kurulur
+    atlas.move(bent)
+    same()
+    assert atlas.rebuilt >= 1

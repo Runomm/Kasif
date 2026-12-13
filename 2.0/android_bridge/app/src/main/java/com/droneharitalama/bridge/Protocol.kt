@@ -10,13 +10,13 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * İletişim sözleşmesi, sürüm 2: 2.0/docs/bilesenler/KOPRU.md. PC'deki karşılığı 2.0/src/kasif/protocol.py; iki taraftaki
- * sabitleri, video başlığını ve kimlik kanıtını 2.0/tests/unit/test_protocol.py karşılaştırır.
+ * İletişim sözleşmesi, sürüm 3: 2.0/docs/bilesenler/KOPRU.md. PC'deki karşılığı 2.0/src/kasif/protocol.py; iki taraftaki
+ * sabitleri, video başlığını, kimlik kanıtını ve imzaları 2.0/tests/unit/test_protocol.py karşılaştırır.
  *
  * Bu dosyada Android'e bağlı bir şey yok: JVM'de birim testiyle denenir (ProtocolTest.kt).
  */
 object Protocol {
-    const val VERSION = 2                  // 2: kimlik doğrulama ve video başlığında sıra numarası
+    const val VERSION = 3                  // 2: kimlik doğrulama, video başlığında sıra numarası; 3: her satır ve kare imzalı
     const val CONTROL_PORT = 9000
     const val VIDEO_PORT = 9001
 
@@ -30,6 +30,9 @@ object Protocol {
     const val VIDEO_QUEUE_FRAMES = 15      // ~0,5 s; ağ yavaşlarsa kareler bundan fazla bayatlamasın (K3)
     const val KEY_BYTES = 32               // ortak gizli anahtar
     const val NONCE_BYTES = 16             // her bağlantıda yeni, rastgele soru
+    const val TAG_BYTES = 16               // imzanın (HMAC-SHA256) kısaltılmış boyu: 128 bit
+    const val PC_LABEL = "gs"              // imzalardaki yön etiketleri: PC'nin ve köprünün yazdıkları
+    const val BRIDGE_LABEL = "bridge"
 
     const val MAX_HORIZONTAL_MPS = 3.0
     const val MAX_VERTICAL_MPS = 2.0
@@ -99,11 +102,8 @@ object Protocol {
      * - PC'nin kanıtı: proof(anahtar, "gs", köprünün sorusu, PC'nin sorusu);
      * - köprünün kanıtı: proof(anahtar, "bridge", PC'nin sorusu, köprünün sorusu).
      */
-    fun proof(key: ByteArray, label: String, first: String, second: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(key, "HmacSHA256"))
-        return hex(mac.doFinal("kasif $label $first $second".toByteArray(Charsets.UTF_8)))
-    }
+    fun proof(key: ByteArray, label: String, first: String, second: String): String =
+        hex(hmac(key, "kasif $label $first $second".toByteArray(Charsets.UTF_8)))
 
     /** PC'nin auth mesajı kimliğini kanıtlıyor mu? Alanlar mesajdan olduğu gibi gelir. */
     fun pcProven(key: ByteArray, bridgeNonce: String, type: String, proto: Int, pcNonce: String, mac: String): Boolean =
@@ -114,6 +114,57 @@ object Protocol {
         MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), received.toByteArray(Charsets.UTF_8))
 
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
+    private fun hmac(key: ByteArray, data: ByteArray): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key, "HmacSHA256"))
+        return mac.doFinal(data)
+    }
+
+    // ---- imzalı satırlar ve video kareleri (sözleşme 3) ------------------------------
+
+    /**
+     * Oturum anahtarı: HMAC-SHA256(anahtar, "kasif oturum <köprünün sorusu> <PC'nin sorusu>"). İki taraf da el sıkışmadaki
+     * iki soruyu bilir; asıl anahtar gibi ağda dolaşmaz. Her bağlantıda yeni: eski bağlantının imzalı satırı yenisinde
+     * işe yaramaz.
+     */
+    fun sessionKey(key: ByteArray, bridgeNonce: String, pcNonce: String): ByteArray =
+        hmac(key, "kasif oturum $bridgeNonce $pcNonce".toByteArray(Charsets.UTF_8))
+
+    /** Satırın imzası: HMAC-SHA256(oturum, "<yön> <sıra> <json>")'un ilk 16 baytı, onaltılık. */
+    fun lineTag(session: ByteArray, label: String, number: Long, json: String): String =
+        hex(hmac(session, "$label $number $json".toByteArray(Charsets.UTF_8)).copyOf(TAG_BYTES))
+
+    /**
+     * İmzalı satır (satır sonu hariç): "<sıra> <imza> <json>". Sıra her yönde 1'den başlar, birer artar. JSON'a
+     * dokunulmaz: imza metnin baytları üstündedir, iki dilin JSON yazımı farklı olsa da tutar.
+     */
+    fun seal(session: ByteArray, label: String, number: Long, json: String): String =
+        "$number ${lineTag(session, label, number, json)} $json"
+
+    /**
+     * İmzalı satırı açar: sırası beklenen, imzası doğruysa JSON metni; imzasız, sırası atlamış (araya satır sokulmuş ya
+     * da eski satır yeniden yollanmış) ya da imzası tutmuyorsa null. Null'da bağlantı kapatılır.
+     */
+    fun open(session: ByteArray, label: String, expected: Long, line: String): String? {
+        val first = line.indexOf(' ')
+        val second = if (first > 0) line.indexOf(' ', first + 1) else -1
+        if (first <= 0 || second <= first + 1) return null
+        val digits = line.substring(0, first)
+        if (!digits.all { it in '0'..'9' } || digits.toLongOrNull() != expected) return null
+        val json = line.substring(second + 1)
+        return if (sameProof(lineTag(session, label, expected, json), line.substring(first + 1, second))) json else null
+    }
+
+    /** Video karesinin imzası: HMAC-SHA256(oturum, "video" + başlık + kare)'nin ilk 16 baytı; kareden sonra yollanır. */
+    fun videoTag(session: ByteArray, header: ByteArray, payload: ByteArray): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(session, "HmacSHA256"))
+        mac.update("video".toByteArray(Charsets.US_ASCII))
+        mac.update(header)
+        mac.update(payload)
+        return mac.doFinal().copyOf(TAG_BYTES)
+    }
 
     private const val HEX_DIGITS = "0123456789abcdef"
 

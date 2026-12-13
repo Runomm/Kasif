@@ -182,10 +182,11 @@ def test_fake_bridge_needs_video(tmp_path, encode_h264, recording_maker) -> None
 
 @contextmanager
 def bridge_saying(
-    lines: list[bytes], hang_up: bool = False, key: bytes | None = None, video_port: int = 9001
+    lines: list[bytes], hang_up: bool = False, key: bytes | None = None, video_port: int = 9001, sign: bool = True
 ) -> Iterator[int]:
     """Her bağlantıya verilen satırları yollayan bir köprü; bağlantı noktasını verir. key verilirse önce gerçek köprü
-    gibi el sıkışır ve hello'yu yollar. Sonra ya dinler ya da kapatır (hang_up)."""
+    gibi el sıkışır, hello'yu yollar ve satırları oturum anahtarıyla imzalar (sign=False: olduğu gibi yollar; boş
+    satırlar hep olduğu gibi). Sonra ya dinler ya da kapatır (hang_up)."""
     server = socket.create_server(("127.0.0.1", 0))
 
     def serve() -> None:
@@ -195,12 +196,18 @@ def bridge_saying(
             except OSError:
                 return
             with sock, contextlib.suppress(OSError):
+                out = lines
                 if key is not None:
-                    mac = fake_bridge.authenticate(sock, key)
+                    proven = fake_bridge.authenticate(sock, key)
+                    assert proven is not None
+                    mac, session = proven
                     hello = {"type": "hello", "role": "bridge", "proto": protocol.VERSION, "video_port": video_port}
                     sock.sendall(protocol.encode({**hello, "mac": mac}))
                     sock.settimeout(None)
-                sock.sendall(b"".join(lines))
+                    if sign:
+                        channel = protocol.Channel(session, protocol.BRIDGE, protocol.PC)
+                        out = [channel.seal(line) if line.strip() else line for line in lines]
+                sock.sendall(b"".join(out))
                 if hang_up:  # yalnız yazma yönü kapanır: okunmamış veriyle kapatılan soket Windows'ta sıfırlanır
                     sock.shutdown(socket.SHUT_WR)
                 while sock.recv(65536):
@@ -232,7 +239,7 @@ def test_bad_lines_are_skipped_without_dropping_the_connection(caplog) -> None:
         (
             [protocol.encode({"type": "hello", "role": "bridge", "proto": 1, "video_port": 9001})],
             False,
-            "sözleşme sürümü 2 değil, gelen: 1; köprü güncellenmeli",
+            "sözleşme sürümü 3 değil, gelen: 1; köprü güncellenmeli",
         ),
         ([b"x" * (MAX_LINE_BYTES + 1)], False, "1 MB"),
         ([], False, "sessiz"),
@@ -279,6 +286,40 @@ def test_silent_video_is_reconnected(monkeypatch, caplog) -> None:
         source.close()
     video.close()
     assert "0 s kare gelmedi" in caplog.text
+
+
+def test_bridge_line_with_a_bad_signature_drops_the_connection(caplog) -> None:
+    """El sıkışmadan sonra imzası tutmayan satır (araya girilmiş): bağlantı bırakılır, yeniden kurulur."""
+    forged = [b"1 " + b"0" * 32 + b' {"type":"log","msg":"sahte"}\n']
+    with caplog.at_level(logging.WARNING, logger="kasif.live"), bridge_saying(forged, key=KEY, sign=False) as port:
+        source = LiveSource("127.0.0.1", port, key=KEY, retry_s=0.1)
+        wait_for(lambda: source.connections >= 2)
+        source.close()
+    assert "imza tutmuyor" in caplog.text
+    assert "köprü: sahte" not in caplog.text
+
+
+def test_unsigned_line_from_the_station_closes_the_bridge(tmp_path, encode_h264, recording_maker) -> None:
+    """Köprü de yer istasyonunun satırlarını denetler: el sıkışmadan sonra imzasız satır bağlantıyı bitirir."""
+    rec = recording.load(recording_maker(tmp_path, encode_h264(12)))
+    with FakeBridge(rec) as bridge, socket.create_connection(("127.0.0.1", bridge.control_port), timeout=5) as station:
+        assert greet(station, bridge.key)["type"] == "hello"
+        station.sendall(protocol.ping(1, 5.0))  # imzasız
+        while station.recv(65536):
+            pass
+        wait_for(lambda: bridge.bad_signatures == 1)
+
+
+def test_forged_video_frame_is_rejected_and_video_reconnects(tmp_path, encode_h264, recording_maker, caplog) -> None:
+    """İmzası tutmayan kare (araya girilmiş) atılır; video yeniden bağlanır ve sonraki I-kareden sürer."""
+    rec = recording.load(recording_maker(tmp_path, encode_h264(48)))
+    with caplog.at_level(logging.WARNING, logger="kasif.live"), FakeBridge(rec, forge={20}) as bridge:
+        source = LiveSource("127.0.0.1", bridge.control_port, key=bridge.key)
+        frames = run(bridge, source)
+    packets = packets_of(frames, rec)
+    assert 20 not in packets
+    assert max(packets) > 24  # sonraki I-kareden (24) sonra görüntü sürdü
+    assert "video karesinin imzası tutmuyor" in caplog.text
 
 
 def test_pc_clock_is_fine_grained() -> None:

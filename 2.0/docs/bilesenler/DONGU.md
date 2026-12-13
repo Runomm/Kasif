@@ -121,7 +121,9 @@ Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştir
 - Parmak izi gelmeyen kare (motor vermiyorsa; ör. eski bir motor) aday olmaz ve döngü aramaz.
 - Yeri ilk kareye bağlı olmayan aday (köprüsüz parça) için kayma sınırı denetlenmez (tahmin yok); döngü o parçayı
   grafiğe bağlar.
-- Doğrulama penceresinin süresi zincirin bütçesine eklenir; canlıda ayrı iş parçacığı Faz 6'da.
+- Doğrulama penceresinin süresi zincirin bütçesine eklenir. Faz 6'da ayrı iş parçacığına alınmadı: OpenBLAS
+  düzeltmesi ve poz grafiğinin seyrek çözümüyle 31 Ekim'de döngü adımı en çok ~2 s ([ISTASYON](ISTASYON.md));
+  uzun oturumda grafikle uzar (1000 anahtar karede 10,5 s; FAZ6A).
 
 ## Testler
 
@@ -180,6 +182,6 @@ yanlış döngü yok; EuRoC'ta 15 döngünün ölçümü gerçekten 30 cm ya da 
 - Veri setlerinde gimbal kusursuz (gerçek yön): yön denetimi orada olduğundan güçlü. Kendi uçuşlarımızda pusula iç
   mekânda sapabilir.
 - Düz bir duvara paralel kayma derinlik denetiminden geçebilir; kayma sınırı ve GNC yakalıyor (testte üçü birlikte).
-- Doğrulama canlıda zincirle aynı motoru kullanıyor: canlı katmana ayrı iş parçacığı Faz 6'da.
+- Doğrulama canlıda zincirle aynı motoru kullanıyor (ayrı iş parçacığı yok; yukarıda).
 - Döngü yalnız 30 s'den eski karelere kurulur: küçük bir odada hızlı dönülen yer o süre dolmadan döngü olamaz (zincir
   zaten bağlı).

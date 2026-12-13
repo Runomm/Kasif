@@ -1,0 +1,238 @@
+"""Yer istasyonunun canlı hattı (kasif.station): yapay bir kayıt (dokulu kareler, dönen gimbal; kasif.replay'in
+testindeki gibi) gerçek kare seçiciden, zincirden, döngü kapamadan ve alt haritalardan geçer. Motor sahte: kutu odanın
+derinliğini gimbalin yönleriyle tutarlı pozlarla verir. Kamera odanın ortasında, zeminin 1,5 m üstünde döner."""
+
+import dataclasses
+import itertools
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from kasif import recording, replay, station
+from kasif.engine import Result, Window
+from kasif.engine_process import EngineError
+from kasif.evaluation import camera_rotation
+from kasif.fake_engine import FakeEngine
+from kasif.selector import Keyframe
+from kasif.source import RecordingSource
+
+FRAMES = 120
+DEG_PER_FRAME = 0.6  # 18°/s: seçicinin dönüş sınırının altında
+PITCH = -30.0
+HEIGHT = 1.5
+
+
+def pose(index: int) -> np.ndarray:
+    out = np.eye(4)
+    out[:3, :3] = replay.NED_TO_UP @ camera_rotation(PITCH, DEG_PER_FRAME * index)
+    out[:3, 3] = [0.0, 0.0, HEIGHT]
+    return out
+
+
+@pytest.fixture
+def flight(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> recording.Recording:  # type: ignore[no-untyped-def]
+    images = texture_frames([(2.0 * k, 0.0) for k in range(FRAMES)])
+    path = recording_maker(
+        tmp_path / "kayit",
+        encode_frames(images),
+        yaw=lambda t: DEG_PER_FRAME * t * 30 / 1000,
+        pitch=lambda t: PITCH,
+        size=(images[0].shape[1], images[0].shape[0]),
+    )
+    return recording.load(path)
+
+
+def keyframes(rec: recording.Recording, line: station.Station) -> list[Keyframe]:
+    """Kareleri sıraya alır ama işlemez (harita iş parçacığı yokmuş gibi)."""
+    keys = [key for frame in RecordingSource(rec) for key in line.push(frame)]
+    return keys + line.finish()
+
+
+def test_runner_maps_a_recording_at_paced_speed(flight: recording.Recording, tmp_path: Path) -> None:
+    pace = station.Pace(speed=40.0)  # 4 s'lik kayıt ~0,1 s'de
+    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(flight, pace.now))
+    journal = tmp_path / "izleme.jsonl"
+    runner = station.Runner(line, pace.frames(RecordingSource(flight)), journal).start()
+    assert runner.wait(timeout_s=60.0)
+    runner.stop()
+    status = line.status()
+    assert status.error is None
+    assert status.finished
+    assert status.keyframes >= 4
+    assert status.mapped == status.keyframes
+    assert status.queue == 0
+    assert status.segments == 1
+    assert status.verdict in station.TRUSTED
+    assert status.telemetry is not None
+    assert line.atlas.frames == status.mapped
+    rows = [json.loads(row) for row in journal.read_text(encoding="utf-8").splitlines()]
+    assert rows[-1]["mapped"] == status.mapped
+    assert rows[-1]["telemetry_t"] is not None
+    summary = station.summarize(journal)
+    assert summary.mapped == status.mapped
+    assert summary.queue_max >= 0
+    # Geride kalış makinenin o anki hızına bağlı (40 kat hızda oynatma saatinin 2 s'si gerçekte 50 ms; kapsam ölçümü
+    # kodu yavaşlatınca harita yetişmeyebilir): sıfır olması beklenmez, özetin hesabı günlükle tutmalı.
+    late = [row for row in rows if row["wait_ms"] is not None and row["wait_ms"] > 2000.0]
+    assert summary.behind_s == pytest.approx(len(late) * station.JOURNAL_PERIOD_S)
+
+
+def test_status_ages_follow_the_clock(flight: recording.Recording) -> None:
+    now = [0.0]
+    first = next(iter(flight.telemetry))
+    line = station.Station(FakeEngine(pose), lambda: now[0], lambda: first)
+    empty = line.status()
+    assert math.isinf(empty.frame_age_ms)
+    assert math.isinf(empty.map_age_ms)
+    assert math.isinf(empty.lost_ms)
+    assert empty.position is None
+    assert empty.segments == 0
+    keys = keyframes(flight, line)
+    assert flight.packets is not None
+    now[0] = float(flight.packets.t_bridge[-1]) + 250.0  # son kareden 250 ms sonra
+    waiting = line.status()
+    assert waiting.queue == len(keys)
+    assert waiting.wait_ms == pytest.approx(now[0] - keys[0].frame.t)
+    assert waiting.frame_age_ms == pytest.approx(250.0)
+    assert waiting.telemetry_age_ms == pytest.approx(now[0] - first.t)
+    line.process(keys[0])
+    after = line.status()
+    assert after.queue == len(keys) - 1
+    assert after.map_age_ms == pytest.approx(now[0] - keys[0].frame.t)
+    assert after.wait_ms == pytest.approx(now[0] - keys[1].frame.t)
+    assert after.mapped == 1
+    assert not math.isnan(after.work_ms)
+
+
+def test_position_heading_and_clearance_are_in_east_north_up(flight: recording.Recording) -> None:
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    assert math.isinf(float(line.clearance(np.zeros(3))[0]))  # harita boş
+    for key in keyframes(flight, line):
+        line.process(key)
+    status = line.status()
+    assert status.position is not None
+    assert status.heading_deg is not None
+    assert np.allclose(status.position, 0.0, atol=0.05)  # kamera ilk karenin yerinde döner
+    last = line.placements[-1].id
+    turned = (DEG_PER_FRAME * last) % 360.0
+    # dünyanın yönleri ilk karenin gimbalinden: gimbal açısı karenin anına fark tahmincisinin ilk değeriyle eşlenir
+    # (yapay kayıtta gerçek fark 0; 18°/s dönüşte ~3°)
+    assert abs((status.heading_deg - turned + 180.0) % 360.0 - 180.0) < 5.0
+    # 1 m önde, kameranın gördüğü boşlukta: 30° aşağı, kuzeyden 30° doğuya (doğu, kuzey, yukarı). En yakın engel
+    # görülen boşluğun kıyısı (bilinmeyenin sınırı; kasif.mapping) ya da zemin. Yukarı ekseni ters çevrilseydi nokta
+    # kameranın görmediği yukarıda kalırdı: bilinmeyen yer engel sayılır, uzaklık 0.
+    ahead = np.array([0.433, 0.75, -0.5])
+    inside, unseen = line.clearance(np.stack([ahead, ahead * np.array([1.0, 1.0, -1.0])]))
+    assert 0.0 < inside < 1.0
+    assert unseen == 0.0
+    assert float(line.clearance(np.zeros(3))[0]) == 0.0  # kameranın kendi yeri görülmedi: bilinmiyor
+
+
+class Failing(FakeEngine):
+    """Belli bir karede motor süreci hata verir (EngineProcess'in EngineError'ı)."""
+
+    failing: int = -1
+
+    def run(self, window: Window) -> Result:
+        if self.failing in window.ids:
+            raise EngineError("sahte süreç: bilerek hata")
+        return super().run(window)
+
+
+def test_engine_error_skips_the_keyframe(flight: recording.Recording) -> None:
+    engine = Failing(pose)
+    line = station.Station(engine, lambda: 0.0)
+    keys = keyframes(flight, line)
+    engine.failing = keys[2].frame.index
+    placed = [line.process(key) for key in keys]
+    assert placed[2] is None
+    assert all(p is not None for p in placed[:2])
+    status = line.status()
+    assert status.engine_errors >= 1
+    assert status.queue == 0
+    assert status.mapped == len(keys) - status.engine_errors
+
+
+class Broken(FakeEngine):
+    def run(self, window: Window) -> Result:
+        raise ValueError("beklenmedik hata")
+
+
+def test_unexpected_error_stops_the_map_and_is_reported(flight: recording.Recording) -> None:
+    line = station.Station(Broken(pose), lambda: 0.0)
+    runner = station.Runner(line, RecordingSource(flight)).start()
+    assert runner.wait(timeout_s=30.0)
+    runner.stop()
+    status = line.status()
+    assert status.error is not None
+    assert "beklenmedik hata" in status.error
+    assert not status.finished
+
+
+def test_pace_holds_frames_until_their_time(flight: recording.Recording) -> None:
+    pace = station.Pace(speed=4.0)
+    assert pace.now() == -math.inf  # oynatma başlamadı
+    start = time.perf_counter()
+    frames = list(pace.frames(RecordingSource(flight)))
+    elapsed = time.perf_counter() - start
+    expected = (frames[-1].t - frames[0].t) / 1000.0 / 4.0  # 4 s'lik kayıt dört kat hızda ~1 s
+    assert elapsed >= 0.9 * expected
+    assert pace.now() >= frames[-1].t
+
+
+def test_recorded_telemetry_follows_the_playback_clock(flight: recording.Recording) -> None:
+    samples = list(flight.telemetry)
+    now = [samples[0].t - 1.0]
+    latest = station.RecordedTelemetry(flight, lambda: now[0])
+    assert latest() is None
+    now[0] = samples[3].t + 1.0
+    assert latest() == samples[3]
+
+
+def test_weak_and_failed_views_are_kept_for_revisit(flight: recording.Recording) -> None:
+    engine = Failing(pose)
+    line = station.Station(engine, lambda: 0.0)
+    keys = keyframes(flight, line)
+    line.process(keys[0])
+    weak = dataclasses.replace(keys[1], weak=True)
+    line.process(weak)
+    first = station.heading(weak.view)
+    assert line.status().revisit == (pytest.approx(first),)
+    line.process(keys[2])  # güvenilir: yönü yakınsa (20°) yeniden bakılacak yön silinir
+    after = station.heading(keys[2].view)
+    near = abs((after - first + 180.0) % 360.0 - 180.0) <= station.REVISIT_DEG
+    assert len(line.status().revisit) == (0 if near else 1)
+    engine.failing = keys[3].frame.index
+    line.process(keys[3])  # motor hata verdi: bu bakış da yeniden çekilmeli
+    assert line.status().revisit[-1] == pytest.approx(station.heading(keys[3].view))
+
+
+def test_heading_is_a_compass_angle() -> None:
+    assert station.heading(np.array([0.0, 1.0, 0.0])) == pytest.approx(90.0)  # doğu
+    assert station.heading(np.array([0.8, 0.0, 0.6])) == pytest.approx(0.0)  # kuzey, aşağı eğik
+    assert station.heading(np.array([0.0, -1.0, 0.0])) == pytest.approx(270.0)  # batı
+
+
+def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recording) -> None:
+    """Uzun oynatma: kayıt art arda verilir; her turda karelerin anı bir tur, numaraları paket sayısı kadar ileri
+    kayar. Telemetri şimdiki turun örneğini, anı o tura kaydırılmış olarak verir."""
+    turn = station.period(flight)
+    assert flight.packets is not None
+    count = len(flight.packets.t_bridge)
+    frames = list(station.repeated(flight, 3, turn))
+    assert len(frames) == 3 * count
+    assert [f.index for f in frames] == list(range(3 * count))
+    assert frames[count].t == pytest.approx(frames[0].t + turn)
+    assert frames[2 * count + 5].t == pytest.approx(frames[5].t + 2 * turn)
+    assert all(b.t > a.t for a, b in itertools.pairwise(frames))
+    samples = list(flight.telemetry)
+    now = [samples[3].t + 1.0 + 2 * turn]
+    latest = station.RecordedTelemetry(flight, lambda: now[0], turn)
+    sample = latest()
+    assert sample is not None
+    assert sample.t == pytest.approx(samples[3].t + 2 * turn)
+    assert sample.attitude == samples[3].attitude

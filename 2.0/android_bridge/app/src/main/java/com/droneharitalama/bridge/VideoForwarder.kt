@@ -15,6 +15,8 @@ import kotlin.concurrent.thread
 /**
  * Ham H.264/H.265 akışını (DJI ReceiveStreamListener) TCP 9001 üzerinden çerçeveli olarak PC'ye aktarır.
  * - Video yalnız 9000'de kimliğini kanıtlamış yer istasyonunun adresine verilir; o koparsa video da biter (G2).
+ * - Her kareden sonra imzası gelir (sözleşme 3): oturum anahtarıyla, başlık ve kare birlikte. Oturum değişirse (yer
+ *   istasyonu yeniden bağlandı) eski video bağlantısı biter; PC yenisini kurar.
  * - DJI geri çağrı iş parçacığını bloklamamak için kuyruk ve ayrı yazıcı kullanılır. Her istemcinin kendi kuyruğu
  *   var: istemci değişirken eski yazıcı yeni istemcinin karesini alamaz (K7).
  * - Kuyruk ~0,5 s'lik kare tutar (K3). Taşarsa gecikme birikmesin diye boşaltılır ve sonraki I-kareye kadar beklenir.
@@ -93,7 +95,9 @@ object VideoForwarder {
         thread(name = "video-writer", isDaemon = true) {
             val sock = c.sock
             val streams = MediaDataCenter.getInstance().cameraStreamManager
+            val session = BridgeServer.session
             try {
+                if (session == null) throw IllegalStateException("oturum yok: yer istasyonu kimliğini kanıtlamadı")
                 synchronized(this) {
                     val old = client
                     client = c // dinleyici bundan sonra yalnız bu istemcinin kuyruğuna yazar (K7)
@@ -108,10 +112,11 @@ object VideoForwarder {
                 sock.tcpNoDelay = true
                 val out = BufferedOutputStream(sock.getOutputStream(), 256 * 1024)
                 // Yer istasyonu 9000'den koparsa video da biter
-                while (client === c && BridgeServer.clientInet == sock.inetAddress) {
+                while (client === c && BridgeServer.clientInet == sock.inetAddress && BridgeServer.session === session) {
                     val p = c.queue.poll(1, TimeUnit.SECONDS) ?: continue
                     out.write(p.header)
                     out.write(p.payload)
+                    out.write(Protocol.videoTag(session, p.header, p.payload))
                     if (c.queue.isEmpty()) out.flush()
                     packetsSent++
                 }

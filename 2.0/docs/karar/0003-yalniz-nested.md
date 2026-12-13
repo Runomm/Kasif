@@ -17,3 +17,6 @@
   - (+) Tek, tutarlı bir derinlik ve konum kaynağı.
   - (−) Saniyede 1–1,5 anahtar kare: ilk aşamada "dur, bak, haritala, ilerle" uçuşu.
   - (−) Ticari üründe lisans yeniden değerlendirilmeli.
+- **Güncelleme (2026-12-13, sahibinin kararı):** ticari hedef yok; Kâşif bir okul projesi, CC BY-NC ağırlıklar
+  kullanılabilir. TensorRT Faz 6A'da denendi ([MOTOR](../bilesenler/MOTOR.md)): öneri PyTorch'un kalması; karar
+  sahibinin sorusuyla bekliyor.

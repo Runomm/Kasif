@@ -114,3 +114,26 @@ def test_focal_is_clamped_around_the_known_camera(engine: NestedEngine, frames: 
     assert given.intrinsics[:, :2, 2] == pytest.approx(unknown.intrinsics[:, :2, 2], rel=1e-2)
     ratio = focal(given.intrinsics) / focal(unknown.intrinsics)
     assert float(np.median(given.depth / unknown.depth)) == pytest.approx(ratio, rel=0.05)
+
+
+def test_depth_only_head_matches_the_full_head(engine: NestedEngine, frames: list[Image]) -> None:
+    """Göreli dalın başlığı ışın kolu olmadan çalışır (kasif.nested._depth_only): derinlik ve güven, DA3'ün tam
+    başlığınınkiyle bit bit aynı."""
+    head = engine.net.da3.head
+    captured: dict[str, object] = {}
+    hook = head.register_forward_pre_hook(lambda m, a, k: captured.setdefault("in", (a, k)), with_kwargs=True)
+    try:
+        engine.run(Window(frames[:3], [0, 1, 2]))
+    finally:
+        hook.remove()
+    args, kwargs = captured["in"]  # type: ignore[misc]
+    feats, height, width = args[0], args[1], args[2]
+    start = kwargs.get("patch_start_idx", 0)
+    b, s, n, c = feats[0][0].shape
+    flat = [f[0].reshape(b * s, n, c).float() for f in feats]
+    with torch.inference_mode(), torch.autocast("cuda", enabled=False):
+        full = type(head)._forward_impl(head, flat, height, width, start)
+        pruned = head._forward_impl(flat, height, width, start)
+    assert set(pruned) == {"depth", "depth_conf"}
+    for key in pruned:
+        assert torch.equal(full[key], pruned[key]), key

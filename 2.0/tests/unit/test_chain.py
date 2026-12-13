@@ -332,3 +332,46 @@ def test_sound_bridge_frame_links_the_chain() -> None:
     placements = [links.add(i, IMAGE, clues(orbit, i), bridge=i == 2) for i in range(4)]
     assert placements[2].verdict == "güvenilir"
     assert 2 in placements[3].anchors
+
+
+def held_clues(orbit: Orbit, index: int, steady: bool = True, held: bool = True) -> chain.Clues:
+    """Kusursuz telemetri; DJI'ın konum kaynağı başından beri güvenilir (steady), çubuk başından beri ortada (held)."""
+    pose = orbit(index)
+    since = (0.0 if steady else math.inf, 0.0 if held else math.inf)
+    moved = pose[:3, 3] - orbit(0)[:3, 3]
+    return chain.Clues(pose[:3, :3], moved, None, None, 1000.0 * index, since[0], since[1])
+
+
+@pytest.mark.parametrize(
+    ("steady", "held", "expected"),
+    [
+        (True, True, ["hız", "yatay"]),  # konum tutuluyor: iki denetim de
+        (True, False, ["hız"]),  # pilot sağ çubuğu itiyor: yalnız hız
+        (False, False, []),  # konum kaynağı yok (eski kayıt, ATTI): ikisi de uygulanmaz
+    ],
+)
+def test_jump_against_djis_motion(steady: bool, held: bool, expected: list[str]) -> None:
+    """Nested 4. kareyi 1 m kaydırır (k55 gibi). DJI'ın konum kaynağı güvenilirken hızın tümlevi yol kadar kısa: hız
+    tutmaz. Konum tutulurken (çubuk ortada) 0,4 m'lik çember aşılır: yatay da tutmaz."""
+    orbit = Orbit(step_deg=15.0)
+    engine = Liar(orbit, bad=4, shift=1.0)
+    links = chain.Chain(engine)
+    placements = [links.add(i, IMAGE, held_clues(orbit, i, steady, held)) for i in range(6)]
+    assert [p for p in placements[4].problems if p in ("hız", "yatay")] == expected
+    assert all(not set(p.problems) & {"hız", "yatay"} for k, p in enumerate(placements) if k != 4)
+
+
+def test_speed_and_hold_checks_need_the_whole_interval() -> None:
+    """Denetimler iki kare boyunca koşul sürdüyse uygulanır: konum tutma çapadan sonra başladıysa yatay bakılmaz."""
+    before = chain.Clues(np.eye(3), np.zeros(3), t=1000.0)
+    road = np.array([2.0, 0.0, 0.0])
+    late = chain.Clues(np.eye(3), np.zeros(3), t=2000.0, steady_since=1500.0, held_since=1500.0)
+    assert not chain.too_fast(before, late, road)
+    assert not chain.drifted(before, late, road)
+    early = chain.Clues(np.eye(3), np.zeros(3), t=2000.0, steady_since=900.0, held_since=900.0)
+    assert chain.too_fast(before, early, road)
+    assert chain.drifted(before, early, road)
+    small = np.array([0.5, 0.0, 0.0])  # 0,4 m + yerinde dönüşte kameranın kayması (2 × 8 cm) içinde
+    assert not chain.drifted(before, early, small)
+    unknown = chain.Clues(np.eye(3), None, t=2000.0, steady_since=900.0)
+    assert not chain.too_fast(before, unknown, road)  # hızın tümlevi yoksa hız denetimi yok

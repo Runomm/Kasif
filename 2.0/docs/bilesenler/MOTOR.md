@@ -154,6 +154,46 @@ Isınmış motorda tutulan bellek (PyTorch'un kartta ayırdığı, boşları dah
   da sürdü 4 s de. Bu bilgisayarda kartı kullananlar arasında hareketli duvar kâğıdı (Wallpaper Engine) ve tarayıcı
   var. Uçuşta bunlar kapalı olmalı.
 
+### Işın kolu ve TensorRT denemesi (Faz 6h, 2026-12-12)
+
+**Süre nereye gidiyor** (3 kare, 504 × 280, uçuş kareleri, ortanca; parçalar ekran kartının saatiyle):
+
+| Parça | Önce | Işın kolu budanınca |
+|---|---|---|
+| Göreli dalın gövdesi (ViT-G, 40 katman, bf16) | 309 ms | 317 ms |
+| Göreli dalın başlığı (DualDPT, fp32) | 140 ms | 62 ms |
+| Metrik dalın gövdesi (ViT-L, 24 katman, bf16) | 68 ms | 69 ms |
+| Metrik dalın başlığı (DPT, fp32) | 54 ms | 54 ms |
+| Geri kalan (ön ve son işleme, ölçekleme) | 17 ms | 19 ms |
+| **Pencere** | **589 ms** | **520 ms** |
+
+- **Işın kolu:** göreli dalın başlığı derinliğin yanında, ışından poz bulmak için bir ışın kolu da hesaplıyor (dört
+  seviyeli ikinci bir birleştirme). Biz pozu kamera kod çözücüsünden alıyoruz (`use_ray_pose=False`); DA3 ışınları
+  hesapladıktan sonra siliyor. Başlık artık yalnız ana koluyla çalışır (`_depth_only`): derinlik ve güven bit bit
+  aynı (test), başlık 2,3 kat hızlı. Benzetme: iki ayrı rapor yazdırıp birini okumadan atmak yerine yalnız okunanı
+  yazdırmak.
+- **TensorRT** (10.15, Torch-TensorRT 2.11; parça parça çevrildi, süreler ekran kartının saatiyle):
+
+  | Parça | PyTorch | TensorRT | Kat | Çıktının farkı |
+  |---|---|---|---|---|
+  | ViT-G'nin bir yerel dikkat katmanı (karede; 3 × 721 işaret) | 8,25 ms | 5,84 ms | 1,41 | %0,3 (bf16) |
+  | ViT-G'nin bir küresel dikkat katmanı (üç karede; 2163 işaret) | 8,66 ms | 9,18 ms | 0,94 | %0,3 (bf16) |
+  | Göreli başlık, ışınsız (fp32) | 61 ms | 47 ms | 1,30 | 1e-5 |
+  | Metrik başlık (fp32) | 54 ms | 39 ms | 1,38 | 2e-5 |
+  | Metrik başlık (fp16) | 54 ms | 17 ms | 3,17 | derinlik 2e-4, gökyüzü %0,9 |
+
+  - DA3'ün konum kodlaması (RoPE) tablosunun boyunu her çağrıda verinin en büyük değerinden hesaplıyor; TensorRT bunu
+    çeviremiyor. Sabit boylu tabloyla çevrildi (değerler aynı).
+  - Küresel dikkat TensorRT'de yavaş: PyTorch orada hızlı dikkat çekirdeğini (flash attention) kullanıyor.
+  - **Toplam kazanç tahmini:** başlıklar ~30 ms (%6), gövdelerin yerel katmanları ~80 ms (%16): pencere 520 ms'den
+    ~410 ms'ye. Bedeli: gövdenin TensorRT kopyası ağırlıkları ikinci kez kartta tutar (ViT-G'de ~1,5 GB) ya da
+    PyTorch'un kopyası bırakılır ve başka boydaki kareler (veri setleri) çalışamaz; ~50 motor parçasının ilk kurulumu
+    ~10 dk, her açılışta yüklenmesi yeniden başlamanın ≤ 10 s'lik payını aşabilir.
+  - **Öneri** (sahibinin kararı bekleniyor; karar 0003 "sürüm TensorRT'ye çevrilir" diyor): şimdilik PyTorch kalsın.
+    Işın kolunun budanması TensorRT'siz %12 kazandırdı; TensorRT'nin kalan kazancı bedeline değmiyor. Ekran kartı
+    değişirse ya da hız gerçekten gerekirse yeniden bakılır. Betikler ve günlükler:
+    `data\araclar\faz6_20261211\` (`trt_*`, `nested_parcalar.py`).
+
 ### Ekran kartı süreci
 
 Benzetme: mutfak ile salon. Aşçı (motor süreci) yemeği (pencereyi) pişirir. Mutfakta yangın çıkarsa (sürücü hatası,
@@ -317,7 +357,7 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 - **`tests/integration/test_nested.py` (ekran kartı, gerçek ağırlık):** uçuşun 1280 × 720 kareleriyle biçimler (derinlik
   sonlu ve artı; ilk poz birim; dönmeler dik); 3 karelik pencerenin p95'i ≤ 0,7 s ve bellek ≤ 7 GB, kamera bilgisiyle
   de bilgisiz de; verilen kamera Nested'in odağını ±%10'a kırpar (bandın içi, %43 büyük, %33 küçük) ve derinlik
-  odakla orantılı değişir.
+  odakla orantılı değişir; ışınsız göreli başlık DA3'ün tam başlığıyla bit bit aynı.
 - **`tests/integration/test_engine_process_nested.py` (ekran kartı):** çökmeden sonra yeniden başlama ≤ 10 s (kalırsa
   ileti kurulumu ve ısınmayı ayırır) ve ısınmış motorda ilk pencere ikincisi kadar hızlı; bellek kuralının seçtiği boy
   taşmıyor; test kartta yer tutup 6 karelik pencereyi taşırınca (bellek kuralına göre 2 GB) pencere en az iki kare
@@ -327,6 +367,7 @@ ayara eklenecek. Kodda, gerekçeleriyle:
 
 - **Performans verimliliği (zaman davranışı, kaynak kullanımı):** 3 karelik pencere p95 0,59–0,70 s (hedef ≤ 0,7 s);
   tepe bellek 4,4 GB ayrılan, 5,2 GB tutulan (hedef ≤ 7 GB). Sınır öteki uygulamalar kartı kullanınca zorlanıyor.
+  Işın kolu budanınca (2026-12-12) 3 karelik pencere ortancası 0,52 s.
 - **Güvenilirlik (hata toleransı, kurtarılabilirlik):** çöken ya da takılan motor ısınmasıyla 8,6–9,1 s'de yeniden
   başlıyor (2026-12-05; hedef ≤ 10 s); istasyon ayakta kalıyor. Bellek taşmasında pencere küçülüyor.
 - **Bakım kolaylığı (değiştirilebilirlik, test edilebilirlik):** motor arayüzü başka bir modelin takılmasına izin

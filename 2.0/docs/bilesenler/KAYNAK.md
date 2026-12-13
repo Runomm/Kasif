@@ -65,6 +65,9 @@ Paketleri ve telemetriyi geliş sırasıyla alır.
   - Açıyı en yakın telemetriden almak: 100 ms'ye kadar eski olurdu.
   - İleriye tahmin (dışa değerleme): ani bir dönüşte yanlış olurdu.
 
+Kumanda çubukları ve DJI'ın konum kaynağı (köprü 3.0.0) ara değerlenmez: kareye, çekildiği andan önceki son
+telemetrinin değeri yazılır (`Frame.sticks`, `Frame.positioning`).
+
 ### Video ile telemetri arasındaki fark
 
 İkisi de telefonda, köprüye vardıkları anda damgalanıyor. Ama görüntü daha uzun yoldan geliyor: sıkıştırma, radyo,
@@ -200,7 +203,9 @@ Yok. Süreler kodda, gerekçeleriyle:
   - Telemetrisiz kayıt; bekleme ve 500 ms sınırı; köprünün bilmediği açı.
   - Fiziksel sınırı aşan telemetri örneği kullanılmaz: kare, sağlam iki örnek arasından ara değerlenir.
   - Okunamayan, çözülemeyen, başka kodekte ya da B-kareli paket.
-- **`tests/integration/test_live.py` (19 test):** canlı kaynak, sahte köprüye bağlanır ([SAHTE_KOPRU](SAHTE_KOPRU.md)).
+- **`tests/integration/test_live.py` (23 test):** canlı kaynak, sahte köprüye bağlanır ([SAHTE_KOPRU](SAHTE_KOPRU.md));
+  sözleşme 3'ün dört testi: imzası tutmayan köprü satırı bağlantıyı düşürür, imzasız istasyon satırı köprüyü kapatır,
+  sahte video karesi reddedilir ve video yeniden bağlanır.
   - 60 kare: her kare kayıttaki sırayla ve açısıyla gelir. Ping, bağlantıyı 2 s boyunca tek bağlantıda tutar. Saat farkı
     5 ms içinde bulunur.
   - PC saati milisaniyenin altında adımla ilerler ve duvar saatine bağlı.

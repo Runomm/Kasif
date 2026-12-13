@@ -52,6 +52,8 @@ DOWN_DEG = -60.0  # kamera bundan dik aşağı bakıyorsa sahnenin uzaklığı T
 DARK_MEAN = 25.0  # küçültülmüş gri görüntünün ortalaması (0–255) bundan düşükse kare karanlık. Ölçüm (2026-12-06;
 # VERI_TESTI, "Karanlık ve az ışık: sonuç"): Nested gerçek ve taklit karanlık karelerde 10'un altında çöküyor, 10–15'te
 # hafif bozuluyor, 15'ten yukarı sağlam. Sahibinin istediği pay: 25. Kendi uçuşlarımızda hiçbir kare 30'un altında yok.
+RELIABLE = frozenset({"GPS", "MVO", "RTK"})  # DJI'ın konum kaynağı güvenilir: hızı ve konum tutması gerçek
+STICK_DEAD = 0.05  # çubuk bundan az itilmişse ortada sayılır (DJI'ın ölü bölgesi)
 REPLAY_DARK_MEAN = 15.0  # kayıttan işlerken karanlık sınırı: aynı ölçüme göre Nested 15'ten yukarı sağlam (pay yok)
 
 Gray = npt.NDArray[np.uint8]
@@ -82,6 +84,8 @@ class Keyframe:
     step_deg: float  # önceki anahtar kareye bakış açısı; ilkinde 0 (bakış sıçraması)
     reason: str  # vakti getiren: "ilk", "bakış", "yatay", "dikey"
     moved: Floats  # m, KDA: başlangıçtan beri kaba yer değişimi; yatayı hızın tümlevi, dikeyi barometreden (yoksa 0)
+    steady_since: float = math.inf  # DJI'ın konum kaynağı ne zamandan beri güvenilir (köprü saati, ms); değilse sonsuz
+    held_since: float = math.inf  # ... ne zamandan beri konum tutuyor: güvenilir ve sağ çubuk (yatay) ortada
 
 
 @dataclass
@@ -90,6 +94,8 @@ class _Entry:
     view: Floats | None  # bakış yönü; gimbal açısı bilinmiyorsa None
     speed: float | None  # önceki kareden bu kareye dönüş hızı, °/s
     moved: Floats  # başlangıçtan beri yatay yer değiştirme (hızın tümlevi), m
+    steady_since: float = math.inf  # Keyframe.steady_since
+    held_since: float = math.inf  # Keyframe.held_since
     turn: float = math.nan  # ±0,15 s'deki en hızlı dönüş; karar anında doldurulur
     sharpness: float = math.nan
 
@@ -155,7 +161,13 @@ class Selector:
             velocity = frame.velocity
             step = np.zeros(2) if velocity is None or seconds <= 0 else np.array(velocity[:2]) * seconds
             moved = previous.moved + step
-        entry = _Entry(frame, view, speed, np.zeros(2) if moved is None else moved)
+        steady = frame.positioning in RELIABLE
+        sticks = frame.sticks
+        held = steady and sticks is not None and abs(sticks[2]) < STICK_DEAD and abs(sticks[3]) < STICK_DEAD
+        since = (math.inf, math.inf) if previous is None else (previous.steady_since, previous.held_since)
+        steady_since = (since[0] if math.isfinite(since[0]) else frame.t) if steady else math.inf
+        held_since = (since[1] if math.isfinite(since[1]) else frame.t) if held else math.inf
+        entry = _Entry(frame, view, speed, np.zeros(2) if moved is None else moved, steady_since, held_since)
         if self._altitude is None:
             self._altitude = frame.altitude
         self._window.append(entry)
@@ -259,7 +271,18 @@ class Selector:
         altitude = entry.frame.altitude
         down = 0.0 if altitude is None or self._altitude is None else self._altitude - altitude
         moved = np.array([*entry.moved, down])
-        keyframe = Keyframe(entry.frame, entry.view, entry.turn, entry.sharpness, weak, step, self._due[1], moved)
+        keyframe = Keyframe(
+            entry.frame,
+            entry.view,
+            entry.turn,
+            entry.sharpness,
+            weak,
+            step,
+            self._due[1],
+            moved,
+            entry.steady_since,
+            entry.held_since,
+        )
         self._last, self._last_moved = keyframe, entry.moved
         if not weak:
             self._sharp.append(entry.sharpness)

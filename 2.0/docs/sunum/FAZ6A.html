@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Faz 6A: sistem</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 24pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  td.s, th.s { text-align: right; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  .t { font-size: 13px; font-weight: 600; }
+  .s { font-size: 11px; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  .kaldi { color: #8a1c1c; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="okk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#b03a2e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Kâşif 2.0 · Faz 6A: parçalardan sisteme</h1>
+<div class="alt">Faz sonu sunumu · 12 Aralık 2026 · Markdown kaynakları: <code>2.0/docs/raporlar/FAZ6A.md</code>,
+<code>25010_DEGERLENDIRME.md</code>, <code>2.0/docs/UCUS_PLANI.md</code> · Bileşen belgeleri: <code>ISTASYON.md</code>,
+<code>EMNIYET.md</code>, <code>UYARI.md</code>, <code>ARAYUZ.md</code>, <code>KOPRU.md</code>, <code>FARK.md</code>,
+<code>ZINCIR.md</code>, <code>MOTOR.md</code>, <code>POZ_GRAFIGI.md</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Faz 5'e kadar parçalar ayrı ayrı çalışıyordu: kare seçici, zincir, harita, döngü kapama. Faz 6 onları
+  canlı bir yer istasyonunda birleştirdi: anahtar kare ortancada 1,4 s'de haritaya giriyor, bir emniyet bekçisi saniyede
+  10 kez "tehlike var mı" diye bakıyor, pilot sade bir pencerede haritayı ve uyarıları görüyor. Köprüyle konuşmanın her
+  satırı artık imzalı. Yolda dört yavaşlık bulundu ve giderildi: hesap kitaplığının ayarı (haritanın 2 s'den çok
+  geride kaldığı süre 40 s'den 3–4 s'ye), Nested'in kullanılmayan bir kolu (%12), poz grafiğinin çözümü (uzun uçuşta
+  10 kat) ve bekçinin harita sorgusu (uçuş uzadıkça saniyelere çıkıyordu; artık sabit). 2 saatlik kayıt tek oturumda
+  çökmeden işlendi. TensorRT denendi; kazancı bedeline değmedi, öneri PyTorch'ta kalmak. Uçuş testleri (6B) senin
+  elinde; plan hazır.
+  <span class="gecti">Kapı geçti: 551 test, kapsam %97,33.</span>
+</div>
+
+<h2>1. Canlı hat: veriden haritaya, haritadan uyarıya</h2>
+<svg viewBox="0 0 680 250" role="img" aria-label="Canlı hattın akışı">
+  <rect x="10" y="20" width="120" height="54" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text class="t" x="70" y="42" text-anchor="middle" fill="#26215c">Köprü 3.0.0</text>
+  <text class="xs" x="70" y="58" text-anchor="middle" fill="#3c3489">telefon; imzalı satır ve</text>
+  <text class="xs" x="70" y="69" text-anchor="middle" fill="#3c3489">video; çubuklar</text>
+  <rect x="160" y="20" width="110" height="54" rx="8" fill="#f1efe8" stroke="#73726c"/>
+  <text class="t" x="215" y="42" text-anchor="middle">Kare seçici</text>
+  <text class="xs" x="215" y="58" text-anchor="middle">anahtar kare;</text>
+  <text class="xs" x="215" y="69" text-anchor="middle">konum tutma izi</text>
+  <rect x="300" y="20" width="80" height="54" rx="8" fill="#f1efe8" stroke="#73726c"/>
+  <text class="t" x="340" y="42" text-anchor="middle">Sıra</text>
+  <text class="xs" x="340" y="58" text-anchor="middle">kare atılmaz</text>
+  <rect x="410" y="20" width="150" height="54" rx="8" fill="#e1f5ee" stroke="#1d9e75"/>
+  <text class="t" x="485" y="38" text-anchor="middle" fill="#04342c">Harita iş parçacığı</text>
+  <text class="xs" x="485" y="54" text-anchor="middle" fill="#0f6e56">Nested · zincir · döngü</text>
+  <text class="xs" x="485" y="66" text-anchor="middle" fill="#0f6e56">alt haritalar</text>
+  <rect x="590" y="20" width="80" height="54" rx="8" fill="#f1efe8" stroke="#73726c"/>
+  <text class="t" x="630" y="42" text-anchor="middle">Durum</text>
+  <text class="xs" x="630" y="58" text-anchor="middle">yaşlar, konum</text>
+  <line x1="130" y1="47" x2="158" y2="47" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="270" y1="47" x2="298" y2="47" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="380" y1="47" x2="408" y2="47" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="560" y1="47" x2="588" y2="47" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="630" y1="74" x2="630" y2="118" stroke="#73726c" marker-end="url(#ok)"/>
+  <rect x="440" y="120" width="230" height="64" rx="8" fill="#fbeaea" stroke="#b03a2e"/>
+  <text class="t" x="555" y="140" text-anchor="middle" fill="#5c1a14">Emniyet bekçisi (10 Hz)</text>
+  <text class="xs" x="555" y="156" text-anchor="middle" fill="#8a1c1c">denetçi: tamam · uyarı · yavaşla · dur</text>
+  <text class="xs" x="555" y="170" text-anchor="middle" fill="#8a1c1c">pilot öğütleri · fark taraması</text>
+  <rect x="200" y="120" width="200" height="64" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text class="t" x="300" y="140" text-anchor="middle" fill="#26215c">Sade arayüz</text>
+  <text class="xs" x="300" y="156" text-anchor="middle" fill="#3c3489">görüntü · üstten harita</text>
+  <text class="xs" x="300" y="170" text-anchor="middle" fill="#3c3489">renkli şerit · öğütler</text>
+  <line x1="440" y1="152" x2="402" y2="152" stroke="#73726c" marker-end="url(#ok)"/>
+  <rect x="200" y="200" width="200" height="40" rx="8" fill="#f1efe8" stroke="#73726c"/>
+  <text class="s" x="300" y="224" text-anchor="middle">günlükler: izleme.jsonl, emniyet.jsonl</text>
+  <line x1="500" y1="184" x2="402" y2="216" stroke="#73726c" marker-end="url(#ok)"/>
+  <path d="M450 120 C 420 100, 150 100, 70 76" fill="none" stroke="#b03a2e" stroke-dasharray="4 3" marker-end="url(#okk)"/>
+  <text class="xs" x="215" y="92" fill="#8a1c1c">otonomda: dur komutu</text>
+</svg>
+<div class="kutu basit"><b>Basitçe.</b> Bir mutfak düşün: garson (köprü) siparişleri getirir, şef yardımcısı (kare
+seçici) işe yarayanları ayırır, şef (harita iş parçacığı) sırayla pişirir; sipariş atılmaz, sırası beklenir. Kapıdaki
+güvenlik görevlisi (bekçi) mutfağın ne yaptığından bağımsız, sürekli bakar: duman varsa (tehlike) alarm verir. Pencere
+(arayüz) donsa bile görevli işini sürdürür.</div>
+<ul>
+  <li><b>Zaman köprünün saatiyle:</b> her yaş (karenin, telemetrinin, haritanın) aynı saatle ölçülür.</li>
+  <li><b>Gecikme</b> = karenin köprüye vardığı andan haritaya girdiği ana kadar geçen süre. Haritanın yaşı tek başına
+    gecikme değildir: drone havada dururken yeni anahtar kare gelmez, harita eskimeden yaşlanır.</li>
+  <li><b>Komutlar:</b> <code>scripts/istasyon.py &lt;kayıt&gt;</code> (kayıt gerçek hızda, pencereyle),
+    <code>--olc</code> (ölçüm), <code>--tekrar N</code> (uzun oynatma), <code>--canli IP --kaydet</code> (uçuş),
+    <code>--ozet</code> (uçuştan sonra).</li>
+</ul>
+
+<h2 class="sayfa">2. Gecikme: üç yavaşlık bulundu</h2>
+<p>31 Ekim oda uçuşu (11,8 dk) gerçek hızda oynatıldı; Nested ayrı süreçte, döngü kapama açık. Dört koşunun hepsinde
+sonuç aynı (101 anahtar kare, 14 döngü, aynı kararlar, aynı son konum); değişen yalnız süre.</p>
+<table>
+  <tr><th>Koşu</th><th class="s">Gecikme ortanca</th><th class="s">%95</th><th class="s">En çok</th><th class="s">Döngü adımı en çok</th><th class="s">5 s'den çok geride</th></tr>
+  <tr><td>1. Faz 6'nın ilk hâli</td><td class="s">1,7 s</td><td class="s">5,5 s</td><td class="s">9,6 s</td><td class="s">—</td><td class="s">10 s</td></tr>
+  <tr><td>2. aynı (parçalı ölçüm)</td><td class="s">1,7 s</td><td class="s">6,1 s</td><td class="s">10,1 s</td><td class="s">9,2 s</td><td class="s">12 s</td></tr>
+  <tr><td>3. OpenBLAS tek iş parçacığı</td><td class="s">1,6 s</td><td class="s">2,5 s</td><td class="s">3,1 s</td><td class="s">1,6 s</td><td class="s">0</td></tr>
+  <tr><td>4. + ışın kolu budandı, seyrek grafik</td><td class="s">1,4 s</td><td class="s">2,4 s</td><td class="s">3,8 s</td><td class="s">2,1 s</td><td class="s">0</td></tr>
+</table>
+<p class="xs">Gecikme: karenin köprüye vardığı andan haritaya girdiği ana kadar. Emniyet 2 s'de "yavaşla", 5 s'de "dur"
+der. En kötü değerler koşudan koşuya oynuyor (en uzun döngü adımı doğrulanan aday sayısına bağlı).</p>
+<div class="kutu ornek"><b>OpenBLAS ne demek?</b> numpy matris hesaplarını OpenBLAS adlı bir kitaplığa yaptırır. Bu
+bilgisayarda kitaplık işi 24 iş parçacığına bölüyordu; küçük bir matriste (600 × 600) parçaları dağıtıp toplamak
+hesabın kendisinden uzun sürüyordu: 207 ms. Tek iş parçacığıyla 8 ms. Benzetme: tek sayfalık hesabı 24 kişiye bölmek;
+sayfayı dağıtıp toplamak hesaptan uzun sürer. Döngü kapanınca haritanın saniyelerce beklemesinin nedeni buydu.</div>
+<h3>Nested'in ışın kolu</h3>
+<p>Nested'in göreli dalının başlığı derinliğin yanında, ışından poz bulmak için ikinci bir kol hesaplıyor. Biz pozu
+başka yoldan (kamera kod çözücüsü) alıyoruz; DA3 o ışınları hesaplayıp siliyordu. Kol artık hiç hesaplanmıyor:
+başlık 140 ms'den 62 ms'ye, 3 karelik pencere 589 ms'den 520 ms'ye indi. Derinlik bit bit aynı (test).</p>
+<svg viewBox="0 0 700 150" role="img" aria-label="Nested penceresinin süresi, parçalar">
+  <text class="s" x="0" y="30">önce</text>
+  <rect x="60" y="16" width="309" height="22" fill="#afa9ec"/><rect x="369" y="16" width="140" height="22" fill="#e8a06a"/>
+  <rect x="509" y="16" width="68" height="22" fill="#9fd6c0"/><rect x="577" y="16" width="54" height="22" fill="#f2c94c"/><rect x="631" y="16" width="17" height="22" fill="#d3d1c7"/>
+  <text class="s" x="0" y="70">şimdi</text>
+  <rect x="60" y="56" width="317" height="22" fill="#afa9ec"/><rect x="377" y="56" width="62" height="22" fill="#e8a06a"/>
+  <rect x="439" y="56" width="69" height="22" fill="#9fd6c0"/><rect x="508" y="56" width="54" height="22" fill="#f2c94c"/><rect x="562" y="56" width="19" height="22" fill="#d3d1c7"/>
+  <text class="xs" x="655" y="31">589 ms</text><text class="xs" x="588" y="71">520 ms</text>
+  <rect x="60" y="100" width="12" height="12" fill="#afa9ec"/><text class="xs" x="76" y="110">göreli gövde (ViT-G)</text>
+  <rect x="190" y="100" width="12" height="12" fill="#e8a06a"/><text class="xs" x="206" y="110">göreli başlık</text>
+  <rect x="290" y="100" width="12" height="12" fill="#9fd6c0"/><text class="xs" x="306" y="110">metrik gövde (ViT-L)</text>
+  <rect x="420" y="100" width="12" height="12" fill="#f2c94c"/><text class="xs" x="436" y="110">metrik başlık</text>
+  <rect x="530" y="100" width="12" height="12" fill="#d3d1c7"/><text class="xs" x="546" y="110">geri kalan</text>
+  <text class="xs" x="60" y="138">Ölçek: 1 piksel = 1 ms. 3 kare, 504 × 280, ekran kartının saatiyle.</text>
+</svg>
+<h3>Poz grafiğinin seyrek çözümü</h3>
+<p>Döngü kapanınca bütün anahtar karelerin yeri birlikte düzeltilir. Bu bir denklem sistemi; her yay yalnız iki kareyi
+bağladığı için matrisin çoğu sıfır (seyrek). Faz 5'in çözücüsü onu yoğun (dolu) matris gibi çözüyordu: süre kare
+sayısının kübüyle büyüyordu. 30 dakikalık bir uçuş (~250 anahtar kare) her döngüde haritayı ~3 s bekletirdi.</p>
+<table>
+  <tr><th>Düğüm (anahtar kare)</th><th class="s">100</th><th class="s">200</th><th class="s">400</th><th class="s">800</th><th class="s">1600</th></tr>
+  <tr><td>Yoğun çözüm (Faz 5)</td><td class="s">1,3 s</td><td class="s">2,2 s</td><td class="s">4,6 s</td><td class="s">11,8 s</td><td class="s">—</td></tr>
+  <tr><td>Seyrek çözüm (Faz 6, scipy)</td><td class="s">0,1 s</td><td class="s">0,2 s</td><td class="s">0,5 s</td><td class="s">1,0 s</td><td class="s">3,1 s</td></tr>
+</table>
+
+<h2 class="sayfa">3. Emniyet: dört basamak</h2>
+<table>
+  <tr><th>Kural</th><th>Uyarı</th><th>Yavaşla</th><th>Dur</th></tr>
+  <tr><td>Bağlantı (telemetrinin yaşı)</td><td>0,5 s</td><td>—</td><td>1,5 s</td></tr>
+  <tr><td>Görüntü (son karenin yaşı)</td><td>1 s</td><td>—</td><td>3 s</td></tr>
+  <tr><td>Harita geride (sıradaki karenin bekleyişi)</td><td>—</td><td>2 s</td><td>5 s</td></tr>
+  <tr><td>Konum: son bilinen yerden beri tahmini yol</td><td>hız bilinmiyorsa 5 s</td><td>1 m</td><td>2 m</td></tr>
+  <tr><td>Engel: durma yolunda en yakın engel</td><td>bilinmeyen yere gidiş</td><td>0,5 m</td><td>0,25 m</td></tr>
+  <tr><td>Alttaki boşluk (ToF)</td><td>0,7 m'den alçak</td><td>—</td><td>— (otonomda alçalma yasak)</td></tr>
+  <tr><td>IMU: son 3 anahtar karenin 2'sinde yön tutmadı</td><td>elle</td><td>—</td><td>otonom</td></tr>
+  <tr><td>Batarya</td><td>%20</td><td>—</td><td>%10</td></tr>
+</table>
+<div class="kutu basit"><b>Konumun yaşı yol olarak ölçülür.</b> Drone havada dururken yeni anahtar kare gelmez; konum
+eskir ama yeri değişmez. 3 s önce bilinen yer, saniyede 0,5 m giderken 1,5 m geride kalmış demektir; dururken hiç.</div>
+<svg viewBox="0 0 680 120" role="img" aria-label="Durma yolu">
+  <circle cx="60" cy="60" r="12" fill="#534ab7"/><text class="xs" x="38" y="92">son bilinen yer</text>
+  <circle cx="150" cy="60" r="12" fill="#afa9ec"/><text class="xs" x="118" y="92">şimdiki yer</text>
+  <line x1="72" y1="60" x2="136" y2="60" stroke="#534ab7" stroke-dasharray="4 3" marker-end="url(#ok)"/>
+  <text class="xs" x="40" y="30">gecikme telafisi: hız × yaş (en çok 2 s)</text>
+  <line x1="164" y1="60" x2="470" y2="60" stroke="#b03a2e" stroke-width="3" marker-end="url(#okk)"/>
+  <text class="xs" x="250" y="50" fill="#8a1c1c">durma yolu: tepki 1 s + fren (1,5 m/s²)</text>
+  <rect x="500" y="20" width="14" height="80" fill="#5f5e5a"/><text class="xs" x="522" y="64">engel</text>
+  <text class="xs" x="300" y="110">Yol 0,2 m arayla örneklenir; her noktanın en yakın engele uzaklığına bakılır.</text>
+</svg>
+<h3>Bekçi ve dur komutu</h3>
+<ul>
+  <li>Elle uçuşta bekçi komut yollamaz; düzeyi gösterir. Karar pilotundur; DJI'ın kendi korumaları da sürer.</li>
+  <li>Otonomda "dur" köprüye bir kez dur komutu demektir. Köprü o an bağlı değilse komut yollanamaz; bekçi onu artık
+    yollanmış saymaz, bağlantı dönünce ilk iş yeniden yollar (bu fazda bulunan ve düzeltilen bir açık). Kopukluk boyunca
+    drone'u köprünün kendi bekçisi durdurur.</li>
+  <li>Bekçinin kendisi bakamazsa (bir hata) karar "dur"dur: bakamayan bekçi güvenli tarafı seçer.</li>
+  <li>Her karar değişimi karar günlüğüne yazılır (<code>emniyet.jsonl</code>).</li>
+</ul>
+<div class="kutu uyari"><b>Bulunan ve düzeltilen: bekçinin harita sorgusu.</b> Bekçi "en yakın engel ne kadar uzakta"
+diye saniyede 10 kez sorar. Harita her anahtar karede değişir; değişimden sonraki ilk sorgu engellerin arama ağacını
+baştan kuruyordu ve her parçanın kıyısını bütün parçalara soruyordu: süre parça sayısının karesiyle büyüyordu (yapay
+odada 1 parçada 0,4 s, 26 parçada 4,6 s). Bu sırada istasyonun kilidi tutulduğu için harita da bekliyordu. Ölçüm
+kipinde bekçi çalışmadığı için canlı ölçümlere girmemişti. Şimdi kıyı artımlı (bilgi yalnız artar: yalnız değişen parça
+sorulur) ve engel ağacı parça başına: her kareden sonra 0,2–0,8 s, parça sayısıyla büyümüyor; sonuç eskisiyle aynı
+(test). Benzetme: her gün bütün kütüphaneyi yeniden saymak yerine yalnız o gün gelen kitapları rafa eklemek.</div>
+
+<h2 class="sayfa">4. Hata enjeksiyonu: her tetik bilerek sınandı</h2>
+<p>KALITE'nin emniyet ölçütü: "her tetik hata enjeksiyonuyla denenmiş". Önce birim testlerinde (sentetik durumla), sonra
+bütün hatla: sahte köprü kaydı telefon gibi yayınlar, hat çalışır, sonra hata bilerek sokulur. İlk "dur" kararı sokulan
+hatadan gelmeli.</p>
+<table>
+  <tr><th>Sokulan hata</th><th>Beklenen</th><th>Sonuç</th></tr>
+  <tr><td>Görüntü 3. saniyede kesilir, telemetri sürer</td><td>önce uyarı, sonra "dur"; dur komutu imzalı bağlantıdan köprüye gider, köprü onaylar; tehlike sürerken yinelenmez</td><td class="gecti">geçti</td></tr>
+  <tr><td>Köprü kapanır (telefon uygulaması çöktü)</td><td>1,5 s'de "dur: bağlantı koptu"; komut yollanamaz, yollanmış sayılmaz</td><td class="gecti">geçti</td></tr>
+  <tr><td>Motor yavaşlar (pencere 3,2 s)</td><td>önce "yavaşla" (hız sınırı 0,3 m/s), sonra "dur"</td><td class="gecti">geçti</td></tr>
+  <tr><td>Motor kareleri 10° yanlış döndürür</td><td>zincirin yön denetimi tutmaz; IMU şüphesi; "dur"</td><td class="gecti">geçti</td></tr>
+</table>
+<div class="kutu uyari"><b>Başlangıçta "dur" doğru.</b> İlk kare ve telemetri gelmeden görüntünün ve telemetrinin yaşı
+sonsuzdur; bekçi "dur" der. Bilinmeyen durum güvenli değildir. Drone yerdeyken yalnız bağlantı ve batarya bakılır.</div>
+
+<h2>5. Pilot öğütleri ve sade arayüz</h2>
+<svg viewBox="0 0 680 230" role="img" aria-label="Arayüzün şeması">
+  <rect x="10" y="10" width="660" height="210" rx="6" fill="#fafaf7" stroke="#73726c"/>
+  <rect x="20" y="20" width="370" height="150" fill="#d3d1c7"/>
+  <text class="t" x="205" y="100" text-anchor="middle" fill="#5f5e5a">kameranın görüntüsü</text>
+  <rect x="400" y="20" width="260" height="150" fill="#2c2c2a"/>
+  <text class="xs" x="408" y="34" fill="#f1efe8">K</text>
+  <rect x="440" y="60" width="160" height="4" fill="#f1efe8"/><rect x="600" y="60" width="4" height="80" fill="#f1efe8"/>
+  <rect x="440" y="140" width="164" height="4" fill="#73726c"/>
+  <polyline points="470,120 500,110 530,118 560,100" fill="none" stroke="#5dcaa5" stroke-width="2"/>
+  <polygon points="560,92 568,108 552,108" fill="#7bd88f"/>
+  <line x1="560" y1="100" x2="520" y2="70" stroke="#f2c94c" stroke-dasharray="3 2"/>
+  <text class="xs" x="408" y="162" fill="#f1efe8">1 m</text>
+  <rect x="20" y="176" width="640" height="18" fill="#f2c94c"/>
+  <text class="s" x="30" y="189">YAVAŞLA · Harita 2,3 s geride: yavaşla.</text>
+  <text class="xs" x="30" y="210">Yavaş dön: görüş saniyede 45° dönüyor. · kare 2 140 · anahtar 31 · gecikme 1,6 s · konum (1,2; 0,4; 1,3) m · yön KD</text>
+</svg>
+<ul>
+  <li><b>Üstten harita:</b> kuzey yukarıda; drone'un yüksekliğinin ±0,5 m'si açık (çarpabileceği engeller), altı ve üstü
+    koyu; yol yeşil, yeniden bakılacak yönler sarı, drone üçgen. (Şema; gerçek oda görüntüsü belgelere girmez.)</li>
+  <li><b>Öğütler:</b> "yavaş dön" (görüşün dönüşü 30°/s'yi aşınca), "harita geride", "şu yöne yeniden bak" (zayıf ya da
+    şüpheli bakış), "fark ölçülmedi, biraz dön" (fark taraması).</li>
+</ul>
+
+<h2 class="sayfa">6. İmzalı bağlantı (sözleşme 3)</h2>
+<p>Faz 1'den beri köprü, bağlanan bilgisayarın kimliğini ortak bir gizli anahtarla sınıyordu. Ama bağlantı kurulduktan
+sonra araya giren biri satırları değiştirebilir ya da eski bir satırı yeniden yollayabilirdi. Artık her satır mühürlü.</p>
+<svg viewBox="0 0 680 140" role="img" aria-label="Oturum anahtarı ve mühür">
+  <rect x="10" y="20" width="150" height="40" rx="6" fill="#eeedfe" stroke="#534ab7"/><text class="s" x="85" y="44" text-anchor="middle">ortak gizli anahtar</text>
+  <rect x="10" y="80" width="150" height="40" rx="6" fill="#f1efe8" stroke="#73726c"/><text class="s" x="85" y="98" text-anchor="middle">iki tarafın rastgele</text><text class="s" x="85" y="112" text-anchor="middle">sayıları (bu bağlantı)</text>
+  <rect x="210" y="50" width="140" height="40" rx="6" fill="#e1f5ee" stroke="#1d9e75"/><text class="s" x="280" y="74" text-anchor="middle">oturum anahtarı</text>
+  <line x1="160" y1="40" x2="208" y2="62" stroke="#73726c" marker-end="url(#ok)"/><line x1="160" y1="100" x2="208" y2="78" stroke="#73726c" marker-end="url(#ok)"/>
+  <rect x="400" y="30" width="270" height="80" rx="6" fill="#fafaf7" stroke="#73726c"/>
+  <text class="s" x="412" y="52"><tspan font-family="Consolas">17 9f3a…c2 {"type":"telem",…}</tspan></text>
+  <text class="xs" x="412" y="72">sıra numarası · mühür (16 bayt) · mesaj</text>
+  <text class="xs" x="412" y="90">mühür = HMAC(oturum, yön + sıra + mesaj)</text>
+  <line x1="350" y1="70" x2="398" y2="70" stroke="#73726c" marker-end="url(#ok)"/>
+</svg>
+<ul>
+  <li>Değiştirilen satırın mührü tutmaz; eski satır yeniden yollanırsa sıra numarası tutmaz; köprünün satırı ona geri
+    yollanırsa yön tutmaz; başka bir bağlantının satırında oturum anahtarı tutmaz. Hepsinde bağlantı biter.</li>
+  <li>Her video karesinin sonunda da mühür var; tutmayan kare atılır, kareler zamanda geri gidemez.</li>
+  <li>Aynı örnek değerler Python'da ve Kotlin'de sınanır (72 ve 12 test). Köprü 3.0.0 derlendi; telefona kurulması 6B'nin
+    ilk adımı.</li>
+</ul>
+
+<h2>7. Otomatik fark kalibrasyonu</h2>
+<p>Video ile telemetri arasında ~150–250 ms fark var (FARK). Bu fark, görüntü ile gimbal birlikte dönerken ölçülür.
+Faz 1'de taramayı pilot yapıyordu; artık istasyon yapıyor: kalkıştan 2 s sonra gimbal 30° aşağı iner, 1,5 s sonra geri
+gelir. Kamera zaten dibe bakıyorsa tarama yukarı yapılır. Fark 60 s'dir ölçülmediyse pilota "biraz dön" öğüdü. Sanal
+çubukla otonom gövde dönüşü senin kararını bekliyor.</p>
+
+<h2 class="sayfa">8. Hız ve yatay denetimleri</h2>
+<p>Nested bazen bir kareyi yanlış yere koyar (31 Ekim'deki k55'te 1 m'lik sıçrama). Zincirin yeni iki denetimi DJI'ın
+kendi bildikleriyle bunu yakalar. Köprü 3.0.0 artık kumanda çubuklarını ve DJI'ın konumu neyle tuttuğunu (GPS, alt
+kameralar, RTK) yolluyor.</p>
+<svg viewBox="0 0 680 195" role="img" aria-label="Yatay denetim">
+  <circle cx="160" cy="100" r="60" fill="#e1f5ee" stroke="#1d9e75"/>
+  <circle cx="160" cy="100" r="72" fill="none" stroke="#1d9e75" stroke-dasharray="4 3"/>
+  <circle cx="160" cy="100" r="6" fill="#534ab7"/>
+  <text class="xs" x="88" y="16">çember: 0,4 m + kameranın payı 0,16 m</text>
+  <circle cx="300" cy="70" r="6" fill="#b03a2e"/><text class="xs" x="270" y="58" fill="#8a1c1c">Nested'in yeri</text>
+  <line x1="166" y1="97" x2="294" y2="72" stroke="#b03a2e" stroke-dasharray="4 3"/>
+  <text class="xs" x="60" y="190">Çubuk ortada, DJI konum tutuyor: drone çemberin dışına çıkamaz.</text>
+  <rect x="380" y="30" width="290" height="110" rx="8" fill="#fafaf7" stroke="#73726c"/>
+  <text class="t" x="395" y="54">Hız denetimi</text>
+  <text class="s" x="395" y="76">Nested'in iki kare arasındaki yatay yolu,</text>
+  <text class="s" x="395" y="94">DJI'ın hızından hesaplanan yolun</text>
+  <text class="s" x="395" y="112">1,5 katı + 0,3 m'yi aşamaz.</text>
+  <text class="xs" x="395" y="130">Yalnız DJI'ın konum kaynağı güvenilirken.</text>
+</svg>
+<ul>
+  <li>Koşul iki kare boyunca sürmediyse (eski kayıt, ATTI kipi, pilot çubuğu itiyor) denetim uygulanmaz: eski kayıtların
+    ve veri setlerinin sonuçları değişmedi.</li>
+  <li>Kumandanın Mod 2'de olduğu varsayılır (sağ çubuk yatay hareket; DJI'ın varsayılanı).</li>
+  <li>Eşikler başlangıç değeri; odada konum tutma denemesi (OPTI) gerçek çemberi ölçecek.</li>
+</ul>
+
+<h2>9. TensorRT denemesi</h2>
+<p>Karar 0003: "sürüm TensorRT'ye çevrilir". İndirildi (2,19 GB) ve Nested parça parça çevrildi.</p>
+<table>
+  <tr><th>Parça</th><th class="s">PyTorch</th><th class="s">TensorRT</th><th class="s">Kat</th><th>Çıktının farkı</th></tr>
+  <tr><td>ViT-G'nin yerel dikkat katmanı (her kare kendi içinde)</td><td class="s">8,25 ms</td><td class="s">5,84 ms</td><td class="s">1,41</td><td>%0,3</td></tr>
+  <tr><td>ViT-G'nin küresel dikkat katmanı (üç kare birlikte)</td><td class="s">8,66 ms</td><td class="s">9,18 ms</td><td class="s">0,94</td><td>%0,3</td></tr>
+  <tr><td>Göreli başlık, ışınsız (fp32)</td><td class="s">61 ms</td><td class="s">47 ms</td><td class="s">1,30</td><td>1e-5</td></tr>
+  <tr><td>Metrik başlık (fp32)</td><td class="s">54 ms</td><td class="s">39 ms</td><td class="s">1,38</td><td>2e-5</td></tr>
+</table>
+<div class="kutu ornek"><b>Neden önerim PyTorch'ta kalmak?</b> Hepsi çevrilse pencere 520 ms'den ~410 ms'ye iner
+(%22). Bedeli: gövdenin TensorRT kopyası ağırlıkları kartta ikinci kez tutar (~1,5 GB) ya da veri setlerinin boyundaki
+kareler çalışamaz; ~50 motor parçasının ilk kurulumu ~10 dk; her açılışta yükleme, yeniden başlamanın 10 s'lik payını
+zorlar. Küresel dikkatte PyTorch zaten daha hızlı. Işın kolunu budamak TensorRT'siz %12 kazandırdı. Karar senin.</div>
+
+<h2 class="sayfa">10. Uzun oynatma: güvenilirlik</h2>
+<p>31 Ekim uçuşu tek istasyon oturumunda 10 kez art arda oynatıldı: 118 dk kayıt, 4 kat hızda (40 dk), Nested
+ayrı süreçte, döngü kapama açık. KALITE'nin güvenilirlik ölçütü: "2 saatlik kayıt oynatmada çökme sayısı 0".</p>
+<table>
+  <tr><th>Ölçü</th><th>Değer</th></tr>
+  <tr><td>Çökme, beklenmeyen hata, motor hatası</td><td class="gecti">0, 0, 0</td></tr>
+  <tr><td>Anahtar kare (hepsi işlendi) · döngü · zincir parçası</td><td>1010 · 312 · 11</td></tr>
+  <tr><td>Bir karenin işlenmesi: ortanca / %95 / en çok</td><td>0,62 / 4,9 / 11,2 s</td></tr>
+  <tr><td>En uzun döngü adımı</td><td>1. tur 1,3 s; 2.–6. tur 3,5–4,6 s; 7.–10. tur 5,4–10,5 s</td></tr>
+  <tr><td>İstasyonun belleği</td><td>87 MB → en çok 10,4 GB (anahtar kare başına ~10 MB)</td></tr>
+  <tr><td>Motor süreci / ekran kartı</td><td>2,2 GB / 5,3 GB, sabit</td></tr>
+</table>
+<div class="kutu ornek"><b>Ne öğrendik?</b> Sistem çökmeden 2 saatlik veriyi işledi. Ama uzun oturumda iki şey büyüyor:
+bellek (her alt harita gördüğü yerin küplerini ayrı tutuyor; aynı odayı gören her yeni parça yeni küp ayırıyor) ve
+döngü adımı (grafik 1000 kareye çıkınca en çok 10,5 s). Mini 3'ün bir pili ~30 dakika: o sürede ~250 anahtar kare,
+~2,5 GB, döngü adımı en çok ~4 s; emniyet bunu "harita geride: yavaşla" diye gösterir. Daha uzun oturum için çözüm
+adayları: kapanmış parçaları sıkıştırmak, aynı yeri gören parçaları birleştirmek, döngüde yalnız etkilenen bölgeyi
+çözmek.</div>
+
+<h2>11. 25010 değerlendirmesi (bütün sistem)</h2>
+<p>Bütün sistemin öz değerlendirmesi (ISO/IEC 25040'ın adımlarıyla; sertifika için yetkili kurum gerekir). Ayrıntısı
+<code>raporlar/25010_DEGERLENDIRME.md</code>'de.</p>
+<table>
+  <tr><th>Özellik</th><th>Yargı</th><th>Kısaca</th></tr>
+  <tr><td>İşlevsel uygunluk</td><td>taban çizgisi</td><td>Konum ve harita hatası veri setlerinde ve iki uçuşta ölçüldü; eşik önerileri senin kararında (Faz 5)</td></tr>
+  <tr><td>Performans verimliliği</td><td class="gecti">geçti</td><td>3 karelik pencere p95 0,55 s (≤ 0,7), bellek 4,38 GB (≤ 7); canlıda gecikme %95'te 2,4 s; poz grafiği ve bekçinin sorgusu uzun uçuşta artık patlamıyor</td></tr>
+  <tr><td>Uyumluluk</td><td class="gecti">geçti</td><td>Sözleşme 3 testleri (Python 72, Kotlin 12); bütün kayıtlar okunuyor</td></tr>
+  <tr><td>Etkileşim yeteneği</td><td class="gecti">geçti</td><td>Uyarı ve durum testleri geçiyor; "tehlikeli komut için onay" uygulanmadı (arayüz tehlikeli komut yollamıyor)</td></tr>
+  <tr><td>Güvenilirlik</td><td class="gecti">geçti</td><td>2 saatlik kayıtta 0 çökme; GPU süreci ≤ 10 s'de yeniden başlıyor; bağlantı kopunca veri kaybı yok. Uzun oturumda bellek ve döngü adımı büyüyor</td></tr>
+  <tr><td>Bilgi güvenliği</td><td class="gecti">geçti</td><td>Kimlik doğrulama ve her mesajın imzası; anahtar ve oda görüntüsü depoda yok</td></tr>
+  <tr><td>Bakım yapılabilirlik</td><td class="gecti">geçti</td><td>ruff ve mypy 0 uyarı; kapsam %97,33; her bileşenin belgesi var</td></tr>
+  <tr><td>Esneklik</td><td class="gecti">geçti (kısmen ölçüldü)</td><td>Motor arayüzü, kilit dosyası (scipy eklendi); sıfırdan kurulum bu fazda yeniden denenmedi</td></tr>
+  <tr><td>Emniyet</td><td class="gecti">geçti (masada)</td><td>Her tetik hata enjeksiyonuyla denendi; gerçek uçuştaki yanlış alarmlar 6B'de</td></tr>
+</table>
+
+<h2 class="sayfa">12. Uçuş planı (6B)</h2>
+<p>Her adım elle uçuşla; pilot kumandayı hiç bırakmaz. Otonom keşif ve sanal çubuk yok.</p>
+<table>
+  <tr><th>Adım</th><th>Ne yapılır</th><th>Ne beklenir</th></tr>
+  <tr><td>0. Masada el sıkışma</td><td>Köprü 3.0.0 kurulu; istasyonu <code>--canli IP --kaydet</code> ile aç; çubukları oynat</td><td>Görüntü ve telemetri gelir; şerit "tamam"; telefonda "imzasız 0"; özette çubuklar görünür</td></tr>
+  <tr><td>1. Bağlantı kopması</td><td>Telefonun Wi-Fi'ını 5 s kapat, aç</td><td>Önce "gecikiyor", sonra "koptu"; ≤ 5 s'de toparlanır</td></tr>
+  <tr><td>2. İlk havalanma</td><td>1–1,5 m; bir hızlı dönüş; 0,7 m'nin altına iniş</td><td>Gimbal taraması ve fark; "yavaş dön"; "alçak"</td></tr>
+  <tr><td>3. Konum tutma (OPTI)</td><td>60 s çubuklara dokunmadan</td><td>Kaynak MVO; yatay denetimde yanlış alarm yok; kayma ölçülür</td></tr>
+  <tr><td>4. Yavaş tur, yatay kayma (E uçuşu)</td><td>≤ 20°/s tur; tahtanın üstünde 1–2 m yana</td><td>Yanlış alarm yok; gecikme %95'te ≤ 3 s; ölçek tahtayla</td></tr>
+  <tr><td>5. Altta eşya</td><td>0,8 m'de masanın üstünden geçiş</td><td>"Altta eşya" tanınır; şüpheli kare yok</td></tr>
+  <tr><td>6. Oda uçuşu</td><td>5–10 dk</td><td>Çökme yok; gecikme ≤ 3 s; "dur"lar gerekçeli</td></tr>
+</table>
+<p>Uçuştan sonra: <code>scripts/istasyon.py &lt;kayıt&gt; --ozet</code> ve <code>--olc</code>.</p>
+
+<h2>13. Kapı</h2>
+<table>
+  <tr><th>Adım</th><th>Sonuç</th></tr>
+  <tr><td>Stil, biçim (ruff)</td><td class="gecti">temiz</td></tr>
+  <tr><td>Tip (mypy --strict)</td><td class="gecti">temiz (43 kaynak dosya)</td></tr>
+  <tr><td>Testler (GPU'lu ve yavaş testler dahil)</td><td class="gecti">551 testin hepsi geçti</td></tr>
+  <tr><td>Kapsam (satır ve dal)</td><td class="gecti">%97,33</td></tr>
+  <tr><td>3 karelik pencere (p95) · en yüksek bellek</td><td class="gecti">0,55 s (≤ 0,7) · 4,38 GB ayrılan, 5,07 GB tutulan (≤ 7)</td></tr>
+  <tr><td>GPU sürecinin yeniden başlaması</td><td class="gecti">≤ 10 s (eşiğin içinde)</td></tr>
+</table>
+<p class="xs">İlk koşuda bir test kalmıştı: 40 kat hızda geride kalışın sıfır olmasını bekleyen, makinenin hızına bağlı bir
+doğrulama; kapsam ölçümü kodu yavaşlatınca tutmadı. Artık özetin hesabını sınıyor.</p>
+
+<h2 class="sayfa">14. Senin kararların</h2>
+<p>Faz 6'nın kararları (öneriler gerekçesiyle; ayrıntısı DURUM'da, "Sahibine sorulacaklar (Faz 6)"):</p>
+<table>
+  <tr><th>#</th><th>Karar</th><th>Önerim</th></tr>
+  <tr><td>1</td><td>Commit ve <code>main</code>'e birleştirme (GitHub'a gönderme ayrıca)</td><td>Evet</td></tr>
+  <tr><td>2</td><td>Köprü 3.0.0'ın telefona kurulumu ve 6B uçuşlarının zamanı</td><td>Birleştirmeden sonra; uçuş planıyla</td></tr>
+  <tr><td>3</td><td>TensorRT ve karar 0003 ("sürüm TensorRT'ye çevrilir")</td><td>PyTorch kalsın; TensorRT paketleri (3,2 GB) kaldırılsın</td></tr>
+  <tr><td>4</td><td>Faz 6'nın 6A ve 6B'ye bölünmesi</td><td>Evet; 6A kapansın</td></tr>
+  <tr><td>5</td><td>Otonom gövde dönüşü (fark kalibrasyonu)</td><td>Sanal çubukla birlikte, sonra (önce simülatör)</td></tr>
+  <tr><td>6</td><td>Kumandanın modu (Mod 2 varsayımı)</td><td>Mod 2 değilse söyle</td></tr>
+  <tr><td>7</td><td>Canlıda köprü karesi</td><td>Kapalı kalsın</td></tr>
+  <tr><td>8</td><td>Döngü kapamayı ayrı iş parçacığına almak</td><td>Gerek yok (döngü adımı en çok 2,1 s)</td></tr>
+  <tr><td>9</td><td>Eşikler (başlangıç değerleri)</td><td>Onayla; uçuşta veriyle ayarlanır</td></tr>
+  <tr><td>10</td><td>scipy kilit dosyasına eklendi (bilgi)</td><td>Kalsın</td></tr>
+  <tr><td>11</td><td>Uzun oturumun sınırları (bellek ~10 MB/anahtar kare, döngü adımı uzuyor)</td><td>6B'den sonra ayrı iş; 30 dk'lık uçuşa yetiyor</td></tr>
+</table>
+<p>Ertelenen Faz 5 kararları: eğim çapası (öneri: göz denetiminden sonra), yön çapası (öneri: kapalı), ICP kodu (öneri:
+kaldırılsın), Faz 5'in eşikleri, döngünün yön sınırı (öneri: 10°), 31 Ekim haritasına göz denetimi, hızlı uçuşta
+haritanın bozulması (ayrı iş mi).</p>
+<p>Senin açık işlerin: kalkış tahtasının dört denemesi, E uçuşu, odada konum tutma (OPTI), Mini 3'ün loş kaydı, ürünün
+ticari olup olmayacağı kararı, odanın gerçek boyu.</p>
+
+</body>
+</html>

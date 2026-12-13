@@ -9,7 +9,8 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
 ## Girdi ve çıktı
 
 - **Girdi:** 9000'den ya da kayıttaki JSONL dosyalarından gelen bir satır (bayt ya da metin); 9001'den gelen 32 bayt;
-  köprüyle ortak gizli anahtar.
+  köprüyle ortak gizli anahtar. Sözleşme 3'te el sıkışmadan sonraki satırlar ve video kareleri imzalıdır
+  ([KOPRU](KOPRU.md), "İmzalı satırlar ve video").
 - **Çıktı:**
   - `decode`: mesaj sözlüğü;
   - `telemetry`: `Telemetry` (zaman ms; açılar derece; açıların köprüye vardığı an; drone havada mı; Faz 2'den beri
@@ -72,7 +73,7 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Testler
 
-`tests/unit/test_protocol.py`, 59 test:
+`tests/unit/test_protocol.py`, 72 test (sözleşme 3'ün imzası ve köprü 3.0.0'ın telemetri alanları dahil):
 - **Sözleşme:**
   - `Protocol.kt`'deki tam sayı sabitleri (bağlantı noktaları, kodekler, telemetri ve bekçi süreleri, anahtar ve soru
     uzunlukları) Python'dakilerle aynı. Ping aralığı bekçinin süresinin en çok üçte biri.
@@ -102,8 +103,8 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Bilinen sınırlar
 
-- PC şimdilik yalnız masa testinde `cmd gimbal` yollar. `stick` ve uçuş komutları Faz 6'da; ondan önce her mesajın
-  imzalanması gerekir (aşağıda).
-- El sıkışmadan sonraki mesajlar imzalanmıyor ve şifrelenmiyor ([KOPRU.md](KOPRU.md), bilinen sınırlar).
+- PC `cmd gimbal` (masa testi, fark taraması) ve `cmd stop` (emniyet bekçisi, otonomda) yollar. `stick` ve uçuş
+  komutları planlama ve keşifle gelecek.
+- El sıkışmadan sonra her mesaj oturum anahtarıyla imzalanıyor (sözleşme 3, Faz 6); şifrelenmiyor ([KOPRU.md](KOPRU.md)).
 - Köprünün sürüm 2'si 2026-11-27'de telefonda, gerçek drone'la masada denendi: el sıkışma geçti, video ve telemetri
   kesintisiz ([KOPRU.md](KOPRU.md)). Uçuşta ve bağlantı koparken henüz denenmedi.

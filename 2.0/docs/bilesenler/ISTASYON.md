@@ -1,0 +1,127 @@
+# Yer istasyonunun canlı hattı (`kasif.station`)
+
+## Ne için
+
+Faz 1–5'in parçaları (kaynak, kare seçici, Nested motoru, zincir, döngü kapama, alt haritalı harita) kayıttan haritada
+sırayla, beklemeden çalışıyordu: motor bitmeden sonraki kareye geçilmiyordu. Canlıda dünya beklemez: kaynak saniyede
+30 kare verir, motor bir pencereye ~0,7 s harcar. Canlı hat bu parçaları gerçek zamanda birleştirir ve her verinin
+yaşını ölçer; emniyet denetçisi ve arayüz yalnız onun durumuna bakar.
+
+Benzetme: lokantada garson ve aşçı. Garson (giriş) masaları bekletmez, siparişleri fişe yazar; aşçı (harita) fişleri
+sırayla pişirir. Fiş birikirse mutfak geride kalmıştır: pilot yavaşlamalı.
+
+```mermaid
+flowchart LR
+    kaynak["Kaynak: canlı köprü ya da gerçek hızda kayıt"] --> giris["Giriş: kare seçici (canlı kip)"]
+    giris -- "anahtar kare" --> sira["Sıra"]
+    sira --> harita["Harita: zincir (Nested), döngü kapama, alt haritalar"]
+    giris --> durum["Durum (Status): yaşlar, sıra, konum"]
+    harita --> durum
+    durum --> emniyet["Emniyet denetçisi, pilot uyarıları"]
+    durum --> arayuz["Arayüz"]
+```
+
+## Girdi ve çıktı
+
+- **Girdi:** kareler (`kasif.source.Frame`; canlı köprüden ya da kayıttan), son telemetriyi veren bir işlev, köprünün
+  saatinde "şimdi"yi veren bir işlev (canlıda PC'nin saati + saat farkı, kayıtta oynatmanın saati), motor (Nested ayrı
+  süreçte), kameranın kalibrasyonu.
+- **Çıktı:**
+  - `Status`: her verinin yaşı (son kare, son telemetri, haritadaki son kare, sıradaki en eski kare), bir karenin
+    işlenme süresi ve parçaları (zincir, döngü, harita), sıra, konumun yaşı ve son bilinen yer (doğu, kuzey, yukarı),
+    bakış yönü, zincirin parçası, kapanan döngü, seçicinin ret sayaçları, motor hataları, yeniden bakılacak yönler.
+  - Haritanın sorguları: `clearance` (en yakın engele uzaklık, m), `state` (boş, dolu, bilinmiyor), `overview`
+    (üstten görünüş için engeller ve yol), `preview` (son kare).
+  - İzleme günlüğü (JSONL, 0,5 s'de bir `Status`): ölçüm için.
+
+## Nasıl çalışır
+
+- **İki iş parçacığı** (`Runner`): giriş kareleri seçiciden geçirir, anahtar kareyi sıraya koyar; harita sıradan alıp
+  işler. Kuyruk kare atmaz: zincir ardışık anahtar karelerin ortak görüşüne dayanır; atılan kare zinciri koparırdı.
+  Geride kalış, sıradaki karenin bekleyişiyle ölçülür ve emniyete gider.
+- **Zaman köprünün saatiyle:** karenin anı köprünün saatindedir (`Frame.t`); "şimdi" de öyle. Yaş = şimdi − an.
+- **Konumun yaşı:** son bilinen yerin anından beri geçen süre. Bilinen yer: poz grafiğinde ilk kareye bağlı ve şüpheli
+  olmayan kare (`station.known`); zincirin ilk karesi grafiğin köküdür.
+- **Yeniden bakılacak yönler:** zayıf, şüpheli ya da motorun işleyemediği bakışların yönü; sonra 20° yakınına
+  güvenilir bir kare bakınca silinir.
+- **Kilit:** durum ve harita sorguları her iş parçacığından gelebilir; harita yalnız kısa bir kilit altında değişir.
+  Motor kilit dışında çalışır, arayüz donmaz.
+- **Motor hatası** (`EngineError`; süreç kendini yeniden başlatır): kare atlanır, sayılır, yönü yeniden bakılacaklara
+  girer. Beklenmeyen bir hata harita iş parçacığını durdurur; `Status.error` emniyete görünür ("dur").
+
+## Önemli işlevler
+
+- `Station.push` (giriş), `Station.process` (harita), `Station.status` (her yerden).
+- `Station.clearance`, `Station.state`: haritada doğu-kuzey-yukarı noktalarla sorgu (harita KDA'dadır;
+  `replay.NED_TO_UP` çevirir).
+- `Station.overview`: engeller 10 cm'lik küplere seyreltilir; harita değişmedikçe önbellekten.
+- `Runner`: iki iş parçacığı ve izleme günlüğü. `Pace`: kaydı gerçek hızda oynatır. `RecordedTelemetry`: kayıtta
+  "son telemetri".
+- `summarize`: günlükten özet. Gecikme, yeni anahtar kare haritaya girince okunur (karenin o anki yaşı). Haritanın yaşı
+  tek başına gecikme değildir: dron havada dururken yeni anahtar kare gelmez, harita eskimeden yaşlanır.
+- `measure`: ölçüm kipi (`scripts/istasyon.py <kayıt> --olc`); `--tekrar N`: kayıt tek oturumda N kez art arda
+  (uzun oynatma, `repeated` ve `period`; güvenilirliğin ölçümü, aşağıda).
+
+## Ayarlar
+
+`Settings`: seçicinin kipi (canlıda `LIVE`), ToF, döngü kapamanın ayarları, harita renkleri. `JOURNAL_PERIOD_S` (0,5
+s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m).
+
+## Hata durumları
+
+Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı durdurur ve görünür olur.
+
+## Testler
+
+`tests/unit/test_station.py` (10 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+- hat kaydı 40 kat hızda haritalar: bütün anahtar kareler işlenir, sıra boşalır, günlük yazılır, özet okunur;
+- yaşlar saatle birlikte: sıradaki bekleyiş, son karenin ve telemetrinin yaşı, işlenince haritanın yaşı;
+- konum, bakış yönü ve uzaklık doğu-kuzey-yukarıda: kameranın gördüğü boşlukta uzaklık var; yukarı ekseni ters
+  çevrilseydi nokta görülmemiş yerde kalırdı (uzaklık 0);
+- motor hatası kareyi atlar ve sayar; beklenmeyen hata hattı durdurur ve bildirir;
+- `Pace` kareleri anlarına kadar tutar; `RecordedTelemetry` oynatmanın saatini izler;
+- zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler; bakış yönü pusula açısı;
+- art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir.
+
+## 25010
+
+- **Performans (zaman davranışı)** — ölçüm (2026-12-11, 31 Ekim, 11,8 dk, gerçek hızda, Nested ayrı süreçte, döngü
+  kapama açık). 101 anahtar karenin hepsi işlendi; dört koşuda da sonuç aynı (14 döngü, 2 parça, 98 güvenilir, 1
+  şüpheli kare; ölçek ve son konum aynı).
+
+  | | Önce (iki koşu) | OpenBLAS tek iş parçacığıyla | + ışın kolu budandı, seyrek grafik |
+  |---|---|---|---|
+  | Karenin haritaya girdiği andaki yaşı: ortanca / %95 / en çok | 1,7 / 5,5–6,1 / 9,6–10,1 s | 1,6 / 2,5 / 3,1 s | 1,4 / 2,4 / 3,8 s |
+  | Bir karenin işlenmesi: ortanca / %95 / en çok | 0,9–1,0 / 3,8–4,5 / 9,3–9,9 s | 1,0 / 1,7 / 2,6 s | 0,9 / 1,4 / 3,1 s |
+  | Döngü adımı: %95 / en çok | 3,1 / 9,2 s | 1,0 / 1,6 s | 0,8 / 2,1 s |
+  | Sıra en çok | 3–5 | 2 | 2 |
+  | Harita 2 s'den çok geride (emniyet: "yavaşla") | 37–41 s | 3 s | 4 s |
+  | Harita 5 s'den çok geride (emniyet: "dur") | 10–12 s | 0 | 0 |
+
+  En kötü değerler koşudan koşuya oynuyor: en uzun döngü adımı, Nested'le doğrulanan aday sayısına bağlı
+  (2026-12-12; ışın kolu: MOTOR, seyrek grafik: POZ_GRAFIGI).
+  - Zincirin adımı (Nested) ortanca 0,75 s, en çok 2,6 s (birini çıkar ek pencere çalıştırınca); harita ~20 ms.
+  - **Neden** (2026-12-11): döngü kapanınca poz grafiği çözülür (yoğun doğrusal denklem, ~600 × 600). numpy'ın
+    OpenBLAS'ı bu bilgisayarda 24 iş parçacığıyla aynı çözümü 207 ms'de, tek iş parçacığıyla 8 ms'de yapıyor (küçük
+    matriste iş parçacıklarının eşgüdümü hesaptan pahalı). `kasif/__init__.py` numpy yüklenmeden önce tek iş
+    parçacığına ayarlar (`OPENBLAS_NUM_THREADS=1`, ortam değişkeni önceden verilmişse ona dokunmaz). Benzetme:
+    tek sayfalık bir hesabı 24 kişiye bölmek; sayfayı dağıtıp toplamak hesaptan uzun sürer. Faz 6'da grafik ayrıca
+    seyrek çözülüyor (POZ_GRAFIGI).
+- **Güvenilirlik (uzun oynatma)** — 31 Ekim tek oturumda 10 kez art arda (`--olc --hiz 4 --tekrar 10`; 118 dk kayıt,
+  40 dk): çökme ve motor hatası 0; 1010 anahtar karenin hepsi işlendi, 312 döngü. İstasyonun belleği anahtar kare
+  başına ~10 MB büyüdü (en çok 10,4 GB; alt haritaların TSDF küpleri, ALT_HARITA); motor süreci 2,2 GB ve ekran
+  kartı 5,3 GB sabit. En uzun döngü adımı grafik büyüdükçe uzadı (1. turda 1,3 s, 10. turda 10,5 s; FAZ6A).
+- **Güvenilirlik (hata toleransı):** motor hatası atlanır, hattın hatası görünür olur.
+- **Bakım kolaylığı (test edilebilirlik):** saat ve motor dışarıdan verilir; hat yapay kayıtla ve sahte motorla sınanır.
+
+## Bilinen sınırlar
+
+- Döngü adımı harita iş parçacığında: 31 Ekim'de döngü kapanırken harita en çok ~2 s bekledi (OpenBLAS
+  düzeltmesinden önce 9 s); uzun oturumda grafik büyüdükçe uzar (1000 anahtar karede 10,5 s). Yetmezse: döngü
+  aramasını ve grafiğin çözümünü ayrı bir iş parçacığına almak (SLAM'lerdeki "izleme ve döngü kapama" ayrımı) ya da
+  grafiğin yalnız etkilenen bölgesini çözmek; 30 dakikalık uçuşa bugünkü hâli yetiyor (sahibine soruldu).
+- Ölçüm kipinde emniyet bekçisi çalışmaz; canlıda bekçinin harita sorgusu istasyonun kilidini her anahtar karede
+  0,2–0,8 s tutar ([ALT_HARITA](ALT_HARITA.md), "Sorguların önbelleği").
+- Canlı köprüyle, yani gerçek uçuşta denenmedi; ölçüm kaydın gerçek hızda oynatılmasıyla
+  ([UCUS_PLANI](../UCUS_PLANI.md)).
+- TensorRT denendi; öneri PyTorch'ta kalmak ([MOTOR](MOTOR.md), "Işın kolu ve TensorRT denemesi").

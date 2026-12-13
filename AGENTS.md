@@ -44,7 +44,12 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   anahtarı (`BRIDGE_KEY`), `2.0\kasif.local.toml`'daki `[bridge] key` asla commit'lenmez, yazdırılmaz. DJI Fly
   decompile edilmez.
 - **Uçuş:** uçuş kararı sahibinindir. Gerçek odada otonom keşif çalıştırılmaz.
+- **Simülasyon:** otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta. Simülasyonun hata oranları yalnız
+  fikir verir; sahibi aksini söylemedikçe kararlarda dikkate alınmaz, ama kayıtları tutulur ve analiz edilir: hata
+  neye göre artıyor, neye göre azalıyor (sahibinin kuralı, 2026-12-13).
 - **Tanım:** Kâşif'i "tek kameralı" diye tanımlama; sahibi ikinci ve üçüncü kamera planlıyor.
+- **Ticari hedef yok:** Kâşif bir okul projesi (sahibinin kararı, 2026-12-13); ticari kullanıma kapalı (CC BY-NC)
+  model ağırlıkları kullanılabilir.
 - **Haritalama:** esas girdi görüntü. ToF gerektiğinde haritalamada da kullanılır (sahibinin kararı, 2026-12-01);
   asıl işi ölçek düzeltmesi; yükseklik çapası ve emniyet (alttaki boşluk) için de kullanılır, çünkü yer
   yüksekliğini kaymadan ölçer. Sınırları: menzili ~8 m, tam altındaki ilk
@@ -156,6 +161,9 @@ devam edebilmeli.
 - **GPU süre testleri:** başka uygulamalar (Wallpaper Engine, tarayıcı) ekran kartını kullanırken ya da ekran tümleşik
   karta geçince tam kapının süre ve bellek testleri kalabilir (DURUM, "Sıradaki işler" 1).
 - **`grep -P`** bu bilgisayarın yerel ayarında çalışmıyor.
+- **Open3D penceresi:** D tuşu derinlik, P tuşu ekran görüntüsünü o anki klasöre kaydeder; klavye görüntüyü
+  döndürmez (fare döndürür). Harita penceresini depo dışındaki bir klasörden aç: 2026-12-13'te dört derinlik
+  görüntüsü depo klasörüne düştü (oda haritası; gizlilik kuralı gereği depo dışına taşındı).
 - **Arka plan işini durdurmak:** yalnız alt süreci (ör. `curl`) değil, onu çalıştıran betiği de durdur; birkaç saniye
   sonra yeniden denetle. 3 Aralık'ta betik `curl`'ü 15 s sonra yeniden başlattı ve indirme, "durduruldu" yazılmasına
   rağmen sürdü.

@@ -1,7 +1,7 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-10, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-13, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
@@ -43,8 +43,17 @@
   - Dış mekân denemeleri (2026-12-04, C ve D): tahta iyi bir ölçü aleti; ToF tahtayla ~2 cm içinde; Nested'e
     kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış), kalibrasyonla derinlik %14 kısa ama tutarlı; D'de
     drone başladığı yerin 2,5 cm yanına döndü. Ayrıntı: Faz 3, madde 2, 3, 6, 10.
-- **Sıradaki:** sahibinin Faz 5 kararları ("Yarın sahibine sorulacaklar"; göz denetimi dahil), sonra Faz 6 (sistem ve
-  uçuş).
+- **Faz 6A bitti (2026-12-12; sahibinin talimatlarıyla, 11 Aralık gece ve 12 Aralık):** canlı hat, emniyet bekçisi,
+  pilot öğütleri, sade arayüz, sözleşme 3 (imzalı satır ve video), fark taraması, hız ve yatay denetimleri, uçuş planı;
+  TensorRT denendi (öneri: PyTorch kalsın); bulunup düzeltilenler: OpenBLAS, Nested'in ışın kolu, poz grafiğinin seyrek
+  çözümü, bekçinin harita sorgusu, yollanamayan dur komutu. Rapor [FAZ6A.md](raporlar/FAZ6A.md), değerlendirme
+  [25010_DEGERLENDIRME.md](raporlar/25010_DEGERLENDIRME.md), sunum `raporlar\FAZ6A.pdf`. Kapı: 551 testin hepsi geçti, kapsam %97,33 (data/araclar/faz6_20261211/kapi2.log). Uzun
+  oynatma: 0 çökme (31 Ekim × 10 tur: 118 dk kayıt, 1010 anahtar kare, 312 döngü; bellek anahtar kare başına ~10 MB, en çok 10,4 GB; en uzun döngü adımı 10,5 s). Kapandı (sahibinin onayı, 2026-12-13): commit'lendi, `main`'e birleştirildi ve
+  GitHub'a gönderildi.
+- **Sıradaki (2026-12-13):** köprü 3.0.0'ın kurulumu (sahibi telefonu bağlayınca); 31 Ekim'in göz denetimi ve eğim
+  çapası; pusula çapasının bütün kayıtlarda sınanması; ICP'nin silinmesi; 6B (test uçuşları,
+  [UCUS_PLANI](UCUS_PLANI.md)) ve Faz 7 (otonom tarama, önce simülasyonda). Ayrıntı: "Sahibin kararları
+  (2026-12-13)".
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -82,10 +91,23 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-09 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 4'ün kararları verildi | Sıradaki oturum (ilk hesap: `main`'e birleştirme) | `main` hâlâ `c3e8677`; Faz 3, 4a, 4b–4c ve Faz 4'ün kararları bu dalda, commit'li (dalın son commit'i: git log) | `main`'e birleştirme (ilk hesabın modeli), sonra Faz 5 ("Sıradaki işler" 13) |
 | 2026-12-10 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5 bitti | Sıradaki oturum | `main` hâlâ `c3e8677`; dalın son commit'i `311918a`; köprü karesinin kalıcı hâli, Faz 4'ün kapanışı ve Faz 5'in bütün işi bu dalda, sahibinin isteğiyle commit'li (dalın son commit'i: git log) | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
 | 2026-12-10 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5'in kararları bekliyor | Sıradaki oturum | `main` = dalın son commit'i; sahibinin onayıyla birleştirildi, asıl depoya ve public kopyaya (`Runomm/Kasif`) gönderildi | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
+| 2026-12-11 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Aynı oturum: Faz 6 başladı (sahibinin gece talimatı) | `main` = `785ba71` (asıl depo ve GitHub); Faz 6'nın işi commit'lenmemiş, çalışma kopyasında | "Faz 6 işleri"nde ilk açık madde |
+| 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
 
 ## Sıradaki işler (sırayla)
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
+
+**Şimdi sıradaki (2026-12-13):**
+1. [x] Sahibinin kararları (2026-12-13): çoğu verildi; açıklama istenenler ve kalanlar "Sahibin kararları
+   (2026-12-13)"de.
+2. [x] Commit, `main`'e birleştirme ve GitHub'a gönderim (sahibinin onayı, 2026-12-13).
+3. Köprü 3.0.0'ın telefona kurulumu (asıl klasörde; sahibi telefonu bağlayınca) ve masada el sıkışma.
+4. 31 Ekim'in göz denetimi (sahibi bakıyor); sonra eğim çapası sorulur.
+5. Yön (pusula) çapası: bütün kayıtlarda ve birleşimlerde sınama; her durumda kötüleştiriyorsa kapalı kalır.
+6. ICP inceltmesinin silinmesi (sahibinin onayı).
+7. Faz 7, otonom tarama: önce plan ve algoritma araştırması, sonra simülasyon ortamı ve otopilot.
+8. 6B, test uçuşları ([UCUS_PLANI](UCUS_PLANI.md)); uçuştan sonra `--ozet`, `--olc`, eşiklerin ayarı, FAZ6B raporu.
 
 1. [x] **Kapının iki GPU testi ortama bağlı** (küçük; güvenilir kapı her işin ön koşulu). Bitti 2026-12-05 (ikinci
    hesap): ölçüldü; taşma testi ortamdan bağımsız oldu; tam kapı geçti (351 test, kapsam %98,91). Yeniden başlamanın
@@ -208,8 +230,80 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 2. Nested motoru | Bitti (2026-12-01); `main`'e birleştirildi ve GitHub'a gönderildi (2026-12-02, `84e4ef4`) | [FAZ2.md](raporlar/FAZ2.md), [FAZ2.pdf](raporlar/FAZ2.pdf) |
 | 3. Konum | Bitti (2026-12-07, sahibinin onayıyla); `main`'e birleştirme bir önceki modelde | [FAZ3.md](raporlar/FAZ3.md), [FAZ3.pdf](raporlar/FAZ3.pdf) |
 | 4. Harita (4a–4c) | Bitti ve kapandı (2026-12-09/10): sahibinin kararları verildi (FAZ4C, "Sahibin kararları (Faz 4)") | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
-| 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); commit'li; sahibinin kararlarını bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
-| 6. Sistem ve uçuş | Bekliyor | — |
+| 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); `main`'de; kararların çoğu verildi (2026-12-13); göz denetimi, eğim ve yön çapası bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
+| 6. Sistem ve uçuş | 6A bitti ve kapandı (2026-12-12; kapı geçti; sahibinin onayıyla bölündü, `main`'de ve GitHub'da, 2026-12-13); 6B (test uçuşları) sahibiyle | [FAZ6A.md](raporlar/FAZ6A.md), [25010_DEGERLENDIRME.md](raporlar/25010_DEGERLENDIRME.md), [FAZ6A.pdf](raporlar/FAZ6A.pdf) |
+| 7. Otonom tarama | Plan yazılıyor (sahibinin isteği, 2026-12-13): önce simülasyonda, sonra uçuşta | — |
+
+## Faz 6 işleri
+
+Sahibinin gece talimatıyla başladı (2026-12-11). Kapsam PLAN'ın Faz 6 satırı ve öncesinden Faz 6'ya bırakılanlar
+(canlıda köprü karesi, yavaş dönüş uyarısı, karanlık uyarısı, hız ve yatay denetimler, DJI refleksleri, yeniden
+başlamanın hızlandırılması). Uçuş gerektirenler bir uçuş gününde sahibiyle yapılır; gece yalnız masada sınanabilenler.
+
+1. [x] **6a, canlı hat ve izleme** (`kasif.station`, `scripts/istasyon.py`; ISTASYON): kaynak (canlı köprü ya da
+   gerçek hızda kayıt) → kare seçici (canlı kip) → motor → zincir, döngü kapama, alt haritalar. İki iş parçacığı:
+   giriş ve harita. İzleme (Status): her verinin yaşı, işlenme süresi ve parçaları, sıra, konumun yaşı, yeniden
+   bakılacak yönler; günlük (JSONL, 0,5 s). 11 test. Ölçüm (2026-12-11, 31 Ekim, gerçek hızda, Nested ayrı süreçte,
+   döngü kapama açık): 101 anahtar karenin hepsi işlendi; karenin haritaya girdiği andaki yaşı ortanca 1,7 s, %95'i 5,5
+   s, en çok 9,6 s; bir karenin işlenmesi ortanca 0,94 s, %95'i 4,5 s, en çok 9,3 s; sıra en çok 3, zamanın %19'unda
+   dolu; 2 s'den çok geride kalış toplam 40 s / 708 s; dönüş yüzünden reddedilen 112 kare. Ekran kartı ortalamada
+   yetişiyor, 4–9 s'lik sıçramalar var (kaynağı parçalı ölçümle aranıyor). Günlük ve çıktı:
+   `data\analiz\istasyon\`, `data\araclar\faz6_20261211\`.
+2. [x] **6b, emniyet denetçisi** (`kasif.safety`; EMNIYET): bağlantı, görüntü, harita geride, konumun yaşı (yol
+   olarak: hız × süre), konum bilinmiyor, motor, karanlık, durma yolunda engel (gecikme telafisiyle), bilinmeyen yere
+   gidiş, alttaki boşluk (DJI'ın refleks eşiği + 0,2 m), IMU şüphesi, batarya, şüpheli son bakış → düzey (tamam,
+   uyarı, yavaşla, dur). Elle uçuşta yalnız gösterir; otonomda dur komutu, hız sınırı, alçalma yasağı. 13 test.
+3. [x] **6c, pilot uyarıları** (`kasif.advisor`; UYARI): yavaş dön (bakışın dönüş hızı, gimbalin açılarından; ya da
+   dönüş yüzünden reddedilen kare), harita geride, bu yöne yeniden bak (zayıf, şüpheli ya da işlenemeyen bakışlar). 7
+   test.
+4. [x] **6d, sade arayüz** (`kasif.panel`, `scripts/istasyon.py`; ARAYUZ): Tk penceresi: görüntü, üstten harita
+   (drone'un katmanındaki engeller açık, yol, yeniden bakılacak yönler, drone), renkli emniyet şeridi, öğütler, durum
+   satırları. Emniyet pencerede değil: bekçi (`kasif.safety.Watch`) kendi iş parçacığında 10 Hz; pencere donsa da
+   sürer, otonomda dur komutunu o yollar. Kipler: kayıt gerçek hızda (pencereli), `--olc` (ölçüm), `--canli IP
+   [--kaydet]`. 10 test (gizli Tk penceresi dahil).
+5. [x] **6e, her mesajın imzalanması** (sözleşme 3; KOPRU, "İmzalı satırlar ve video"): oturum anahtarı (iki
+   sorudan), her satır `<sıra> <imza> <json>`, her video karesine 16 baytlık imza; tutmayan satır ya da kare bağlantıyı
+   bitirir. PC (`kasif.protocol.Channel`, `live`, `fake_bridge`) ve köprü (Kotlin; sürüm 3.0.0) birlikte; ortak örnek
+   değerleri iki tarafın testleri karşılaştırır. Kotlin 12/12 (çevrimdışı Gradle), Python sözleşme ve uçtan uca
+   testleri geçti. Telefona kurulum ve el sıkışma sahibiyle (sorulacaklar).
+6. [x] **6f, otomatik fark kalibrasyonu** (`kasif.sweep`; FARK, "Faz 6: otomatik tarama"): kalkıştan 2 s sonra
+   gimbal 30° aşağı, 1,5 s sonra geri (komutla; bekçi çağırır); fark 60 s'den eskiyse pilota öğüt. Otonom gövde
+   dönüşü (sanal çubuk) yazılmadı: sahibinin onayı (sorulacaklar). 4 test.
+7. [x] **6g, hız ve yatay denetimler** (karar 0011): köprü 3.0.0 kumanda çubuklarını (`rc`), DJI'ın konum kaynağını
+   (`pos_src`: GPS, MVO, RTK) ve görüşü (`vision`) yollar (Kotlin derlendi; MSDK'nın anahtar adları kitaplıktan
+   doğrulandı). Seçici "ne zamandan beri güvenilir / konum tutuyor" izler; zincire iki denetim: hız (Nested'in yatay
+   yolu ≤ DJI'ınkinin 1,5 katı + 0,3 m) ve yatay (konum tutulurken 0,4 m'lik çember + kameranın dönüş payı). Yalnız
+   koşul iki kare boyunca sürdüyse: eski kayıtlarda ve veri setlerinde devre dışı (473 birim testi değişmeden geçti).
+   DJI refleksleri: emniyette (alçak uyarısı, otonomda alçalma yasağı); dikey denetimin "altta eşya" tanıması Faz
+   4'ten beri vardı (ToF sıçraması). Uçuşta sınanacak (uçuş planı). 9 test.
+   **Bulgu (2026-12-11):** numpy'ın OpenBLAS'ı bu bilgisayarda çok iş parçacığıyla ~25 kat yavaş (600 × 600 çözüm:
+   207 ms → tek iş parçacığıyla 8 ms). Poz grafiğinin döngü kapanınca saniyelerce sürmesinin nedeni buydu; Faz 5'in
+   EuRoC ölçümlerinin saatler sürmesi de büyük olasılıkla. `kasif/__init__.py` numpy'dan önce tek iş parçacığına
+   ayarlar. 31 Ekim'in canlı ölçümü yeniden (sonuç aynı: 14 döngü, aynı kararlar): karenin haritaya girdiği andaki
+   yaşı %95'te 5,5–6,1 s → 2,5 s, en çok 9,6–10,1 → 3,1 s; harita 5 s'den çok geride ("dur") 10–12 s → 0
+   ([ISTASYON](bilesenler/ISTASYON.md), "25010").
+8. [x] **6h, TensorRT** (sahibinin onayıyla indirildi, 2026-12-12: TensorRT 10.15 CUDA 12, Torch-TensorRT 2.11; sanal
+   ortamda 3,2 GB, kilit dosyasında değil): Nested parça parça çevrildi ([MOTOR](bilesenler/MOTOR.md), "Işın kolu ve
+   TensorRT denemesi"). Yerel dikkat 1,41 kat, küresel dikkat 0,94 kat (yavaş), başlıklar 1,3–1,4 kat; toplam kazanç
+   tahmini %22, bedeli bellekte ikinci kopya, ~10 dk kurulum, yeniden başlamanın payı. Öneri: PyTorch kalsın (karar 0003'ü
+   sahibi değiştirir). Denerken bulunan: Nested'in göreli başlığı kullanılmayan bir ışın kolu hesaplıyordu; budandı
+   (`kasif.nested._depth_only`; başlık 140 → 62 ms, pencere 589 → 520 ms, derinlik bit bit aynı).
+   Ayrıca **poz grafiği seyrek çözülüyor** (scipy 1.18.1 eklendi, kilit dosyasında; `kasif.graph._normal`): yoğun
+   çözüm düğüm sayısının kübüyle büyüyordu (800 düğümde 11,8 s → 1,0 s; [POZ_GRAFIGI](bilesenler/POZ_GRAFIGI.md)).
+9. [x] **6i, uçuş planı** ([UCUS_PLANI](UCUS_PLANI.md)): hazırlık (köprü 3.0.0), yedi adım (masada el sıkışma ve
+   bağlantı kopması; ilk havalanma ve fark taraması; odada konum tutma; yavaş tur ve yatay kayma; altta eşya; uçtan uca
+   oda uçuşu), başarı ölçütleri; uçuştan sonra `scripts/istasyon.py <kayıt> --ozet` (canlı kayıtla yazılan iki
+   günlüğün özeti) ve `--olc`. Sanal çubuk bu planda yok (planlama ve keşifle; önce simülatörde).
+10. [x] **Kapanış (6A):** rapor [FAZ6A](raporlar/FAZ6A.md), bütün sistemin 25010 değerlendirmesi
+    ([25010_DEGERLENDIRME](raporlar/25010_DEGERLENDIRME.md)), sunum `docs/sunum/FAZ6A.html` → `raporlar/FAZ6A.pdf`,
+    KALITE ve PLAN güncellendi, SOZLUK'a 12 terim. Kapı: 551 testin hepsi geçti, kapsam %97,33 (data/araclar/faz6_20261211/kapi2.log).
+11. [x] **Kapanışta bulunanlar** (2026-12-12):
+    - **Bekçinin harita sorgusu** ([ALT_HARITA](bilesenler/ALT_HARITA.md), "Sorguların önbelleği"): uzaklık sorgusu
+      harita her değiştiğinde engel ağacını baştan kuruyordu (yapay odada 26 parçada 4,6 s; istasyonun kilidi
+      tutulurken). Ölçüm kipinde bekçi çalışmadığı için canlı ölçümlere girmemişti. Artımlı kıyı ve parça başına
+      engel ağacı: her kareden sonra 0,2–0,8 s, parça sayısıyla büyümüyor; sonuç aynı (test).
+    - **Uzun oynatma** (`scripts/istasyon.py 20261031_000429_514 --olc --hiz 4 --tekrar 10`): 0 çökme (31 Ekim × 10 tur: 118 dk kayıt, 1010 anahtar kare, 312 döngü; bellek anahtar kare başına ~10 MB, en çok 10,4 GB; en uzun döngü adımı 10,5 s).
+12. [ ] **6B, test uçuşları** (sahibiyle; [UCUS_PLANI](UCUS_PLANI.md)).
 
 ## Faz 5 işleri
 
@@ -530,6 +624,46 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-13)
+
+Sahibi 2026-12-13'teki toplu listeyi yanıtladı (numaralar o listenin: 1–5 öncelikliler, 6–12 Faz 6, 13–19 Faz 5):
+
+- **Verilenler:**
+  - (1) Faz 6'nın işi commit'lendi, `main`'e birleştirildi ve GitHub'a gönderildi.
+  - (2) Faz 6 bölündü: 6A kapandı; 6B (test uçuşları) uçuş planıyla yürür.
+  - (3) Köprü 3.0.0'ın kurulumu ilk iş: sahibi telefonu bağlayınca.
+  - (4) **Ticari hedef yok:** Kâşif bir okul projesi. Nested'in CC BY-NC 4.0 ağırlıkları kullanılabilir; Apache
+    lisanslı modele geçme gereği kalktı (karar 0003'ün notu; "Sahibin açık işleri" 5 kapandı).
+  - (7) Kumanda Mod 2'de (sahibi: "normal mod", hep öyle). Sahibinin notu: otonom uçuşta komut moddan bağımsız
+    verilir (1.0'da da öyleydi; köprü hız komutu alıyor). Mod yalnız pilotun çubuklarını yorumlarken gerekiyor: kare
+    seçicinin "konum tutuyor" sayması ve yatay denetim sağ çubuğa bakıyor.
+  - (9) Döngü kapama harita iş parçacığında kalır.
+  - (10) Eşikler başlangıç değeri olarak onaylandı; 6B'de veriyle iyileştirilir.
+  - (12) Uzun oturumun sınırları şimdi önemsiz (sahibi: 30 dakikalık uçuş bile uç bir senaryo); iş listeden çıktı.
+  - (16) ICP inceltmesi silinir.
+- **Koşullu:** (15) yön (pusula) çapası bütün kayıtlarda ve birleşimlerde yeniden sınanır; her durumda
+  kötüleştiriyorsa kapalı kalır (sahibinin şartı).
+- **Sırada:** (13) 31 Ekim'in göz denetimi (sahibi bakıyor); (14) eğim çapası ondan sonra yeniden sorulur.
+- **Açıklama istenenler** (açıklandı, karar bekliyor): (5) TensorRT'nin bedeli, (6) otonom gövde dönüşü, (8) canlıda
+  köprü karesi, (11) scipy, (17) Faz 5'in kalite eşikleri, (18) döngünün yön sınırı, (19) hızlı uçuşta haritanın
+  bozulması.
+
+### Nihai hedef: otonom tarama (sahibinin isteği, 2026-12-13)
+
+- Otopilot açılırken taranacak alan (m²) ve süre verilir; süre bitene ya da o kadar alan taranana kadar açık kalır.
+- **Her durakta tarama:** ilk bakılan yönden (anlatımda "kuzey") başlayıp saat yönünde sekiz yön (45°'de bir); her
+  yönde üç bakış: aşağı (−30…−45°), düz (0°), yukarı (+20…+30°); her bakışta tara ve haritala. Açılar başlangıç
+  değeri: simülasyonda ve uçuşta ayarlanabilir.
+- **Sonraki durak:** oluşan haritayla bir sonraki en verimli tarama yeri seçilir (algoritma araştırılıp seçilir;
+  sahibinin isteği), oraya gidilir ve yeniden taranır.
+- **Önce simülasyon, sonra gerçek uçuş.** Simülasyonun hata oranları yalnız fikir verir; sahibi aksini söylemedikçe
+  kararlarda dikkate alınmaz (gerçek dünyanın kaydı simülasyonunkinden farklı). Ama kayıtları tutulur ve analiz
+  edilir: hata neye göre artıyor, neye göre azalıyor.
+- **Bugünkü durum:** köprü (sözleşme 3) uçuş komutlarını taşıyor (kalkış, iniş, eve dönüş, sanal çubukla hız, dur,
+  gimbal) ve DJI'ın simülatörünü açabiliyor; ama yer istasyonunda otopilot yok (Python tarafı yalnız gimbal ve dur
+  komutu yolluyor) ve 2.0'ın kendi simülasyon ortamı yok (1.0'dakiler arşiv). Köprünün gimbal sınırı +20°
+  (`DroneLink.kt`); +30° istenirse yükseltilir.
+
 ## Sahibin kararları (2026-12-10 öğleden sonra)
 
 - **Depo herkese açık, ama yeni ve temiz bir kopyayla** (CV'deki bağlantı için): `github.com/Runomm/Kasif`; yalnız
@@ -561,6 +695,63 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
   (2'si atlandı); iki yarı yine 4,2° ayrı (döngü kapamayı bekliyor). Tam kapı 439/440: kalan tek test yeniden
   başlama (11,0 s; sahibinin 2026-12-09'da kabul ettiği aşım).
 
+## Yatırımcı tanıtımı (2026-12-13)
+
+Sahibinin isteği: "yatırımcı olmayı düşünen birisini etkilemek için elimizdeki verilerden birkaç çıktı". claude.ai'de
+sahibine özel bir sunum (Slides türü, 12 slayt; sahibi Kâşif'e özel görünümü seçti): sorun, çözüm, dört kanıt (derinlik,
+harita, döngü kapamalı yol, kendi uçuşlarımızın sayıları), canlı sistem, ölçülen kalite, aşama, riskler (lisans dahil),
+sonraki adım. Görseller yalnız herkese açık veri setlerinden (gizlilik kuralı):
+- TUM fr1/desk kare 300: Nested'in derinliği Kinect'e göre ham hâlde piksellerin %96'sında %10 içinde, ölçek
+  düzeltilince ortanca hata %0,7 (`data\tanitim\tum_masa_*.png`);
+- TUM fr1/room: 92 anahtar kare, döngü kapamayla yolun hatası 11,5 → 8,0 cm, 8 döngü (`data\tanitim\tum_oda_yol.json`);
+- ICL-NUIM'in harita karşılaştırması (`docs\sunum\gorsel\faz4a_icl_traj2.jpg`).
+Betikler ve sunumun dosyalarının kopyası `data\araclar\tanitim_20261212\`. Sunumda sahibinin dolduracağı iki yer var:
+pazar büyüklüğü ve kaynağı (sorun slaytı), aranan yatırım, kullanım ve iletişim (kapanış).
+
+## Sahibin talimatı (2026-12-11 gece)
+
+Sahibinin sözü: "şimdilik bu kararları erteleyelim ... faz 6 bitince faz 6 kararlarıyla birlikte incelerim. şimdi faz 6
+bitene kadar durma, 100mb'den büyük indirme yapma, kullanımın biterse yenileninceye kadar bekle ardından devam et ...
+bana sorman gereken onayımı almak gereken bir şey olursa yarın tek seferde hepsini bana sorarsın".
+
+- Faz 5'in yedi kararı ("Sahibin talimatı (2026-12-10 gece)" altındaki liste) ertelendi: Faz 6'nın kararlarıyla birlikte
+  sorulur.
+- Faz 6 bitene kadar çalışılır; kullanım sınırında yenilenince kaldığı yerden sürer. İndirme 100 MB'ı geçmez.
+- Onay gerektiren her şey aşağıdaki listeye yazılır, yarın topluca sorulur. Commit yalnız sahibinin isteğiyle: iş
+  çalışma kopyasında birikir. Uçuş, telefona köprü kurulumu ve dron gerektiren her şey sahibiyle yapılır.
+
+### Sahibine sorulacaklar (Faz 6; topluca; yanıtlandı 2026-12-13: "Sahibin kararları (2026-12-13)")
+
+Sahibinin 2026-12-12 talimatı: "gerekli her şeyi indir ve faz 6 bitene kadar devam et ardından benim tarafımdan
+verilmesi gereken kararları listele". İndirmeler yapıldı (TensorRT 2,19 GB, scipy 37 MB). Kararlar:
+
+1. **Commit ve `main`'e birleştirme:** Faz 6'nın bütün işi çalışma kopyasında (dal
+   `claude/kasif-project-continuation-feb56e`), commit'lenmedi. GitHub'a gönderme ayrıca onay ister.
+2. **Köprü 3.0.0'ın telefona kurulumu ve 6B uçuşlarının zamanı** ([UCUS_PLANI](UCUS_PLANI.md)): eski köprü (2.0.1)
+   yeni istasyonla bağlanmaz (sözleşme 3). Kurulum `main`'e birleşince asıl klasörde (`gradlew installDebug`).
+3. **TensorRT ve karar 0003** ("sürüm TensorRT'ye çevrilir"): denendi, toplam kazanç tahmini %22, bedeli büyük
+   ([MOTOR](bilesenler/MOTOR.md)). Önerim: karar 0003 "PyTorch kalır; TensorRT ekran kartı değişince yeniden
+   denenir" diye güncellensin ve TensorRT paketleri sanal ortamdan kaldırılsın (3,2 GB; kilit dosyasında yoklar).
+4. **Faz 6'nın ikiye bölünmesi:** 6A (yazılım, masa ve kayıt testleri; rapor FAZ6A, kapı geçti) ve 6B (test uçuşları).
+   Önerim: evet; 6A kapanır, 6B uçuş planıyla yürür.
+5. **Otonom gövde dönüşü** (fark kalibrasyonu): 60 s dönüşsüz geçerse sanal çubukla kısa bir gövde dönüşü (2026-11-27
+   kuralın). Önerim: sanal çubuk planlama ve keşifle gelsin (önce simülatörde); o zamana kadar pilota öğüt.
+6. **Kumandanın modu:** hız ve yatay denetimleri sağ çubuğu yatay hareket sayıyor (Mod 2, DJI'ın varsayılanı).
+   Kumanda başka moddaysa söyle.
+7. **Canlıda köprü karesi** (Faz 3'ten kalan): önerim kapalı kalsın; hızlı dönüşü "yavaş dön" öğüdü önlüyor.
+8. **Döngü kapamayı ayrı iş parçacığına almak:** önerim gerek yok (OpenBLAS düzeltmesi ve seyrek çözümle döngü adımı
+   en çok 2,1 s, ortanca 6 ms).
+9. **Eşikler** (başlangıç değerleri; uçuşta veriyle iyileştirilecek): hız denetimi (Nested'in yatay yolu ≤ DJI'ınkinin
+   1,5 katı + 0,3 m), yatay denetim (0,4 m + kameranın dönüş payı 0,16 m), emniyet eşikleri
+   ([EMNIYET](bilesenler/EMNIYET.md)), "yavaş dön"ün 30°/s'si.
+10. **Bilgi:** scipy kilit dosyasına eklendi (poz grafiğinin seyrek çözümü için); itiraz yoksa kalır.
+11. **Uzun oturumun sınırları** (uzun oynatma, FAZ6A): istasyonun belleği anahtar kare başına ~10 MB (2 saatte ~10 GB),
+    döngü adımı grafikle uzuyor (1000 karede en çok 10,5 s). Mini 3'ün bir pilinde (~30 dk) ~2,5 GB ve en çok ~4 s.
+    Önerim: 6B'den sonra ayrı bir iş (kapanmış alt haritaları sıkıştırmak, döngüde yalnız etkilenen bölgeyi çözmek).
+
+Ertelenen Faz 5 kararları aşağıda ("Sahibin talimatı (2026-12-10 gece)"): eğim çapası, yön çapası, ICP kodu, Faz 5'in
+eşikleri, döngünün yön sınırı, 31 Ekim haritasına göz denetimi, hızlı uçuşta haritanın bozulması.
+
 ## Sahibin talimatı (2026-12-10 gece)
 
 Sahibinin sözü: "faz 5 bitene kadar durma, 100mb'den büyük indirme yapma, kullanımın biterse yenileninceye kadar devam
@@ -571,7 +762,7 @@ et ... bana sorman gereken onayımı almak gereken bir şey olursa yarın tek se
 - Onay gerektiren her şey aşağıdaki listeye yazılır, yarın sahibine topluca sorulur. Commit yalnız sahibinin isteğiyle:
   iş çalışma kopyasında birikir.
 
-### Sahibine sorulacaklar (topluca; sahibi gerekçeleri sordu, 2026-12-10 öğle; kararlar bekliyor)
+### Sahibine sorulacaklar (topluca; sahibi gerekçeleri sordu, 2026-12-10 öğle; yanıtlandı 2026-12-13: "Sahibin kararları (2026-12-13)")
 
 1. **Eğim çapası** (öneri: yerçekimi, gimbalden): ölçüler iki yönlü. 31 Ekim'de yarılar arası dönme 3,3° → 2,4°
    (pusulayla 1,7°); D'de dış zeminin eğimi 2,1° → 0,5°, dikey başa dönüş tahtaya yakın (+9 → +19 cm; tahta +26). Ama 31
@@ -892,8 +1083,8 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
 3. **Odada konum tutma (OPTI):** drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
    başlamanın ≤ 10 s eşiği buna dayanıyor; KALITE, "Eşiklere notlar").
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
-5. **Karar:** son ürün ticari olacak mı? Kodun lisansı seçildi (Apache 2.0, 2026-12-10), ama Nested de LingBot-Map 2.0
-   de ticari kullanıma kapalı: ticari hedef, model seçimini belirler. Karar Faz 6'dan önce (karar 0003'ün notu).
+5. [x] **Ticari hedef:** yok; Kâşif bir okul projesi (sahibinin kararı, 2026-12-13). Nested'in CC BY-NC ağırlıkları
+   kullanılabilir (karar 0003'ün notu).
 6. **Odanın gerçek boyu** (metreyle; ToF'la ölçeğin kendi uçuşumuzdaki sınaması): 31 Ekim haritası ToF'la ölçekle
    6,6–7,0 × 8,7–8,9 m, yüksekliği 3,3 m çıktı (çarpan 1,17: Nested tek başına odayı ~%15 küçük görüyordu). Gerçek boy
    bunu tutuyorsa ToF'la ölçek kendi uçuşumuzda da doğru. Göz denetimi yapıldı ("Sahibin kararları (2026-12-09, öğleden sonra)").
@@ -1050,3 +1241,7 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-10 öğle | Claude (Opus 5.5), aynı oturum | Faz 5'in son ölçümleri ve kapanışı: alt haritaların tembel yeniden kurulması, GNC'nin hızlanması (önceki ağırlıklarla), veri testinde ara kayıt ve yön hatası; ICP inceltmesi veride kötü (kapalı, kaldırılması soruluyor); karşılaştırma (doğrulama tekrarlı dokuda şart, GNC'siz aynı); D'de yön sınırı 10°'de başa dönüş 1,87 → 0,60 m; hızlı EuRoC'ta haritanın bozulması açık sorun. Raporlar FAZ5A, FAZ5B, sunum FAZ5.pdf; kapı: 471 testin 470'i, kapsam %98,00; kalan yeniden başlama 10,2 s. Commit sahibinin onayını bekliyor. |
 | 2026-12-10 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin isteğiyle depo public için denetlendi: anahtar yok, GPS olarak yalnız simülatörün İstanbul varsayılanı; geçmişte gizlilik kuralına aykırı üç görüntü (1.0, 28 Ekim) bulundu. Sahibinin kararıyla temiz geçmişli public kopya `Runomm/Kasif` (yalnız 2.0, `6a87c9e`'den); dal `main`'e birleştirilip gönderildi; güncelleme yolu AGENTS.md'de; süzgeç iki kez kuruldu, iki kurulum aynı kimliği verdi. Betikler (tam geçmiş denetimi, kurulum): `data\araclar\public_20261210\`. |
 | 2026-12-10 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin kararıyla kodun lisansı Apache 2.0 (`LICENSE`, standart metin); README'ye DA3'ün lisansı (Nested-1.1 ağırlıkları CC BY-NC 4.0) ve atfı; public kopyanın süzgecine `LICENSE` eklendi. |
+| 2026-12-11 gece | Claude (Opus 5.5) | Faz 6 (sahibinin gece talimatı): 6a–6g; 6g'nin PC tarafı; OpenBLAS ölçümü; dur komutunun yeniden denenmesi; hata enjeksiyonu testleri; karar günlüğü; TensorRT'nin boyutları. Kullanım sınırında durdu. |
+| 2026-12-12 | Claude (Opus 5.5) | Sahibinin talimatı ("gerekli her şeyi indir ve faz 6 bitene kadar devam et"): TensorRT indirildi ve denendi (öneri PyTorch), Nested'in ışın kolu budandı, poz grafiği seyrek (scipy), bekçinin harita sorgusu önbellekli, uzun oynatma (`--tekrar`), uçuş günlükleri ve özeti (`--ozet`), uçuş planı, FAZ6A raporu, 25010 değerlendirmesi, sunum, kapı (551 testin hepsi geçti, kapsam %97,33 (data/araclar/faz6_20261211/kapi2.log)). Betikler `data\araclar\faz6_20261211\`. |
+| 2026-12-13 | Claude (Opus 5.5) | Sahibinin isteğiyle yatırımcı tanıtımı: claude.ai'de 12 slaytlık özel sunum; herkese açık TUM verisinden derinlik karşılaştırması ve döngü kapamalı yol (betikler `data\araclar\tanitim_20261212\`). |
+| 2026-12-13 | Claude (Opus 5.5) | Sahibinin kararları (19 madde; "Sahibin kararları (2026-12-13)"): Faz 6A kapandı; commit, `main`'e birleştirme ve GitHub'a gönderim; ticari hedef yok (okul projesi); nihai hedef otonom tarama, önce simülasyon. AGENTS: ticari hedef, simülasyon kuralı, Open3D tuzağı. İstasyon penceresiyle 31 Ekim oynatıldı; Open3D'nin D tuşuyla depo klasörüne düşen dört derinlik görüntüsü depo dışına taşındı; 31 Ekim'in göz denetimi için iki harita yan yana açıldı (`data\araclar\oturum_20261213\yan_yana.py`). |

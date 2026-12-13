@@ -15,7 +15,12 @@ bilinmediği için kırpılan kamera metrik ölçekleme adımına verilir.
 
 Duyarlık: "bf16" ana gövdenin (DINOv2) doğrusal ve evrişim katmanlarını bf16'ya çevirir ve bf16 hesaplar; başlıklar
 fp32 kalır, çünkü DA3 onları autocast'siz çalıştırıyor. "fp32" hiçbir şeyi çevirmez (ağırlık 6,8 GB; 8 GB'lık kart
-taşar)."""
+taşar).
+
+Göreli dalın başlığı (DualDPT) derinliğin yanında bir ışın kolu da hesaplıyor; ışınlar yalnız ışından poz bulunurken
+(use_ray_pose) kullanılıyor, biz kullanmıyoruz (DA3 onları sonra siliyor). Başlık ana koluyla çalıştırılır
+(`_depth_only`): derinlik ve güveni bit bit aynı, başlık 3 karede 139 ms'den 61 ms'ye iner (2026-12-12; MOTOR.md, "Işın
+kolu")."""
 
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ import contextlib
 import json
 import logging
 import time
+import types
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -199,6 +205,9 @@ def _load(folder: Path, precision: str, device: torch.device) -> tuple[Any, Load
     if unexpected or empty:
         raise RuntimeError(f"ağırlık modele uymuyor: değersiz {empty[:3]}, fazla {list(unexpected)[:3]}")
     del state
+    head = net.da3.head
+    if hasattr(head.scratch, "refinenet1_aux"):  # DualDPT: ışın kolu atlanır
+        head._forward_impl = types.MethodType(_depth_only, head)
     if precision == "bf16":
         for name, module in net.named_modules():
             if name.endswith("backbone") and "cam_" not in name:
@@ -208,6 +217,39 @@ def _load(folder: Path, precision: str, device: torch.device) -> tuple[Any, Load
     net = net.to(device).eval()
     torch.cuda.synchronize(device)
     return net, LoadTimes(read - start, built - read, time.perf_counter() - built)
+
+
+def _depth_only(
+    head: Any, feats: list[torch.Tensor], height: int, width: int, patch_start_idx: int
+) -> dict[str, torch.Tensor]:
+    """DualDPT'nin iç işlevinin (`_forward_impl`) ana kolu: dört katmanın işaretlerinden derinlik ve güven. Işın (aux)
+    kolu hesaplanmaz. Adımlar ve sıraları DA3'ünkiyle aynı (depth_anything_3.model.dualdpt); sonuç bit bit aynı
+    (tests/integration/test_nested.py)."""
+    from depth_anything_3.model.dualdpt import custom_interpolate
+
+    batch, _, channels = feats[0].shape
+    ph, pw = height // head.patch_size, width // head.patch_size
+    levels = []
+    for stage, take in enumerate(head.intermediate_layer_idx):
+        x = head.norm(feats[take][:, patch_start_idx:]).permute(0, 2, 1).reshape(batch, channels, ph, pw)
+        x = head.projects[stage](x)
+        if head.pos_embed:
+            x = head._add_pos_embed(x, width, height)
+        levels.append(head.resize_layers[stage](x))
+    s = head.scratch
+    l1, l2, l3, l4 = s.layer1_rn(levels[0]), s.layer2_rn(levels[1]), s.layer3_rn(levels[2]), s.layer4_rn(levels[3])
+    out = s.refinenet4(l4, size=l3.shape[2:])
+    out = s.refinenet3(out, l3, size=l2.shape[2:])
+    out = s.refinenet2(out, l2, size=l1.shape[2:])
+    out = s.output_conv1(s.refinenet1(out, l1))
+    size = (int(ph * head.patch_size / head.down_ratio), int(pw * head.patch_size / head.down_ratio))
+    fused = custom_interpolate(out, size, mode="bilinear", align_corners=True)
+    if head.pos_embed:
+        fused = head._add_pos_embed(fused, width, height)
+    fmap = s.output_conv2(fused).permute(0, 2, 3, 1)
+    depth = head._apply_activation_single(fmap[..., :-1], head.activation)
+    confidence = head._apply_activation_single(fmap[..., -1], head.conf_activation)
+    return {head.head_main: depth.squeeze(-1), f"{head.head_main}_conf": confidence}
 
 
 @contextlib.contextmanager

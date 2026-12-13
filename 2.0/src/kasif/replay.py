@@ -123,6 +123,14 @@ def survey(
     )
 
 
+def recorded_camera(rec: Recording, size: tuple[int, int] = (1280, 720)) -> tuple[Floats | None, Path | None]:
+    """Kaydı çeken dronun kalibrasyonu (köprünün hello'sundaki drone_id'den): 3 × 3 kamera bilgisi ve dosyası; yoksa
+    (None, None)."""
+    hello = rec.meta.get("hello") or next((e for e in rec.events if e.get("type") == "hello"), {})
+    found = calibration.find(hello.get("drone_id"), size)
+    return (None, None) if found is None else (calibration.load(found)[0], found)
+
+
 def _keyframes(selector: Selector, rec: Recording) -> Iterator[Keyframe]:
     for frame in RecordingSource(rec):
         yield from selector.push(frame)
@@ -150,10 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("kaydın adı ya da --ac gerekli")
     paths = config.load()
     rec = recording.load(paths.recordings / args.kayit)
-    hello = rec.meta.get("hello") or next((e for e in rec.events if e.get("type") == "hello"), {})
     size = (1280, 720)
-    found = calibration.find(hello.get("drone_id"), size)
-    camera = None if found is None else calibration.load(found)[0]
+    camera, found = recorded_camera(rec, size)
 
     from kasif.nested import NestedEngine  # ağır içe aktarma (torch)
 

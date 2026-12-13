@@ -16,9 +16,10 @@ adım sıfıra iner; ağırlığı yarının altına düşen döngü atılır.
 Hesap: her düğüm bir SE(3) pozu (kameradan dünyaya); ölçek metrik olduğu için Sim(3) gerekmiyor (Nested her pencerenin
 ölçeğini ayrı bulur, ölçek hatası birikmez). Kenarın hatası E = Z⁻¹ · Ta⁻¹ · Tb (Z: ölçülen, b'nin a'ya göre pozu); hata
 vektörü (E'nin yeri, E'nin dönmesinin logaritması), bilgi matrisiyle (6 × 6; yer, dönme) tartılır. Gauss-Newton
-(Levenberg-Marquardt sönümlemesiyle): pozlar kendi çerçevelerinde küçük adımlarla düzeltilir; normal denklemler yoğun
-matrisle çözülür (birkaç yüz anahtar karede saniyenin altında). İlk düğüm sabittir; ona bağlı olmayan düğümler
-çözülmez."""
+(Levenberg-Marquardt sönümlemesiyle): pozlar kendi çerçevelerinde küçük adımlarla düzeltilir; normal denklemler seyrek
+matrisle çözülür (scipy; her yay yalnız iki düğümü bağlar). Yoğun matrisle 400 düğümde her adım 0,45 s sürüyordu;
+uçuş uzadıkça kübü kadar büyür (2026-12-12; POZ_GRAFIGI.md, "Çözümün süresi"). İlk düğüm sabittir; ona bağlı olmayan
+düğümler çözülmez."""
 
 from __future__ import annotations
 
@@ -28,6 +29,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
+from scipy import sparse
+from scipy.sparse import linalg
 
 from kasif.engine import Floats
 
@@ -208,15 +211,11 @@ class PoseGraph:
         damping = 1e-4
         cost = self._cost()
         for step in range(1, limit + 1):
-            hessian, gradient = np.zeros((size, size)), np.zeros(size)
-            for blocks, r, information, _ in self._terms(connected, index, floor):
-                for i, ji in blocks:
-                    gradient[i : i + ji.shape[1]] += ji.T @ information @ r
-                    for j, jj in blocks:
-                        hessian[i : i + ji.shape[1], j : j + jj.shape[1]] += ji.T @ information @ jj
+            hessian, gradient = self._normal(connected, index, floor, size)
+            diagonal = hessian.diagonal()
             while True:
-                damped = hessian + damping * np.diag(np.diag(hessian)) + 1e-12 * np.eye(size)
-                delta = np.linalg.solve(damped, -gradient)
+                damped = (hessian + sparse.diags(damping * diagonal + 1e-12)).tocsc()
+                delta = np.asarray(linalg.spsolve(damped, -gradient), np.float64)
                 saved = ({n: self.poses[n].copy() for n in free}, self.floor)
                 self._apply(delta, index, floor)
                 trial = self._cost()
@@ -231,6 +230,29 @@ class PoseGraph:
             if np.linalg.norm(delta) < STEP_TOL:
                 return step
         return limit
+
+    def _normal(
+        self, connected: set[int], index: dict[int, int], floor: int | None, size: int
+    ) -> tuple[sparse.csc_matrix, Floats]:
+        """Normal denklemler: Jᵀ·W·J (seyrek; her terimin blokları satır, sütun, değer üçlüleriyle toplanır, aynı yere
+        düşenler toplanır) ve Jᵀ·W·r."""
+        rows: list[Floats] = []
+        cols: list[Floats] = []
+        values: list[Floats] = []
+        gradient = np.zeros(size)
+        for blocks, r, information, _ in self._terms(connected, index, floor):
+            for i, ji in blocks:
+                left = ji.T @ information
+                gradient[i : i + ji.shape[1]] += left @ r
+                for j, jj in blocks:
+                    block = left @ jj
+                    rows.append(np.repeat(np.arange(i, i + block.shape[0]), block.shape[1]))
+                    cols.append(np.tile(np.arange(j, j + block.shape[1]), block.shape[0]))
+                    values.append(block.ravel())
+        if not values:
+            return sparse.csc_matrix((size, size)), gradient
+        triplets = (np.concatenate(values), (np.concatenate(rows), np.concatenate(cols)))
+        return sparse.coo_matrix(triplets, shape=(size, size)).tocsc(), gradient
 
     def _apply(self, delta: Floats, index: dict[int, int], floor: int | None) -> None:
         for node, i in index.items():

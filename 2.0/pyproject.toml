@@ -27,6 +27,11 @@ module = ["depth_anything_3.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# scipy tip dosyası taşımıyor (ayrı scipy-stubs paketi var; seyrek matrisin iki işlevi için gerek görülmedi)
+module = ["scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # Open3D'nin kendi tip dosyaları numpy dizilerini kabul etmiyor (çalışırken kabul ediyor); Open3D "Any" sayılır.
 module = ["open3d", "open3d.*"]
 follow_imports = "skip"

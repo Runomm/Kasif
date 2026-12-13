@@ -38,13 +38,13 @@ import open3d as o3d
 from kasif.chain import Placement, nearest_rotation
 from kasif.engine import Floats, Floats32, Image
 from kasif.mapping import (
+    FREE,
     MAX_DEPTH_M,
     MIN_SEEN,
     TRUNCATION_VOXELS,
     UNKNOWN,
     VOXEL_M,
     Map,
-    clearance,
     transformed,
 )
 
@@ -68,6 +68,20 @@ class Submap:
     members: dict[int, Floats] = field(default_factory=dict)  # kare → kameradan parçaya
     closed: bool = False  # kapandı: yeni kare almaz
     pending: dict[int, Floats] | None = None  # eskidi: üyelerin dünyadaki yeni yerleri (ilk sorguda yeniden kurulur)
+    version: int = 0  # TSDF'i her değiştiğinde artar (kare işlendi, yeniden kuruldu): sorguların önbelleği buna bakar
+
+
+@dataclass
+class _Shore:
+    """Bir parçanın kıyısı, artımlı: komşusu bu parçada bilinmeyen boş küplerden (Map.edges) komşusu hâlâ hiçbir
+    parçada bilinmeyenler. Bilgi yalnız artar (işleme küpün ağırlığını düşürmez): öbür bir parça değişince yalnız kalan
+    çiftler o parçaya sorulur. Parçaların yeri değişince (dönem) ya da bu parça değişince baştan hesaplanır."""
+
+    epoch: int
+    seen: dict[int, int]  # parça → hangi sürümüne karşı denetlendi
+    inner: npt.NDArray[np.int64]  # (M, 3) boş küp, parçanın tamsayı konumu
+    outer: npt.NDArray[np.int64]  # (M, 3) onun bilinmeyen komşusu
+    points: Floats | None = None  # kıyının küpleri dünyada (tekil); ilk istendiğinde hesaplanır
 
 
 @dataclass(frozen=True)
@@ -97,7 +111,11 @@ class Atlas:
         self.submaps: list[Submap] = []
         self._frames: list[_Frame] = []
         self._waiting: dict[int, tuple[Image | None, bool, int]] = {}  # parçanın ilk kareleri: (renk, zayıf, parça)
-        self._trees: dict[bool, o3d.geometry.KDTreeFlann | None] = {}  # engellerin arama ağacı (clearance)
+        self._epoch = 0  # parçaların yeri ya da biri yeniden kurulunca artar: kıyı baştan hesaplanır
+        self._shores: dict[int, _Shore] = {}  # parça → kıyısı (artımlı)
+        self._walls: dict[int, tuple[int, Floats, o3d.geometry.KDTreeFlann | None]] = {}  # parça → (sürüm, dolu
+        # küpler parçanın koordinatında, arama ağacı)
+        self._shore_tree: tuple[tuple[int, ...], o3d.geometry.KDTreeFlann | None] | None = None  # (sürümler, ağaç)
         self._fused: Map | None = None  # birleşik harita (önbellek)
         self.rebuilt = 0  # yeniden kurulan parça sayısı (move)
 
@@ -142,6 +160,7 @@ class Atlas:
             if not all(_close(fit @ old, new) for old, new in pairs):
                 submap.pending = {i: poses.get(i, fit @ submap.base @ local) for i, local in submap.members.items()}
             submap.base = fit @ submap.base
+        self._epoch += 1
         self._changed()
 
     def _refresh(self) -> None:
@@ -156,7 +175,9 @@ class Atlas:
                 fresh.integrate(frame.depth.astype(np.float32), frame.intrinsics, local, frame.color, frame.weak)
                 members[frame.id] = local
             submap.map, submap.members, submap.pending = fresh, members, None
+            submap.version += 1
             self.rebuilt += 1
+            self._epoch += 1  # parçanın bildiği yer azalmış olabilir: artımlı kıyının varsayımı bozulur
             self._changed()
 
     def state(self, points: Floats) -> npt.NDArray[np.int8]:
@@ -173,21 +194,39 @@ class Atlas:
         (komşusu hiçbir parçada görülmemiş boş küp)."""
         self._refresh()
         found: list[Floats] = [np.zeros((0, 3))]
-        for submap in self.submaps:
-            found.append(transformed(submap.map.obstacles(shore=False), submap.base))
-            if shore:
-                inner, outer = (cells.astype(np.float64) * self.voxel for cells in submap.map.edges())
-                found.append(
-                    transformed(
-                        np.unique(inner[self.state(transformed(outer, submap.base)) == UNKNOWN], axis=0), submap.base
-                    )
-                )
+        for index, submap in enumerate(self.submaps):
+            found.append(transformed(self._wall(index)[0], submap.base))
+        if shore:
+            found.append(self._shore_points())
         out: Floats = np.vstack(found)
         return out
 
     def clearance(self, points: Floats, shore: bool = True) -> Floats:
-        """Noktaların en yakın engele uzaklığı, m (Map.clearance gibi; engeller obstacles'tan)."""
-        return clearance(self, points, shore, self._trees)
+        """Noktaların en yakın engele uzaklığı, m (Map.clearance gibi: boş olmayan noktada 0, engel yoksa sonsuz).
+        Dolu küplerin arama ağacı parça başına, parçanın koordinatında tutulur (parça değişmedikçe yeniden kurulmaz);
+        kıyınınki bütün harita için, harita değişince. Emniyet bekçisi bunu saniyede 10 kez sorar: önbelleksiz hâli
+        harita her değiştiğinde parça sayısıyla büyüyerek saniyeler sürüyordu (26 parçada 4,6 s; 2026-12-12)."""
+        self._refresh()
+        out = np.zeros(len(points))
+        free = self.state(points) == FREE
+        if not free.any():
+            return out
+        query = np.asarray(points, dtype=np.float64)[free]
+        best = np.full(len(query), np.inf)
+        for index, submap in enumerate(self.submaps):
+            tree = self._wall(index)[1]
+            if tree is not None:
+                best = np.minimum(best, _nearest(tree, transformed(query, np.linalg.inv(submap.base))))
+        if shore:
+            versions = (self._epoch, *(s.version for s in self.submaps))
+            if self._shore_tree is None or self._shore_tree[0] != versions:
+                cells = self._shore_points()
+                self._shore_tree = (versions, o3d.geometry.KDTreeFlann(_cloud(cells)) if len(cells) else None)
+            tree = self._shore_tree[1]
+            if tree is not None:
+                best = np.minimum(best, _nearest(tree, query))
+        out[free] = best
+        return out
 
     def safe(self, position: Floats, radius: float) -> bool:
         """Güvenlik sorgusu: position (3,) boş ve en yakın engel en az radius (m) uzakta mı."""
@@ -247,6 +286,7 @@ class Atlas:
             self.submaps.append(current)
         local = np.linalg.inv(current.base) @ pose
         current.map.integrate(depth, intrinsics, local, image, weak)
+        current.version += 1
         current.members[frame] = local
         color: Image | None = None
         if image is not None:
@@ -256,7 +296,66 @@ class Atlas:
         self._changed()
 
     def _changed(self) -> None:
-        self._trees, self._fused = {}, None
+        self._fused = None
+
+    def _wall(self, index: int) -> tuple[Floats, o3d.geometry.KDTreeFlann | None]:
+        """Parçanın dolu küpleri (kendi koordinatında, m) ve arama ağacı; parça değişince yenilenir."""
+        submap = self.submaps[index]
+        cached = self._walls.get(index)
+        if cached is None or cached[0] != submap.version:
+            walls = submap.map.obstacles(shore=False)
+            cached = (submap.version, walls, o3d.geometry.KDTreeFlann(_cloud(walls)) if len(walls) else None)
+            self._walls[index] = cached
+        return cached[1], cached[2]
+
+    def _shore_points(self) -> Floats:
+        """Bütün parçaların kıyısı (N, 3; dünyada)."""
+        found: list[Floats] = [np.zeros((0, 3))]
+        for index, submap in enumerate(self.submaps):
+            shore = self._shore(index)
+            if shore.points is None:  # parçanın yeri değişince kıyı zaten baştan kurulur (dönem)
+                cells = np.unique(shore.inner, axis=0)
+                shore.points = transformed(cells.astype(np.float64) * self.voxel, submap.base)
+            found.append(shore.points)
+        out: Floats = np.vstack(found)
+        return out
+
+    def _shore(self, index: int) -> _Shore:
+        """Parçanın kıyısını günceller (_Shore): baştan ya da yalnız değişen parçalara karşı."""
+        submap = self.submaps[index]
+        versions = {j: s.version for j, s in enumerate(self.submaps)}
+        cached = self._shores.get(index)
+        if cached is None or cached.epoch != self._epoch or cached.seen.get(index) != submap.version:
+            inner, outer = submap.map.edges()
+            cached = _Shore(self._epoch, {}, inner, outer)
+            check = list(versions)
+        else:
+            check = [j for j, version in versions.items() if cached.seen.get(j) != version]
+        if check:
+            keep = np.ones(len(cached.outer), bool)
+            world = transformed(cached.outer.astype(np.float64) * self.voxel, submap.base)
+            for j in check:
+                rows = np.flatnonzero(keep)
+                if not len(rows):
+                    break
+                other = self.submaps[j]
+                state = other.map.state(transformed(world[rows], np.linalg.inv(other.base)))
+                keep[rows[state != UNKNOWN]] = False
+            if keep.all() and cached.seen:  # hiçbir çift düşmedi: kıyı aynı, yalnız denetlenen sürümler güncellenir
+                cached.seen = versions
+            else:
+                cached = _Shore(self._epoch, versions, cached.inner[keep], cached.outer[keep])
+            self._shores[index] = cached
+        return cached
+
+
+def _nearest(tree: o3d.geometry.KDTreeFlann, points: Floats) -> Floats:
+    """Her noktanın ağaçtaki en yakın noktaya uzaklığı, m."""
+    return np.array([math.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points])
+
+
+def _cloud(points: Floats) -> o3d.geometry.PointCloud:
+    return o3d.geometry.PointCloud(o3d.utility.Vector3dVector(np.asarray(points, dtype=np.float64)))
 
 
 def _close(a: Floats, b: Floats) -> bool:

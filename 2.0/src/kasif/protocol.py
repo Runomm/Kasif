@@ -1,7 +1,8 @@
-"""Köprüyle iletişim sözleşmesinin PC tarafı (sürüm 2): kimlik doğrulama, mesaj satırları, telemetri ve video başlığı.
+"""Köprüyle iletişim sözleşmesinin PC tarafı (sürüm 3): kimlik doğrulama, imzalı mesaj satırları ve video kareleri,
+telemetri ve video başlığı.
 
 Sözleşme docs/bilesenler/KOPRU.md'de yazılı; köprüdeki karşılığı android_bridge/.../bridge/Protocol.kt. İki taraftaki
-sabitlerin, video başlığının ve kimlik kanıtının aynı kaldığını tests/unit/test_protocol.py denetler."""
+sabitlerin, video başlığının, kimlik kanıtının ve imzaların aynı kaldığını tests/unit/test_protocol.py denetler."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ import struct
 from dataclasses import dataclass
 from typing import Any, TypeGuard
 
-VERSION = 2  # 2: kimlik doğrulama ve video başlığında köprünün sıra numarası
+VERSION = 3  # 2: kimlik doğrulama ve video başlığında sıra numarası; 3: her satır ve video karesi imzalı
 CONTROL_PORT = 9000  # satır satır JSON: telemetri, olay, yanıt; PC'den ping ve komut
 VIDEO_PORT = 9001  # her kare: 32 baytlık başlık + ham H.264
 TELEMETRY_PERIOD_MS = 100  # köprü telemetriyi bu aralıkla yollar
@@ -22,6 +23,8 @@ CLIENT_SILENCE_MS = 1500  # köprü bu kadar mesaj almazsa PC'yi kopmuş sayar v
 PING_PERIOD_MS = 500  # PC'nin seçimi: bekçinin süresinin üçte biri; iki ping kaybolsa da bağlantı düşmez
 KEY_BYTES = 32  # köprüyle ortak gizli anahtar
 NONCE_BYTES = 16  # her bağlantıda yeni, rastgele soru
+TAG_BYTES = 16  # imzanın (HMAC-SHA256) kısaltılmış boyu: 128 bit
+PC, BRIDGE = "gs", "bridge"  # imzalardaki yön etiketleri: PC'nin ve köprünün yazdıkları
 
 CODEC_H264 = 1
 CODEC_H265 = 2
@@ -84,6 +87,69 @@ def proof(key: bytes, label: str, first: str, second: str) -> str:
     return hmac.new(key, f"kasif {label} {first} {second}".encode(), hashlib.sha256).hexdigest()
 
 
+def session_key(key: bytes, bridge_nonce: str, pc_nonce: str) -> bytes:
+    """Oturum anahtarı: HMAC-SHA256(anahtar, "kasif oturum <köprünün sorusu> <PC'nin sorusu>"). İki taraf da el
+    sıkışmadaki iki soruyu bilir; asıl anahtar gibi ağda dolaşmaz. Sorular her bağlantıda yeni olduğu için oturum
+    anahtarı da her bağlantıda yeni: eski bir bağlantıdan kaydedilmiş imzalı satır yenisinde işe yaramaz."""
+    return hmac.new(key, f"kasif oturum {bridge_nonce} {pc_nonce}".encode(), hashlib.sha256).digest()
+
+
+def line_tag(session: bytes, label: str, number: int, body: bytes) -> str:
+    """Satırın imzası: HMAC-SHA256(oturum, "<yön> <sıra> <json>")'un ilk 16 baytı, onaltılık. Yön etiketi, bir tarafın
+    satırının öteki taraf yazmış gibi geri yollanmasını önler."""
+    tag = hmac.new(session, f"{label} {number} ".encode() + body, hashlib.sha256).digest()
+    return tag[:TAG_BYTES].hex()
+
+
+def video_tag(session: bytes, header: bytes, payload: bytes) -> bytes:
+    """Video karesinin imzası: HMAC-SHA256(oturum, "video" + başlık + kare)'nin ilk 16 baytı. Kare başlıktan sonra,
+    kendisinden sonra imzası gelir."""
+    mac = hmac.new(session, b"video", hashlib.sha256)
+    mac.update(header)
+    mac.update(payload)
+    return mac.digest()[:TAG_BYTES]
+
+
+class SignatureError(ProtocolError):
+    """İmza ya da sıra tutmuyor: satır yolda değiştirilmiş, araya satır sokulmuş ya da eski bir satır yeniden yollanmış
+    olabilir. Bağlantı kapatılır: imzası tutmayan bir kaynağa güvenilmez."""
+
+
+class Channel:
+    """El sıkışmadan sonraki kontrol kanalı: yollanan her satır imzalanır, gelen her satırın imzası ve sırası
+    denetlenir.
+
+    Satır biçimi: "<sıra> <imza> <json>\n". Sıra her yönde 1'den başlar ve birer artar (TCP sırayı korur; boşluk ya da
+    tekrar araya girilmiş demektir). JSON'a dokunulmaz: imza satırın baytları üstündedir, iki dilin JSON yazımı farklı
+    olsa da tutar. Benzetme: her mektubun zarfına numara ve mühür basılır; numarası atlayan ya da mührü tutmayan
+    mektup açılmaz."""
+
+    def __init__(self, session: bytes, mine: str, theirs: str) -> None:
+        """mine: bu tarafın yön etiketi (PC ya da BRIDGE); theirs: öteki tarafın."""
+        self._session, self._mine, self._theirs = session, mine, theirs
+        self.sent = self.received = 0
+
+    def seal(self, line: bytes) -> bytes:
+        """Yollanacak JSON satırı (encode'un çıktısı) → imzalı satır."""
+        body = line.rstrip(b"\n")
+        self.sent += 1
+        return f"{self.sent} {line_tag(self._session, self._mine, self.sent, body)} ".encode() + body + b"\n"
+
+    def open(self, line: bytes) -> bytes:
+        """Gelen imzalı satır → JSON'u (bayt). İmzasızsa, sırası atlıyorsa ya da imzası tutmuyorsa SignatureError."""
+        parts = line.rstrip(b"\r\n").split(b" ", 2)
+        if len(parts) != 3 or not parts[0].isdigit():
+            raise SignatureError("imzasız satır")
+        number = int(parts[0])
+        if number != self.received + 1:
+            raise SignatureError(f"sıra tutmuyor: {self.received + 1} bekleniyordu, gelen {number}")
+        expected = line_tag(self._session, self._theirs, number, parts[2])
+        if not hmac.compare_digest(expected.encode(), parts[1]):
+            raise SignatureError("imza tutmuyor")
+        self.received = number
+        return parts[2]
+
+
 def same_proof(expected: str, received: object) -> bool:
     """Kanıtları sabit sürede karşılaştırır: yanıtın süresinden doğru kanıt tahmin edilemesin."""
     return hmac.compare_digest(expected.encode(), str(received).encode())
@@ -94,12 +160,14 @@ class Handshake:
     1. köprü sorusunu yollar: {"type": "challenge", "proto": 2, "nonce": ...};
     2. PC kanıtını ve kendi sorusunu yollar (answer): {"type": "auth", "role": "gs", "proto": 2, "nonce", "mac"};
     3. köprü PC'yi doğrularsa hello'suna kendi kanıtını ekler; PC onu denetler (video_port). Köprü de anahtarı bilmeli:
-       bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenilmez."""
+       bilmeyen bir cihazın telemetrisine ve görüntüsüne güvenilmez.
+    Hello doğrulanınca session dolar: bundan sonraki her satır ve video karesi onunla imzalanır (Channel, video_tag)."""
 
     def __init__(self, key: bytes) -> None:
         self._key = key
         self._nonce = nonce()
         self._bridge_nonce: str | None = None
+        self.session: bytes | None = None  # oturum anahtarı; hello doğrulanınca
 
     def answer(self, message: dict[str, Any]) -> bytes:
         """Köprünün sorusuna PC'nin auth satırı."""
@@ -121,6 +189,7 @@ class Handshake:
         port = number(message.get("video_port"), "hello.video_port")
         if not port.is_integer() or not 0 < port < 65536:
             raise ProtocolError(f"geçersiz video bağlantı noktası: {port}")
+        self.session = session_key(self._key, self._bridge_nonce, self._nonce)
         return int(port)
 
 
@@ -176,6 +245,11 @@ class Telemetry:
     altitude: float | None = None  # m, kalkış noktasına göre (barometrik; eksi olabilir)
     tof: float | None = None  # m, aşağıdaki ilk yüzeye; yalnız DJI ToF'u kullanırken (köprü öbür durumda null yollar)
     battery: float | None = None  # pil, %
+    # Köprü 3.0.0'da eklenenler (zincirin hız ve yatay denetimleri, Faz 6g). Eski kayıtlarda yok: None.
+    sticks: tuple[float, float, float, float] | None = None  # kumanda çubukları −1…1: sol yatay, sol dikey, sağ yatay,
+    # sağ dikey (Mod 2'de sağ çubuk yatay hareket, sol yatay dönüş)
+    positioning: str | None = None  # DJI'ın konum kaynağı: GPS, MVO (görüş), RTK, NONE, UNKNOWN
+    vision: bool | None = None  # DJI görüşle konum tutuyor mu
 
 
 def telemetry(message: dict[str, Any]) -> Telemetry:
@@ -199,7 +273,34 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
         altitude=_optional(message, "alt"),
         tof=_optional(message, "tof"),
         battery=_optional(message, "bat"),
+        sticks=_sticks(message),
+        positioning=_text(message, "pos_src"),
+        vision=_flag(message, "vision"),
     )
+
+
+def _sticks(message: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    value = message.get("rc")
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) != 4:
+        raise ProtocolError(f"telem.rc dört sayı olmalı, gelen: {value!r}")
+    left_h, left_v, right_h, right_v = (number(v, "telem.rc") for v in value)
+    return left_h, left_v, right_h, right_v
+
+
+def _text(message: dict[str, Any], key: str) -> str | None:
+    value = message.get(key)
+    if value is not None and not isinstance(value, str):
+        raise ProtocolError(f"telem.{key} metin olmalı, gelen: {value!r}")
+    return value
+
+
+def _flag(message: dict[str, Any], key: str) -> bool | None:
+    value = message.get(key)
+    if value is not None and not isinstance(value, bool):
+        raise ProtocolError(f"telem.{key} mantıksal olmalı, gelen: {value!r}")
+    return value
 
 
 def _optional(message: dict[str, Any], key: str) -> float | None:

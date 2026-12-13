@@ -76,12 +76,22 @@ flowchart LR
   kadar son bilinen değer, ilk uçuşta 185 ms kullanılır: köprü 2.0.1'in (K1) masa testlerinde fark 180–188 ms,
   köprü yeniden başlatılsa da aynı. O arada durum satırı "ölçülmedi: gimbali bir kez aşağı yukarı oynatın" der.
 - **60 s kuralı:** uçarken son ölçüm 60 s'den eskiyse `stale` olur; durum satırı "dönüş gerekli" der. Tahminci
-  dönüşü kendisi yaptıramaz; komutlar Faz 6'da gelince otonom uçuş o zaman kısa bir gövde dönüşü ekleyebilir
-  ([PLAN](../PLAN.md)). Kayıtlarda fark uçuş içinde kaymıyor (12 ve 13 dakikalık iki uçuşta dakikada ±2 ms); kural
+  dönüşü kendisi yaptıramaz. Faz 6'da kalkıştan sonra gimbal taraması komutla yapılıyor ve fark eskiyince pilota
+  öğüt veriliyor (aşağıda, "Faz 6: otomatik tarama"); sanal çubukla gövde dönüşü sahibinin kararını bekliyor. Kayıtlarda fark uçuş içinde kaymıyor (12 ve 13 dakikalık iki uçuşta dakikada ±2 ms); kural
   bir güvenlik ağı.
 
 Ölçüm aracı aynı hesabı (`motion_windows`, `frame_motion`, `measure_window`) bir kaydın tamamında yapar
 ([OLCUM](OLCUM.md)).
+
+### Faz 6: otomatik tarama (`kasif.sweep`)
+
+Faz 1'de taramayı pilot yapıyordu (durum satırı hatırlatıyordu). Faz 6'da komutla (sahibinin kuralı, 2026-11-27):
+- **Kalkıştan 2 s sonra** (DJI "havada" der) gimbal şimdiki açısından 30° aşağı döner, 1,5 s sonra geri gelir. Köprü
+  gimbali 1 s'de döndürür (~30°/s): tahmincinin dönüş eşiğinin (5°/s) üstünde; fark bu taramadan ölçülür. Kamera
+  zaten dibe bakıyorsa (−90°'ye 30°'den yakın) tarama yukarı yapılır. Bir uçuşta bir kez; inip yeniden kalkınca yine.
+- **Fark 60 s'den eskiyse** (tahmincinin `stale`'i) pilota "Fark 60 s'dir ölçülmedi: gövdeyle ya da gimballe yavaşça
+  biraz dön" denir. Otonom gövde dönüşü (sanal çubukla kısa bir dönüş) sahibinin onayını bekliyor; yazılmadı.
+- Emniyet bekçisi (`kasif.safety.Watch`) her bakışta çağırır; yalnız canlı köprüyle (kayıtta komut yok).
 
 ## Gerçek kayıtlarda (2026-11-27)
 
@@ -117,6 +127,8 @@ başladı. Karşılaştırma için ölçüm aracının aynı kayıttan bulduğu:
 5–215 ms) tahmini 160'tan 80 ms'ye çekti. "Yalnız uçarken" kuralı bu yüzden eklendi.
 
 ## Önemli işlevler
+
+- `sweep.Sweep`: kalkıştan sonra bir gimbal taraması (yerde → oturuyor → taramada → bitti), fark eskiyince öğüt.
 
 - **`LagEstimator(initial_ms, learn)`:** uçarken öğrenen tahminci. `learn=False`: fark sabit kalır.
   - `frame(t, image)`: bir kare; görüntüsü yoksa (kullanılamayan kare) hareket onun üzerinden ölçülmez.
@@ -158,6 +170,10 @@ Yok. Sabitler kodda, gerekçeleriyle:
 
 ## Testler
 
+- `tests/unit/test_sweep.py` (4 test): her kalkıştan sonra bir tarama (30° aşağı, 1,5 s sonra geri; uçuşta bir kez,
+  yeniden kalkışta yine); kamera dibe bakıyorsa yukarı; gimbalin açısı gelene kadar bekler; fark eskiyince öğüt
+  (yalnız taramadan sonra).
+
 - **`tests/unit/test_lag.py` (18 test):** değerleri bilinen sentetik kayıtlar; dokulu sahne, kamera dönüşü telemetriden
   bilerek geç gösterir.
   - Gimbal taraması: gerçek fark 250 ms, tahminci 185'ten başlar. İlk tarama bitince öğrenir. Öğrenmeden önceki
@@ -188,7 +204,8 @@ Yok. Sabitler kodda, gerekçeleriyle:
 ## Bilinen sınırlar
 
 - Yalnız kamera dönerken öğrenir; düz uçuşta fark olduğu gibi kalır. 60 s kuralı bunu görünür kılar ama dönüşü
-  kendisi yaptıramaz (Faz 6'ya kadar pilot yapar).
+  kendisi yaptıramaz: Faz 6'dan beri kalkıştan sonraki gimbal taraması otomatik; sonrasında dönüşü pilot yapar
+  (öğütle).
 - Köprü 2.0.0 ve öncesinde telemetri değerinin kendi anı yok (köprü bulgusu K1); öğrenilen fark bu bayatlığı da
   içerir. Köprü 2.0.1 değerin geldiği anı (`gimbal_t`) yolluyor; tahminci ve ölçüm aracı açıyı o ana yerleştirir,
   fark artık yalnız görüntünün gecikmesine bağlı. Telefonda doğrulandı (2026-11-27, üç masa testi, köprü iki kez

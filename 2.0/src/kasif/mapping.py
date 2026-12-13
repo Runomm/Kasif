@@ -82,6 +82,7 @@ class Map:
         self._weak: list[tuple[Floats32, Floats, Floats]] = []  # zayıf karelerin derinliği, kamerası, yeri (sarı alan)
         self._cache: tuple[npt.NDArray[np.int64], Floats32, Floats32] | None = None  # _voxels'in sonucu
         self._trees: dict[bool, o3d.geometry.KDTreeFlann | None] = {}  # engellerin arama ağacı (kıyılı, kıyısız)
+        self._edges: tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]] | None = None  # edges'in sonucu
         self.frames = 0  # haritaya işlenen kare
 
     def integrate(
@@ -114,7 +115,7 @@ class Map:
         self._grid.integrate(blocks, depth_image, color_image, k, k, extrinsic, 1.0, self.max_depth, self.truncation)
         if weak:
             self._weak.append((clean, intrinsics, pose))
-        self._cache, self._trees = None, {}
+        self._cache, self._trees, self._edges = None, {}, None
         self.frames += 1
 
     def add(self, placement: Placement, image: Image | None = None, weak: bool = False, draw: bool = True) -> bool:
@@ -161,16 +162,19 @@ class Map:
     def edges(self) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
         """Kıyının adayları: komşusu bu haritada bilinmeyen boş küpler. Sonuç: (boş küp, bilinmeyen komşusu) çiftleri,
         tamsayı küp konumu, (M, 3) ve (M, 3); bir küp her bilinmeyen komşusu için bir kez. Alt haritalı haritada
-        (kasif.submaps) komşu öbür alt haritalarda da bilinmiyorsa kıyıdır."""
-        keys, tsdf, weight = self._voxels()
-        cells = _cells(keys[(weight > 0) & (tsdf >= FREE_TSDF)])
-        inner, outer = [], []
-        for side in SIDES:
-            found, index = _find(keys, _key(cells + side))
-            unknown = ~(found & (weight[index] > 0))
-            inner.append(cells[unknown])
-            outer.append(cells[unknown] + side)
-        return np.vstack(inner), np.vstack(outer)
+        (kasif.submaps) komşu öbür alt haritalarda da bilinmiyorsa kıyıdır. Harita değişene kadar önbellekte (alt
+        haritalı haritada kapalı parçalarınki hiç değişmez); dönen diziler değiştirilmemeli."""
+        if self._edges is None:
+            keys, tsdf, weight = self._voxels()
+            cells = _cells(keys[(weight > 0) & (tsdf >= FREE_TSDF)])
+            inner, outer = [], []
+            for side in SIDES:
+                found, index = _find(keys, _key(cells + side))
+                unknown = ~(found & (weight[index] > 0))
+                inner.append(cells[unknown])
+                outer.append(cells[unknown] + side)
+            self._edges = np.vstack(inner), np.vstack(outer)
+        return self._edges
 
     def clearance(self, points: Floats, shore: bool = True) -> Floats:
         """Noktaların en yakın engele uzaklığı, m (engel: obstacles; shore: bilinen bölgenin kıyısı da engel). Boş

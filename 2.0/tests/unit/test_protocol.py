@@ -37,6 +37,9 @@ def test_constants_match_the_bridge() -> None:
     assert bridge["CLIENT_SILENCE_MS"] == protocol.CLIENT_SILENCE_MS
     assert bridge["KEY_BYTES"] == protocol.KEY_BYTES
     assert bridge["NONCE_BYTES"] == protocol.NONCE_BYTES
+    assert bridge["TAG_BYTES"] == protocol.TAG_BYTES
+    labels = dict(re.findall(r'const val (PC_LABEL|BRIDGE_LABEL) = "(\w+)"', kotlin()))
+    assert labels == {"PC_LABEL": protocol.PC, "BRIDGE_LABEL": protocol.BRIDGE}
     assert protocol.PING_PERIOD_MS * 3 <= protocol.CLIENT_SILENCE_MS  # iki ping kaybolsa da bekçi tetiklenmez
 
 
@@ -45,6 +48,80 @@ def test_proof_matches_the_bridge() -> None:
     found = re.search(r'PROOF_VECTOR = "([0-9a-f]{64})"', kotlin("test/" + PACKAGE + "/ProtocolTest.kt"))
     assert found is not None
     assert protocol.proof(KEY, "gs", "00" * 16, "ff" * 16) == found.group(1)
+
+
+def vector(name: str) -> str:
+    """ProtocolTest.kt'deki bir örnek değer (Kotlin dizgisi; kaçışlı tırnaklar çözülür)."""
+    found = re.search(name + r' = "((?:[^"\\]|\\.)*)"', kotlin("test/" + PACKAGE + "/ProtocolTest.kt"))
+    assert found is not None, name
+    return found.group(1).replace('\\"', '"')
+
+
+def test_session_key_and_signatures_match_the_bridge() -> None:
+    """Oturum anahtarı, imzalı satır ve video imzası köprünün birim testindeki örneklerle aynı (sözleşme 3)."""
+    session = protocol.session_key(KEY, "00" * 16, "ff" * 16)
+    assert session.hex() == vector("SESSION_VECTOR")
+    sealed = protocol.Channel(session, protocol.BRIDGE, protocol.PC).seal(b'{"type":"pong","seq":1}\n')
+    assert sealed == vector("SEALED_VECTOR").encode() + b"\n"
+    assert protocol.video_tag(session, bytes(range(32)), b"kasif").hex() == vector("VIDEO_TAG_VECTOR")
+
+
+def test_channel_signs_and_checks_both_ways() -> None:
+    """PC'nin imzaladığını köprü, köprününkini PC açar; sıra her yönde 1'den başlar ve birer artar."""
+    session = protocol.session_key(KEY, "00" * 16, "ff" * 16)
+    pc, bridge = (
+        protocol.Channel(session, protocol.PC, protocol.BRIDGE),
+        protocol.Channel(session, protocol.BRIDGE, protocol.PC),
+    )
+    for seq in (1, 2, 3):
+        line = pc.seal(protocol.ping(seq, 5.0))
+        assert line.startswith(f"{seq} ".encode())
+        assert protocol.decode(bridge.open(line))["seq"] == seq
+    answer = bridge.seal(protocol.encode({"type": "pong", "seq": 3}))
+    assert protocol.decode(pc.open(answer))["type"] == "pong"
+    assert (pc.sent, pc.received, bridge.sent, bridge.received) == (3, 1, 1, 3)
+
+
+def _tampered(line: bytes) -> bytes:
+    return line.replace(b'"seq":1', b'"seq":2')
+
+
+@pytest.mark.parametrize(
+    ("make", "error"),
+    [
+        (_tampered, "imza tutmuyor"),  # yolda değiştirilmiş
+        (lambda line: line.replace(b"1 ", b"2 ", 1), "sıra tutmuyor"),  # araya satır sokulmuş
+        (lambda line: line.split(b" ", 2)[2], "imzasız"),  # imzasız
+        (lambda line: b"+" + line, "imzasız"),  # sıra yalnız rakam
+    ],
+)
+def test_channel_rejects_forged_lines(make: Any, error: str) -> None:
+    session = protocol.session_key(KEY, "00" * 16, "ff" * 16)
+    line = protocol.Channel(session, protocol.PC, protocol.BRIDGE).seal(protocol.ping(1, 5.0))
+    with pytest.raises(protocol.SignatureError, match=error):
+        protocol.Channel(session, protocol.BRIDGE, protocol.PC).open(make(line))
+
+
+def test_channel_rejects_replayed_reflected_and_foreign_lines() -> None:
+    session = protocol.session_key(KEY, "00" * 16, "ff" * 16)
+    line = protocol.Channel(session, protocol.PC, protocol.BRIDGE).seal(protocol.ping(1, 5.0))
+    bridge = protocol.Channel(session, protocol.BRIDGE, protocol.PC)
+    bridge.open(line)
+    with pytest.raises(protocol.SignatureError, match="sıra tutmuyor"):
+        bridge.open(line)  # aynı satır yeniden yollanmış
+    with pytest.raises(protocol.SignatureError, match="imza tutmuyor"):
+        protocol.Channel(session, protocol.PC, protocol.BRIDGE).open(line)  # PC'nin kendi satırı ona geri yollanmış
+    other = protocol.session_key(KEY, "00" * 16, "ee" * 16)  # başka bir bağlantının oturumu
+    with pytest.raises(protocol.SignatureError, match="imza tutmuyor"):
+        protocol.Channel(other, protocol.BRIDGE, protocol.PC).open(line)
+
+
+def test_handshake_ends_with_the_session_key() -> None:
+    handshake = protocol.Handshake(KEY)
+    assert handshake.session is None
+    auth = protocol.decode(handshake.answer(challenge()))
+    handshake.video_port(bridge_hello(auth))
+    assert handshake.session == protocol.session_key(KEY, "00" * 16, auth["nonce"])
 
 
 def test_video_header_layout_matches_the_bridge() -> None:
@@ -232,8 +309,8 @@ def test_every_connection_asks_a_new_question() -> None:
 @pytest.mark.parametrize(
     ("message", "error"),
     [
-        (challenge(proto=1), "sözleşme sürümü 2 değil, gelen: 1; köprü güncellenmeli"),
-        ({"type": "hello", "role": "bridge", "proto": 1, "video_port": 9001}, "sözleşme sürümü 2 değil"),
+        (challenge(proto=1), "sözleşme sürümü 3 değil, gelen: 1; köprü güncellenmeli"),
+        ({"type": "hello", "role": "bridge", "proto": 1, "video_port": 9001}, "sözleşme sürümü 3 değil"),
         (challenge(type="hello"), "challenge bekleniyordu"),
         (challenge(nonce="00" * 15), "köprünün sorusu geçersiz"),
         (challenge(nonce="AB" * 16), "köprünün sorusu geçersiz"),
@@ -304,3 +381,28 @@ def test_where_a_value_is_placed_in_time() -> None:
     assert protocol.placed(960.0, 1000.0, 860.0) == 960.0
     assert protocol.placed(960.0, 1100.0, 960.0) == 1100.0
     assert protocol.placed(1000.0, 1000.0, None) == 1000.0
+
+
+def test_telemetry_carries_sticks_and_positioning() -> None:
+    """Köprü 3.0.0'ın alanları: kumanda çubukları, DJI'ın konum kaynağı, görüşle konum tutma (Faz 6g)."""
+    message = {"type": "telem", "t": 5, "rc": [0.0, 0.1, -0.02, 0.5], "pos_src": "MVO", "vision": True}
+    sample = protocol.telemetry(message)
+    assert sample.sticks == (0.0, 0.1, -0.02, 0.5)
+    assert sample.positioning == "MVO"
+    assert sample.vision is True
+    old = protocol.telemetry({"type": "telem", "t": 5})
+    assert (old.sticks, old.positioning, old.vision) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    ("field", "error"),
+    [
+        ({"rc": [0.0, 0.0, 0.0]}, "telem.rc dört sayı"),
+        ({"rc": [0.0, 0.0, 0.0, "x"]}, "telem.rc"),
+        ({"pos_src": 3}, "telem.pos_src metin"),
+        ({"vision": 1}, "telem.vision mantıksal"),
+    ],
+)
+def test_broken_sticks_or_positioning_are_rejected(field: dict[str, Any], error: str) -> None:
+    with pytest.raises(protocol.ProtocolError, match=re.escape(error)):
+        protocol.telemetry({"type": "telem", "t": 5} | field)

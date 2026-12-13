@@ -11,6 +11,7 @@ import dji.sdk.keyvalue.key.DJIKeyInfo
 import dji.sdk.keyvalue.key.FlightAssistantKey
 import dji.sdk.keyvalue.key.FlightControllerKey
 import dji.sdk.keyvalue.key.GimbalKey
+import dji.sdk.keyvalue.key.RemoteControllerKey
 import dji.sdk.keyvalue.value.camera.CameraExposureCompensation
 import dji.sdk.keyvalue.value.camera.CameraMode
 import dji.sdk.keyvalue.value.camera.CameraStorageInfos
@@ -73,6 +74,7 @@ object DroneLink {
     private const val TAG = "DroneLink"
 
     data class Stick(val fwd: Double, val right: Double, val up: Double, val yawRate: Double)
+    private const val STICK_FULL = 660.0  // MSDK'nın çubuk ölçeği: tam itiş
     private val ZERO = Stick(0.0, 0.0, 0.0, 0.0)
 
     // DJI: VELOCITY + BODY modunda roll -> gövde X (ileri), pitch -> gövde Y (sağ).
@@ -112,6 +114,13 @@ object DroneLink {
     @Volatile private var recordingSec: Int? = null
     @Volatile private var urgentStopMode: FCUrgentStopMotorMode? = null  // DJI Fly "Acil Pervane Durdurma"
     @Volatile private var downVisionMm: Int? = null                      // aşağı bakan görüş: zemine mesafe (mm)
+    // Kumanda çubukları (MSDK: −660…660) ve DJI'ın konum kaynağı: zincirin hız ve yatay denetimleri (Faz 6g)
+    @Volatile private var stickLeftH: Int? = null
+    @Volatile private var stickLeftV: Int? = null
+    @Volatile private var stickRightH: Int? = null
+    @Volatile private var stickRightV: Int? = null
+    @Volatile private var positioning: String? = null                    // GPS, MVO (görüş), RTK, NONE, UNKNOWN
+    @Volatile private var visionUsed: Boolean? = null                    // görüşle konum tutma kullanılıyor mu
     @Volatile private var healthInfos: List<DJIDeviceHealthInfo> = emptyList()
     @Volatile var vsState: VirtualStickState? = null; private set
 
@@ -197,6 +206,12 @@ object DroneLink {
             landConfirmNeeded = it
         }
         FlightControllerKey.KeyGPSSignalLevel.create().listen(this) { gpsLevel = it }
+        RemoteControllerKey.KeyStickLeftHorizontal.create().listen(this) { stickLeftH = it }
+        RemoteControllerKey.KeyStickLeftVertical.create().listen(this) { stickLeftV = it }
+        RemoteControllerKey.KeyStickRightHorizontal.create().listen(this) { stickRightH = it }
+        RemoteControllerKey.KeyStickRightVertical.create().listen(this) { stickRightV = it }
+        FlightControllerKey.KeyPositioningDataSource.create().listen(this) { positioning = it?.name }
+        FlightControllerKey.KeyIsVisionSensorUsed.create().listen(this) { visionUsed = it }
         FlightControllerKey.KeyFCUrgentStopMotorMode.create().listen(this) { urgentStopMode = it }
         CameraKey.KeyCameraMode.create().listen(this) { cameraMode = it }
         CameraKey.KeyIsRecording.create().listen(this) { recording = it }
@@ -356,6 +371,11 @@ object DroneLink {
         put("sim", runCatching { SimulatorManager.getInstance().isSimulatorEnabled }.getOrDefault(false))
         // LEVEL_0..LEVEL_5 (ve LEVEL_10) -> sayı; LEVEL_NONE / UNKNOWN -> null
         put("gps_level", gpsLevel?.name?.removePrefix("LEVEL_")?.toIntOrNull() ?: JSONObject.NULL)
+        val sticks = listOf(stickLeftH, stickLeftV, stickRightH, stickRightV)
+        // kumanda çubukları −1…1: sol yatay, sol dikey, sağ yatay, sağ dikey (Mod 2'de sağ çubuk yatay hareket)
+        put("rc", if (sticks.all { it != null }) arr(*sticks.map { it!! / STICK_FULL }.toTypedArray()) else JSONObject.NULL)
+        put("pos_src", positioning ?: JSONObject.NULL)
+        put("vision", visionUsed ?: JSONObject.NULL)
         val storage = (shown["storage"] as? CameraStorageInfos)?.currentCameraStorageInfo
         put("cam", JSONObject()
             .put("mode", cameraMode?.name ?: JSONObject.NULL)

@@ -1,0 +1,544 @@
+"""Yer istasyonu: canlı hat ve izleme (Faz 6a; docs/bilesenler/ISTASYON.md).
+
+Kaynak (canlı köprü ya da gerçek hızda oynatılan kayıt) → kare seçici (canlı kip) → motor → zincir, döngü kapama, alt
+haritalar. Kaynak saniyede 30 kare verir; motor bir pencereye ~0,6 s harcar. Bu yüzden iki iş parçacığı çalışır:
+- giriş: kareleri okur, seçiciden geçirir, anahtar kareyi sıraya koyar;
+- harita: sıradan alır, motoru çalıştırır, haritayı günceller.
+Benzetme: garson ve aşçı. Garson masaları bekletmez; siparişler fişte birikir. Fiş birikirse harita dünyayı geriden
+görür; pilot yavaşlamalıdır (kasif.advisor).
+
+Zaman köprünün saatiyle tutulur (Frame.t): canlıda PC'nin saati + saat farkı, kayıtta oynatmanın saati. İzleme
+(Status) her verinin yaşını, motorun süresini, sırayı ve zincirin durumunu verir; emniyet denetçisi ve arayüz yalnız
+Status'a ve haritanın sorgularına bakar (Station.clearance)."""
+
+from __future__ import annotations
+
+import bisect
+import itertools
+import json
+import math
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+
+from kasif import config, protocol, recording
+from kasif.chain import UP_NED, Chain, Placement, clues
+from kasif.engine import Engine, Floats, scale_intrinsics
+from kasif.engine_process import EngineError
+from kasif.graph import LOOP
+from kasif.loop import Loops
+from kasif.loop import Settings as LoopSettings
+from kasif.replay import NED_TO_UP, recorded_camera
+from kasif.scale import Scale
+from kasif.selector import LIVE, Keyframe, Limits, Selector
+from kasif.source import Frame, RecordingSource
+from kasif.submaps import Atlas
+
+TRUSTED = frozenset({"güvenilir", "yeniden ölçüldü"})  # konumu bilinen hükümler (kasif.chain)
+DOUBTFUL = frozenset({"şüpheli", "atlandı"})  # haritaya güvenilir giremeyen bakış: yeniden bakılmalı
+REVISIT_DEG = 20.0  # sonraki güvenilir kare bu kadar yakın bir yöne bakınca yeniden bakılacak yön silinir
+OVERVIEW_CELL_M = 0.1  # üstten görünüşün engel noktaları bu boyda küplere seyreltilir
+JOURNAL_PERIOD_S = 0.5  # izleme günlüğüne bu aralıkla bir satır
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Canlı hattın ayarları."""
+
+    limits: Limits = LIVE  # kare seçicinin kipi: canlıda titiz (karar 0011)
+    tof: bool = True  # ToF'la ölçek ve yükseklik çapası
+    loops: LoopSettings = field(default_factory=LoopSettings)  # poz grafiği ve döngü kapama (Faz 5)
+    colors: bool = False  # harita karelerin renkleriyle (yalnız görmek için; arayüzün üstten görünüşü renksiz)
+
+
+@dataclass(frozen=True)
+class Status:
+    """Canlı hattın o anki durumu: emniyet denetçisinin ve arayüzün okuduğu tek şey (haritanın sorguları dışında)."""
+
+    t: float  # şimdi, köprü saati ms
+    frames: int  # kaynaktan gelen kare
+    keyframes: int  # seçilen anahtar kare
+    mapped: int  # haritaya işlenmiş anahtar kare
+    queue: int  # sırada bekleyen anahtar kare
+    frame_age_ms: float  # son karenin yaşı: video akıyor mu (kare yoksa sonsuz)
+    telemetry_age_ms: float  # son telemetrinin yaşı (telemetri yoksa sonsuz)
+    map_age_ms: float  # haritaya en son işlenen karenin yaşı: harita dünyayı ne kadar geriden görüyor
+    wait_ms: float  # sıradaki en eski anahtar karenin bekleyişi (sıra boşsa 0)
+    work_ms: float  # son anahtar karenin işlenmesi (motor + harita); henüz yoksa nan
+    parts_ms: tuple[float, float, float]  # ... parçaları: zincir (motor), döngü (arama, doğrulama, grafik), harita
+    lost_ms: float  # konumun son bilindiği andan (station.known) beri geçen süre; hiç bilinmediyse sonsuz
+    verdict: str | None  # son anahtar karenin zincirdeki hükmü
+    problems: tuple[str, ...]  # son anahtar karenin tutmayan denetimleri ("ortak kare", "yön", "dikey")
+    revisit: tuple[float, ...]  # yeniden bakılması gereken yönler (kuzeyden saat yönünde °), eskiden yeniye
+    segments: int  # zincirin parçası
+    loops: int  # kapanan döngü
+    weak: int  # zayıf anahtar kare
+    bridges: int  # köprü karesi
+    rejected: dict[str, int]  # seçicinin reddettikleri, nedene göre
+    engine_errors: int  # motorun hata verdiği pencere (süreç kendini yeniden başlatır)
+    scale: float  # ToF'la bulunan ölçek (yoksa 1)
+    position: tuple[float, float, float] | None  # haritada son bilinen yer (doğu, kuzey, yukarı), m
+    heading_deg: float | None  # kameranın baktığı yön, kuzeyden saat yönünde
+    telemetry: protocol.Telemetry | None  # son telemetri (ToF, hız, batarya, uçuyor mu)
+    finished: bool  # kaynak bitti ve sıra boşaldı (kayıtta); canlıda bağlantı kapanınca
+    error: str | None  # harita iş parçacığını durduran hata; yoksa None
+
+    def as_dict(self) -> dict[str, Any]:
+        """İzleme günlüğünün satırı: JSON'a yazılabilir (sonsuz ve nan yerine None; telemetriden yalnız zamanı)."""
+        out = {name: value for name, value in asdict(self).items() if name != "telemetry"}
+        out["telemetry_t"] = None if self.telemetry is None else self.telemetry.t
+        return {name: _plain(value) for name, value in out.items()}
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+class Station:
+    """Canlı hattın çekirdeği. push giriş iş parçacığından, process harita iş parçacığından çağrılır; status ve
+    clearance herhangi bir iş parçacığından. now: köprü saatinde şimdi (ms); telemetry: son telemetriyi veren işlev."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        now: Callable[[], float],
+        telemetry: Callable[[], protocol.Telemetry | None] = lambda: None,
+        camera: Floats | None = None,
+        camera_size: tuple[int, int] = (1280, 720),
+        settings: Settings | None = None,
+    ) -> None:
+        self.settings = settings or Settings()
+        self._engine = engine
+        self._now = now
+        self._telemetry = telemetry
+        self._camera, self._camera_size = camera, camera_size
+        self.selector = Selector(self.settings.limits)
+        self.scale = Scale() if self.settings.tof else None
+        self.atlas = Atlas()
+        self.chain: Chain | None = None
+        self.loops: Loops | None = None
+        self.placements: list[Placement] = []
+        self._lock = threading.Lock()
+        self._pending: deque[float] = deque()  # sıradaki anahtar karelerin zamanları, eskiden yeniye
+        self._revisit: list[float] = []  # zayıf, şüpheli ya da işlenemeyen bakışların yönü
+        self._frames = self._keyframes = self._weak = self._bridges = self._engine_errors = 0
+        self._last_frame_t = self._mapped_t = self._trusted_t = -math.inf
+        self._work_ms = math.nan
+        self._parts_ms = (math.nan, math.nan, math.nan)
+        self._finished = False
+        self._error: str | None = None
+        self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
+        self._version = 0  # harita her değiştiğinde artar (üstten görünüşün önbelleği)
+        self._overview: tuple[int, Floats, Floats] | None = None  # (sürüm, engeller, yol)
+
+    # --- giriş iş parçacığı ---
+
+    def push(self, frame: Frame) -> list[Keyframe]:
+        """Kaynaktan gelen kare: seçiciden geçer; seçilen anahtar kareler sıraya alınmak üzere döner."""
+        with self._lock:  # seçicinin sayaçlarını status da okur
+            keys = self.selector.push(frame)
+            if frame.usable:
+                self._latest = frame
+            self._frames += 1
+            self._last_frame_t = max(self._last_frame_t, frame.t)
+            self._keyframes += len(keys)
+            self._pending.extend(key.frame.t for key in keys)
+        return keys
+
+    def finish(self) -> list[Keyframe]:
+        """Kaynak bitti: seçicinin elinde kalan anahtar kareler."""
+        with self._lock:
+            keys = self.selector.finish()
+            self._keyframes += len(keys)
+            self._pending.extend(key.frame.t for key in keys)
+        return keys
+
+    # --- harita iş parçacığı ---
+
+    def process(self, key: Keyframe) -> Placement | None:
+        """Anahtar kareyi zincire, poz grafiğine ve haritaya işler (motoru çalıştırır). Motor hata verirse kare atlanır
+        ve sayılır; süreç kendini yeniden başlatır (kasif.engine_process)."""
+        start = time.perf_counter()
+        image = key.frame.rgb()
+        if self.chain is None or self.loops is None:
+            size = (image.shape[1], image.shape[0])
+            intrinsics = None if self._camera is None else scale_intrinsics(self._camera, self._camera_size, size)
+            self.chain = Chain(self._engine, intrinsics, np.array(UP_NED), self.scale)
+            self.loops = Loops(self._engine, intrinsics, np.array(UP_NED), self.scale, self.settings.loops)
+        bridge = key.turn_dps > LIVE.turn_dps  # canlı kipte gelmez; kayıttan kipte hızlı dönüş karesi köprü olur
+        seen = clues(key)
+        try:
+            placement = self.chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)
+            if placement.result is not None:
+                self.selector.distance_m = float(np.median(placement.result.depth[-1]))
+            chained = time.perf_counter()
+            moved = self.loops.add(placement, image, seen, key.frame.t / 1000, weak=key.weak, bridge=bridge)
+            looped = time.perf_counter()
+        except EngineError:
+            with self._lock:
+                self._engine_errors += 1
+                self._pending.popleft()
+                self._revisit.append(heading(key.view))
+            return None
+        picture = image if self.settings.colors else None
+        with self._lock:
+            if moved:
+                self.atlas.move(self.loops.poses)
+            self.atlas.add(placement, self.loops.poses, picture, weak=key.weak, draw=not bridge)
+            self._version += 1
+            self.placements.append(placement)
+            self._pending.popleft()
+            self._weak += key.weak
+            self._bridges += bridge
+            self._mapped_t = key.frame.t
+            if known(placement, self.loops.poses):
+                self._trusted_t = key.frame.t
+            seen_at = heading(key.view)
+            if key.weak or placement.verdict in DOUBTFUL:
+                self._revisit.append(seen_at)
+            elif placement.verdict in TRUSTED:
+                self._revisit = [old for old in self._revisit if _apart(old, seen_at) > REVISIT_DEG]
+            done = time.perf_counter()
+            self._work_ms = (done - start) * 1000.0
+            self._parts_ms = ((chained - start) * 1000.0, (looped - chained) * 1000.0, (done - looped) * 1000.0)
+        return placement
+
+    def close_source(self) -> None:
+        """Kaynak bitti ve sıra boşaldı."""
+        with self._lock:
+            self._finished = True
+
+    def fail(self, error: BaseException) -> None:
+        """Harita iş parçacığı beklenmedik bir hatayla durdu: emniyet denetçisi bunu görür (konum ve harita yok)."""
+        with self._lock:
+            self._error = f"{type(error).__name__}: {error}"
+
+    # --- her iş parçacığından ---
+
+    def status(self) -> Status:
+        now = self._now()
+        sample = self._telemetry()
+        with self._lock:
+            position, heading = self._where()
+            return Status(
+                t=now,
+                frames=self._frames,
+                keyframes=self._keyframes,
+                mapped=len(self.placements),
+                queue=len(self._pending),
+                frame_age_ms=now - self._last_frame_t,
+                telemetry_age_ms=math.inf if sample is None else now - sample.t,
+                map_age_ms=now - self._mapped_t,
+                wait_ms=now - self._pending[0] if self._pending else 0.0,
+                work_ms=self._work_ms,
+                parts_ms=self._parts_ms,
+                lost_ms=now - self._trusted_t,
+                verdict=self.placements[-1].verdict if self.placements else None,
+                problems=tuple(self.placements[-1].problems) if self.placements else (),
+                revisit=tuple(self._revisit),
+                segments=len({p.segment for p in self.placements}),
+                loops=0 if self.loops is None else sum(e.kind == LOOP and e.weight > 0 for e in self.loops.graph.edges),
+                weak=self._weak,
+                bridges=self._bridges,
+                rejected=dict(self.selector.rejected),
+                engine_errors=self._engine_errors,
+                scale=1.0 if self.scale is None else self.scale.value,
+                position=position,
+                heading_deg=heading,
+                telemetry=sample,
+                finished=self._finished,
+                error=self._error,
+            )
+
+    def clearance(self, points: Floats) -> Floats:
+        """Noktaların (doğu, kuzey, yukarı; m) en yakın engele uzaklığı, m. Harita boşsa sonsuz."""
+        points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+        with self._lock:
+            if not self.placements:
+                return np.full(len(points), math.inf)
+            return self.atlas.clearance(points @ NED_TO_UP)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
+
+    def preview(self) -> Frame | None:
+        """Son kullanılabilir kare (arayüz gösterir; görüntüye çevirmek ~1 ms, çağıranın işi)."""
+        with self._lock:
+            return self._latest
+
+    def overview(self) -> tuple[Floats, Floats]:
+        """Üstten görünüş için engel noktaları (N × 3) ve yol (son bilinen yerler, M × 3); doğu, kuzey, yukarı, m.
+        Engeller 10 cm'lik küplere seyreltilir; harita değişmedikçe yeniden hesaplanmaz."""
+        with self._lock:
+            if self._overview is None or self._overview[0] != self._version:
+                points = np.zeros((0, 3))
+                path = np.zeros((0, 3))
+                if self.placements and self.loops is not None:
+                    found = self.atlas.obstacles(shore=False) @ NED_TO_UP
+                    points = np.unique(np.round(found / OVERVIEW_CELL_M), axis=0) * OVERVIEW_CELL_M
+                    poses = self.loops.poses
+                    seen = [NED_TO_UP @ poses[p.id][:3, 3] for p in self.placements if known(p, poses)]
+                    path = np.array(seen).reshape(-1, 3)
+                self._overview = (self._version, points, path)
+            return self._overview[1], self._overview[2]
+
+    def state(self, points: Floats) -> npt.NDArray[np.int8]:
+        """Noktaların (doğu, kuzey, yukarı; m) haritadaki durumu: kasif.mapping.UNKNOWN, FREE ya da OCCUPIED."""
+        points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+        with self._lock:
+            if not self.placements:
+                return np.zeros(len(points), dtype=np.int8)  # hepsi bilinmiyor
+            return self.atlas.state(points @ NED_TO_UP)
+
+    def _where(self) -> tuple[tuple[float, float, float] | None, float | None]:
+        """Son güvenilir yer ve kameranın yönü, haritada (doğu, kuzey, yukarı)."""
+        if self.loops is None:
+            return None, None
+        poses = self.loops.poses
+        for placement in reversed(self.placements):
+            if known(placement, poses):
+                pose = poses[placement.id]
+                east, north, up = (NED_TO_UP @ pose[:3, 3]).tolist()
+                forward = pose[:3, 2]  # kameranın bakış ekseni, KDA
+                heading = math.degrees(math.atan2(forward[1], forward[0])) % 360.0
+                return (east, north, up), heading
+        return None, None
+
+
+def known(placement: Placement, poses: dict[int, Floats]) -> bool:
+    """Karenin haritadaki yeri biliniyor mu: poz grafiğinde ilk kareye bağlı ve şüpheli değil. Zincirin ilk karesi
+    ("yeni parça") grafiğin köküdür; sonraki bir "yeni parça" ancak parça köprüsü ya da döngüyle bağlanınca bilinir."""
+    return placement.id in poses and placement.verdict not in DOUBTFUL
+
+
+def heading(view: Floats) -> float:
+    """Bakış yönünün (birim vektör, KDA) pusula açısı: kuzeyden saat yönünde, 0–360°."""
+    return math.degrees(math.atan2(float(view[1]), float(view[0]))) % 360.0
+
+
+def _apart(a: float, b: float) -> float:
+    """İki pusula açısı arasındaki fark, 0–180°."""
+    return abs((a - b + 180.0) % 360.0 - 180.0)
+
+
+class Runner:
+    """Canlı hattı iki iş parçacığında çalıştırır (giriş ve harita); istenirse izleme günlüğü yazar."""
+
+    def __init__(self, station: Station, frames: Iterable[Frame], journal: Path | None = None) -> None:
+        self.station = station
+        self._frames = frames
+        self._journal = journal
+        self._queue: deque[Keyframe | None] = deque()
+        self._ready = threading.Condition()
+        self._stop = threading.Event()
+        self._done = threading.Event()
+        self._threads = [
+            threading.Thread(target=self._input, name="kasif-giris", daemon=True),
+            threading.Thread(target=self._mapper, name="kasif-harita", daemon=True),
+        ]
+        if journal is not None:
+            self._threads.append(threading.Thread(target=self._write, name="kasif-izleme", daemon=True))
+
+    def start(self) -> Runner:
+        for thread in self._threads:
+            thread.start()
+        return self
+
+    def wait(self, timeout_s: float | None = None) -> bool:
+        """Kaynak bitip sıra boşalana (ya da hat durana) kadar bekler; zaman aşımında False."""
+        return self._done.wait(timeout_s)
+
+    def stop(self) -> None:
+        """Hattı durdurur: giriş yeni kare almaz, harita sıradakini bitirip durur."""
+        self._stop.set()
+        self._put(None)
+        for thread in self._threads:
+            thread.join(timeout=30.0)
+
+    def _put(self, key: Keyframe | None) -> None:
+        with self._ready:
+            self._queue.append(key)
+            self._ready.notify()
+
+    def _input(self) -> None:
+        try:
+            for frame in self._frames:
+                if self._stop.is_set():
+                    break
+                for key in self.station.push(frame):
+                    self._put(key)
+            if not self._stop.is_set():
+                for key in self.station.finish():
+                    self._put(key)
+        finally:
+            self._put(None)
+
+    def _mapper(self) -> None:
+        try:
+            while True:
+                with self._ready:
+                    while not self._queue:
+                        self._ready.wait()
+                    key = self._queue.popleft()
+                if key is None or self._stop.is_set():
+                    break
+                self.station.process(key)
+            self.station.close_source()
+        except Exception as error:  # hat durur; hata emniyete ve arayüze görünür (Status.error)
+            self.station.fail(error)
+        finally:
+            self._done.set()
+
+    def _write(self) -> None:
+        assert self._journal is not None
+        self._journal.parent.mkdir(parents=True, exist_ok=True)
+        with self._journal.open("w", encoding="utf-8") as out:
+            while not self._done.wait(JOURNAL_PERIOD_S):
+                out.write(json.dumps(self.station.status().as_dict(), ensure_ascii=False) + "\n")
+                out.flush()
+            out.write(json.dumps(self.station.status().as_dict(), ensure_ascii=False) + "\n")
+
+
+class Pace:
+    """Kaydı gerçek hızda (ya da speed katı hızla) oynatır: kare, kayıttaki anına gelince verilir. now() oynatmanın
+    saatinde şimdidir (köprü saati, ms); ilk kareden önce kaydın başı."""
+
+    def __init__(self, speed: float = 1.0) -> None:
+        self.speed = speed
+        self._t0: tuple[float, float] | None = None  # (kaydın saati, duvar saati)
+
+    def frames(self, frames: Iterable[Frame]) -> Iterator[Frame]:
+        for frame in frames:
+            if self._t0 is None:
+                self._t0 = (frame.t, time.perf_counter())
+            elif math.isfinite(self.speed):
+                delay = self._t0[1] + (frame.t - self._t0[0]) / 1000.0 / self.speed - time.perf_counter()
+                if delay > 0:
+                    time.sleep(delay)
+            yield frame
+
+    def now(self) -> float:
+        if self._t0 is None:
+            return -math.inf
+        if not math.isfinite(self.speed):
+            return math.inf
+        return self._t0[0] + (time.perf_counter() - self._t0[1]) * 1000.0 * self.speed
+
+
+class RecordedTelemetry:
+    """Kaydın telemetrisi, oynatmanın saatine göre: at() o ana kadar gelmiş son örneği verir (canlıdaki
+    LiveSource.last_telemetry'nin karşılığı). period verilirse kayıt art arda oynatılıyordur (`repeated`): şimdiki
+    turun örneği, anı o turun başına kaydırılarak verilir."""
+
+    def __init__(self, rec: recording.Recording, now: Callable[[], float], period: float | None = None) -> None:
+        self._samples = list(rec.telemetry)
+        self._times = [sample.t for sample in self._samples]
+        self._now = now
+        self._period = period
+
+    def __call__(self) -> protocol.Telemetry | None:
+        moment, shift = self._now(), 0.0
+        if self._period is not None and self._times and math.isfinite(moment):
+            shift = max(0.0, (moment - self._times[0]) // self._period * self._period)
+        index = bisect.bisect_right(self._times, moment - shift)
+        if not index:
+            return None
+        sample = self._samples[index - 1]
+        return replace(sample, t=sample.t + shift) if shift else sample
+
+
+def period(rec: recording.Recording, gap_ms: float = 1000.0) -> float:
+    """Kaydın bir turu, ms: ilk telemetriden (ya da kareden) son kareye, gap_ms arayla (art arda oynatma)."""
+    assert rec.packets is not None
+    times = [float(rec.packets.t_bridge[0]), float(rec.packets.t_bridge[-1])]
+    if rec.telemetry:
+        times.append(rec.telemetry[0].t)
+    return max(times) - min(times) + gap_ms
+
+
+def repeated(rec: recording.Recording, times: int, turn_ms: float) -> Iterator[Frame]:
+    """Kaydı times kez art arda verir (uzun oynatma: güvenilirliğin ölçümü; KALITE, "2 saatlik kayıt oynatma"). Her
+    turda karelerin anı turn_ms, numaraları kaydın paket sayısı kadar ileri kayar: zincirde her kare tektir. Turun
+    sonunda drone kaydın başına "sıçrar"; zincir orada yeni parça başlatır, döngü kapama eski turlara bağlar."""
+    assert rec.packets is not None
+    count = len(rec.packets.t_bridge)
+    for turn in range(times):
+        for frame in RecordingSource(rec):
+            yield replace(frame, t=frame.t + turn * turn_ms, index=frame.index + turn * count) if turn else frame
+
+
+@dataclass(frozen=True)
+class Summary:
+    """Gerçek hızda oynatmanın özeti (izleme günlüğünden): ekran kartı yetişiyor mu."""
+
+    seconds: float  # günlüğün kapsadığı süre
+    keyframes: int
+    mapped: int
+    work_ms: tuple[float, float, float]  # bir anahtar karenin işlenmesi: ortanca, %95, en çok
+    latency_ms: tuple[float, float, float]  # anahtar karenin haritaya girdiği andaki yaşı (bekleyiş + işlenme)
+    queue_max: int  # sıranın en uzun hâli
+    behind_s: float  # sıradaki karenin 2 s'den çok beklediği toplam süre (emniyetin "harita geride"si)
+    rejected: dict[str, int]
+
+
+def summarize(journal: Path) -> Summary:
+    """Günlüğün satırlarından özet. Gecikme, haritaya yeni kare girdikten sonraki ilk satırdan okunur: o andaki
+    haritanın yaşı, yeni karenin yaşıdır (en çok bir günlük aralığı kadar fazla). Haritanın yaşı tek başına gecikme
+    değildir: dron havada dururken yeni anahtar kare gelmez, harita eskimeden yaşlanır."""
+    rows = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines() if line.strip()]
+    works = [r["work_ms"] for r in rows if r["work_ms"] is not None]
+    latency = [
+        r["map_age_ms"]
+        for before, r in itertools.pairwise(rows)
+        if r["mapped"] > before["mapped"] and r["map_age_ms"] is not None
+    ]
+    behind = sum(JOURNAL_PERIOD_S for r in rows if r["wait_ms"] is not None and r["wait_ms"] > 2000.0)
+
+    def spread(values: list[float]) -> tuple[float, float, float]:
+        if not values:
+            return (math.nan,) * 3
+        return float(np.median(values)), float(np.percentile(values, 95)), float(np.max(values))
+
+    last = rows[-1] if rows else {}
+    return Summary(
+        seconds=len(rows) * JOURNAL_PERIOD_S,
+        keyframes=last.get("keyframes", 0),
+        mapped=last.get("mapped", 0),
+        work_ms=spread(works),
+        latency_ms=spread(latency),
+        queue_max=max((r["queue"] for r in rows), default=0),
+        behind_s=behind,
+        rejected=last.get("rejected", {}),
+    )
+
+
+def measure(name: str, speed: float = 1.0, journal: Path | None = None, repeat: int = 1) -> tuple[Summary, Path]:
+    """Ölçüm kipi: kaydı gerçek hızda (speed katı) oynatır, Nested'i ayrı süreçte çalıştırır; izleme günlüğünü yazar
+    ve özetler. Günlük verilmezse data/analiz/istasyon/ altına (kendi kayıtlarımızdan çıkanlar depo dışında kalır).
+    repeat: kayıt tek oturumda art arda kaç kez oynatılır (uzun oynatma)."""
+    from kasif.engine_process import EngineProcess, NestedSpec  # ekran kartı süreci yalnız burada açılır
+
+    paths = config.load()
+    rec = recording.load(paths.recordings / name)
+    camera, _ = recorded_camera(rec)
+    suffix = "" if repeat == 1 else f"_x{repeat}"
+    journal = journal or paths.recordings.parent / "analiz" / "istasyon" / f"{name}_izleme{suffix}.jsonl"
+    turn = period(rec)
+    pace = Pace(speed)
+    engine = EngineProcess(NestedSpec(paths.models))
+    engine.start()
+    try:
+        telemetry = RecordedTelemetry(rec, pace.now, turn if repeat > 1 else None)
+        station = Station(engine, pace.now, telemetry, camera)
+        runner = Runner(station, pace.frames(repeated(rec, repeat, turn)), journal).start()
+        runner.wait()
+        runner.stop()
+    finally:
+        engine.close()
+    return summarize(journal), journal

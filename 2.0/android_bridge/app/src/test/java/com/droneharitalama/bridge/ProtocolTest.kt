@@ -16,6 +16,10 @@ class ProtocolTest {
     companion object {
         // 2.0/tests/unit/test_protocol.py bu değeri buradan okur: iki taraf aynı kanıtı hesaplamalı
         const val PROOF_VECTOR = "99aa27a47f7f26e4834e400ddfaa9d804240faf7e61f451680e4c9159176e601"
+        // Sözleşme 3: oturum anahtarı, imzalı satır ve video imzası; test_protocol.py bunları da buradan okur
+        const val SESSION_VECTOR = "8e7c754c0f16d4e2d9e107cc113a5a5360941de5146119a85e13cafebb6f9e41"
+        const val SEALED_VECTOR = "1 f718495e44b45d33a32bff64aeac3be3 {\"type\":\"pong\",\"seq\":1}"
+        const val VIDEO_TAG_VECTOR = "2ca0a0c64dd9c853514ba01cf6197ba5"
         val KEY = ByteArray(32) { it.toByte() }
         val BRIDGE_NONCE = "00".repeat(16)
         val PC_NONCE = "ff".repeat(16)
@@ -48,6 +52,33 @@ class ProtocolTest {
         assertEquals(0x01, header[5].toInt())                                                  // I-kare bayrağı
         assertEquals(0xFFFF, ((header[6].toInt() and 0xFF) shl 8) or (header[7].toInt() and 0xFF)) // sıra numarası
         assertEquals(1280, ((header[8].toInt() and 0xFF) shl 8) or (header[9].toInt() and 0xFF))
+    }
+
+    @Test
+    fun sessionKeyAndSignaturesMatchThePcSide() {
+        val session = Protocol.sessionKey(KEY, BRIDGE_NONCE, PC_NONCE)
+        assertEquals(SESSION_VECTOR, Protocol.hex(session))
+        assertEquals(SEALED_VECTOR, Protocol.seal(session, Protocol.BRIDGE_LABEL, 1, "{\"type\":\"pong\",\"seq\":1}"))
+        val header = ByteArray(32) { it.toByte() }
+        assertEquals(VIDEO_TAG_VECTOR, Protocol.hex(Protocol.videoTag(session, header, "kasif".toByteArray())))
+    }
+
+    @Test
+    fun openChecksSignatureSequenceAndDirection() {
+        val session = Protocol.sessionKey(KEY, BRIDGE_NONCE, PC_NONCE)
+        val ping = "{\"type\":\"ping\",\"seq\":1}"
+        val line = Protocol.seal(session, Protocol.PC_LABEL, 1, ping)
+        assertEquals(ping, Protocol.open(session, Protocol.PC_LABEL, 1, line))
+        assertNull(Protocol.open(session, Protocol.PC_LABEL, 2, line))                     // tekrar ya da araya giren satır
+        assertNull(Protocol.open(session, Protocol.BRIDGE_LABEL, 1, line))                 // yönü ters: geri yollanmış
+        assertNull(Protocol.open(session, Protocol.PC_LABEL, 1, line.replace("ping", "pong"))) // yolda değiştirilmiş
+        assertNull(Protocol.open(session, Protocol.PC_LABEL, 1, ping))                     // imzasız
+        assertNull(Protocol.open(ByteArray(32), Protocol.PC_LABEL, 1, line))              // başka oturumun anahtarı
+        assertNull(Protocol.open(session, Protocol.PC_LABEL, 1, "+$line"))                // sıra yalnız rakam
+        assertNotEquals(                                                                    // her oturumda başka anahtar
+            Protocol.hex(Protocol.sessionKey(KEY, BRIDGE_NONCE, PC_NONCE)),
+            Protocol.hex(Protocol.sessionKey(KEY, PC_NONCE, BRIDGE_NONCE))
+        )
     }
 
     @Test

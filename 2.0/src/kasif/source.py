@@ -44,6 +44,9 @@ class Frame:
     velocity: Angles | None = None  # hız, m/s, kuzey-doğu-aşağı (kare seçicinin yer değiştirmesi için)
     altitude: float | None = None  # m, kalkış noktasına göre (barometrik)
     tof: float | None = None  # m, aşağıdaki ilk yüzeye; DJI ToF'u kullanmıyorsa None
+    # Ara değerlenmez: karenin anından önceki son telemetrinin değeri (köprü 3.0.0; eski kayıtlarda None)
+    sticks: tuple[float, float, float, float] | None = None  # kumanda çubukları (protocol.Telemetry.sticks)
+    positioning: str | None = None  # DJI'ın konum kaynağı
 
     def rgb(self) -> npt.NDArray[np.uint8]:
         """Renkli görüntü (yükseklik × genişlik × 3). Çevirme ~1 ms sürer; yalnız kullanılacak kare çevrilir."""
@@ -191,6 +194,7 @@ class Assembler:
         velocity = _linear(moment, [(s.t, s.velocity) for s in samples])
         altitude = _linear(moment, [(s.t, None if s.altitude is None else (s.altitude,)) for s in samples])
         tof = _linear(moment, [(s.t, None if s.tof is None else (s.tof,)) for s in samples])
+        latest = next((s for s in reversed(samples) if s.t <= moment), None)
         return replace(
             frame,
             attitude=attitude,
@@ -198,6 +202,8 @@ class Assembler:
             velocity=None if velocity is None else (velocity[0], velocity[1], velocity[2]),
             altitude=None if altitude is None else altitude[0],
             tof=None if tof is None else tof[0],
+            sticks=None if latest is None else latest.sticks,
+            positioning=None if latest is None else latest.positioning,
         )
 
 

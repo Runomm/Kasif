@@ -36,7 +36,7 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   - İç mekânda konumu yalnız alt kameralar (OPTI) tutar; düz, desensiz zeminde ve az ışıkta kayabilir. İç mekândaki
     OPTI ölçümü (DURUM, "Sıradaki işler" 7) yapılınca bu eşiğe yeniden bakılır.
   - Hızlandırma (torch'u önceden açmış, bekleyen yedek süreç; ağırlığın karta daha hızlı taşınması) Faz 6'da
-    düşünülecek.
+    gerekmedi: 2026-12-12'nin tam kapısında yeniden başlama eşiğin içinde kaldı.
 
 - **Konumun taban çizgisi** (İşlevsel uygunluk; Faz 3'te bağlandı, 2026-12-07): TUM'un masa, oda ve ofis dizilerinde yolun konum hatası (ATE) ortancası 7,1 cm (yol ortancası 8,7 m), Nested'in ölçeği düzeltilince 4,8 cm, 1 m'de kayma %4,9; ETH3D'de 14,6 cm; EuRoC'un drone uçuşlarında 53,7 cm (yol ~72 m, ölçek 1,18). Tablo VERI_TESTI'de, "Zincir: sonuç". Kendi
   uçuşumuzda (D) başa dönüş hatası 36 m'de yatayda 1,86 m, dikeyde 22 cm (tahtaya göre). Eşik ToF'la ölçek
@@ -55,6 +55,17 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
   - yanlış yer döngüsü (ölçümü gerçekten 1 m ya da 15°'den çok ayrı): 0.
 - **Pencere süresi veri setlerinde:** 4:3 kareler 504 × 378'e küçülüyor (Mini 3'ün 16:9 karesi 504 × 280); süre
   ortancası 0,65–0,80 s. Bütçe (≤ 0,7 s) Mini 3'ün karesi için ve orada tutuyor (`test_nested.py`).
+- **Faz 6** (2026-12-12; bütün sistemin değerlendirmesi [raporlar/25010_DEGERLENDIRME](raporlar/25010_DEGERLENDIRME.md)):
+  - Performans: Nested'in kullanılmayan ışın kolu budanınca 3 karelik pencerenin ortancası 0,52 s (önce 0,59 s).
+    Canlı hatta karenin haritaya girdiği andaki yaşı %95'te 2,4 s (31 Ekim, gerçek hızda; OpenBLAS düzeltmesinden
+    önce 5,5–6,1 s). Poz grafiği seyrek çözülüyor (800 düğümde 1,0 s; yoğunla 11,8 s).
+  - Güvenilirlik, "2 saatlik kayıt oynatma": 31 Ekim uçuşu tek oturumda 10 kez art arda (118 dk kayıt, 4 kat hızda;
+    `scripts/istasyon.py <kayıt> --olc --hiz 4 --tekrar 10`): çökme 0, motor hatası 0 (1010 anahtar kare, 312 döngü).
+    Uzun oturumun sınırları: istasyonun belleği anahtar kare başına ~10 MB (en çok 10,4 GB), döngü adımı grafikle
+    uzuyor (1000 düğümde en çok 10,5 s; FAZ6A).
+  - Emniyet, "her tetik hata enjeksiyonuyla denenmiş": birim testlerinde her tetik, bütün hatla dört hata
+    (`tests/integration/test_safety_faults.py`). Gerçek uçuştaki yanlış alarmlar 6B'de (UCUS_PLANI).
+  - Etkileşim, "tehlikeli komut için onay": uygulanmadı; arayüz tehlikeli komut yollamıyor. Otonom uçuşla gerekecek.
 
 ## Uygulanmayan alt özellikler
 

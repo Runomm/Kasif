@@ -2,8 +2,9 @@
 
 Üç iş parçacığı çalışır:
 - kontrol (9000): önce el sıkışma (iki taraf da ortak anahtarı bildiğini kanıtlar), sonra yarım saniyede bir ping,
-  telemetri ve pong; kopunca yeniden bağlanır;
-- video (9001): başlık + kare; 5 s kare gelmezse yeniden bağlanır;
+  telemetri ve pong; kopunca yeniden bağlanır. El sıkışmadan sonra her satır oturum anahtarıyla imzalıdır (sözleşme 3):
+  imzası ya da sırası tutmayan satır bağlantıyı bitirir;
+- video (9001): başlık + kare + imza; 5 s kare gelmezse ya da imza tutmazsa yeniden bağlanır;
 - okuyan (for frame in source): ikisinden gelenleri geliş sırasıyla Assembler'dan geçirir.
 Kopmadan sonra köprü yeni bağlantıya I-kareden başlar; araya giren kareler kayıp kare korumasından geçtiği için kopma
 bozuk kareye yol açmaz.
@@ -13,8 +14,10 @@ eksik kalmaz."""
 
 from __future__ import annotations
 
+import hmac
 import itertools
 import logging
+import math
 import queue
 import socket
 import threading
@@ -173,13 +176,14 @@ class LiveSource:
             self.connections += 1
             sock.settimeout(0.05)
             seq, next_ping, heard, buffer = 0, 0.0, time.monotonic(), b""
+            channel: protocol.Channel | None = None  # hello doğrulanınca: imzalı satırlar
             try:
                 while not self._closed.is_set():
-                    if video is not None and time.monotonic() >= next_ping:  # bekçi için "buradayım" ve saat sorusu
-                        sock.sendall(protocol.ping(seq, now_ms()))
+                    if channel is not None and time.monotonic() >= next_ping:  # bekçi için "buradayım", saat sorusu
+                        sock.sendall(channel.seal(protocol.ping(seq, now_ms())))
                         seq, next_ping = seq + 1, time.monotonic() + protocol.PING_PERIOD_MS / 1000
-                    while video is not None and not self._outgoing.empty():  # komutlar: yalnız bu iş parçacığı yazar
-                        sock.sendall(self._outgoing.get_nowait())
+                    while channel is not None and not self._outgoing.empty():  # komutlar: yalnız bu iş parçacığı yazar
+                        sock.sendall(channel.seal(self._outgoing.get_nowait()))
                     try:
                         data = sock.recv(65536)
                     except TimeoutError:
@@ -196,10 +200,13 @@ class LiveSource:
                     for line in lines:
                         if not line.strip():
                             continue
-                        if video is not None:
-                            self._handle(line, received)
+                        if channel is not None:
+                            self._handle(channel.open(line), received)  # imza tutmazsa bağlantı biter
                         elif (port := self._greet(sock, handshake, line, received)) is not None:
-                            video = threading.Thread(target=self._video, args=(port, stop), daemon=True)
+                            assert handshake.session is not None  # hello doğrulandı
+                            channel = protocol.Channel(handshake.session, protocol.PC, protocol.BRIDGE)
+                            args = (port, stop, handshake.session)
+                            video = threading.Thread(target=self._video, args=args, daemon=True)
                             video.start()
                             self._authenticated.set()
             finally:
@@ -249,17 +256,26 @@ class LiveSource:
         elif message["type"] == "ack" and message.get("ok") is not True:
             log.warning("köprü komutu yapmadı: %s", message.get("err"))
 
-    def _video(self, port: int, stop: threading.Event) -> None:
+    def _video(self, port: int, stop: threading.Event, session: bytes) -> None:
         """Video bağlantısı; kontrol bağlantısı sürdükçe kopunca yeniden kurulur. Köprü videoyu yalnız kimliğini
-        kanıtlamış yer istasyonunun adresine verir."""
+        kanıtlamış yer istasyonunun adresine verir. Her karenin imzası oturum anahtarıyla denetlenir; köprünün saati
+        geri giden kare (yeniden yollanmış eski kare) de imza hatası sayılır."""
         while not stop.is_set():
             try:
                 with socket.create_connection((self._address[0], port), timeout=CONNECT_TIMEOUT_S) as sock:
                     sock.settimeout(0.1)  # kısa bekleme: kontrol bağlantısı bitince okuma hemen dursun
                     last: int | None = None  # köprünün son sıra numarası; her video bağlantısında yeniden başlar
+                    latest = -math.inf  # köprünün son kare anı
                     while True:
-                        header = protocol.VideoHeader.unpack(_read_exact(sock, protocol.VIDEO_HEADER.size, stop))
+                        raw = _read_exact(sock, protocol.VIDEO_HEADER.size, stop)
+                        header = protocol.VideoHeader.unpack(raw)
                         payload = _read_exact(sock, header.length, stop)
+                        tag = _read_exact(sock, protocol.TAG_BYTES, stop)
+                        if not hmac.compare_digest(protocol.video_tag(session, raw, payload), tag):
+                            raise protocol.SignatureError("video karesinin imzası tutmuyor")
+                        if header.t_bridge < latest:
+                            raise protocol.SignatureError("video karesi geriye gitti: yeniden yollanmış olabilir")
+                        latest = header.t_bridge
                         if last is not None and (gap := (header.seq - last - 1) % protocol.SEQ_MODULO):
                             self.bridge_dropped += (
                                 gap  # köprü bu kareleri attı; sonra I-kare beklediği için bozulma yok

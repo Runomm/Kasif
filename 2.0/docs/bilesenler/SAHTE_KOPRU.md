@@ -12,6 +12,8 @@ enjeksiyonu deniyor.
 
 - **Girdi:** bir `recording.Recording`. Seçenekler:
   - `key`: ortak gizli anahtar; verilmezse rastgele üretilir (`bridge.key`).
+  - `forge`: bu paketlerin imzası bozuk yollanır (araya girilmiş kare taklidi; sözleşme 3). `bad_signatures`: yer
+    istasyonundan gelip imzası ya da sırası tutmayan satır (köprüdeki gibi bağlantı kapatılır).
   - `drop`: yolda kaybolacak paketler; drone ile kumanda arasındaki radyo kaybı. Bu kareler köprüye hiç ulaşmaz, sıra
     numarası da almaz.
   - `overflow`: bu paketlerde köprünün kuyruğu taşar. Kare atılır, sonraki I-kare beklenir; sıra numarasında boşluk
@@ -31,7 +33,8 @@ Gerçek köprünün davranışını taklit eder (`BridgeServer.kt`, `VideoForwar
 - Tek yer istasyonu kabul edilir; kimliğini kanıtlayan ikincisi "meşgul" mesajıyla geri çevrilir.
 - Kabul edilen istasyona `hello` yollanır; içinde video bağlantı noktası ve köprünün kanıtı var.
 - Ping'e pong; pong'da köprünün saati.
-- Komuta (`cmd`) `ack`: `gimbal` yapılır, öteki adlar "bilinmeyen komut" diye reddedilir (`COMMANDS`). Gimbal
+- Komuta (`cmd`) `ack`: `gimbal` yapılır, `stop` (emniyet bekçisinin dur komutu) kabul edilir, öteki adlar
+  "bilinmeyen komut" diye reddedilir (`COMMANDS`). Gimbal
   komutundan sonra telemetrideki pitch verilen açıya döner; `gimbal_moves=False` ise komut kabul edilir ama gimbal
   kımıldamaz (gerçek köprüdeki takılı gimbal, `GIMBAL_STUCK`).
 - 1,5 s mesaj yollamayan istasyon düşürülür (köprünün bekçisi). Video da onunla kapanır.
@@ -87,8 +90,8 @@ Yok.
 ## Bilinen sınırlar
 
 - Yalnız kaydın kendi hızında yayınlar.
-- Komutlardan yalnız `cmd gimbal` yapılır (yanıtı `ack`); `stick`, öteki komutlar ve olaylar (`event`) yok. Faz 6'da
-  gerekirse eklenir.
+- Komutlardan `cmd gimbal` yapılır, `cmd stop` kabul edilir (yanıtları `ack`); `stick`, öteki komutlar ve olaylar
+  (`event`) yok. Planlama ve keşifle gerekirse eklenir.
 - Radyodaki gecikme ve topluca gelme yalnız kaydın kendi zamanlamasıyla vardır; ayrıca üretilmez.
 - Yerel ağ denetimi yok: testler hep aynı bilgisayarda (127.0.0.1) çalışır.
 - Kareleri, kayıttaki varış anıyla damgalar. Windows'ta bekleme birkaç ms erken ya da geç bittiği için gerçek

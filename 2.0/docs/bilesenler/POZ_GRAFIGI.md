@@ -26,9 +26,9 @@ Boncuklar bütün yayların gerginliği en aza inecek biçimde yerleşir.
    dönmesinin logaritması (eksen-açı); bilgi matrisiyle tartılır. Bilgi matrisi ölçümün güvenini söyler: yerde 2 cm,
    yönde 0,5° belirsizlik (`information`).
 2. **Çözüm.** Gauss-Newton (Levenberg-Marquardt sönümlemesiyle): her düğüm kendi çerçevesinde küçük bir adımla (yer
-   ve dönme) oynatılır; adımlar, toplam hatayı en çok azaltacak biçimde birlikte bulunur (normal denklemler, yoğun
-   matris). Sönümleme, adım hatayı artırırsa adımı kısaltır. İlk düğüm sabittir (dünya ona bağlı); ona yaylarla bağlı
-   olmayan düğümler çözülmez.
+   ve dönme) oynatılır; adımlar, toplam hatayı en çok azaltacak biçimde birlikte bulunur (normal denklemler, seyrek
+   matris: her yay yalnız iki düğümü bağlar; scipy'nin seyrek çözücüsü). Sönümleme, adım hatayı artırırsa adımı
+   kısaltır. İlk düğüm sabittir (dünya ona bağlı); ona yaylarla bağlı olmayan düğümler çözülmez.
 3. **Kırılabilir yay** (GNC-TLS; Yang ve ark. 2020; Map2SLAM ve RiSAM'deki gibi). Yanlış döngü (benzer iki farklı yer)
    haritayı bozar. Döngülerin ağırlığı adım adım bulunur: önce bütün döngüler yumuşak (dışbükey bir işlevle), sonra
    aşama aşama keskinleşir (μ her aşamada 1,4 katı). Zincirle ve öbür döngülerle çelişen döngünün ağırlığı sıfıra
@@ -106,12 +106,21 @@ Yayların ve çapaların belirsizlikleri döngü kapamada (`kasif.loop`): [DONGU
 - **İşlevsel uygunluk (doğruluk):** veri setlerinde ve kendi uçuşlarımızda döngüden önce ve sonra yolun hatası
   ([DONGU](DONGU.md), "Ölçüm"; FAZ5B).
 - **Güvenilirlik (hata toleransı):** yanlış döngü GNC'yle atılır (test); doğrulamasız ve GNC'siz ölçümler FAZ5B'de.
-- **Performans verimliliği:** yoğun çözüm; 300 düğümde bir adım ~0,05–0,1 s.
+- **Performans verimliliği (kapasite):** bir çözümün süresi (zincir ve her 50 düğümde bir döngü, sentetik; 2026-12-12):
+
+  | Düğüm | 100 | 200 | 400 | 800 | 1600 |
+  |---|---|---|---|---|---|
+  | Yoğun matrisle (Faz 5) | 1,3 s | 2,2 s | 4,6 s | 11,8 s | — |
+  | Seyrek matrisle (Faz 6) | 0,1 s | 0,2 s | 0,5 s | 1,0 s | 3,1 s |
+
+  Yoğun çözüm düğüm sayısının kübüyle büyüyordu: 30 dakikalık bir uçuş (~250 anahtar kare) her döngü kapanışında
+  haritayı ~3 s bekletirdi; seyrekle ~0,3 s. Kalan süre çoğunlukla Python'daki terim döngüsü (düğümle doğrusal
+  büyür).
 
 ## Bilinen sınırlar
 
-- Yoğun matris: düğüm binleri bulunca (uzun uçuş) yavaşlar. Seyrek çözüm ya da yalnız değişen bölgeyi çözmek Faz 6'da
-  (canlıda zaten ayrı bir iş parçacığında çalışacak).
+- Her döngü kapanışında bütün grafik yeniden çözülür: binlerce düğümde (2 saatin üstü) bir çözüm birkaç saniye.
+  Gerekirse: terimlerin hesabını dizilerle toplu yapmak ya da yalnız değişen bölgeyi çözmek.
 - Birbirini tutan iki yanlış döngü GNC'yi de geçer: GNC yalnız çelişkiyi yakalar. Bu yüzden döngü önce Nested'le
   doğrulanır ([DONGU](DONGU.md)).
 - İkinci dereceden etkiler (dönmenin yere sızması) sağ Jakobyenle hesaplanıyor; çok büyük düzeltmelerde (> 30°) birkaç
