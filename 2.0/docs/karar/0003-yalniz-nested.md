@@ -18,5 +18,7 @@
   - (−) Saniyede 1–1,5 anahtar kare: ilk aşamada "dur, bak, haritala, ilerle" uçuşu.
   - (−) Ticari üründe lisans yeniden değerlendirilmeli.
 - **Güncelleme (2026-12-13, sahibinin kararı):** ticari hedef yok; Kâşif bir okul projesi, CC BY-NC ağırlıklar
-  kullanılabilir. TensorRT Faz 6A'da denendi ([MOTOR](../bilesenler/MOTOR.md)): öneri PyTorch'un kalması; karar
-  sahibinin sorusuyla bekliyor.
+  kullanılabilir. TensorRT Faz 6A'da denendi ([MOTOR](../bilesenler/MOTOR.md)): pencere 520 ms'den ~410 ms'ye
+  inerdi, ama bedeli büyük (ekran kartında ~1,5 GB daha, ~10 dk'lık ilk kurulum, yeniden başlamanın 10 s'lik payı,
+  her sürücü ya da kart değişiminde yeniden kurulum). Sahibinin kararı: **PyTorch kalır**; "sürüm TensorRT'ye
+  çevrilir" maddesi düştü. Ekran kartı değişirse yeniden bakılır.

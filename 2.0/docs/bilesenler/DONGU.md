@@ -39,7 +39,8 @@ gimbalinki (uçuşta kuzey-doğu-aşağı). Yaylar:
   pencereden geldiği için bağımsız değil: bilgi ikisine bölünür. Belirsizlik: yerde 2 cm + adımın %10'u (Nested'in
   ölçeği pencere pencere oynuyor), yönde 0,5°.
 - parça köprüsü: zincir koptuğunda yeni parçanın ilk karesi telemetriyle bağlanır ([ZINCIR](ZINCIR.md)); gevşek yay
-  (30 cm, 3°).
+  (30 cm, 3°). Yalnız kayıt motorunda (`Settings.bridge`). Canlı motorda (istasyon) kopan zincir yamanmaz: yeni
+  parça bir döngüyle eski haritaya bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
 - çapalar (`Settings`): yükseklik (ToF zemini ölçtüyse, yani ölçek bu ölçümü kabul ettiyse: `Placement.floor`; tek
   zemin; sahibinin kararı; açık), yön (pusula; sahibinin isteğiyle denendi; kapalı), eğim (yerçekimi; öneri;
   kapalı). 31 Ekim'deki ölçümleri FAZ5B'de, "Çapalar".
@@ -59,7 +60,7 @@ Kabul edilen bir döngüden sonra 3 anahtar kare döngü aranmaz (sınırlı sı
 - **derinlik** (Map2SLAM'in denetimi): her karenin derinliği öbürüne izdüşürülür; izdüşen derinliği öbürünün o
   pikseldeki derinliğini %10 içinde tutan piksellerin, karenin geçerli bütün piksellerine payı iki yönde de %40'tan
   çok olmalı (en az 50 piksel). Payda bütün pikseller: örtüşme az olan döngü de zayıf kanıt sayılır.
-- **yön:** göreli dönüş gimbalinkini 5° içinde tutmalı. Pusula zincirin kaymasından bağımsızdır: yanlış eşleşen iki
+- **yön:** göreli dönüş gimbalinkini 10° içinde tutmalı. Pusula zincirin kaymasından bağımsızdır: yanlış eşleşen iki
   yer çoğunlukla farklı yönlere bakar.
 - **dikey:** yükselme barometreninkini ya da ToF'unkini 30 cm içinde tutmalı (tanık yoksa denetim yok).
 - **kayma sınırı:** döngünün istediği düzeltme (grafiğin o anki tahminiyle ölçümün farkı) aradaki yolun olası
@@ -67,14 +68,8 @@ Kabul edilen bir döngüden sonra 3 anahtar kare döngü aranmaz (sınırlı sı
 Bu denetimler düz bir duvara paralel kaymayı yakalayamayabilir: derinlik değişmez (testte görüldü). O zaman son kat
 devreye girer.
 
-**İnceltme** (deneme; `Settings.refine`, varsayılan kapalı). Nested'in 2 karelik penceresinin göreli pozu geniş
-tabanda kaba: veri setlerinde döngünün ölçüm hatasının ortancası 3–16 cm. Bu ölçüm ilk tahmin olur; yeni karenin ve
-adayın iki yanındaki komşularıyla derinlikleri (her biri kendi zincir penceresinden, yani adaydan bağımsız) ICP'yle
-(nokta-düzlem; 30, 15, 8 cm) üst üste oturtulur. ICP düz yüzeyde kayabilir: kutu odada bir duvar ve zemin görününce
-yer 48 cm kaydı (test). Bu yüzden oturan noktaların yüzey yönleri (normaller) her eksende yeterince yayılmamışsa
-(`ICP_SPREAD`) inceltme yapılmaz. ICP iyi oturur ve Nested'in ölçümünü 0,5 m ve 10° içinde tutarsa ölçüm onunki olur,
-yayın belirsizliği küçülür (3 cm + %3, 0,5°); iyi oturduğu hâlde çok ayrılıyorsa ikisinden biri yanlış: döngü
-reddedilir ("icp"). Veriyle karar verilecek (FAZ5B).
+**İnceltme denendi ve kaldırıldı** (sahibinin kararı, 2026-12-13): Nested'in ölçümünü ICP'yle inceltmek veri
+setlerinde döngünün ölçüm hatasını 3 kat büyüttü (EuRoC 8–12 → 31–33 cm), yolun hatası kötüleşti (FAZ5B).
 
 **3. Düzeltme.** Döngü, poz grafiğine kırılabilir yay olarak eklenir (belirsizlik: 3 cm + adımın %10'u, 1°); grafik
 çözülür. GNC-TLS, öbür döngülerle ve zincirle çelişen döngüyü atar ("grafik" hükmü). Alt haritalar sonra kaydırılır
@@ -106,13 +101,12 @@ Seçilmeyenler:
 | `VIEW_DEG` | 45° | Adayın bakışı (gimbal) yeni kareye bu kadar yakın. |
 | `CANDIDATES`, `SIMILARITY` | 3, 0,4 | En benzer kaç aday doğrulanır; ortalaması çıkarılmış izlerin benzerlik eşiği. |
 | `DEPTH_AGREE`, `AGREE_SHARE`, `AGREE_PIXELS` | %10, %40, 50 | Derinlik tutarlılığı (Map2SLAM). |
-| `LOOP_TURN_DEG`, `LOOP_CLIMB_M` | 5°, 0,3 m | Yön ve dikey denetim (yönünki `Settings.turn_deg` ile değişir: D uçuşunda doğru görünen döngüler 8,5–9,3°'de kaldı). |
+| `LOOP_TURN_DEG`, `LOOP_CLIMB_M` | 10°, 0,3 m | Yön ve dikey denetim. Yönünki sahibinin kararıyla 10° (2026-12-13): 5°'te D uçuşunun doğru döngüleri 8,5–9,3°'de eleniyordu; 10°'de başa dönüş 1,87 → 0,60 m. Veri setlerinde doğru döngülerin farkı en çok 2,4°. |
 | `DRIFT_M`, `DRIFT_SHARE` | 0,5 m, %25 | Kayma sınırı. |
 | `LOOP_GAP` | 3 | Kabul edilen döngüden sonra bu kadar anahtar kare döngü aranmaz. |
 | `CHAIN_*`, `LOOP_*`, `BRIDGE_*` | 2 cm + %10, 0,5°; 3 cm + %10, 1°; 30 cm, 3° | Yayların belirsizliği. |
 | `HEIGHT_M`, `YAW_DEG`, `TILT_DEG` | 5 cm, 3°, 0,5° | Çapaların belirsizliği. |
-| `ICP_SPREAD`, `ICP_FITNESS`, `ICP_MAX_M`, `ICP_MAX_DEG` | 0,05; 0,3; 0,5 m; 10° | İnceltme (deneme): yüzey yönlerinin yayılımı, çakışma payı, Nested'le en büyük fark. |
-| `Settings` | search, verify, robust, height açık; yaw, tilt, refine kapalı | Karşılaştırma için açılıp kapatılır. |
+| `Settings` | search, verify, robust, height, bridge açık; yaw, tilt kapalı (istasyonda bridge kapalı) | Karşılaştırma için açılıp kapatılır. |
 
 Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştirilir.
 
@@ -134,8 +128,6 @@ Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştir
   olmaz;
 - **bilerek yanlış döngü:** Nested 1 m kaymış göreli poz verirse hiçbir döngü kabul edilmez (derinlik, kayma sınırı
   ya da GNC); doğrulama kapalıyken yanlış döngüler grafiğe girer, yol 30 cm'den çok kayar;
-- ICP inceltmesi: kutu odada ICP kayabilecekken inceltme yapılmaz (yer kaymaz); doğrulama kapalıyken inceltme yok;
-  üç yüzlü sahnede bilinen kaydırma bulunur;
 - yön sınırı ayardan (`Settings.turn_deg`): 0,1°'de bütün döngüler "yön"le reddedilir;
 - aynı karenin iki kopyasında derinlik tutarlılığı tam;
 - çapalar grafiğe girer: ToF zemini ölçtüyse yükseklik (ToF + 2,3 cm), yön ve eğim ayarla.

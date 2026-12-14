@@ -100,6 +100,9 @@
       - Yer değişimi telemetriden alınır: yerinde dönüşte ~0; hız, ToF ve barometre doğrular.
       - Ortak görüş çıkınca döngü kapama parçaları düzeltir. O zamana kadar yeni parçanın yeri telemetrinin doğruluğu
         kadar belirsizdir.
+      - **Güncelleme (2026-12-13, sahibinin kararı):** canlı motorda kopan zincir yamanmaz; telemetri köprüsü yalnız
+        kayıt motorunda kalır. Canlıda yeni parça bir döngüyle bağlanana kadar haritaya girmez; zincirin kopmaması
+        için ne gerekiyorsa yapılır (hız ve dönüş sınırları, harita yetişene kadar bekleme).
     - **Köprü karesi (Faz 3'te denenecek):** hızlı dönüşte 15°'de bir kare, bulanık da olsa, zincirde köprü olabilir
       mi?
       - Lehine: bulanıklık tek başına zararsız çıktı.

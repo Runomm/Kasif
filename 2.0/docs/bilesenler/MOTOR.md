@@ -189,7 +189,8 @@ Isınmış motorda tutulan bellek (PyTorch'un kartta ayırdığı, boşları dah
     ~410 ms'ye. Bedeli: gövdenin TensorRT kopyası ağırlıkları ikinci kez kartta tutar (ViT-G'de ~1,5 GB) ya da
     PyTorch'un kopyası bırakılır ve başka boydaki kareler (veri setleri) çalışamaz; ~50 motor parçasının ilk kurulumu
     ~10 dk, her açılışta yüklenmesi yeniden başlamanın ≤ 10 s'lik payını aşabilir.
-  - **Öneri** (sahibinin kararı bekleniyor; karar 0003 "sürüm TensorRT'ye çevrilir" diyor): şimdilik PyTorch kalsın.
+  - **Karar** (sahibinin, 2026-12-13; karar 0003 güncellendi): PyTorch kalır; TensorRT paketleri sanal ortamdan
+    kaldırıldı (3,2 GB).
     Işın kolunun budanması TensorRT'siz %12 kazandırdı; TensorRT'nin kalan kazancı bedeline değmiyor. Ekran kartı
     değişirse ya da hız gerçekten gerekirse yeniden bakılır. Betikler ve günlükler:
     `data\araclar\faz6_20261211\` (`trt_*`, `nested_parcalar.py`).

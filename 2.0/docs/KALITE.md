@@ -49,7 +49,7 @@ Eşiği "taban çizgisi" olan ölçüler, ilk ölçüm yapılınca sayıya bağl
 - **Döngü kapamadan sonra** (İşlevsel uygunluk, Güvenilirlik; Faz 5, 2026-12-10; [DONGU](bilesenler/DONGU.md),
   FAZ5B): yolun konum hatasının (ATE) ortancası döngüden önce ve sonra TUM 9,8 → 8,1 cm, ETH3D 22,5 → 11,1, ICL-NUIM
   10,7 → 9,7, EuRoC 45,6 → 23,9 cm. Döngü bulunan hiçbir dizide ATE kötüleşmedi. Yanlış döngü EuRoC dışında yok.
-  **Önerilen eşikler** (sahibinin onayını bekliyor; DURUM, "Yarın sahibine sorulacaklar"):
+  **Eşikler** (sahibinin onayı, 2026-12-13):
   - gerileme koruması: döngü bulunan her dizide döngülü ATE, döngüsüzünden en çok 1 cm kötü;
   - ATE ortancası: TUM ≤ 10 cm, ICL-NUIM ≤ 12 cm, ETH3D ≤ 15 cm, EuRoC ≤ 30 cm (ölçülenin ~%25 üstü);
   - yanlış yer döngüsü (ölçümü gerçekten 1 m ya da 15°'den çok ayrı): 0.

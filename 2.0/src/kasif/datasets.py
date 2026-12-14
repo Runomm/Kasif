@@ -21,8 +21,7 @@ kayma, parça sayısı, sağlamlık denetimlerinin hükümleri; kare başına or
 (denetimlerin ayarı için).
 
 Döngü kapama (--dongu; Faz 5, kasif.loop): zincirin üstüne poz grafiği ve döngü kapama; aynı zincirle birkaç
-"değişke" yan yana: döngüsüz (yalnız grafik) ve döngülü; --icp ile döngü ölçümü ICP'yle inceltilen (deneme);
---karsilastir ile doğrulamasız ve GNC'siz de (Map2SLAM'in
+"değişke" yan yana: döngüsüz (yalnız grafik) ve döngülü; --karsilastir ile doğrulamasız ve GNC'siz de (Map2SLAM'in
 tablosunun karşılığı). Her değişkenin yolu gerçekle ölçülür (döngüden önce: köprülü yol; sonra: grafiğin yolu; aynı
 karelerde), döngüleri sayılır (gerçeğe göre yanlış olanlar ayrıca). --harita ile her değişkenin alt haritalı haritası
 (kasif.submaps) kurulur ve ölçülür.
@@ -32,7 +31,7 @@ Karartma (--karart; kasif.darkness): her dizi, ışığı doğrusal ışıkta 1;
 seçicinin karanlık sınırını (selector.DARK_MEAN) verir.
 
 Kullanım (2.0 klasöründe): .venv/Scripts/python scripts/veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]
-[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita] [--dongu [--icp] [--karsilastir]]]
+[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita] [--dongu [--karsilastir]]]
 [--harita --boy 1 3 6]"""
 
 from __future__ import annotations
@@ -80,7 +79,6 @@ MIN_RATIO_PIXELS = 100  # pencere haritası: ölçek oranı için karede en az b
 WRONG_LOOP_M, WRONG_LOOP_DEG = 0.3, 5.0  # döngünün ölçümü gerçekten bundan çok ayrılıyorsa yanlış döngü
 LOOPS = {"dongusuz": Settings(search=False), "dongulu": Settings()}  # --dongu'nun değişkenleri
 COMPARE = {"dogrulamasiz": Settings(verify=False), "gncsiz": Settings(robust=False)}  # --karsilastir
-REFINED = {"dongulu_icp": Settings(refine=True)}  # --icp
 
 
 def find(root: Path) -> list[tuple[str, Path]]:
@@ -740,9 +738,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dongu", action="store_true", help="--zincir'e ek olarak döngü kapama: döngüsüz ve döngülü")
     parser.add_argument("--karsilastir", action="store_true", help="--dongu'ya ek olarak doğrulamasız ve GNC'siz")
     parser.add_argument(
-        "--icp", action="store_true", help="--dongu'ya ek olarak döngü ölçümü ICP'yle inceltilen (deneme)"
-    )
-    parser.add_argument(
         "--harita",
         action="store_true",
         help="harita kur, gerçek yüzeyle karşılaştır: --zincir ile zincirden; yalnız --harita'yla gerçek yerden ve "
@@ -761,8 +756,7 @@ def main(argv: list[str] | None = None) -> int:
     out = data / "veri_testi" / datetime.now().strftime("%Y%m%d_%H%M%S")
     if args.zincir:
         maps = out if args.harita else None
-        extra = (COMPARE if args.karsilastir else {}) | (REFINED if args.icp else {})
-        variants = (LOOPS | extra) if args.dongu else None
+        variants = (LOOPS | (COMPARE if args.karsilastir else {})) if args.dongu else None
 
         def write(scores: dict[str, dict[str, Any]], info: dict[str, dict[str, float]]) -> None:
             out.mkdir(parents=True, exist_ok=True)

@@ -124,33 +124,6 @@ def test_wrong_relative_pose_fails_the_depth_check() -> None:
     assert np.linalg.norm(loops.poses[22][:3, 3] - truth(Orbit(), 22)[:3, 3]) < 0.1
 
 
-def test_icp_refinement_only_where_it_cannot_slide() -> None:
-    """ICP inceltmesi (deneme, varsayılan kapalı). Kutu odada bir duvar ve zemin görününce ICP kayabilir: yüzey
-    yönlerinin yayılımı ~0, inceltme yapılmaz, Nested'in ölçümü kalır (yer kaymaz). Doğrulama kapalıyken inceltme de
-    yok. icp işlevi: üç yüzlü sahnede bilinen kaydırmayı bulur, yayılım belirgin."""
-    orbit = Orbit()
-    plain = fly(28, Drifting(), loop.Settings(refine=True))
-    for edge in (e for e in plain.graph.edges if e.kind == graph.LOOP):
-        real = np.linalg.inv(truth(orbit, edge.a)) @ truth(orbit, edge.b)
-        assert np.linalg.norm(edge.measured[:3, 3] - real[:3, 3]) < 0.05
-    assert not any(e.refined for e in fly(28, Drifting(), loop.Settings(refine=True, verify=False)).events)
-    rng = np.random.default_rng(5)
-    corner = np.vstack(
-        [
-            np.c_[rng.uniform(0, 2, (3000, 2)), np.zeros(3000)],
-            np.c_[rng.uniform(0, 2, 3000), np.zeros(3000), rng.uniform(0, 2, 3000)],
-            np.c_[np.zeros(3000), rng.uniform(0, 2, (3000, 2))],
-        ]
-    )
-    shift = np.eye(4)
-    shift[:3, 3] = [0.05, -0.04, 0.03]
-    moved = corner @ shift[:3, :3].T + shift[:3, 3]
-    found, fitness, spread = loop.icp(corner, moved, np.eye(4))
-    assert found[:3, 3] == pytest.approx(shift[:3, 3], abs=0.01)
-    assert fitness > 0.9
-    assert spread > loop.ICP_SPREAD
-
-
 def test_agreement_share_of_identical_views_is_full() -> None:
     """Aynı karenin iki kopyası: derinlikler bire bir tutar."""
     orbit = Orbit()
@@ -173,3 +146,33 @@ def test_anchors_enter_the_graph() -> None:
     assert loops.graph.heights[0].value == pytest.approx(1.4 + 0.023)
     assert len(loops.graph.attitudes) == 3
     assert loops.graph.attitudes[0].yaw_sigma is not None
+
+
+def test_segment_bridge_only_in_the_replay_engine() -> None:
+    """Zincir kopunca yeni parça (çapasız ilk kare) kayıt motorunda telemetri köprüsüyle eski parçaya bağlanır ve
+    bilinir; canlı motorda (bridge kapalı) bir döngü bağlayana kadar bağlı değildir, haritaya girmez (sahibinin kararı,
+    2026-12-13)."""
+    moved = np.eye(4)
+    moved[:3, 3] = [1.0, 0.0, 0.0]
+    seen = chain.Clues(np.eye(3))
+    for bridge in (True, False):
+        loops = loop.Loops(FakeEngine(Orbit()), settings=loop.Settings(search=False, bridge=bridge))
+        for frame, segment, joined in ((0, 0, np.eye(4)), (1, 1, moved)):
+            placement = chain.Placement(
+                id=frame,
+                pose=np.eye(4),
+                segment=segment,
+                anchors=[],
+                spread_m=math.nan,
+                spread_deg=math.nan,
+                turn_deg=math.nan,
+                climb_m=math.nan,
+                problems=[],
+                verdict="yeni parça",
+                blamed=None,
+                joined=joined,
+                result=None,
+            )
+            loops.add(placement, IMAGE, seen, frame * SECONDS)
+        assert 0 in loops.poses
+        assert (1 in loops.poses) is bridge

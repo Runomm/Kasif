@@ -13,21 +13,15 @@ Benzetme: odada dolaşırken "burayı daha önce görmüştüm" deyip o anki tah
    - dikey: yükselme barometreninkini ya da ToF'unkini LOOP_CLIMB_M içinde tutmalı;
    - kayma sınırı: döngünün istediği düzeltme, aradaki yolun olası kaymasından (DRIFT_M + yolun DRIFT_SHARE'i) büyük
      olamaz.
-3. İnceltme (Settings.refine; deneme, varsayılan kapalı): Nested'in 2 karelik penceresinin göreli pozu geniş
-   tabanda kaba (veri setlerinde ortanca 3–16 cm). Bu ölçüm ilk tahmin olur; yeni karenin ve adayın komşularıyla
-   birlikte derinlikleri (her biri kendi zincir penceresinden, yani adaydan bağımsız) ICP'yle üst üste oturtulur.
-   ICP düz yüzeyde kayabilir (kutu odada bir duvar ve zemin görününce yer 48 cm kaydı, test): oturan noktaların
-   yüzey yönleri her eksende yeterince yayılmamışsa (ICP_SPREAD) inceltme yapılmaz. ICP oturur (çakışma payı
-   ICP_FITNESS'ı geçer) ve Nested'in ölçümünü ICP_MAX_M ve ICP_MAX_DEG içinde tutarsa ölçüm onunki olur, yayın
-   belirsizliği küçülür; iyi oturduğu hâlde Nested'inkinden çok ayrılıyorsa ikisinden biri yanlış: döngü reddedilir
-   ("icp").
-4. Düzeltme: döngü poz grafiğine kırılabilir yay olarak eklenir ve grafik çözülür (kasif.graph; GNC-TLS yanlış
-   döngüyü atar). Alt haritalar sonra kaydırılır (kasif.submaps; çağıran yapar).
+3. Düzeltme: döngü poz grafiğine kırılabilir yay olarak eklenir ve grafik çözülür (kasif.graph; GNC-TLS yanlış
+   döngüyü atar). Alt haritalar sonra kaydırılır (kasif.submaps; çağıran yapar). Ölçümü ICP'yle inceltmek denendi ve
+   kaldırıldı: veri setlerinde döngünün ölçüm hatasını 3 kat büyüttü (FAZ5B; sahibinin kararı, 2026-12-13).
 
 Poz grafiği de burada kurulur. Zincirin her şüphesiz karesi bir düğümdür. Çapalardan gelen ölçümler yaydır (birini
-çıkar'ın suçladığı çapa sayılmaz); parça köprüsü gevşek bir yaydır. Çapalar (Settings): yükseklik (ToF zemini ölçtüyse;
-tek zemin), yön (pusula) ve eğim (yerçekimi). Dünyanın koordinatı: ilk anahtar karenin kamerası, yönleri gimbalinki
-(uçuşta kuzey-doğu-aşağı)."""
+çıkar'ın suçladığı çapa sayılmaz); parça köprüsü gevşek bir yaydır, yalnız kayıt motorunda (Settings.bridge): canlı
+motorda kopan zincir yamanmaz, yeni parça bir döngüyle bağlanana kadar haritaya girmez (sahibinin kararı,
+2026-12-13). Çapalar (Settings): yükseklik (ToF zemini ölçtüyse; tek zemin), yön (pusula) ve eğim (yerçekimi).
+Dünyanın koordinatı: ilk anahtar karenin kamerası, yönleri gimbalinki (uçuşta kuzey-doğu-aşağı)."""
 
 from __future__ import annotations
 
@@ -54,23 +48,14 @@ DEPTH_AGREE = 0.10  # derinlik tutarlılığı: izdüşen derinlik öbürününk
 AGREE_SHARE = 0.40  # ... tutan piksellerin payı iki yönde de bundan çok (Map2SLAM)
 AGREE_PIXELS = 50  # ... ve en az bu kadar piksel (Map2SLAM)
 AGREE_STRIDE = 4  # tutarlılık her bu kadar pikselden birinde ölçülür
-LOOP_TURN_DEG = 5.0  # döngünün göreli dönüşü gimbalinkini bu kadar tutmalı (zincirin TURN_DEG'i)
+LOOP_TURN_DEG = 10.0  # döngünün göreli dönüşü gimbalinkini bu kadar tutmalı (sahibinin kararı, 2026-12-13: 5°'te D
+# uçuşunun doğru döngüleri 8,5–9,3°'de eleniyordu; veri setlerinde doğru döngülerin farkı en çok 2,4°)
 LOOP_CLIMB_M = 0.3  # ... yükselmesi en yakın tanığınkini (barometre, ToF) bu kadar
 DRIFT_M = 0.5  # kayma sınırı: döngünün düzelttiği yer en çok DRIFT_M + aradaki yolun DRIFT_SHARE'i
 DRIFT_SHARE = 0.25  # (zincirin kayması veri setlerinde yolun %5–24'ü; VERI_TESTI)
 LOOP_GAP = 3  # kabul edilen döngüden sonra bu kadar anahtar kare yeni döngü aranmaz (sınırlı sıklık)
 CHAIN_M, CHAIN_SHARE, CHAIN_DEG = 0.02, 0.10, 0.5  # zincir ölçümünün belirsizliği: yer 2 cm + adımın %10'u; yön
 LOOP_M, LOOP_SHARE, LOOP_DEG = 0.03, 0.10, 1.0  # döngü ölçümünün belirsizliği
-FINE_M, FINE_SHARE, FINE_DEG = 0.03, 0.03, 0.5  # ... ICP'yle inceltilmişse
-ICP_NEIGHBORS = 2  # inceltmede iki yanda bu kadar komşu anahtar karenin derinliği de katılır
-ICP_STEPS_M = (0.3, 0.15, 0.08)  # ICP'nin eşleşme uzaklıkları, kabadan inceye
-ICP_FITNESS = 0.3  # son adımda kaynağın en az bu payı hedefe ICP_STEPS_M[-1]'den yakın olmalı
-ICP_MAX_M, ICP_MAX_DEG = 0.5, 10.0  # oturan ICP Nested'in ölçümünü bundan çok değiştirirse döngü reddedilir
-ICP_SPREAD = 0.05  # oturan noktalardaki yüzey yönlerinin (normal) en zayıf eksendeki payı bundan azsa ICP kayabilir.
-# Kutu odada bir duvar ve zemin: 0,000 (yer 48 cm kaydı); üç yüz: 0,17
-CLOUD_STRIDE = 4  # kare başına bulut: her bu kadar pikselden bir nokta
-CLOUD_VOXEL_M = 0.04  # ... ve bu küple seyreltilir
-CLOUD_MAX_M = 6.0  # ... bundan uzak derinlik alınmaz (haritanınki gibi)
 BRIDGE_M, BRIDGE_DEG = 0.3, 3.0  # parça köprüsü (telemetri): gevşek yay
 HEIGHT_M = 0.05  # yükseklik çapası (ToF 0,1 m adımlı)
 YAW_DEG = 3.0  # yön çapası (pusula; iç mekânda bozulabilir: Huber)
@@ -87,9 +72,10 @@ class Settings:
     height: bool = True  # yükseklik çapası (sahibinin kararı, 2026-12-09)
     yaw: bool = False  # yön çapası (sahibinin isteği: döngü kapamayla birlikte denenecek)
     tilt: bool = False  # eğim çapası (öneri)
-    refine: bool = False  # döngü ölçümü ICP'yle inceltilir (deneme; veriyle karar verilecek)
+    bridge: bool = True  # parça köprüsü: kopan zincirin yeni parçası telemetriyle bağlanır (kayıt motoru). Canlı
+    # motorda kapalı: yeni parça bir döngüyle bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13)
     age_s: float = LOOP_AGE_S
-    turn_deg: float = LOOP_TURN_DEG  # yön denetiminin sınırı (D uçuşunda doğru görünen döngüler 8,5–9,3°'de kaldı)
+    turn_deg: float = LOOP_TURN_DEG  # yön denetiminin sınırı
 
 
 @dataclass(frozen=True)
@@ -99,16 +85,12 @@ class Event:
     new: int  # yeni kare
     old: int  # aday
     similarity: float
-    verdict: (
-        str  # "kabul", "derinlik", "yön", "dikey", "kayma", "icp" (ICP Nested'le çelişti) ya da "grafik" (GNC attı)
-    )
+    verdict: str  # "kabul", "derinlik", "yön", "dikey", "kayma" ya da "grafik" (GNC attı)
     agreement: float  # derinlik tutarlılığı: iki yönün küçüğü
     turn_deg: float  # göreli dönüşün gimbalinkinden farkı
     climb_m: float  # yükselmenin en yakın tanıktan farkı (tanık yoksa nan)
     correction_m: float  # döngünün istediği yer düzeltmesi (grafiğin o anki tahminine göre; bağsızsa nan)
     seconds: float  # doğrulama penceresinin süresi
-    fitness: float = math.nan  # ICP'nin çakışma payı (inceltme denenmediyse nan)
-    refined: bool = False  # ölçüm ICP'yle inceltildi
 
 
 @dataclass
@@ -121,7 +103,6 @@ class _Node:
     path: float  # m: ilk kareden beri yol (dünyadaki ilk tahminlerle)
     image: Image | None = None  # Nested'in boyunda; aday olamayan karede None
     fingerprint: Floats32 | None = None
-    cloud: Floats | None = None  # derinliğin noktaları, kameranın koordinatında (kendi zincir penceresinden)
 
 
 class Loops:
@@ -143,7 +124,6 @@ class Loops:
         self.events: list[Event] = []
         self.solutions: list[Solution] = []
         self._nodes: dict[int, _Node] = {}
-        self._order: list[int] = []  # düğümler ekleniş sırasıyla (inceltmenin komşuları)
         self._last: int | None = None  # son düğüm
         self._bridged: int | None = None  # köprüsü (joined) olan son düğüm
         self._since = LOOP_GAP  # son kabul edilen döngüden beri anahtar kare
@@ -170,7 +150,6 @@ class Loops:
         if not (weak or bridge):
             node.image = _shrink(image)
         self._nodes[placement.id] = node
-        self._order.append(placement.id)
         self._last = placement.id
         if placement.joined is not None:
             self._bridged = placement.id
@@ -185,7 +164,7 @@ class Loops:
         """Düğümü grafiğe ekler, zincir ve köprü yaylarını kurar. Sonuç: dünyadaki ilk tahmini."""
         used = [a for a in placement.anchors if a != placement.blamed and a in self._nodes]
         bridge = None  # parça köprüsünün ölçümü: köprülü son düğüme göre (telemetri)
-        if not used and placement.joined is not None and self._bridged is not None:
+        if self.settings.bridge and not used and placement.joined is not None and self._bridged is not None:
             last = self._nodes[self._bridged].joined
             assert last is not None
             bridge = np.linalg.inv(last) @ placement.joined
@@ -220,18 +199,13 @@ class Loops:
             self.graph.anchor_attitude(placement.id, clues.attitude, yaw, tilt)
 
     def _collect(self, result: Result | None) -> None:
-        """Pencerenin karelerinden bilinmeyen parmak izlerini ve derinlik bulutlarını alır (parçanın ilk karesininkiler
-        sonra gelir)."""
+        """Pencerenin karelerinden bilinmeyen parmak izlerini alır (parçanın ilk karesininki sonra gelir)."""
         if result is None:
             return
         for k, frame in enumerate(result.ids):
             node = self._nodes.get(frame)
-            if node is None:
-                continue
-            if node.fingerprint is None and result.fingerprints is not None:
+            if node is not None and node.fingerprint is None and result.fingerprints is not None:
                 node.fingerprint = result.fingerprints[k]
-            if node.cloud is None and self.settings.refine:
-                node.cloud = depth_cloud(result.depth[k], result.intrinsics[k])
 
     def _close(self, node: _Node) -> bool:
         """Aday arar ve doğrular; döngü bulunursa grafiği çözer."""
@@ -240,8 +214,8 @@ class Loops:
             if event.verdict != "kabul":
                 self.events.append(event)
                 continue
-            meters, share, degrees = (FINE_M, FINE_SHARE, FINE_DEG) if event.refined else (LOOP_M, LOOP_SHARE, LOOP_DEG)
-            edge = self.graph.link(old.id, node.id, measured, _information(measured, meters, share, degrees), LOOP)
+            uncertainty = _information(measured, LOOP_M, LOOP_SHARE, LOOP_DEG)
+            edge = self.graph.link(old.id, node.id, measured, uncertainty, LOOP)
             solution = self.graph.optimize(robust=self.settings.robust)
             self.solutions.append(solution)
             if edge in solution.rejected:
@@ -301,47 +275,8 @@ class Loops:
                 ("kayma", correction > DRIFT_M + DRIFT_SHARE * abs(new.path - old.path)),
             )
             verdict = next((name for name, failed in checks if failed), "kabul")
-        fitness, refined = math.nan, False
-        if verdict == "kabul" and self.settings.refine and self.settings.verify:
-            fine, fitness = self._refine(old, new, measured)
-            if fine is not None and fitness >= ICP_FITNESS:
-                change = np.linalg.inv(measured) @ fine
-                if float(np.linalg.norm(change[:3, 3])) > ICP_MAX_M or angle(change[:3, :3]) > ICP_MAX_DEG:
-                    verdict = "icp"
-                else:
-                    measured, refined = fine, True
         seconds = time.perf_counter() - start
-        event = Event(
-            new.id, old.id, similarity, verdict, agreement, turn, climb, correction, seconds, fitness, refined
-        )
-        return event, measured
-
-    def _refine(self, old: _Node, new: _Node, measured: Floats) -> tuple[Floats | None, float]:
-        """Döngü ölçümünün ICP'yle inceltilmesi. Hedef: aday ve iki yanındaki komşuları, adayın kamerasında; kaynak:
-        yeni kare ve komşuları, yeni karenin kamerasında (komşular grafiğin yerel pozlarıyla taşınır). İlk tahmin
-        Nested'in ölçümü. Sonuç: ICP'nin ölçümü ve çakışma payı; bulut yoksa ya da ICP kayabilecekse (ICP_SPREAD)
-        ölçüm None."""
-        target = self._neighborhood(old)
-        source = self._neighborhood(new)
-        if target is None or source is None:
-            return None, math.nan
-        fine, fitness, spread = icp(source, target, measured)
-        return (fine if spread >= ICP_SPREAD else None), fitness
-
-    def _neighborhood(self, center: _Node) -> Floats | None:
-        """Düğümün ve sırada iki yanındaki ICP_NEIGHBORS komşunun bulutu, düğümün kamerasında. Komşu, düğümle aynı
-        bileşende olmalı (ikisi de ilk kareye bağlı ya da ikisi de değil)."""
-        connected = self.graph.connected()
-        k = self._order.index(center.id)
-        clouds = []
-        base = np.linalg.inv(self.graph.poses[center.id])
-        for other in self._order[max(0, k - ICP_NEIGHBORS) : k + ICP_NEIGHBORS + 1]:
-            node = self._nodes[other]
-            if node.cloud is None or (other in connected) != (center.id in connected):
-                continue
-            relative = base @ self.graph.poses[other]
-            clouds.append(node.cloud @ relative[:3, :3].T + relative[:3, 3])
-        return np.vstack(clouds) if clouds else None
+        return Event(new.id, old.id, similarity, verdict, agreement, turn, climb, correction, seconds), measured
 
     def _climb(self, old: _Node, new: _Node, measured: Floats) -> float:
         """Döngünün yükselmesinin (dünyada, adayın grafikteki yönüyle) en yakın tanıktan farkı, m; tanık yoksa nan."""
@@ -381,48 +316,6 @@ def agreement_share(result: Result, tolerance: float = DEPTH_AGREE, stride: int 
         count = int(good.sum())
         shares.append(count / max(int(valid.sum()), 1) if count >= AGREE_PIXELS else 0.0)
     return min(shares)
-
-
-def depth_cloud(depth: Floats32, intrinsics: Floats) -> Floats:
-    """Derinliğin noktaları (kameranın koordinatında): her CLOUD_STRIDE pikselden biri, CLOUD_MAX_M'den yakın."""
-    z = depth[::CLOUD_STRIDE, ::CLOUD_STRIDE].astype(np.float64)
-    v, u = np.mgrid[0 : depth.shape[0] : CLOUD_STRIDE, 0 : depth.shape[1] : CLOUD_STRIDE]
-    keep = np.isfinite(z) & (z > 0) & (z <= CLOUD_MAX_M)
-    x = (u[keep] - intrinsics[0, 2]) / intrinsics[0, 0] * z[keep]
-    y = (v[keep] - intrinsics[1, 2]) / intrinsics[1, 1] * z[keep]
-    out: Floats = np.stack([x, y, z[keep]], axis=1)
-    return out
-
-
-def icp(source: Floats, target: Floats, initial: Floats) -> tuple[Floats, float, float]:
-    """Kaynak bulutu hedefe oturtan dönüşüm (nokta-düzlem ICP, ICP_STEPS_M ile kabadan inceye; Open3D), son adımdaki
-    çakışma payı ve yüzey yönlerinin yayılımı: oturan noktalardaki hedef normallerinin ortak dağılımının en küçük
-    özdeğeri (0: bir eksen boyunca hiç yüzey yok, ICP o eksende kayabilir; en çok 1/3). initial: ilk tahmin (kaynaktan
-    hedefe)."""
-    import open3d as o3d  # ağır içe aktarma: yalnız inceltmede
-
-    registration = o3d.pipelines.registration
-    src = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(source)).voxel_down_sample(CLOUD_VOXEL_M)
-    tgt = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(target)).voxel_down_sample(CLOUD_VOXEL_M)
-    tgt.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=0.15, max_nn=30))
-    transform = np.asarray(initial, np.float64)
-    fitness = 0.0
-    for distance in ICP_STEPS_M:
-        result = registration.registration_icp(
-            src,
-            tgt,
-            distance,
-            transform,
-            registration.TransformationEstimationPointToPlane(),
-            registration.ICPConvergenceCriteria(max_iteration=50),
-        )
-        transform, fitness = np.asarray(result.transformation), float(result.fitness)
-    pairs = np.asarray(registration.evaluate_registration(src, tgt, ICP_STEPS_M[-1], transform).correspondence_set)
-    if len(pairs) == 0:
-        return transform, fitness, 0.0
-    normals = np.asarray(tgt.normals)[pairs[:, 1]]
-    spread = float(np.linalg.eigvalsh(normals.T @ normals / len(normals))[0])
-    return transform, fitness, spread
 
 
 def _information(measured: Floats, meters: float, share: float, degrees: float) -> Floats:
