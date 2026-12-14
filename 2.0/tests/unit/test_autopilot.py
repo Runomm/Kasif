@@ -1,0 +1,407 @@
+"""Otopilot, 360 kipi (kasif.autopilot): bakışların sırası, dönüş, gimbal, haritayı bekleme, emniyetle birlikte uçuş,
+pilotun devralması, zincir koptuğunda geri bakış."""
+
+from __future__ import annotations
+
+import itertools
+import math
+import time
+from dataclasses import dataclass, replace
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from kasif import autopilot
+from kasif.autopilot import HOLD, TURN_DPS, TURN_LIMIT_DPS, Autopilot, views
+from kasif.protocol import Telemetry
+from kasif.safety import AUTONOMOUS, MANUAL, Finding, Verdict
+
+STEP_S = 0.4  # sahte drone'da bir çubuk komutunun süresi
+
+
+def telem(yaw: float = 0.0, pitch: float = 0.0, flying: bool = True, t: float = 0.0) -> Telemetry:
+    return Telemetry(
+        t=t,
+        attitude=(0.0, 0.0, yaw),
+        gimbal=(0.0, pitch, yaw),
+        flying=flying,
+        raw={},
+        attitude_t=t,
+        gimbal_t=t,
+        sticks=(0.0, 0.0, 0.0, 0.0),
+    )
+
+
+class FakeDrone:
+    """Köprü ve drone: her çubuk komutu STEP_S'lik dönüş uygular (test kısa sürsün); gimbal açıya hemen varır."""
+
+    def __init__(self, yaw: float = 0.0, flying: bool = True, refuse: bool = False, gimbal: bool = True) -> None:
+        self.last_telemetry: Telemetry | None = telem(yaw, flying=flying)
+        self.acks: dict[int, dict[str, Any]] = {}
+        self.sticks: list[tuple[float, float, float, float]] = []
+        self.yaws: list[float] = []  # her çubuk komutundan sonra gövdenin yönü
+        self.commands: list[tuple[str, dict[str, Any]]] = []
+        self._refuse, self._gimbal = refuse, gimbal
+
+    def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
+        self.sticks.append((forward, right, up, yaw_rate))
+        sample = self.last_telemetry
+        assert sample is not None
+        assert sample.attitude is not None
+        yaw = (sample.attitude[2] + STEP_S * yaw_rate + 180.0) % 360.0 - 180.0
+        self.last_telemetry = replace(sample, attitude=(0.0, 0.0, yaw))
+        self.yaws.append(yaw)
+        return True
+
+    def command(self, name: str, args: dict[str, Any]) -> int:
+        self.commands.append((name, args))
+        number = len(self.commands)
+        self.acks[number] = {"ok": not (self._refuse and name == "vs_enable")}
+        if name == "gimbal" and self._gimbal and self.last_telemetry is not None:
+            self.last_telemetry = replace(self.last_telemetry, gimbal=(0.0, args["pitch"], 0.0))
+        return number
+
+    def names(self) -> list[str]:
+        return [name for name, _ in self.commands]
+
+
+@dataclass
+class FakeStation:
+    queue: int = 0
+    heading_deg: float | None = None
+    pitch_deg: float | None = None
+    t: float = 0.0
+    position: tuple[float, float, float] | None = None  # son bilinen yer (doğu, kuzey, yukarı)
+    lost_ms: float = 0.0
+    keyframes: int = 0
+    requests: int = 0  # seçiciden istenen anahtar kare (istek hemen karşılanır: drone'un o anki bakışından)
+    key_view: tuple[float, float, float] | None = None
+    link: Any = None  # isteğin bakışı bu sahte köprünün telemetrisinden
+
+    def request_keyframe(self) -> None:
+        self.requests += 1
+        self.keyframes += 1
+        if self.link is not None and self.link.last_telemetry is not None:
+            _, pitch, yaw = (math.radians(v) for v in self.link.last_telemetry.gimbal)
+            self.key_view = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), -math.sin(pitch))
+
+    def status(self) -> SimpleNamespace:
+        return SimpleNamespace(
+            t=self.t,
+            keyframes=self.keyframes,
+            queue=self.queue,
+            heading_deg=self.heading_deg,
+            pitch_deg=self.pitch_deg,
+            key_view=self.key_view,
+            position=self.position,
+            lost_ms=self.lost_ms,
+        )
+
+
+class MovingDrone(FakeDrone):
+    """Yer de değiştiren sahte drone: gövde ekseninde ileri ve sağ hız, STEP_S'lik adımlarla; istasyon yerini anında
+    bilir (station.position)."""
+
+    def __init__(self, station: FakeStation) -> None:
+        super().__init__()
+        self.station = station
+        self.east = self.north = 0.0
+        self.forwards: list[float] = []
+        station.position = (0.0, 0.0, 0.0)
+
+    def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
+        assert self.last_telemetry is not None
+        assert self.last_telemetry.attitude is not None
+        yaw = math.radians(self.last_telemetry.attitude[2])
+        self.east += (forward * math.sin(yaw) + right * math.cos(yaw)) * STEP_S
+        self.north += (forward * math.cos(yaw) - right * math.sin(yaw)) * STEP_S
+        self.station.position = (self.east, self.north, 0.0)
+        self.forwards.append(forward)
+        return super().stick(forward, right, up, yaw_rate)
+
+
+class FakeWatch:
+    def __init__(self) -> None:
+        self.supervisor = SimpleNamespace(mode=MANUAL)
+        self.say("tamam")
+
+    def say(self, level: str, *findings: Finding) -> None:
+        self.latest = (None, Verdict(level, findings, None, None, True), [])
+
+
+@pytest.fixture
+def quick(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testte beklemeler kısa."""
+    monkeypatch.setattr(autopilot, "DWELL_S", 0.0)
+    monkeypatch.setattr(autopilot, "AIM_S", 0.05)
+    monkeypatch.setattr(autopilot, "RELINK_S", 0.2)
+    monkeypatch.setattr(autopilot, "KEYFRAME_S", 0.05)
+
+
+def wait_until(condition: Any, timeout: float = 10.0) -> None:
+    import time
+
+    end = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < end, "beklenen olmadı"
+        time.sleep(0.005)
+
+
+def test_views_are_a_serpentine_that_ends_where_it_began() -> None:
+    """8 yön × 3 bakış, yılan düzeninde; ardışık iki bakışta ya yön ya eğim değişir; son bakış ilkinin tekrarı."""
+    plan = views(10.0)
+    assert len(plan) == 25
+    assert plan[0] == plan[-1] == (10.0, -35.0)
+    assert [pitch for _, pitch in plan[:6]] == [-35.0, 0.0, 20.0, 20.0, 0.0, -35.0]
+    assert [heading for heading, _ in plan[:-1:3]] == [10.0 + 45.0 * k for k in range(8)]
+    for (h1, p1), (h2, p2) in itertools.pairwise(plan):
+        assert h1 == h2 or p1 == p2
+    assert len(views(0.0, headings=1)) == 3  # tek yön: döngü yok
+
+
+def test_turn_takes_the_short_way_within_the_limit() -> None:
+    drone = FakeDrone(yaw=170.0)
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone)  # type: ignore[arg-type]
+    for sticks in pilot._turn(-170.0):
+        drone.stick(*sticks)
+    rates = [yaw for *_, yaw in drone.sticks]
+    assert rates
+    assert all(0.0 < rate <= TURN_DPS for rate in rates)  # 170°'den −170°'ye kısa yol: saat yönünde 20°
+    assert drone.last_telemetry is not None
+    assert drone.last_telemetry.attitude is not None
+    assert abs((drone.last_telemetry.attitude[2] + 170.0 + 180.0) % 360.0 - 180.0) <= autopilot.HEADING_TOL_DEG
+
+
+def test_turn_rate_can_be_lowered_but_not_beyond_the_limit() -> None:
+    drone = FakeDrone(yaw=0.0)
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone, turn_dps=10.0)  # type: ignore[arg-type]
+    for sticks in pilot._turn(90.0):
+        drone.stick(*sticks)
+    assert max(yaw for *_, yaw in drone.sticks) == 10.0
+    with pytest.raises(ValueError, match="dönüş hızı"):
+        Autopilot(FakeStation(), FakeWatch(), drone, turn_dps=TURN_LIMIT_DPS + 1)  # type: ignore[arg-type]
+
+
+def test_aim_sends_the_gimbal_once_and_waits(quick: None) -> None:
+    drone = FakeDrone()
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone)  # type: ignore[arg-type]
+    assert list(pilot._aim(0.0)) == []  # zaten o açıda: komut yok
+    assert list(pilot._aim(-35.0)) == []  # komut gider, gimbal hemen varır
+    assert drone.commands == [("gimbal", {"pitch": -35.0})]
+    stuck = FakeDrone(gimbal=False)
+    pilot = Autopilot(FakeStation(), FakeWatch(), stuck)  # type: ignore[arg-type]
+    assert set(pilot._aim(20.0)) == {HOLD}  # varmayan gimbal AIM_S sonra beklenmez
+
+
+def test_look_waits_until_the_map_catches_up(quick: None) -> None:
+    drone = FakeDrone()
+    station = FakeStation(queue=3, keyframes=4, link=drone)  # istenen kare hemen alınır
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    look = pilot._look()
+    assert [next(look) for _ in range(5)] == [HOLD] * 5
+    station.queue = autopilot.QUEUE_MAX
+    assert list(look) == []
+
+
+def test_look_asks_for_a_keyframe_unless_the_last_one_is_from_this_view(
+    quick: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Son anahtar kare bu bakıştan değilse (iki bakışın arasında, gimbal dönerken alınmış) otopilot ister; bu
+    bakıştansa istemez. Kare sayısı değil karenin bakışı ölçülür: seçici kareye ~0,7 s geriden karar verir."""
+    monkeypatch.setattr(autopilot, "DWELL_S", 0.05)
+    drone = FakeDrone()  # kuzeye, düz bakıyor
+    station = FakeStation(keyframes=1, link=drone)
+    up = math.radians(12.0)
+    station.key_view = (math.cos(up), 0.0, -math.sin(up))  # son kare 12° yukarıdan: gimbal dönerken alınmış
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    assert set(pilot._look()) <= {HOLD}
+    assert station.requests == 1
+    assert set(pilot._look()) <= {HOLD}
+    assert station.requests == 1  # son kare artık bu bakıştan
+
+
+def test_scan_flies_every_view_then_hands_back_control(quick: None) -> None:
+    drone, watch = FakeDrone(), FakeWatch()
+    pilot = Autopilot(FakeStation(), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "bitti"
+    assert pilot.views_done == 25
+    names = drone.names()
+    assert names[0] == "vs_enable"
+    assert names[-1] == "vs_disable"
+    assert names.count("gimbal") == 17  # ilk yönde üç, sonrakilerde iki eğim değişimi; yönler arası eğim aynı
+    assert max(abs(yaw) for *_, yaw in drone.sticks) <= TURN_DPS
+    assert all(sticks[:3] == (0.0, 0.0, 0.0) for sticks in drone.sticks)  # yalnız dönüş: durak yerinde
+    assert drone.sticks[-1] == HOLD
+    assert watch.supervisor.mode == MANUAL
+
+
+def test_danger_and_stale_telemetry_hold_the_drone(quick: None) -> None:
+    """ "dur" (zincir dışı) ve eski telemetri: çubuk sıfır, tarama ilerlemez; düzelince sürer."""
+    drone, watch, station = FakeDrone(), FakeWatch(), FakeStation()
+    watch.say("dur", Finding("dur", "engel", "Engel 0,20 m'de: dur."))
+    pilot = Autopilot(station, watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    wait_until(lambda: len(drone.sticks) > 20)
+    assert set(drone.sticks) == {HOLD}
+    assert pilot.state == "durdu: engel"
+    assert pilot.views_done == 0
+    station.t = 5000.0  # telemetri 5 s eski
+    watch.say("tamam")
+    count = len(drone.sticks)
+    wait_until(lambda: len(drone.sticks) > count + 20)
+    assert set(drone.sticks[count:]) == {HOLD}
+    station.t = 0.0
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "bitti"
+
+
+def test_a_stop_that_does_not_clear_hands_over_to_the_pilot(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Düzelmeyen "dur" (IMU şüphesi drone dururken yeni kare gelmediği için hiç temizlenmez): otopilot bırakır."""
+    monkeypatch.setattr(autopilot, "STOP_S", 0.2)
+    drone, watch = FakeDrone(), FakeWatch()
+    watch.say("dur", Finding("dur", "imu", "IMU şüpheli."))
+    pilot = Autopilot(FakeStation(), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(10.0)
+    assert pilot.result == "emniyet durdurdu: imu"
+    assert set(drone.sticks) == {HOLD}
+    assert drone.names()[-1] == "vs_disable"
+
+
+def test_pilot_takes_over_at_once(quick: None) -> None:
+    drone, watch = FakeDrone(), FakeWatch()
+    pilot = Autopilot(FakeStation(queue=5), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    wait_until(lambda: watch.supervisor.mode == AUTONOMOUS)
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, sticks=(0.0, 0.0, 0.5, 0.0))
+    assert pilot.done.wait(5.0)
+    assert pilot.result == "pilot çubuklara dokundu"
+    assert drone.names()[-1] == "vs_disable"
+    assert watch.supervisor.mode == MANUAL
+
+
+def test_broken_chain_sweeps_the_last_known_view_then_the_first(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Zincir koptu: önce son bilinen bakışa (yön ve eğim), sonra taramanın ilk bakışına yarı hızda döner; her birinde
+    yönü ±SWEEP_DEG gezdirir (seçici yeni kare alsın, döngü aransın)."""
+    monkeypatch.setattr(autopilot, "RELINK_S", 60.0)
+    drone = FakeDrone()
+    pilot = Autopilot(FakeStation(link=drone), FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._first = (0.0, -35.0)
+    relink = pilot._relink(SimpleNamespace(heading_deg=90.0, pitch_deg=-10.0))  # type: ignore[arg-type]
+    for _ in range(200):
+        drone.stick(*next(relink))
+    pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
+    assert pitches[:2] == [-10.0, -35.0]
+    tolerance = autopilot.HEADING_TOL_DEG + 1.0
+    assert max(drone.yaws) == pytest.approx(90.0 + autopilot.SWEEP_DEG, abs=tolerance)
+    assert min(drone.yaws) == pytest.approx(-autopilot.SWEEP_DEG, abs=tolerance)
+    assert max(abs(yaw) for *_, yaw in drone.sticks) <= TURN_DPS / 2
+    assert pilot.relinks == 1
+
+
+def test_broken_chain_gives_up_after_the_relink_time(quick: None) -> None:
+    drone, watch = FakeDrone(), FakeWatch()
+    watch.say("dur", Finding("dur", "zincir", "Zincir koptu."))
+    pilot = Autopilot(FakeStation(heading_deg=90.0, pitch_deg=-10.0), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(10.0)
+    assert pilot.result == "zincir bağlanamadı"
+    assert pilot.relinks == 1
+    assert drone.names()[-1] == "vs_disable"
+
+
+def test_relinked_chain_resumes_the_scan(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(autopilot, "RELINK_S", 5.0)
+    drone, watch = FakeDrone(), FakeWatch()
+    watch.say("dur", Finding("dur", "zincir", "Zincir koptu."))
+    pilot = Autopilot(FakeStation(heading_deg=0.0, pitch_deg=0.0), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    wait_until(lambda: pilot.relinks == 1)
+    watch.say("tamam")  # döngü kapama zinciri bağladı
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "bitti"
+    assert pilot.views_done == 25
+
+
+def test_slow_halves_the_turn_and_caps_the_speed() -> None:
+    slow = Verdict("yavaşla", (), None, 0.3, True)
+    assert autopilot._slow((0.4, 0.0, 0.0, 20.0), slow) == pytest.approx((0.3, 0.0, 0.0, 10.0))
+    assert autopilot._slow((0.4, 0.0, 0.0, 20.0), Verdict("uyarı", (), None, None, True)) == (0.4, 0.0, 0.0, 20.0)
+
+
+@pytest.mark.parametrize(
+    ("drone", "result"),
+    [
+        (FakeDrone(flying=False), "drone uçmuyor ya da telemetri yok"),
+        (FakeDrone(refuse=True), "sanal çubuk açılamadı"),
+    ],
+)
+def test_does_not_fly_grounded_or_without_the_virtual_stick(drone: FakeDrone, result: str) -> None:
+    watch = FakeWatch()
+    pilot = Autopilot(FakeStation(), watch, drone).start()  # type: ignore[arg-type]
+    assert pilot.done.wait(5.0)
+    assert pilot.result == result
+    assert pilot.views_done == 0
+    assert watch.supervisor.mode == MANUAL
+
+
+def test_where_adds_the_way_flown_since_the_last_known_view() -> None:
+    """Haritadaki son bilinen yer bayat (harita kareyi geriden işler): o andan beri telemetrinin hızlarıyla alınan yol
+    eklenir. KDA hızı: (kuzey, doğu, aşağı)."""
+    station = FakeStation(t=10_000.0, position=(1.0, 2.0, 0.5), lost_ms=1000.0)  # son bilinen kare 9000 ms'de
+    pilot = Autopilot(station, FakeWatch(), FakeDrone())  # type: ignore[arg-type]
+    for t in (8500.0, 9500.0, 10_000.0):
+        sample = telem(t=t)
+        pilot._remember(replace(sample, velocity=(0.2, 0.5, 0.0)))  # kuzeye 0,2, doğuya 0,5 m/s
+    pilot._remember(replace(telem(t=9000.0), velocity=(9.0, 9.0, 0.0)))  # geriye giden zaman: alınmaz
+    where = pilot._where()
+    assert where == pytest.approx((1.0 + 0.5 * 1.0, 2.0 + 0.2 * 1.0, 0.5))
+    station.position = None
+    assert pilot._where() is None
+
+
+def test_go_faces_each_waypoint_then_flies_to_it() -> None:
+    station = FakeStation()
+    drone = MovingDrone(station)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    for sticks in pilot._go([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]):
+        drone.stick(*sticks)
+    assert math.dist((drone.east, drone.north), (1.0, 1.0)) <= autopilot.ARRIVE_M
+    assert max(drone.forwards) <= autopilot.SPEED_MPS
+    assert ("gimbal", {"pitch": autopilot.TRAVEL_PITCH}) in drone.commands
+    first_move = next(k for k, forward in enumerate(drone.forwards) if forward > 0)
+    assert first_move >= 5  # önce yerinde dönüş: doğuya 90°, adımda 8°; yöne 15°'den yakınken ilerlenir
+    assert 0.0 in drone.forwards[first_move:]  # ikinci yol noktasında yeniden yerinde dönüş
+
+
+def test_go_waits_for_the_map() -> None:
+    station = FakeStation(queue=autopilot.QUEUE_MAX + 1)
+    drone = MovingDrone(station)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])  # kuzeye: zaten o yöne bakıyor
+    for _ in range(5):
+        drone.stick(*next(go))
+    assert (drone.east, drone.north) == (0.0, 0.0)
+    station.queue = 0
+    for sticks in go:
+        drone.stick(*sticks)
+    assert math.dist((drone.east, drone.north), (0.0, 1.0)) <= autopilot.ARRIVE_M
+
+
+def test_scan_stops_when_it_is_time_to_return(quick: None) -> None:
+    """Keşifte taramanın ortasında kalan süre başlangıca dönüşe yetmiyorsa tarama kesilir (planlayıcı sonra dönüşe
+    geçer): başlangıç 10 m uzakta, dönüş 1,5 × 10 ÷ 0,3 + 30 = 80 s, kalan 60 s."""
+    drone = FakeDrone()
+    station = FakeStation(position=(10.0, 0.0, 0.0), link=drone)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._home = (0.0, 0.0, 0.0)
+    pilot._deadline = time.monotonic() + 60.0
+    assert pilot._overdue()
+    assert list(pilot._scan(views(0.0))) == []
+    assert pilot.views_done == 0
+    pilot._deadline = time.monotonic() + 100.0  # 80 s'ye yetiyor
+    assert not pilot._overdue()

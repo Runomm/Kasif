@@ -1,0 +1,259 @@
+# Simülasyon: sanal köprü, sanal drone, sahne (`kasif.sim`)
+
+## Ne için
+
+Otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta (sahibinin kuralı, AGENTS "Simülasyon"; Faz 7,
+[OTONOMI_PLANI](../OTONOMI_PLANI.md)). Simülasyon, telefondaki köprünün yerine geçen bir programdır: yer istasyonu
+ona gerçek köprüye bağlanır gibi bağlanır, hiçbir yerini değiştirmeden. Drone sanaldır, kameranın gördüğü bir 3B
+sahneden çizilir.
+
+Benzetme: uçuş simülatörü. Pilot (yer istasyonu ve otopilot) gerçek kokpitteki düğmelere basar; uçak ve dışarıdaki
+manzara bilgisayarda.
+
+Simülasyonun hata oranları yalnız fikir verir; sahibi aksini söylemedikçe kararlarda dikkate alınmaz. Ama her
+koşunun gerçek değerleri günlüğe yazılır ve analiz edilir.
+
+## Girdi ve çıktı
+
+- **Girdi:**
+  - sahne: ICL-NUIM oturma odası (veri setinin dokulu ve ışığı pişmiş modeli), desenli kutu oda ya da iki oda (5 × 9
+    m, bölme duvarında 2,2 m'lik geçiş, bir masa ve bir dolap; çok duraklı keşfin sınaması);
+  - başlangıç yeri (kuzey-doğu-aşağı, m) ve yönü;
+  - köprü anahtarı;
+  - yer istasyonundan komutlar (`cmd`: gimbal, dur, sanal çubuk aç ve kapa, kalkış, iniş) ve sanal çubuk (`stick`).
+- **Çıktı:**
+  - köprünün telemetrisi (10 Hz) ve H.264 video (10 kare/s, 1280 × 720), sözleşme 3'le, imzalı;
+  - gerçek değerlerin günlüğü (`gercek.jsonl`): her karede dronun yeri, yönü, gimbali, hızı; komutlar ve
+    çarpışmalar.
+
+## Nasıl çalışır
+
+```mermaid
+flowchart LR
+    ist["Yer istasyonu (canlı hat, otopilot)"] -- "cmd, stick" --> kopru["Sanal köprü (sözleşme 3)"]
+    kopru --> drone["Sanal drone: hız komutuna gecikmeli tepki, gimbal, bekçiler"]
+    drone --> sahne["Sahne: ışın izleme"]
+    sahne -- "görüntü, derinlik, ToF" --> kopru
+    kopru -- "telemetri, H.264 video" --> ist
+    kopru --> gunluk["Gerçek değerlerin günlüğü"]
+```
+
+- **Sanal köprü** (`kasif.sim.bridge.SimBridge`): kimlik doğrulama, tek yer istasyonu, imzalı satırlar ve kareler sahte
+  köprünün sunucusundan gelir (`kasif.fake_bridge.BridgeServer`; [SAHTE_KOPRU](SAHTE_KOPRU.md)). Bir döngü saniyede
+  30 kez fizik adımı atar, 10 kez telemetri yollar, 10 kez görüntü çizer. Görüntü telemetriden 120 ms geç varır:
+  gerçek uçuşta 95–190 ms, fark tahmincisi bunu bulmalı ([FARK](FARK.md)).
+- **Sanal drone** (`kasif.sim.drone.Drone`):
+  - Hız komutu gövde ekseninde gelir (ileri, sağ, yukarı, dönüş hızı) ve köprünün sınırlarıyla kırpılır (3 m/s, 2 m/s,
+    60°/s).
+  - Drone komuta birinci dereceden bir gecikmeyle ulaşır (0,35 s): gaz pedalına basınca araba yavaş yavaş hızlanır.
+  - Köprünün iki bekçisi aynen var:
+    - stick 0,5 s gelmezse drone havada durur;
+    - yer istasyonu 1 s'den uzun yoksa sanal çubuk bırakılır.
+  - Gimbal yeni açıya, gerçek köprüdeki gibi 1 s'de döner (DroneLink.rotateGimbal); −90…+20° arasında kalır.
+  - Kalkış yerden 1,2 m'ye çıkar; iniş zemine iner.
+  - Telemetri DJI'ınki gibidir:
+    - tutum ivmeden gelir (hızlanırken öne eğilir);
+    - hız, yükseklik ve ToF 0,1'lik adımla verilir;
+    - ToF 8 m'den uzakta ölçmez.
+- **Çarpışma:** dron bir yüzeye 0,15 m'den çok yaklaşırsa önceki yerinde durdurulur ve çarpışma sayılır.
+- **Sahne** (`kasif.sim.scene.MeshScene`): çizim ışın izlemeyle, işlemcide (Open3D `RaycastingScene`):
+  - Her piksel için kameradan bir ışın atılır; çarptığı üçgenin doku koordinatından renk okunur. Bütün dokular tek bir
+    dizide (atlas) durur.
+  - Derinlik ışının boyundan gelir ve tam doğrudur. ToF (alttaki yüzey) ve çarpışma (en yakın yüzey) aynı ışın
+    sahnesinden sorulur.
+  - Yarım boyda (640 × 360) çizilir, yayının boyuna büyütülür: tam boyda kare başına ~200 ms, yarım boyda ~50 ms.
+    Nested görüntüyü zaten 504 × 280'e küçültüyor.
+  - Hiçbir yüzeye çarpmayan ışın (pencereden dışarı) gök ya da tuğla duvar rengini alır, derinliği yoktur
+    (`_outside`): ICL-NUIM'in görüntülerinde pencereden açık mavi gök ve tuğla duvar görünüyor. İlk sürümde dış siyahtı;
+    pencereye bakan bakışlarda Nested'in pozu telemetriyle tutmadı ve zincir koptu (2026-12-14).
+- **ICL-NUIM'in hazırlanması** (`kasif.sim.icl.prepare`, bir kez):
+  - Işık haritaları (EXR, yarım duyarlıklı, ZIP sıkıştırmalı) PNG'ye çevrilir. OpenCV'nin bu sürümü EXR okumadığı için
+    okuyucu kendi kodumuz (`read_exr`).
+  - MTL yeniden yazılır; veri setinin MTL'sindeki iki ad dosyalarınkiyle tutmuyor (`ALIASES`).
+- **Koordinatlar:**
+  - Dünya kuzey-doğu-aşağıdır.
+  - Sahne dosyaları y yukarıdır: kuzey = −z, doğu = x, aşağı = −y (`TO_NED`).
+  - Kameranın eksenleri OpenCV'deki gibidir (x sağ, y aşağı, z ileri).
+- **Kamera bilgisi:** sanal köprü hello'da kendini `sanal` adıyla tanıtır; istasyon kalibrasyonu
+  `kalibrasyon/sanal_1280x720.json`'dan bulur (mini3-01'in iç parametreleri, bozulmasız; gerçek drone'da olduğu gibi
+  hello'daki addan, [KALIBRASYON](KALIBRASYON.md)).
+
+### İki algı kipi
+
+- **İdeal** (`kasif.sim.truth.TruthEngine`): motorun (Nested) yerine geçer. Benzetme: cevap anahtarıyla çalışmak.
+  - Penceredeki karelerin kimliği kaynağın paket numarasıdır; koşu kaynağın karelerini geçirirken her numaranın köprü
+    zamanını not eder (`run._timed`; analiz de bunu kullanır).
+  - Sanal köprü her karenin varış anında gerçek kamera pozunu saklar (`SimBridge.truth`).
+  - Derinlik sahneden ışın izlenerek çizilir; pozlar pencerenin ilk karesine göredir, Nested'deki gibi.
+  - Ekran kartı gerekmez. Otopilotun ve planlayıcının mantığı derinliğin hatası karışmadan sınanır; zincir kopmaz,
+    harita kusursuzdur. Nested'in davranışını değil, mantığı sınar.
+- **Gerçekçi:** çizilen görüntü Nested'den geçer (ekran kartı süreci); bütün hat gerçek uçuştaki gibi çalışır.
+
+### Koşu (`kasif.sim.run.fly`)
+
+Sanal köprü, istasyon (canlı hat), emniyet bekçisi ve otopilot aynı süreçte çalışır:
+
+1. İstasyon sanal köprüye bağlanır; kalkıştan sonraki fark taraması (gimbal 30° aşağı ve geri; [FARK](FARK.md))
+   beklenir.
+2. Otopilot ya bir durakta 360 tarama yapar ya da verilen sürede keşfeder ([OTOPILOT](OTOPILOT.md)); dronun gerçek
+   yolu 0,5 s'de bir ölçülür.
+3. Haritanın her yüzey noktasının sahnenin gerçek yüzeyine uzaklığı ölçülür (`MeshScene.distance`). İstasyonun dünyası
+   ilk anahtar karenin kamerasıdır, yönleri kuzey-doğu-aşağı; ilk kare başlangıç yerinde çekildiği için oraya oturur.
+4. Uçuş yüksekliğinde bilinen alan (boş ya da dolu hücreler; planlayıcının kesiti) m² olarak verilir; uçuş boyunca
+   15 s'de bir ölçülür (kapsama eğrisi): iki kipin "aynı sürede taranan alan"la karşılaştırılması için.
+5. Hat durdurulur ve her anahtar karenin hatası, o anın koşullarıyla `kareler.csv`'ye yazılır (aşağıda, "Hatanın
+   analizi").
+
+Günlükler ve özet `data/simulasyon/kosular/<an>/` altında: `gercek.jsonl`, `izleme.jsonl` (istasyonun durumu),
+`emniyet.jsonl`, `otopilot.jsonl`, `ozet.txt`, `kapsama.csv` (saniye, bilinen alan), `kareler.csv`.
+
+### Hatanın analizi (`kasif.sim.analysis`; Faz 7d)
+
+Simülasyonda gerçek bilinir. Sahibinin kuralı: simülasyonun hata oranları yalnız fikir verir, ama kayıtları tutulur ve
+analiz edilir: hata neye göre artıyor, neye göre azalıyor. Benzetme: uçağın kara kutusu ve kazadan sonraki inceleme.
+
+**Kayıt.** Koşunun sonunda her anahtar kare bir satır olur. Koşullar gerçek değerlerden:
+
+- dronun hızı ve kameranın dönüş hızı (yön ve gimbal birlikte): karenin anından önceki ve sonraki gerçek pozdan;
+- kameranın eğimi;
+- görülen yüzeyin uzaklığı (gerçek derinliğin ortancası) ve en yakın yüzey (her yönde);
+- zincirin kareyi bağladığı en yeni çapadan beri gerçek yer ve yön değişimi ("adım").
+
+Hatalar istasyonun kestirdiğinin gerçekten farkı:
+
+- **Adımın hatası:** zincirin kare ile çapası arasında ölçtüğü yer ve yön değişiminin gerçeğinden farkı. Poz grafiği
+  ve çapanın kendi hatası karışmaz; zincirin o anki ölçüsüdür. Hızın ve dönüşün etkisi en çok burada görünür.
+- **Yerin, yüksekliğin ve yönelimin hatası:** poz grafiğinin son hâlinde (döngülerden sonra) karenin yeri gerçeğinden ne
+  kadar uzak. İstasyonun dünyası ilk anahtar kareye oturtulur.
+- **Derinliğin hatası:** karenin derinliği (ToF'la ölçeklenmiş, haritaya giden) karenin gerçek pozundan çizilen gerçek
+  derinlikle karşılaştırılır (0,2–6 m): göreli mutlak hata, ortanca oran (ölçeğin hatası), orana göre düzeltilmiş hata
+  (şeklin hatası) ve gerçek uzaklık dilimlerinde (0,5–1, 1–2, 2–3, 3–4, 4–6 m) hata.
+
+**İnceleme** (`python scripts/simulasyon.py --analiz [KOŞU ...]`): koşular algıya göre (ideal, Nested) gruplanır,
+kayıtları birleştirilir; sonuç ekrana ve `data/simulasyon/analiz.md`'ye yazılır:
+
+- Her hata ile her koşulun sıra ilişkisi (Spearman ρ, −1…1): + ise koşul büyüdükçe hata büyüyor. Benzetme: öğrencileri
+  boylarına ve notlarına göre ayrı ayrı sıraya dizip iki sıranın ne kadar benzediğine bakmak; doğrusal olmayan ve
+  aşırı değerli ilişkileri de yakalar.
+- Her koşul dört eşit sayılı dilime bölünür; her dilimde hataların ortancası. ρ bir sayıdır; dilimler ilişkinin
+  biçimini gösterir (ör. hata 20°/s'ye kadar sabit, sonra artıyor).
+- Derinliğin hatası gerçek uzaklığa göre.
+
+Hız ve dönüş için denetimli koşular: `--donus` otopilotun en yüksek dönüş hızını sahibinin 30°/s sınırı içinde
+değiştirir.
+
+## Önemli işlevler
+
+- `SimBridge(scene, start, key=..., ports=..., fps=..., lag_ms=..., log=...)`: yayını başlatır; `drone`, `collisions`,
+  `frames`, `connected` okunur.
+- `Drone.stick`, `aim`, `takeoff`, `land`, `step`, `camera`, `telemetry`.
+- `SimBridge.truth`: karenin köprüye varış anı (ms) → gerçek kamera pozu.
+- `MeshScene.load(obj)`, `MeshScene.box(...)`, `view(pose, camera, size)`, `below(point)`, `clearance(point)`,
+  `distance(points)`.
+- `TruthEngine(scene, truth, camera)`: ideal algı; `truth` paket numarasından gerçek pozu verir; `run(window)`.
+- `run.session(...)`: sanal köprü, istasyon ve bekçiyi kurar (`Sim`); `run.fly(scene, start, engine=None,
+  duration_s=None, headings=8, folder=...)`: uçtan uca koşu; `run.scan` tek tarama. `Report`: sonuç, bakış, anahtar
+  kare, zincirin parçası, döngü, emniyet olayları, haritanın gerçek yüzeye uzaklığı, durak, yol, bilinen alan.
+- `MeshScene.two_rooms()`: iki odalı sahne.
+- `analysis.collect(placements, poses, truth, times, scene, camera)`: her anahtar kare için `Sample` (koşullar ve
+  hatalar); `write`, `read` (`kareler.csv`); `report(samples)`: inceleme (Markdown); `rho(factor, error)`: sıra
+  ilişkisi. `Sim.samples()` hat durduktan sonra çağrılır.
+- `icl.read_exr`, `icl.prepare`.
+- `scripts/simulasyon.py`: sanal köprüyü 9000 ve 9001 kapılarında başlatır; istasyon `scripts/istasyon.py --canli
+  127.0.0.1` ile bağlanır. Köprü anahtarı `kasif.local.toml`'dan okunur.
+- `scripts/simulasyon.py --tarama [--ideal] [--yon N] [--donus °/s]` ya da `--kesif DAKİKA [--sahne iki_oda]`: aynı
+  süreçte koşu; anahtar gerekmez (köprü kendi anahtarını üretir). Başlangıç yerleri betikte (ICL, kutu, iki oda).
+- `scripts/simulasyon.py --analiz [KOŞU ...]`: koşuların kayıtlarının incelemesi; koşu verilmezse kaydı olan hepsi.
+- `LiveSource.stick` (canlı kaynak; [ILETISIM](ILETISIM.md)): yer istasyonunun sanal çubuk komutu; otopilot kullanır.
+
+## Ayarlar
+
+| Ad | Değer | Neden |
+|---|---|---|
+| `PHYSICS_HZ`, `TELEMETRY_HZ` | 30, 10 | Fizik adımı; DJI'ın telemetrisi 10 Hz |
+| `fps`, `render_scale` | 10, 0,5 | Kare seçici saniyede ~1 anahtar kare alıyor; yarım boyda çizim 50 ms |
+| `lag_ms` | 120 | Gerçek uçuşlarda görüntünün gecikmesi 95–190 ms |
+| `RESPONSE_S`, `YAW_RESPONSE_S` | 0,35 s, 0,2 s | Dronun komuta yaklaşması (gerçek uçuşla ayarlanacak) |
+| `GIMBAL_S`, sınırlar | 1 s, −90…+20° | Köprü gimbali 1 s'de döndürür; sınırlar DroneLink.kt'de |
+| `DRONE_RADIUS_M` | 0,15 m | Mini 3'ün pervaneleriyle yarı çapı |
+| Başlangıç (ICL) | KDA (−1,9; 0; −1,33) | Odanın açık yeri: yerden 1,2 m, engelden ≥ 1 m (ızgarayla arandı) |
+| `DISTANCES_M` | 0,5; 1; 2; 3; 4; 6 m | Derinliğin hatasının uzaklık dilimleri; harita 6 m'den uzağı almaz |
+| `MIN_PIXELS` | 200 | Bir uzaklık diliminde daha az piksel varsa o karenin dilimi boş |
+| `PARTS`, `MIN_PAIRS` | 4, 8 | İncelemenin dilim sayısı; sıra ilişkisi için en az kare |
+
+Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
+
+## Hata durumları
+
+- Sahne dosyası yoksa ICL ilk çalıştırmada veri setinden hazırlanır; veri seti de yoksa betik hata verir.
+- Köprü anahtarı yoksa betik başlamaz (`scripts/anahtar.py` üretir).
+- Bilinmeyen komut (ör. `photo`) "sanal köprüde yok" yanıtıyla reddedilir; drone etkilenmez.
+- Sonlu olmayan stick değeri yok sayılır.
+
+## Testler
+
+- `tests/unit/test_sim_drone.py`:
+  - komutsuz havada durur;
+  - ileri komut yön boyunca, gecikmeyle (3 s'de ~2,65 m);
+  - komutlar kırpılır, sanal çubuk kapalıyken etkisiz;
+  - eski stick'te durur;
+  - gimbal her açıya 1 s'de döner, sınırda kalır;
+  - iniş ve aşmadan kalkış;
+  - telemetri köprünün mesajı gibi (`protocol.telemetry` kabul eder);
+  - kameranın eksenleri.
+- `tests/unit/test_sim_scene.py`:
+  - derinlik tam (duvara 2,5 m, 2,0 m; 45°'de zemin), görüntü desenli, her piksel bir yüzey görür;
+  - alttaki yüzey (zemin, kutunun üstü), en yakın yüzey ve birçok noktanın uzaklığı;
+  - EXR okuyucu (deneme için yazılan EXR'yi bire bir okur);
+  - ICL hazırlığı: adı tutmayan doku eşlenir.
+- `tests/unit/test_sim_truth.py`: ideal algı gerçek derinliği (duvara 2,5 m ve 2,0 m) ve pencerenin ilk karesine göre
+  gerçek pozları verir; karenin gerçek pozu numarasından bulunur.
+- `tests/unit/test_sim_analysis.py`:
+  - bilinen hatalarla iki anahtar kare: adım 0,5 m ve 30°, zincirin adımı 10 cm yanlış, yer 5 cm yukarıda, derinlik
+    %10 uzun; hız 0,5 m/s, en yakın yüzey zemin (1,2 m); yeni parçanın ilk karesinin adımı ve derinlik hatası yok;
+  - adım çapaya göre ölçülür: aradaki şüpheli karenin yanlış yeri sonraki karenin adımına karışmaz;
+  - kayıt yazılıp okununca aynı (nan'lar da);
+  - sıra ilişkisi az ya da değişmeyen veride hesaplanmaz;
+  - inceleme dönüşle büyüyen hatayı ρ'da ve dilimlerde gösterir.
+- `tests/integration/test_sim_bridge.py`:
+  - canlı kaynak bağlanır, 1280 × 720 görüntü ve telemetri gelir, günlük yazılır; kamera bilgisi hello'daki addan
+    (`sanal`) bulunur;
+  - gimbal komutu telemetride görünür;
+  - bilinmeyen komut reddedilir;
+  - sanal çubuk kapalıyken stick etkisiz, açıkken drone ilerler, stick kesilince durur;
+  - yer istasyonu gidince sanal çubuk bırakılır;
+  - duvara giden drone çarpmadan durdurulur.
+- `tests/integration/test_sim_scan.py`: uçtan uca koşu, ideal algıyla: kutu odada tek yönde üç bakış (anahtar
+  karelerin kaydı da: yer hatası < 5 cm, derinlik hatası < %5); yavaş testlerde tam tarama ve iki odada kısa keşif.
+  Sonuçlar [OTOPILOT](OTOPILOT.md)'da.
+- Uçtan uca deneme (2026-12-14; `data/araclar/simulasyon/uctan_uca.py`):
+  - Sanal ICL odasında gerçek istasyon, Nested ekran kartında. Drone yerinde üç gimbal açısında (−30°, 0°, +20°)
+    20°/s ile döndü.
+  - 60 anahtar kare, motor hatası yok, zincir bir kez koptu.
+  - Haritanın gerçek yüzeye uzaklığı ortanca 8,3 cm (%90'ı 24,5 cm); gerçek ICL-NUIM görüntülerinde 9–10 cm. Yalnız
+    fikir verir.
+
+## 25010
+
+- **İşlevsel uygunluk:** sözleşme 3'ün yer istasyonuna dönük bütün davranışı; bekçiler köprüdeki gibi.
+- **Güvenilirlik:** çizim kararlı (Filament'in siyah kareleri yok); çarpışmada drone durdurulur.
+- **Test edilebilirlik:** testler ekran kartısız çalışır; gerçek değerler günlükte; her anahtar karenin hatası
+  koşullarıyla kayıtlı (analiz).
+- **Bakım kolaylığı:** sunucu sahte köprüyle ortak; sahne arayüzü (`View`) değiştirilebilir.
+
+## Bilinen sınırlar
+
+- **Gerçekçilik:**
+  - ışık dokuya pişmiş, gölgelendirme ve yansıma yok;
+  - bulanıklık, kamera gürültüsü, poz değişimi yok;
+  - doku en yakın pikselden okunuyor (kenarlarda basamak).
+
+  Nested'in gerçek odadaki davranışı ancak gerçek uçuşla bilinir.
+- **Dinamik:** dronun tepkisi basit bir modeldir; rüzgâr, DJI'ın kendi konum tutması ve kayması yok. Gerçek uçuşla
+  ayarlanacak.
+- **Sahne:** tek gerçekçi sahne (ICL oturma odası) ve kutu oda. Pencerenin dışında model yok; dış, yönden çizilen
+  bir gök ve tuğla duvardır (derinliği yok, veri setinin derinliğinde de pencere boş). ICL'nin pişmiş ışığında tavanın
+  köşeleri koyu.
+- **İdeal algı** yalnız mantığı sınar: Nested'in hatası, zincirin kopması ve sahte duvarlar orada görülmez.
+- Open3D'nin ekran kartı çizicisi (Filament, Vulkan) bu bilgisayarda çizimlerin yaklaşık yarısında tamamen siyah
+  kare döndürdü (2026-12-14). Bu yüzden ışın izleme kullanılıyor.

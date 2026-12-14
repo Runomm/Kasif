@@ -13,10 +13,11 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
 - harita geride: sıradaki anahtar kare 2 s beklerse yavaşla, 5 s'de dur;
 - konum: son bilinen yerden beri tahmini yol (DJI'ın hızı × geçen süre) 1 m'yi aşarsa yavaşla, 2 m'de dur. Hız
   bilinmiyorsa 5 s'de uyarı. Harita iş parçacığı durduysa dur;
+- zincir: zincir koptuysa (canlı motor) harita yeniden bağlanana kadar durur: elle uyarı, otonomda dur;
 - motor: pencere hata verdiyse uyarı (süreç kendini yeniden başlatır);
 - karanlık: seçici karanlık kare reddettiyse uyarı;
 - engel: durma yolunda (gecikme + fren) engel 0,5 m'den yakınsa yavaşla, 0,25 m'den yakınsa dur; yol bilinmeyen yere
-  giriyorsa uyarı (bilinmeyen yer engel sayılır);
+  giriyorsa uyarı (bilinmeyen yer, yolun ilerisinde engel sayılır; durulan yerde yalnız dolu küpler);
 - alttaki boşluk: ToF 0,7 m'den alçaksa uyarı (DJI'ın refleks eşiği 0,5 m'ye 0,2 m pay); otonomda alçalma yasak;
 - IMU: son üç anahtar karenin ikisinde yön denetimi tutmadıysa uyarı; otonomda dur;
 - batarya: %20'de uyarı, %10'da dur;
@@ -33,7 +34,7 @@ from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -48,6 +49,12 @@ MANUAL, AUTONOMOUS = "elle", "otonom"
 
 Floats = npt.NDArray[np.float64]
 Query = Callable[[Floats], npt.NDArray[np.generic]]
+
+
+class Clearance(Protocol):
+    """Haritanın engel mesafesi sorgusu (kasif.station.Station.clearance); shore: bilinen bölgenin kıyısı da engel."""
+
+    def __call__(self, points: Floats, shore: bool = True) -> npt.NDArray[np.generic]: ...
 
 
 @dataclass(frozen=True)
@@ -83,7 +90,7 @@ class Finding:
 
     level: str  # "uyarı", "yavaşla" ya da "dur"
     code: str  # kısa ad: "bağlantı", "görüntü", "harita geride", "konum", "motor", "karanlık", "engel", "bilinmeyen",
-    # "alçak", "imu", "batarya", "güven"
+    # "alçak", "imu", "batarya", "güven", "zincir"
     text: str  # pilota gösterilen cümle
 
 
@@ -109,7 +116,7 @@ class Supervisor:
     _mapped: int = 0
     _turns: deque[bool] = field(default_factory=deque)  # son anahtar karelerde yön denetimi tutmadı mı
 
-    def check(self, status: Status, clearance: Query | None = None, state: Query | None = None) -> Verdict:
+    def check(self, status: Status, clearance: Clearance | None = None, state: Query | None = None) -> Verdict:
         """status: canlı hattın durumu; clearance ve state: haritanın sorguları (kasif.station.Station.clearance ve
         state; doğu, kuzey, yukarı). Sorgular verilmezse engel kuralı atlanır."""
         self._remember(status)
@@ -187,6 +194,9 @@ class Supervisor:
             level = "dur" if self.mode == AUTONOMOUS else "uyarı"
             return [Finding(level, "konum", "Konum bilinmiyor: zincir haritaya bağlanamadı.")]
         found = []
+        if status.paused:
+            level = "dur" if self.mode == AUTONOMOUS else "uyarı"
+            found.append(Finding(level, "zincir", "Zincir koptu, harita durdu: son bilinen yere doğru yavaşça bak."))
         speed = _speed(status)
         if speed is None:
             if status.lost_ms > lim.stale_warn_ms:
@@ -219,9 +229,12 @@ class Supervisor:
             return [Finding("uyarı", "alçak", f"Zemine {tof:.1f} m: DJI 0,5 m'de alçalmayı durdurur.")]
         return []
 
-    def _obstacles(self, status: Status, clearance: Query, state: Query) -> list[Finding]:
+    def _obstacles(self, status: Status, clearance: Clearance, state: Query) -> list[Finding]:
         """Durma yolu: şimdiki yer (son bilinen yer + hız × konumun yaşı) ve hız yönünde, gecikme ve frenle durana
-        kadar gidilecek yol. Yolun her noktasında en yakın engel aranır."""
+        kadar gidilecek yol. Yolun her noktasında en yakın engel aranır. Bilinmeyen yer ancak oraya gidilirse tehlike:
+        bilinen bölgenin kıyısı yalnız yolun ilerisinde engel sayılır; durulan yerde yalnız dolu küpler. Kamera yalnız
+        önünü gördüğü için yerinde dönen drone gördüğü bölgenin kıyısında durur (arkası görülmedi); kıyı orada engel
+        sayılsaydı otopilot hiç ilerleyemezdi (simülasyon, 2026-12-14)."""
         if status.position is None:
             return []
         lim = self.limits
@@ -238,6 +251,8 @@ class Supervisor:
         points = np.array(path)
         kinds = np.asarray(state(points))
         distance = np.asarray(clearance(points), dtype=np.float64)
+        if kinds[0] == FREE:
+            distance[0] = float(np.asarray(clearance(points[:1], shore=False), dtype=np.float64)[0])
         if np.any(kinds == OCCUPIED):
             return [Finding("dur", "engel", "Yolda engel var.")]
         free = kinds == FREE

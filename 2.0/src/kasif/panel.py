@@ -32,8 +32,9 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from kasif import config, live, protocol, recording, station
+from kasif import calibration, config, live, protocol, recording, station
 from kasif.advisor import Advice
+from kasif.autopilot import CURIOUS, FULL, Autopilot, Link
 from kasif.safety import Verdict, Watch
 from kasif.source import RecordingSource
 from kasif.sweep import Sweep
@@ -46,6 +47,9 @@ MAP_SIZE = (432, 432)  # üstten harita, piksel
 MAP_SPAN_M = 6.0  # haritanın merkezden kenara gösterdiği uzaklık
 LAYER_M = 0.5  # drone'un yüksekliğinin bu kadar altı ve üstündeki engeller parlak çizilir (o katmanda çarpılır)
 REFRESH_MS = 100
+CONNECT_S = 120.0  # canlı kipte köprünün bağlanması için beklenen süre: kamera bilgisi hello'dan gelir
+PILOT_MINUTES = 5.0  # pencerede keşfin varsayılan süresi
+PILOT_RANGE = (0.5, 30.0)  # keşfin süresi bu aralıkta, dakika (30 dk'lık uçuş bile uç bir senaryo: sahibinin sözü)
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
 
 
@@ -179,12 +183,53 @@ class View:
     map: Image
 
 
+class Pilot:
+    """Pencereden otopilot (yalnız canlıda; [OTOPILOT](docs/bilesenler/OTOPILOT.md)): kip ve süreyle keşfi başlatır,
+    bırakır, durumunu söyler. Uçuş kararı pilotundur (AGENTS, "Uçuş"): düğmeye o basar; kumandanın çubuğuna dokununca
+    ya da "Bırak"a basınca otopilot bırakır, kumanda drone'u yeniden yönetir."""
+
+    def __init__(self, line: station.Station, watch: Watch, link: Link | None, journal: Path | None = None) -> None:
+        self.station, self.watch, self.link, self.journal = line, watch, link, journal
+        self.current: Autopilot | None = None
+
+    @property
+    def flying(self) -> bool:
+        return self.current is not None and not self.current.done.is_set()
+
+    def start(self, mode: str, minutes: float) -> str:
+        """Keşfi başlatır; sonucu bir cümleyle söyler."""
+        if self.link is None:
+            return "Otopilot yalnız canlıda."
+        if self.flying:
+            return "Otopilot zaten uçuyor."
+        low, high = PILOT_RANGE
+        if not low <= minutes <= high:
+            return f"Süre {low:g}–{high:g} dakika olmalı."
+        self.current = Autopilot(
+            self.station, self.watch, self.link, duration_s=minutes * 60.0, mode=mode, journal=self.journal
+        ).start()
+        return f"Keşif başladı: {mode} kipi, {minutes:g} dakika."
+
+    def stop(self) -> str:
+        """Otopilotu bırakır (çubuk sıfır, sanal çubuk kapalı)."""
+        if not self.flying or self.current is None:
+            return "Otopilot uçmuyor."
+        self.current.stop()
+        return "Otopilot bırakıldı: kumanda yönetiyor."
+
+    def summary(self) -> str:
+        if self.current is None:
+            return "Otopilot: kapalı"
+        return f"Otopilot: {self.current.state if self.flying else self.current.result}"
+
+
 class Dashboard:
     """Pencerenin içeriğini hazırlar (Tk'den bağımsız; testler doğrudan çağırır)."""
 
-    def __init__(self, line: station.Station, watch: Watch) -> None:
+    def __init__(self, line: station.Station, watch: Watch, pilot: Pilot | None = None) -> None:
         self.station = line
         self.watch = watch
+        self.pilot = pilot
 
     def view(self) -> View:
         latest = self.watch.latest or self.watch.check()
@@ -194,7 +239,8 @@ class Dashboard:
         return View(
             banner=banner(verdict),
             notes=notes(verdict, advice),
-            lines=status_lines(status, self.watch.advisor.turn_dps),
+            lines=([self.pilot.summary()] if self.pilot is not None else [])
+            + status_lines(status, self.watch.advisor.turn_dps),
             preview=preview(self.station.preview()),
             map=drawn,
         )
@@ -209,6 +255,9 @@ class Controls:
     banner: tk.Label
     notes: tk.Label
     status: tk.Label
+    start: tk.Button | None = None  # otopilot düğmeleri ve iletisi (yalnız canlıda)
+    release: tk.Button | None = None
+    said: tk.Label | None = None
 
 
 def _photo(image: Image) -> tk.PhotoImage:
@@ -238,6 +287,7 @@ def build(root: tk.Tk, dashboard: Dashboard) -> Controls:
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
     lines.pack(fill="x", padx=10, pady=(4, 10))
+    buttons = _pilot_row(root, dashboard.pilot) if dashboard.pilot is not None else (None, None, None)
 
     def tick() -> None:
         view = dashboard.view()
@@ -252,7 +302,35 @@ def build(root: tk.Tk, dashboard: Dashboard) -> Controls:
         root.after(REFRESH_MS, tick)
 
     tick()
-    return Controls(shown, drawn, strip, text, lines)
+    return Controls(shown, drawn, strip, text, lines, *buttons)
+
+
+def _pilot_row(root: tk.Tk, pilot: Pilot) -> tuple[tk.Button, tk.Button, tk.Label]:
+    """Otopilotun satırı: kip, süre (dakika), "Keşfi başlat", "Bırak" ve ileti."""
+    row = tk.Frame(root)
+    row.pack(fill="x", padx=10, pady=(0, 10))
+    mode = tk.StringVar(value=FULL)
+    for value in (FULL, CURIOUS):
+        tk.Radiobutton(row, text=value, variable=mode, value=value).pack(side="left")
+    minutes = tk.StringVar(value=f"{PILOT_MINUTES:g}")
+    tk.Spinbox(row, from_=PILOT_RANGE[0], to=PILOT_RANGE[1], width=4, textvariable=minutes).pack(side="left")
+    tk.Label(row, text="dk").pack(side="left", padx=(2, 8))
+    said = tk.Label(row, anchor="w")
+
+    def begin() -> None:
+        try:
+            amount = float(minutes.get().replace(",", "."))
+        except ValueError:
+            said.config(text="Süreyi sayı olarak yaz.")
+            return
+        said.config(text=pilot.start(mode.get(), amount))
+
+    start = tk.Button(row, text="Keşfi başlat", command=begin)
+    start.pack(side="left")
+    release = tk.Button(row, text="Bırak", command=lambda: said.config(text=pilot.stop()), bg="#c62828", fg="white")
+    release.pack(side="left", padx=8)
+    said.pack(side="left")
+    return start, release, said
 
 
 def window(dashboard: Dashboard, on_close: Callable[[], None], root_factory: Callable[[], Any] = tk.Tk) -> None:
@@ -379,7 +457,13 @@ def run(name: str | None, host: str | None, speed: float, keep: bool, open_windo
             def telemetry() -> protocol.Telemetry | None:
                 return bridge.last_telemetry
 
-            line = station.Station(engine, now, telemetry)
+            print(f"köprü bekleniyor: {host}")
+            if not source.wait_connected(CONNECT_S):
+                print(f"köprüye {CONNECT_S:.0f} s'de bağlanılamadı")
+                return 1
+            camera, found = calibration.for_hello(source.hello)
+            print(f"kalibrasyon: {found.name}" if found else "kalibrasyon yok: Nested kamerayı kendisi kestirir")
+            line = station.Station(engine, now, telemetry, camera)
             frames: Any = source
             command = source.command
         else:
@@ -395,14 +479,18 @@ def run(name: str | None, host: str | None, speed: float, keep: bool, open_windo
         helpers = [] if source is None else [Sweep(source.command, lambda: source.lag if source else None)]
         journal = None if folder is None else folder / "emniyet.jsonl"
         watch = Watch(line, command=command, helpers=helpers, journal=journal).start()
+        flights = None if folder is None else folder / "otopilot.jsonl"
+        pilot = None if source is None else Pilot(line, watch, source, flights)
 
         def close() -> None:
+            if pilot is not None:
+                pilot.stop()
             watch.stop()
             if source is not None:
                 source.close()  # okuyan taraf gelmiş kareleri bitirince durur; hat ardından kapanır
             runner.stop()
 
-        open_window(Dashboard(line, watch), close)
+        open_window(Dashboard(line, watch, pilot), close)
     finally:
         if source is not None:
             source.close()

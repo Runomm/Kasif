@@ -1,0 +1,182 @@
+# Planlayıcı: sonraki durak ya da bakış ve yol (`kasif.planner`)
+
+## Ne için
+
+Otonom keşifte (Faz 7c; [OTONOMI_PLANI](../OTONOMI_PLANI.md)) drone her durakta 360 tarama yapar
+([OTOPILOT](OTOPILOT.md)). Sonra şu soruya yanıt gerekir: nereye gidilsin? Planlayıcı haritaya bakıp en verimli sonraki
+durağı ve oraya güvenli bir yolu verir. Süre bütçesini de gözetir: gidip tarayıp başlangıca dönmeye süre yetmeyecekse
+o durağı seçmez. Durak kalmayınca otopilot başlangıca döner.
+
+Benzetme: karanlık bir evi el feneriyle keşfetmek. Her odada durup feneri dört bir yana çeviriyorsun; sonra en çok yeni
+yer göreceğin ama en az yürüyeceğin kapıya gidiyorsun; saat daralınca eve dönüş yoluna uzak kapıları seçmiyorsun.
+
+```mermaid
+flowchart LR
+    harita["Harita: durum ve engel mesafesi"] --> kesit["Kesit: uçuş yüksekliğinde 0,2 m'lik hücreler"]
+    kesit --> guvenli["Güvenli ve geçilebilir hücreler"]
+    kesit --> kazanc["Adayların kazancı: görülecek bilinmeyen alan"]
+    guvenli --> yol["En kısa yollar: buradan ve başlangıçtan"]
+    kazanc --> secim["Kazanç ÷ süre en büyük, süreye sığan aday"]
+    yol --> secim
+    secim --> durak["Sonraki durak ve yolu"]
+```
+
+## Girdi ve çıktı
+
+- **Girdi:**
+  - haritanın sorguları (`Station.state`, `Station.clearance`; doğu, kuzey, yukarı; m);
+  - drone'un şimdiki yeri ve başlangıç yeri (haritada, m);
+  - kalan süre (s);
+  - umutsuz hücreler (önceki taramalardan).
+- **Çıktı:**
+  - `Stop`: durağın yeri, kazancı (m²), oraya gitme süresi (s), yolu (doğu, kuzey noktaları), puanı (m²/s);
+  - ya da yok (aday kalmadı ya da süre yetmiyor);
+  - `route`: iki nokta arasında güvenli yol (başlangıca dönüş için).
+
+Planlama bir durakta bir kez yapılır; iki odalı sahnede son bakıştan durağın seçimine 0,3–1,3 s (haritanın sırasının
+boşalması dahil).
+
+## Nasıl çalışır
+
+**1. Kesit** (`survey`): harita, drone'un yüksekliğinde, her yönde 8 m'lik bir alanda 0,2 m'lik hücrelerle okunur.
+Kesit sabit bir kafese oturur (köşesi hücre boyunun katında); böylece bir hücre duraktan durağa aynı adı (`key`) taşır.
+Her hücrede:
+
+- **Durum:** hücrenin içinden 3 × 3 noktayla sorulur. Biri doluysa dolu, değilse biri bilinmiyorsa bilinmiyor, yoksa
+  boş. Temkinli seçim: ince bir duvar hücrenin arasından kaçmasın.
+- **Yatayda engele uzaklık:** uçuş yüksekliğinin ±0,3 m bandında dolu olan en yakın hücreye. Sahibinin "engelden en az
+  0,8 m" sınırı yatayda uygulanır. Ölçüm (ICL oturma odası, 1,33 m yükseklik): 3B uzaklıkla boş hücrelerin yalnız
+  %17'si 0,8 m'yi tutuyor, çünkü 0,75 m'lik bir masa bile drone'a 0,6 m. Bu yorum sahibinin onayını bekliyor (DURUM).
+- **Her yönde (3B) engele uzaklık:** yalnız dolu küpler; en az 0,5 m (emniyetin "yavaşla" eşiği).
+- **Bilinmeyene uzaklık:** kesitte en yakın bilinmeyen hücreye (2B). Kıyının 3B uzaklığı burada işe yaramaz: drone'un
+  tam üstü hiç görülmediği için yerinde duran drone'un bile kıyıya uzaklığı birkaç santimdir.
+
+**2. Güvenli ve geçilebilir hücre:**
+
+- güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m;
+- geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki boş ve engelden uzak hücreler
+  (`passable`). Neden: kamera yalnız önünü gördüğü için drone'un yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
+  pencereye bakan yönde); bilinmeyene yakınlık şartı orada aransa drone yerinden çıkamazdı.
+
+**3. Kazanç** (`visible`, `gains`): adaydan 90 yöne (4°'de bir) 6 m'ye kadar ışın atılır. Dolu hücrede ve uçuş
+bandındaki engelde ışın durur. Işının geçtiği bilinmeyen hücreler görülecek alandır (m²). 6 m, haritaya giren en uzak
+derinlik.
+
+**4. Umutsuz hücreler:** iki ayrı bakışta görüş alanında kaldığı hâlde bilinmeyen kalan hücreler kazanca sayılmaz.
+Bunlar pencereden dışarısı ve camdır; sayılsalardı planlayıcı aynı pencereye bakmak için durak seçip dururdu. Tek bakış
+yetmez: harita, 6 m'den uzaktaki yüzeye giden ışında aradaki boşluğu da işlemez. Yaklaşınca görülecek yer ilk bakışta
+bilinmeyen kalır. İlk sürüm tek bakışla umutsuz sayıyordu; iki odalı sahnede curious kipi öbür odayı hiç
+hedeflemedi. Aynı yerde yeniden taramak yeni bir şey göstermez: önceki durakların 1 m yakınına durak konmaz.
+
+**5. Yol ve süre:** geçilebilir hücrelerde en kısa yollar (Dijkstra, 8 komşu; köşeden kesmeden), biri drone'un yerinden
+biri başlangıçtan. Yol doğru parçalarına kısaltılır (çizgi geçilebilir kaldıkça). Gitme süresi yol ÷ 0,3 m/s.
+
+**6. Seçim** (`best_stop`):
+
+- Adaylar her iki hücreden biri (0,4 m arayla) ve güvenli.
+- Puan: kazanç ÷ (gitme + tarama süresi), tarama ~70 s.
+- Kazancı 1 m²'den küçük aday sayılmaz.
+- Koşul: gitme + tarama + başlangıca dönüş + 30 s pay ≤ kalan süre.
+- Aday kalmazsa keşif biter, drone başlangıca döner.
+
+360 kipinde FUEL'in global turu yok: her durak zaten her yöne baktığı için en iyi tek durak yeterli.
+
+**7. Curious kipi** (`next_look`; FUEL'in katmanları, [FUEL](../inceleme/FUEL.md)): durakta tam tarama yerine yalnız
+hedef sınıra bakılır.
+
+1. **Sınır kümeleri** (`frontier_clusters`): umutsuz olmayan bilinmeyene komşu boş hücreler, bağlı kümeler hâlinde.
+   Asıl ekseni boyunca 2 m'den geniş küme ortancasından ikiye bölünür (`_split`); 3 hücreden küçük küme sayılmaz.
+2. **Bakış noktaları** (`_views`): kümenin ortasına 1–3 m uzak, ulaşılabilir, güvenli hücreler (0,6 m arayla). Yön
+   kümenin ortasına bakar; süpürme kümenin açısal genişliğinin yarısıdır (en çok 40°). Kazanç, bu dilimde (süpürme +
+   kameranın yarım görüşü, 33,5°) görülecek bilinmeyen alandır. Kümenin en iyi üç bakışı tutulur.
+3. **Global tur** (`_tour`): drone'un yerinden başlayıp her kümenin en iyi bakışına bir kez uğrayan en ucuz sıra.
+   Bedel: yol ÷ 0,3 m/s + yön değişimi ÷ 20°/s. 8 kümeye kadar tam çözülür (Held–Karp); fazlasında en yakın komşu ve
+   2-opt.
+4. **Yerel inceltme** (`_refine`): turun ilk üç kümesinde, her kümenin üç bakışı arasından toplamı en ucuz zincir
+   seçilir (katmanlı en kısa yol). FUEL'deki gibi: tur kaba sırayı verir, yakın gelecek inceltilir.
+5. **Koşul:** bakışa gidip bakıp (12 s) başlangıca dönmek süreye 30 s payla sığmalı; turun başı sığmazsa sıradaki
+   denenir; hiçbiri sığmazsa keşif biter.
+
+## Önemli işlevler
+
+- `survey(state, clearance, here)`: kesit (`Grid`: durum, yatayda engel, 3B engel, bilinmeyene uzaklık; `safe`,
+  `cell_of`, `center`, `key`).
+- `passable(grid, *anchors)`: geçilebilir hücreler.
+- `distances(grid, start, mask)`, `path_to`, `shorten`: en kısa yol ve kısaltılması.
+- `visible(grid, cell)`: hücreden görülecek bilinmeyen hücreler (kafesteki adlarıyla).
+- `gains`, `best_stop` (360 kipi; `visited`: önceki duraklar), `route`.
+- `frontier_clusters`, `_split`, `_views`, `_tour`, `_refine`, `next_look` (curious kipi; `Look`: nokta, yön,
+  süpürme, kazanç, yol).
+- Kullanan: `Autopilot` keşif görevi (`duration_s` ve `mode` verilince; [OTOPILOT](OTOPILOT.md)).
+
+## Ayarlar
+
+Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
+
+| Ad | Değer | Neden |
+|---|---|---|
+| `CELL_M`, `SAMPLES` | 0,2 m, 3 × 3 | Hücre; ince duvar kaçmasın |
+| `RANGE_M` | 8 m | Kesitin drone'dan uzaklığı |
+| `CLEARANCE_M` | 0,8 m | Sahibinin sınırı; yatayda, uçuş bandında |
+| `BAND_M` | 0,3 m | Uçuş yüksekliğinin altında ve üstünde yatay engele giren bant |
+| `NEAR_M` | 0,5 m | Her yönde en az; emniyetin "yavaşla" eşiği |
+| `SHORE_M` | 0,5 m | Bilinmeyenden en az |
+| `ESCAPE_M` | 0,6 m | Drone'un yerinin çevresinde bilinmeyene yakınlık aranmaz |
+| `SEE_M`, `RAYS` | 6 m, 90 | Taramanın göreceği en uzak yer (haritanın en uzak derinliği); ışın sayısı |
+| `STRIDE` | 2 | Adaylar 0,4 m arayla |
+| `SPEED_MPS` | 0,3 m/s | Sahibinin sınırı |
+| `SCAN_S`, `RESERVE_S` | 70 s, 30 s | Bir taramanın süresi (simülasyonda 63–69 s); dönüşte pay |
+| `MIN_GAIN_M2` | 1 m² | Bundan az yer gösterecek durağa ya da bakışa gidilmez |
+| `HOPELESS_LOOKS` | 2 | Bu kadar bakışta görülüp bilinmeyen kalan hücre umutsuz |
+| `REVISIT_M` | 1 m | Önceki durakların bu kadar yakınına durak konmaz |
+| `VIEW_MIN_M`, `VIEW_MAX_M`, `VIEW_STRIDE` | 1–3 m, 3 | Curious: bakış noktası kümeye bu aralıkta; adaylar 0,6 m arayla |
+| `CLUSTER_M`, `MIN_CLUSTER` | 2 m, 3 hücre | Curious: geniş küme bölünür; küçük küme sayılmaz |
+| `VIEWPOINTS`, `REFINE`, `EXACT_TOUR` | 3, 3, 8 | Curious: kümenin bakışı, inceltilen küme, tam çözülen tur |
+| `LOOK_S`, `SPAN_MAX_DEG`, `FOV_DEG` | 12 s, 40°, 67° | Curious: bakışın süresi, en çok süpürme, kameranın yatay görüşü |
+
+## Hata durumları
+
+- Aday yok (her yer görüldü, umutsuz ya da süre yetmiyor): `None`; otopilot başlangıca döner.
+- Başlangıca yol yok: `route` `None` verir; otopilot "dönüş yolu bulunamadı" der ve bırakır (drone havada durur, pilot
+  devralır).
+- Konum bilinmiyorsa (zincir bağlı değil) planlama yapılmaz; otopilot bırakır.
+
+## Testler
+
+`tests/unit/test_planner.py`, yapay bir haritayla: iki oda, aralarında 2,4 m'lik geçiş; doğudaki oda bilinmiyor.
+
+- Kesit: boş, bilinmeyen ve dolu hücreler; yatayda engele ve bilinmeyene uzaklık; başka bir yerden alınan kesitte aynı
+  hücre aynı adı taşır.
+- Güvenli hücreler duvardan ve bilinmeyenden uzak.
+- En iyi durak geçişin önünde: doğudaki odanın çoğunu gösterir; yolu geçilebilir hücrelerden; süresi yol ÷ hız; süre
+  yetmezse durak yok.
+- Umutsuz hücreler kazanç getirmez.
+- Yol bölme duvarını geçişten dolanır.
+- Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı.
+- Aynı yere yeniden durak konmaz.
+- Curious: sınır kümeleri geçişin önünde, umutsuzlar sayılmaz; geniş küme bölünür; tur 8 düğümde tam (bütün sıralarla
+  karşılaştırıldı), 12 düğümde sezgisel; sonraki bakış bilinmeyen odaya döner, yolu geçilebilir hücrelerden, süre
+  yetmezse yok; yerel inceltme tek kümede en yakını, iki kümede zincirin ucuzunu seçer.
+
+Simülasyon koşuları ve iki kipin karşılaştırması: [OTOPILOT](OTOPILOT.md), "Testler". Kısaca (iki oda, ideal
+algı): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m²; 120 s'de curious 48, 360 37 m².
+
+## 25010
+
+- **İşlevsel uygunluk:** sonraki durak, güvenli yol, süre bütçesi ve başlangıca dönüş.
+- **Güvenlik:** yol yalnız bilinen boşluktan ve engelden uzaktan; emniyet bekçisi ayrıca her an durdurur.
+- **Verimlilik:** planlama bir durakta 0,3–1,3 s; görüntü ve harita iş parçacıklarını bekletmiyor (koşuda en eski
+  kare 0,53 s).
+- **Test edilebilirlik:** saf işlevler; yapay haritayla, drone'suz sınanır.
+
+## Bilinen sınırlar
+
+- **Dar kapı:** 0,8 m'lik yatay sınırla drone 1,6 m'den dar bir geçişten geçemez; ev kapıları 0,8–0,9 m. Sahibinin
+  kararı gerekiyor (DURUM). İki odalı sahnede geçiş 2,2 m.
+- **Tek yükseklik:** drone hep aynı yükseklikte uçar; kesit tek. Merdiven, yükseklik değişimi yok.
+- **Kazanç düzlemde:** görülecek alan uçuş yüksekliğindeki kesitte sayılıyor; yerin ve tavanın görülmesi ayrıca
+  ölçülmüyor.
+- **Sahte engel:** Nested'in haritasındaki sahte dolu küpler (drone'un 0,5 m yakınında; OTOPILOT, "Testler") güvenli
+  hücreleri azaltabilir. 7d'de incelenecek.
+- **Süre yalnız planlamada:** taramanın ortasında süre denetlenmiyor; emniyet duraklamaları süreyi uzatabilir (30 s pay
+  bunun içindir).

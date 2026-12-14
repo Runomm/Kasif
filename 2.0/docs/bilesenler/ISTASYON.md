@@ -40,6 +40,9 @@ flowchart LR
   işler. Kuyruk kare atmaz: zincir ardışık anahtar karelerin ortak görüşüne dayanır; atılan kare zinciri koparırdı.
   Geride kalış, sıradaki karenin bekleyişiyle ölçülür ve emniyete gider.
 - **Zaman köprünün saatiyle:** karenin anı köprünün saatindedir (`Frame.t`); "şimdi" de öyle. Yaş = şimdi − an.
+- **Zincir koparsa** (sahibinin kararı, 2026-12-13): canlı motorda parça köprüsü yok. Yeni parça bir döngüyle eski
+  haritaya bağlanana kadar haritaya girmez (`Status.paused`); konumun yaşı büyür, bekçi uyarır (otonomda durdurur).
+  Eski kayıtların haritası kayıt motoruyla (`scripts/harita.py`) çıkarılır, orada köprü sürer.
 - **Konumun yaşı:** son bilinen yerin anından beri geçen süre. Bilinen yer: poz grafiğinde ilk kareye bağlı ve şüpheli
   olmayan kare (`station.known`); zincirin ilk karesi grafiğin köküdür.
 - **Yeniden bakılacak yönler:** zayıf, şüpheli ya da motorun işleyemediği bakışların yönü; sonra 20° yakınına
@@ -53,7 +56,11 @@ flowchart LR
 
 - `Station.push` (giriş), `Station.process` (harita), `Station.status` (her yerden).
 - `Station.clearance`, `Station.state`: haritada doğu-kuzey-yukarı noktalarla sorgu (harita KDA'dadır;
-  `replay.NED_TO_UP` çevirir).
+  `replay.NED_TO_UP` çevirir). `clearance`'ın `shore` seçeneği: bilinen bölgenin kıyısı da engel mi (emniyet durulan
+  noktada kıyıyı saymaz; [EMNIYET](EMNIYET.md)).
+- `Station.request_keyframe`: seçiciden anahtar kare ister (otopilot planlı bir bakışta; [SECICI](SECICI.md)).
+- `Status.pitch_deg`: son bilinen anahtar karenin eğimi (otopilotun geri bakışı için); `Status.key_view`: son seçilen
+  anahtar karenin bakışı (otopilot, planlı bakışta kare alınıp alınmadığını buna bakarak anlar).
 - `Station.overview`: engeller 10 cm'lik küplere seyreltilir; harita değişmedikçe önbellekten.
 - `Runner`: iki iş parçacığı ve izleme günlüğü. `Pace`: kaydı gerçek hızda oynatır. `RecordedTelemetry`: kayıtta
   "son telemetri".

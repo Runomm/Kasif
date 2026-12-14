@@ -122,6 +122,7 @@ def test_position_heading_and_clearance_are_in_east_north_up(flight: recording.R
     # dünyanın yönleri ilk karenin gimbalinden: gimbal açısı karenin anına fark tahmincisinin ilk değeriyle eşlenir
     # (yapay kayıtta gerçek fark 0; 18°/s dönüşte ~3°)
     assert abs((status.heading_deg - turned + 180.0) % 360.0 - 180.0) < 5.0
+    assert status.pitch_deg == pytest.approx(PITCH, abs=3.0)  # son bilinen karenin eğimi (otopilot oraya bakar)
     # 1 m önde, kameranın gördüğü boşlukta: 30° aşağı, kuzeyden 30° doğuya (doğu, kuzey, yukarı). En yakın engel
     # görülen boşluğun kıyısı (bilinmeyenin sınırı; kasif.mapping) ya da zemin. Yukarı ekseni ters çevrilseydi nokta
     # kameranın görmediği yukarıda kalırdı: bilinmeyen yer engel sayılır, uzaklık 0.
@@ -236,3 +237,15 @@ def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recordi
     assert sample is not None
     assert sample.t == pytest.approx(samples[3].t + 2 * turn)
     assert sample.attitude == samples[3].attitude
+
+
+def test_live_engine_does_not_patch_a_broken_chain(flight: recording.Recording) -> None:
+    """Canlı motorda parça köprüsü yok (sahibinin kararı, 2026-12-13): kopan zincirin yeni parçası bir döngüyle
+    bağlanana kadar haritaya girmez. Kesintisiz uçuşta harita durmaz."""
+    assert not station.Settings().loops.bridge
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    assert not line.status().paused
+    for key in keyframes(flight, line):
+        line.process(key)
+    assert line.status().segments == 1
+    assert not line.status().paused

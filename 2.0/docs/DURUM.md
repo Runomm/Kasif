@@ -1,7 +1,7 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-13, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-14, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
@@ -54,7 +54,11 @@
   çapası; pusula çapasının bütün kayıtlarda sınanması; ICP'nin silinmesi; 6B (test uçuşları,
   [UCUS_PLANI](UCUS_PLANI.md)) ve Faz 7 (otonom tarama, önce simülasyonda). Ayrıntı: "Sahibin kararları
   (2026-12-13)".
-- **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde.
+- **Faz 7 (2026-12-14 gece; sahibinin talimatı: "kaldığın yerden devam et"):** 7a (simülasyon), 7b (otopilot, 360
+  kipinde bir durakta tarama), 7c (planlayıcı; 360 ve curious kipleriyle keşif) ilk sürümleri ve 7d'nin analiz aracı
+  hazır; ayrıntı aşağıda, "Gece çalışması (2026-12-14)". Hepsi commit'lenmedi (`main` = `8af27cb`'den sonraki bütün
+  iş çalışma kopyasında).
+- **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde; bu gecenin soruları "Gece çalışması (2026-12-14)"de.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
 ## Git
@@ -93,6 +97,8 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-10 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap); Faz 5'in kararları bekliyor | Sıradaki oturum | `main` = dalın son commit'i; sahibinin onayıyla birleştirildi, asıl depoya ve public kopyaya (`Runomm/Kasif`) gönderildi | Sahibinin kararları ("Sahibine sorulacaklar"), göz denetimi; sonra Faz 6 |
 | 2026-12-11 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Aynı oturum: Faz 6 başladı (sahibinin gece talimatı) | `main` = `785ba71` (asıl depo ve GitHub); Faz 6'nın işi commit'lenmemiş, çalışma kopyasında | "Faz 6 işleri"nde ilk açık madde |
 | 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
+| 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
+| 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
 
 ## Sıradaki işler (sırayla)
 
@@ -103,10 +109,48 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    (2026-12-13)"de.
 2. [x] Commit, `main`'e birleştirme ve GitHub'a gönderim (sahibinin onayı, 2026-12-13).
 3. Köprü 3.0.0'ın telefona kurulumu (asıl klasörde; sahibi telefonu bağlayınca) ve masada el sıkışma.
-4. 31 Ekim'in göz denetimi (sahibi bakıyor); sonra eğim çapası sorulur.
+4. [x] 31 Ekim'in göz denetimi (2026-12-13; döngülüde yalnız yatak çift). Eğim çapası (14): karşılaştırma açıldı,
+   sahibinin yanıtı bekleniyor.
 5. Yön (pusula) çapası: bütün kayıtlarda ve birleşimlerde sınama; her durumda kötüleştiriyorsa kapalı kalır.
-6. ICP inceltmesinin silinmesi (sahibinin onayı).
-7. Faz 7, otonom tarama: önce plan ve algoritma araştırması, sonra simülasyon ortamı ve otopilot.
+6. [x] ICP inceltmesi silindi (2026-12-13); yön sınırı 10° oldu; TensorRT paketleri kaldırıldı. Commit bekliyor.
+6a. [x] **Zincir ilkesi** canlı motorda uygulandı (2026-12-13; "Sahibinin ikinci yanıtları"): parça köprüsü yok,
+   zincir koparsa haritalama yeniden bağlanana kadar durur. Kayıt motoru değişmedi. Commit bekliyor.
+7. Faz 7, otonom tarama ([OTONOMI_PLANI](OTONOMI_PLANI.md)): plan onaylandı (2026-12-13).
+   - [x] 7a, simülasyon (2026-12-14): sanal köprü, sanal drone, sahne; canlı kipte kalibrasyon hello'dan.
+   - [x] 7b, otopilotun 360 kipi, bir durakta tarama (2026-12-14): ideal algıyla ve Nested'le 25 bakış, zincir
+     kopmadan ([OTOPILOT](bilesenler/OTOPILOT.md)).
+   - 7c, planlayıcı ve keşif (2026-12-14 gece; [PLANLAYICI](bilesenler/PLANLAYICI.md)): 360 kipi ve curious kipi
+     (FUEL'in katmanları) ilk sürümleri hazır; ideal algıyla iki odalı sahnede sınanıyor. Kalan: iki kipin
+     karşılaştırması, doğal dokulu çok odalı sahne (Nested'le koşu için), istasyon penceresinden başlatma. **Şu an
+     burada.**
+   - 7d, Nested'le koşuların analizi (ilk bulgular: sahte yakın dolu küpler, pencereye bakan bakışlar, ToF'un 0,1 m'lik
+     adımı, yordamsal odalarda Nested; "Gece çalışması (2026-12-14)"). Analiz aracı hazır (2026-12-14 sabah;
+     `kasif.sim.analysis`, `scripts/simulasyon.py --analiz`): her anahtar karenin hatası koşullarıyla kaydediliyor.
+     İlk sonuç: yukarı bakışta (+20°) Nested'in derinliği %27–37 kısa (soru 11); otopilotta düzelmeyen "dur"daki
+     kilitlenme bulundu ve düzeltildi (soru 12).
+   - **Sahibinin 2026-12-14 kararlarından doğan işler** ("Sahibin kararları (2026-12-14)"), sırayla:
+     1. [ ] Commit (onaylandı): dalda, konuya göre parçalar.
+     2. [ ] Soru 11'in doğrulaması: Nested yukarı bakışta gerçek veride de kısa mı ölçüyor (veri setleri, gerçek
+        derinlikle), yoksa yalnız simülasyonda mı?
+     3. [ ] Soru 2 (30 s kuralı yalnız aynı parçada), soru 10 (barometre tanığına yalnız kabul edilenler; veri
+        testleri yeniden ölçülür), soru 8 (yolda kıyı yalnız uçuş bandında; bant OPTI'nin yalpalamasını kapsar;
+        sınır değerleriyle simülasyonda sınanır).
+     4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
+        drone'un bakışı, duvar ve engellerle).
+     5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
+     6. [ ] Soru 12: sahibi adım adım açıklama istedi; karar bekliyor.
+     7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
+   - **Sonraki oturum için sırayla (eski liste):**
+     1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
+     2. 7c'nin kalanı: iki kipin birkaç sahnede karşılaştırılması (rastgele yerleşimli iki ve üç oda). Taramanın
+        ortasında süre denetimi ve istasyon penceresinden otopilot (başlat, bırak, durum) yapıldı (2026-12-14 sabaha
+        karşı).
+     3. Doğal dokulu çok odalı sahne: Nested'le çok duraklı keşif için.
+     4. 7d'nin analiz aracı: hatanın hızla, dönüşle, bakış açısıyla, duvara uzaklıkla değişimi; engel sorgusunda "en
+        az 2 kare" şartının etkisi; ToF adımının kendi kayıtlarımızdaki etkisi. [x] Araç ve dönüş hızıyla ilk koşular
+        (2026-12-14 sabah, "Gece çalışması" 15). Kalan: hızın etkisi (yol boyunca uçan koşular; ICL'de Nested'le
+        keşif önce sahte yakın engellere takılıyor), "en az 2 kare", ToF adımı (soru 7).
+     5. 7e: DJI'ın simülatörüyle masada (sahibiyle).
 8. 6B, test uçuşları ([UCUS_PLANI](UCUS_PLANI.md)); uçuştan sonra `--ozet`, `--olc`, eşiklerin ayarı, FAZ6B raporu.
 
 1. [x] **Kapının iki GPU testi ortama bağlı** (küçük; güvenilir kapı her işin ön koşulu). Bitti 2026-12-05 (ikinci
@@ -232,7 +276,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 4. Harita (4a–4c) | Bitti ve kapandı (2026-12-09/10): sahibinin kararları verildi (FAZ4C, "Sahibin kararları (Faz 4)") | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
 | 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); `main`'de; kararların çoğu verildi (2026-12-13); göz denetimi, eğim ve yön çapası bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
 | 6. Sistem ve uçuş | 6A bitti ve kapandı (2026-12-12; kapı geçti; sahibinin onayıyla bölündü, `main`'de ve GitHub'da, 2026-12-13); 6B (test uçuşları) sahibiyle | [FAZ6A.md](raporlar/FAZ6A.md), [25010_DEGERLENDIRME.md](raporlar/25010_DEGERLENDIRME.md), [FAZ6A.pdf](raporlar/FAZ6A.pdf) |
-| 7. Otonom tarama | Plan yazılıyor (sahibinin isteği, 2026-12-13): önce simülasyonda, sonra uçuşta | — |
+| 7. Otonom tarama | Plan yazıldı (sahibinin isteği, 2026-12-13; [OTONOMI_PLANI](OTONOMI_PLANI.md)); sahibinin yanıtları bekleniyor | — |
 
 ## Faz 6 işleri
 
@@ -624,6 +668,236 @@ setlerinde konum hatası ölçülmüş (taban çizgisi). Sıra:
 11. [x] **Faz 3 raporu, PDF sunumu ve kalite kapısı** (2026-12-07): [FAZ3.md](raporlar/FAZ3.md),
     `raporlar\FAZ3.pdf`; tam kapı geçti: 397 test, kapsam %98,80.
 
+## Sahibin kararları (2026-12-14)
+
+Sahibi gecenin 12 sorusunu ("Gece çalışması (2026-12-14)", "Sahibine sorular") yanıtladı; önce her birinin basit
+anlatımını ve önerinin gerekçesini istedi.
+
+- **Verilenler:**
+  - (1) Emniyet: durulan noktada yalnız dolu küpler engel; yolun ilerisinde kıyı engel. Onaylandı (uygulanmıştı).
+  - (2) Karar 0012'nin 30 s kuralı yalnız aynı parçadaki döngü adaylarına uygulanır. Onaylandı.
+  - (3) Eğim çapası kapalı kalır; önce gimbal ile kamera arasındaki sabit eğim farkı kayıtlarımızdan ölçülür.
+    Sahibinin notu: "daha sonrasında hatırlat fark varsa açarız" ("Hatırlatmalar").
+  - (4) Commit onaylandı: dalda, konuya göre parçalar. `main`'e birleştirme kararlar uygulanıp tam kapı geçince;
+    GitHub'a gönderme ayrıca onayla.
+  - (5) 0,8 m'nin yorumu (uçuş bandında yatay 0,8 m, her yönde 0,5 m) onaylandı. Sahibinin notu: simülasyonda güven
+    artarsa ileride kısaltılabilir.
+  - (6) Keşif şimdilik tek odada. Sahibinin sözü: "şimdilik tek odayı bizim isterlerimize göre engellerden kaçınarak
+    tutarlı şekilde taraması bile yeterli."
+  - (7) ToF'un 0,1 m'lik adımı önce kendi kayıtlarımızda ölçülür (uçuşsuz). Onaylandı.
+  - (8) Yolda bilinmeyenin kıyısı yalnız uçuş yüksekliğinin bandında sayılır. Sahibinin şartı: sınır değerleriyle
+    simülasyonda sınanmalı; drone tavana fazla yaklaşmamalı. Gerçek uçuşta DJI'ın konum tutması (OPTI) drone'u
+    kendiliğinden yükseltip alçaltabilir; "düz gidiyoruz" sanırken drone inip çıkabilir. Bant bu yalpalamayı
+    kapsamalı.
+  - (9) Uzak derinlikte boşluk oyu: 6 m'den uzak derinlikli ışınlar boyunca 4 m'ye kadar (gece yeni veriyle 4,8
+    m'den küçültüldü). Sahibinin isteği: testleri görmek: drone'un simülasyonda nasıl hareket ettiği, kuş bakışı ve
+    drone'un bakışı, ikisinde de duvar ve engellerin görselleştirmesi.
+  - (10) Barometre tanığının ortancasına yalnız kabul edilen ölçümler girer. Onaylandı. Sahibinin sorusu: ölçümler
+    neye göre kabul ediliyor (yanıt yazışmada; özeti [OLCEK](bilesenler/OLCEK.md)'te).
+- **Bekleyenler:**
+  - (11) Sahibi hipotezin güçlendirilmesini istedi. Nested gerçek dünya verisiyle eğitildi; simülasyonun görüntüsünde
+    şaşabilir ("elma tadımcısına ayva tattırmak"). Kendi veri setlerimizde (gerçek görüntü, gerçek derinlik) yukarı
+    bakışta aynı sapma var mı, doğrulanacak.
+    - Yalnız simülasyondaysa öneri (pencerenin ölçeğini çapalardan taşımak) yalnız simülasyonda uygulanır:
+      simülasyon testlerine güvenle devam edilsin.
+    - Gerçek veride de işe yararsa sonra düşünülür; sahibine testlerden sonra hatırlatılacak.
+  - (12) Sahibi düzelmeyen "dur" ve IMU şüphesinin adım adım açıklamasını istedi; karar ondan sonra.
+
+## Gece çalışması (2026-12-14)
+
+Sahibinin talimatı (2026-12-14 gece): "ben uyumaya gidiyorum, 100mb'dan büyük bir şey indirme kullanımın biterse
+yenilenince kaldığın yerden devam et. benim vermem gereken kararları daha sonra bana belirtirsin." Bu oturumun
+zamanlanmış bir sürdürme komutu var (02:37–09:37 arası saatte bir; yalnız bu oturumda, uygulama kapanınca biter).
+
+**Yapılanlar:**
+
+1. **Canlı kipte kalibrasyon** (7a'da bulunan eksik): istasyon (`istasyon.py --canli`) köprüyü 120 s bekler, kamerayı
+   hello'daki drone adından bulur (`calibration.for_hello`); sanal drone için `kalibrasyon/sanal_1280x720.json`.
+2. **Sanal gimbal** gerçek köprü gibi her açıya 1 s'de döner (önce 120°/s'ydi).
+3. **İdeal algı** (`kasif.sim.truth`): Nested'in yerine sahnenin gerçek derinliği ve konumu; ekran kartısız.
+4. **Otopilot, 360 kipi** (`kasif.autopilot`, [OTOPILOT](bilesenler/OTOPILOT.md)): bir durakta 8 yön × 3 bakış yılan
+   düzeninde ve ilk bakışa dönüş (25 bakış). Sanal çubukla yalnız dönüş (en çok 20°/s), gimbal komutla, her bakışta
+   1 s bekleme ve haritanın yetişmesi. Emniyet: "dur"da bekler; zincir koparsa bilinen bakışlara dönüp yönü gezdirir
+   (geri bakış); pilot çubuklara dokununca bırakır.
+5. **Uçtan uca koşu** (`kasif.sim.run`, `python scripts/simulasyon.py --tarama [--ideal]`): sanal köprü, istasyon,
+   bekçi ve otopilot aynı süreçte; sonunda haritanın gerçek yüzeye uzaklığı. Günlükler `data\simulasyon\kosular\<an>\`.
+6. **Sonuçlar** (yalnız fikir verir): ideal algıyla kutu odada ve ICL'de 25 bakış ~63 s, zincir tek parça, son bakışta
+   döngü kapandı. Nested'le ICL'de 25 bakış 69 s, zincir tek parça, 1 döngü, emniyet olayı yok; haritanın gerçek
+   yüzeye uzaklığı ortanca 12,4 cm (%90 48,9 cm).
+7. **Yolda bulunup düzeltilenler:**
+   - Emniyet, drone'un durduğu yerde gördüğü bölgenin kıyısını engel sayıyordu: kamera yalnız önünü gördüğü için
+     yerinde dönen drone hep kıyıdadır; Nested'le ilk koşuda üçüncü bakışta "Engel 0,01 m" ile durdu (en yakın dolu küp
+     0,8 m'deydi). Artık durulan noktada yalnız dolu küpler sayılıyor; durma yolunun ilerisinde kıyı yine engel
+     ([EMNIYET](bilesenler/EMNIYET.md)). **Sahibinin onayı gerekli** (aşağıda, soru 1).
+   - Sahnede pencerenin dışı siyahtı; pencereye bakan iki bakışta Nested'in pozu telemetriyle tutmadı ve zincir koptu.
+     Dış artık ICL-NUIM'in görüntülerindeki gibi gök ve tuğla duvar; zincir kopmadı.
+   - Geri bakış bağlayamıyordu: döngünün adayı en az 30 s önce çekilmiş olmalı (karar 0012), son bilinen kare ise
+     birkaç saniyelikti ve yerinde bekleyen drone yeni kare üretmiyordu. Karara dokunmadan düzeltildi: drone önce son
+     bilinen bakışa, sonra taramanın (en eski) ilk bakışına döner, yönü ±20° gezdirir.
+8. **7d için ilk bulgular:** Nested'in haritasında drone'un 0,5 m yakınında sahte dolu küpler (16 kez "yavaşla: engel";
+   gerçek en yakın engel 1 m'den uzak); %90'lık hata 35–49 cm (uzak ve pencere çevresi). Tanı betiği:
+   `data\araclar\simulasyon\engel_tanisi.py`.
+
+9. **7c, keşif** (`kasif.planner`, [PLANLAYICI](bilesenler/PLANLAYICI.md); otopilotun keşif görevi): süre verilince
+   drone tarar, haritanın uçuş yüksekliğindeki kesitinden sonraki hedefi seçer, güvenli yoldan gider, yeniden tarar;
+   hedef kalmayınca ya da süre yetmeyince başlangıca döner. İki kip: 360 (en iyi tek durak) ve curious (sınır kümeleri,
+   global tur, yerel inceltme; yalnız kümeye bakış). Yeni sahne: iki oda (5 × 9 m, 2,2 m'lik geçiş). `python
+   scripts/simulasyon.py --kesif 8 --sahne iki_oda --ideal --kip 360|curious`.
+   - İdeal algıyla 360 kipi: 2 durak (ikincisi geçişin önü), 186 s, başlangıca dönüldü; bilinen alan 48,5 m², yol
+     3,9 m, çarpışma yok; istasyonun bildiği yer gerçeğinden ortanca 1,7 cm.
+   - Yolda düzeltilenler: drone'un yanı başındaki görülmemiş cepten çıkış (`passable`); umutsuz hücre için iki bakış
+     (tek bakışta öbür oda umutsuz sayılıyordu: harita 6 m'den uzak yüzeye giden ışını işlemiyor); aynı yere yeniden
+     durak konmaması.
+   - **İki kipin karşılaştırması** (iki oda, ideal algı, 8 dakikalık bütçe; aynı kod): curious 260 s'de başlangıca
+     döndü, 53,8 m², 1 tarama + 6 bakış, zincir tek parça; 360 409 s'de, 51,6 m², 4 tarama, zincir 2 kez koptu ve
+     geri bakışla bağlandı. 120 s'de curious 48 m², 360 37 m². 360'taki kopmaların nedeni (bakışta kare alınıp
+     alınmadığının kare sayısıyla ölçülmesi) sonra düzeltildi: artık son karenin bakışına bakılıyor. Son kodla
+     yeniden: 360 412 s'de 53,5 m², zincir tek parça, hiç dur komutu yok; curious 186 s'de 45,8 m², bu kez kuzeydeki
+     odaya girmedi (soru 9). Ayrıntı: [OTOPILOT](bilesenler/OTOPILOT.md), "Testler".
+10. **Yeni bulgular (7d'ye):**
+   - **ToF'la ölçek:** ideal algıda bile 1,000'dan 1,022'ye kaydı. DJI ToF'u 0,1 m'lik adımla veriyor; drone sabit
+     yükseklikte durunca bu yuvarlama (ve kameranın ToF'tan 2,3 cm yukarıda olduğunun eklenmesi) ölçeğe sabit bir
+     sapma getiriyor: 1,2 m'de %±4'e kadar. Gerçek uçuşlarımızda da olabilir.
+   - **Nested yordamsal kutu odalarda kötü:** iki odalı sahnede ölçek 1,24, harita hatası ortanca 28 cm; drone'un 1,5
+     m çevresindeki dolu küplerin %93'ü sahte. Rastgele gürültü dokuları gerçek bir odaya benzemiyor (ICL'de 12 cm).
+     Nested'le çok duraklı keşif için doğal dokulu bir sahne gerekli; o zamana dek keşif ideal algıyla sınanıyor.
+   - **Sahte yakın engeller** (ICL'de Nested): planlayıcının güvenli hücrelerini azaltıyor; haritada "en az 2 kare"
+     şartı (bugün 1, sahibinin onayıyla) engel sorgusu için düşünülebilir.
+
+11. **Kalite kapısı (hızlı):** 587 test geçti, kapsam %94,70 (2026-12-14 sabaha karşı; günlük
+   `data\araclar\simulasyon\kapi_7c.log`); pencere ve süre denetiminden sonra yeniden: 589 test, %94,66
+   (`kapi_7c2.log`). Simülasyonun yavaş testleri (tam tarama, iki odada keşif, curious kipi)
+   ayrıca çalıştırıldı: üçü de geçti (tam tarama 72 s, iki odada keşif 76 s, curious 191 s).
+
+12. **Depo dışındaki araçlar ve sonuçlar:** `data\araclar\simulasyon\`: `engel_tanisi.py` (Nested'le yanlış engelin
+   tanısı), `kesif_tanisi.py` (iki odada Nested'in haritası; sonucu `kesif_tanisi_nested\`), `kesit_deney.py`
+   (planlayıcının kesiti), `kesif_analiz.py` (istasyonun yeri ve ölçek, gerçeğe göre), `izleme_ozet.py` (izleme
+   günlüğünün özeti), `bakislar.py` ve `pencere.py` (sahnenin bakışları; veri setinde pencere), kapının günlüğü. Bütün
+   koşuların günlükleri `data\simulasyon\kosular\<an>\` altında (karşılaştırma: `20261214_050259` 360,
+   `20261214_051005` curious).
+
+13. **Sabaha karşı (zamanlanmış sürdürmeyle):** otopilot, bakışta kare alınıp alınmadığına kare sayısıyla değil son
+    karenin bakışıyla bakıyor (`Status.key_view`); keşifte taramanın ortasında süre denetimi (`_overdue`); istasyon
+    penceresinden otopilot: kip, süre, "Keşfi başlat", "Bırak", durum satırı (`panel.Pilot`; [ARAYUZ](bilesenler/ARAYUZ.md)).
+    Pencere testleri tek Tk penceresiyle (kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi bulamıyor).
+14. **ICL'de keşif** (5,5 × 9 m; tek taramada ~29 m²'si görülüyor): ideal algıyla 360 kipi 2 durak yaptı, sonra yükseklik
+    çapası yüzünden konum 34,5 cm kaydı ve dönüş yolu bulunamadı (soru 10). Nested'le ilk taramadan sonra durak
+    bulunamadı (26 m²; haritanın gerçek yüzeye uzaklığı ortanca 10,9 cm): sahte yakın engeller güvenli hücreleri
+    azaltıyor (madde 10'daki bulgu). İki odalı yordamsal sahnede ideal algıyla keşif tamamdı; ICL gerçekçi algının ve
+    eşyalı odanın zorluklarını gösterdi.
+
+15. **7d'nin analiz aracı** (`kasif.sim.analysis`; [SIMULASYON](bilesenler/SIMULASYON.md), "Hatanın analizi"; sabah,
+    zamanlanmış sürdürmeyle). Her otopilotlu koşunun sonunda her anahtar kare `kareler.csv`'ye bir satır olarak
+    yazılıyor.
+    - **Koşullar:** dronun hızı, kameranın dönüşü ve eğimi, görülen yüzeyin uzaklığı, en yakın yüzey, zincirin kareyi
+      bağladığı çapadan beri adım.
+    - **Hatalar:** zincirin adımı (yer ve yön; çapaya göre, çapanın kendi hatası karışmaz), poz grafiğinin son
+      hâlinde yer, yükseklik ve yönelim, derinlik (oran, şekil, uzaklık dilimleri).
+    - **İnceleme:** `python scripts/simulasyon.py --analiz` koşuları algıya göre birleştirir. Her hata ile her koşulun
+      sıra ilişkisini (Spearman ρ) ve dörde bölünen koşul dilimlerindeki ortancaları verir; çıktı
+      `data\simulasyon\analiz.md`. Otopilotun dönüş hızı analiz koşuları için ayarlanabilir oldu (`--donus`, en çok
+      sahibinin 30°/s sınırı).
+
+    Koşular: ICL'de bir durakta tarama, Nested; yalnız fikir verir. İki tur koşuldu. İlk turda adım bir önceki
+    kareye göre ölçülüyordu; önceki kare şüpheliyse onun hatası sonrakine karışıyordu. Ölçü çapaya göre düzeltildi,
+    koşular yinelendi. İlk turun kayıtları `kareler_eski_adim.csv` adıyla duruyor.
+
+    | Dönüş | 1. tur | 2. tur (çapaya göre adım) |
+    |---|---|---|
+    | 10°/s | 93 s, tek parça, harita 10,4 / 43,0 cm | 101 s, tek parça, 11,5 / 42,7 cm |
+    | 20°/s | 114 s, 3 parça, 1 geri bakış, 9,9 / 49,1 cm | 21. bakışta takıldı (aşağıda), 13,7 / 44,1 cm |
+    | 30°/s | 68 s, tek parça, 12,0 / 53,3 cm | 69 s, tek parça, 10,3 / 40,7 cm |
+
+    Harita hatası ortanca / %90. Koşular: 1. tur `20261214_090849`, `_091052`, `_091316`; 2. tur `_100919`,
+    `_101130`, `_102658`; ideal algıyla karşılaştırma `_091452` ve `_102838`.
+
+    - **Yukarı bakış:** en güçlü ilişki derinlik hatası ile eğim arasında (iki turda ρ = +0,66 ve +0,60).
+      - Derinlik hatası −35°'de %6–9, +20°'de %33–39. +20°'de derinlik oranı 0,63–0,73, şekil hatası %3–5: altı
+        koşuda da aynı.
+      - Zincirin adım hatası da +20°'de büyüyor: yer 0,9'dan 2,4 cm'ye, yön 0,4'ten 0,9°'ye (2. tur, ortanca).
+      - Kopmalar ve şüpheli kareler hep +20°'de. Nedeni ve öneri: soru 11.
+    - **Kopma (1. tur, 20°/s):** zincir güneye bakan +20°'lik bakışta, iki çapanın birbirini tutmamasıyla ("ortak
+      kare") koptu. Geri bakış önce son bilinen bakışı (yine +20°) ~20 s gezdi; o kareler 30 s'den yeni olduğu için
+      döngü adayı olamazdı. Döngü ancak taramanın ilk bakışına (−35°) dönünce kapandı. Soru 2 onaylanırsa son bilinen
+      bakış hemen işe yarar; onaylanmazsa geri bakış onu atlamalı.
+    - **Takılma (2. tur, 20°/s; bir hata bulundu ve düzeltildi):** batıya +20°'de iki kare 66 cm ve 6–7° yanlış
+      yerleşti, zincir onları şüpheli saydı. Son üç karenin ikisinde yön denetimi tutmadığı için bekçi "IMU şüpheli,
+      dur" dedi. Simülasyonda IMU kusursuz; yanlış olan Nested'di. Drone durunca yeni anahtar kare gelmedi, bulgu hiç
+      temizlenmedi. Otopilot 14 dakika bekledi, koşu 900 s'lik sınırla durduruldu (kilitlenme). Düzeltme: zincir
+      dışı "dur" 30 s'de düzelmezse otopilot bırakır ("emniyet durdurdu: imu"), pilot devralır. Zincir kopmasındaki
+      90 s'lik kuralın aynısı (`STOP_S`; soru 12).
+    - **Dönüş hızı:** sahibinin sınırı içinde (≤ 30°/s), zincirin adım hatasıyla ilişkisi yok (ρ −0,03 ve −0,07).
+      Son konum hatası en hızlı dilimde biraz büyük (ortanca 7 cm, öbürlerinde 3–4 cm). Simülasyonda bulanıklık yok;
+      gerçek uçuşta etki daha büyük olabilir. Seçicinin "dönüş" diye reddettiği kare sayısı dönüşle artıyor (61, 57,
+      84).
+    - **Uzaklık:** derinlik hatası 4 m'ye kadar %12–16, 4–6 m'de %23–26. Soru 9'daki 4,8 m'lik boşluk oyu payı bu
+      yüzden sınırda; uygulanırsa pay büyütülmeli.
+    - **Yükseklik:** poz grafiğinin son hâlinde yükseklik hatası zamanla 1–2 cm aşağı kayıyor (ρ −0,54 ve −0,34).
+    - **İdeal algı:** bütün hatalar ~0; yalnız ToF'un 0,1 m'lik adımından ölçek %1–2 uzun (madde 10'daki bulgu).
+    - **Hız:** bu koşularda drone yerinde döndü; hızın etkisi için yol boyunca uçan koşular gerekli.
+    - **Kapı (hızlı):** 594 test geçti, kapsam %94,74 (`data\araclar\simulasyon\kapi_7d.log`); adım ölçüsü ve otopilot
+      düzeltmesinden sonra yeniden: aşağıda, madde 16.
+16. **Kapı (hızlı), son:** adım ölçüsü ve otopilotun bırakma düzeltmesinden sonra 596 test geçti, kapsam %94,74
+    (`data\araclar\simulasyon\kapi_7d2.log`). Arka planda iş yok; ekran kartı boş.
+
+**Sahibine sorular (sabah; topluca):**
+
+1. **Emniyet kuralı:** drone'un durduğu noktada bilinmeyen bölgenin kıyısı engel sayılmıyor, yalnız dolu küpler;
+   durma yolunun ilerisinde kıyı engel sayılmaya devam ediyor. Gerekçe: bilinmeyen yer ancak oraya gidilirse tehlike;
+   eski kuralla otopilot yerinde dönerken durup kalıyordu. Uygulandı; onaylıyor musun?
+2. **Karar 0012'nin 30 s kuralı:** zincir koptuğunda öbür parçadaki kareler 30 s beklemeden döngü adayı olabilsin mi?
+   Şimdi geri bakış en eski bakışa dönüp kuralın içinde çalışıyor (zincir koptuğunda en az ~30 s kaybı). Önerim: kural
+   yalnız aynı parçadaki adaylara uygulansın (gerekçesi "yakın geçmiş zincirle zaten bağlı"; kopan zincirde bu doğru
+   değil). Dokunmadım.
+3. **Eğim çapası (14):** önerim kapalı kalması ve önce gimbal ile kamera arasındaki sabit eğim farkının kendi
+   kayıtlarımızdan ölçülmesi; yanıtını bekliyorum.
+4. **Commit:** `8af27cb`'den beri her şey (ICP'nin silinmesi, 10°, zincir ilkesi, Faz 7a, 7b ve 7c'nin ilk sürümü)
+   çalışma kopyasında.
+5. **0,8 m kuralının yorumu:** planlayıcı bunu yatayda, uçuş yüksekliğinin ±0,3 m bandındaki engellere uyguluyor; her
+   yönde (3B) en az 0,5 m. Gerekçe: 3B uzaklıkla 1,2 m'de uçan drone için 0,75 m'lik bir masa bile engel; ICL
+   odasında boş hücrelerin yalnız %17'si 0,8 m'yi tutuyordu. Onaylıyor musun?
+6. **Dar kapı:** 0,8 m kuralıyla drone 1,6 m'den dar bir geçişten geçemez; ev kapıları 0,8–0,9 m. Kapıdan geçiş için
+   ayrı bir kural mı olsun (ör. kapının ortasından, daha yavaş), yoksa keşif şimdilik tek odada mı kalsın?
+7. **ToF'un 0,1 m'lik adımı:** ölçek hesabında bu yuvarlama hesaba katılsın mı? Önce kendi kayıtlarımızda ToF'un
+   adımını ve ölçeğe etkisini ölçmeyi öneriyorum (uçuşsuz, kayıtlardan).
+8. **Yolda bilinmeyenin kıyısı (emniyet):** bekçi durma yolunun ilerisinde bilinmeyenin 3B kıyısını engel sayıyor.
+   Giderken kamera önün üstünü göremediği için drone yeni bir bölgeye girerken dur-kalk yapıyor: iki odalı keşifte
+   kuzeydeki odaya geçerken 5 s'de 5 kez "dur: engel 0,20–0,25 m", gerçek engel 1 m'den uzaktaydı. Önerim: yolda kıyı
+   yalnız drone'un boyu kadar bir bantta (uçuş yüksekliğinin ±0,15 m'si) sayılsın; dolu küpler her yönde sayılmaya
+   devam etsin. Dokunmadım.
+9. **Uzak derinlikte boşluk oyu (harita):** harita 6 m'den uzak derinliği hiç işlemiyor (Faz 4'te onayladığın "en uzak
+   derinlik 6 m"). Bu yüzden uzak yüzeye giden ışın boyunca boşluk da işlenmiyor; büyük odada drone uzak duvara 6 m'den
+   yaklaşmadan oranın boş olduğunu öğrenemiyor. Curious kipi iki odalı sahnede bu yüzden bir koşuda kuzeydeki odaya hiç
+   girmedi. FUEL'de menzili aşan ışın menzile kadar boş sayılır. Önerim: 6 m'den uzak derinlikli ışınlar boyunca 4,8
+   m'ye kadar (Nested'in %25'lik hatasına pay) boşluk oyu verilsin, yüzey yine yazılmasın. Simülasyonda sınarım,
+   Nested'le duvar aşınması olursa geri alırım. Dokunmadım.
+10. **Yükseklik çapası eşyanın üstünü zemin sanıyor (ölçek modülü):** ICL odasında ideal algıyla keşifte ikinci durak
+    0,54 m'lik bir eşyanın üstündeydi (ToF 0,79 m). Barometre tanığı her ToF ölçümünü, kabul edilmese de son 15'lik
+    ortancasına katıyor; drone 360 tarama boyunca (~30 ölçüm) eşyanın üstünde beklerken ortanca eşyanın düzeyine
+    kayıyor ve eşyayı "zemin" diye doğruluyor (Nested'in zemini itiraz etse de: kural bir tanığın doğrulamasını yeterli
+    sayıyor). Ölçüm kabul edilince yükseklik çapası drone'u eşyanın üstüne göre yerleştiriyor; döngü kapanınca graf
+    drone'u 34,5 cm aşağı çekti (yatay hata 2,6 cm kaldı), harita kaydı, başlangıca dönüş yolu bulunamadı.
+    31 Ekim'in göz denetiminde döngülü haritada çiftliğin yalnız yatakta kalması aynı nedenden olabilir. Önerim:
+    barometre tanığının ortancasına yalnız kabul edilen ölçümler girsin (üç satırlık değişiklik); ölçeğin kayıtlardaki
+    sonuçları biraz değişebilir, veri testleri yeniden ölçülür. Dokunmadım. Tanı: `data\araclar\simulasyon\sicrama.py`.
+11. **Yukarı bakışın ölçeği (ölçek modülü; madde 15'teki bulgu):** +20°'lik bakışta zemin görünmediği için ToF o
+    bakışın ölçeğini hiç ölçmüyor; çarpan benzer bakıştan (±20°) ödünç alınıyor, o da yoksa 1'e dönüyor (Faz 4a).
+    ICL'de üç Nested koşusunda +20°'lik karelerin derinliği gerçeğinden %27–37 kısa, şekli doğru (%3–5): sorun
+    yalnız ölçekte. Harita bu kareleri de alıyor; yüzeyler drone'a olduğundan yakın çiziliyor (sahte yakın engellerin
+    olası bir nedeni, madde 10). Önerim: pencerenin ölçeğini çapalardan taşımak. Penceredeki çapaların derinliği,
+    kendi pencerelerinde ölçeklenmiş derinlikleriyle karşılaştırılır; aradaki oran yeni pencerenin ölçeğini
+    düzeltir. ToF zemini gördükçe genel ölçeği yine düzeltir. Önce simülasyonda sınarım, sonra kayıtlarda. Gerçek
+    görüntüde bu etkinin boyu bilinmiyor; ICL'nin pişmiş ışığında tavan köşeleri koyu. Yukarı bakışta yalnız ölçek
+    değil, kimi zaman yön de bozuluyor (madde 15'teki takılma: iki kare 6–7° yanlış). Dokunmadım.
+12. **Düzelmeyen "dur" ve IMU şüphesi (otopilot; madde 15'teki takılma):** iki konu.
+    - **Bırakma (uygulandı, onayın gerekli):** zincir dışı "dur" 30 s'de düzelmezse otopilot bırakır, pilot devralır.
+      Önceden sonsuza dek bekliyordu: IMU şüphesi drone dururken hiç temizlenmediği için kilitleniyordu. Drone
+      yerinde durur (DJI'ın konum tutması).
+    - **IMU şüphesinin sınaması (öneri):** yön denetimi yukarı bakışta Nested'in hatasından da tutmayabiliyor;
+      bekçi IMU'yu Nested'den ayıramıyor. Önerim: "IMU şüpheli" gelince otopilot gimbali −35°'ye indirip birkaç
+      kare alsın. Yön denetimi orada tutarsa IMU sağlam sayılır, tarama yukarı bakışı atlayarak sürer; tutmazsa
+      bırakır. Bu, senin "IMU şüphesinde dur ve uyar" kuralına bir istisna olur; o yüzden sormadan yapmadım.
+
 ## Sahibin kararları (2026-12-13)
 
 Sahibi 2026-12-13'teki toplu listeyi yanıtladı (numaralar o listenin: 1–5 öncelikliler, 6–12 Faz 6, 13–19 Faz 5):
@@ -648,9 +922,84 @@ Sahibi 2026-12-13'teki toplu listeyi yanıtladı (numaralar o listenin: 1–5 ö
   köprü karesi, (11) scipy, (17) Faz 5'in kalite eşikleri, (18) döngünün yön sınırı, (19) hızlı uçuşta haritanın
   bozulması.
 
+### Sahibinin ikinci yanıtları (2026-12-13 akşam)
+
+- **(13) Göz denetimi:** döngüsüz haritada her yerde çift yüzey (koltuk, duvar, yatak); döngülüde büyük hata yalnız
+  yatakta (çift yatak ve arkasındaki çift duvar), başka küçük hatalar da var. Döngü kapama belirgin iyileştiriyor.
+- **(14) Eğim çapası:** 31 Ekim'in döngülü ve döngülü + eğimli haritaları yan yana açıldı; sahibinin yanıtı bekleniyor.
+- **(5) TensorRT:** PyTorch kalır; TensorRT paketleri sanal ortamdan kaldırıldı (karar 0003, MOTOR).
+- **(6) Otonom gövde dönüşü:** yazılmaz (otonom taramada drone her durakta zaten dönüyor; elle uçuşta öğüt yeter).
+- **(8) Zincir ilkesi** (sahibinin sözü): "artık kopan zinciri bağlamaya ya da yamalamaya çalışmayacağız, o zincir en
+  başında kopmayacak, ve bunu sağlamak için ne gerekiyorsa yapılacak, zincir koparsa, o zincir tekrar bağlanana kadar
+  haritalama duracak." Uygulama planı (Faz 7a'dan önce yapılır):
+  1. Yamalar kalkar: köprü karesi (kayıttan kipte de) ve parçalar arası telemetri köprüsü (`kasif.loop`'taki köprü
+     yayı).
+  2. Zincir koparsa yeni parça haritaya çizilmez: poz grafiğinde ilk kareye bağlı değildir. Döngü kapamanın tanıması
+     onu eski haritaya doğrulanmış bir döngüyle bağlayınca ("yeniden bağlanma") haritalama sürer.
+  3. İstasyon: "zincir koptu, haritalama durdu" durumu ve öğüt ("dur, son bilinen yere bak"). Otopilot: durur, son
+     bilinen anahtar karenin yönüne bakar, yeniden bağlanmayı bekler; olmazsa başlangıca döner.
+  4. Önleme: hız ve dönüş sınırları (0,3 m/s, 30°/s); kare seçici 15°'de bir kare alır; harita geride kalırsa drone
+     bekler.
+  5. Ölçüm: 31 Ekim, D ve veri setleri yeni kuralla yeniden işlenir; kaybolan harita payı ve çift duvarın değişimi
+     raporlanır.
+  **Sahibinin düzeltmesi:** ilke yalnız canlı motorda geçerli; eski kayıtlar kayıt motoruyla (bugünkü hâliyle,
+  köprülerle) haritalanır, boşluk bedeli ödenmez (iki motor: kayıt ve canlı). **Uygulandı (2026-12-13):**
+  `kasif.loop.Settings.bridge` (kayıt motorunda açık, istasyonda kapalı), `Status.paused` (zincir koptu, harita
+  durdu), bekçide "zincir" bulgusu (elle uyarı, otonomda dur); testler ve belgeler (DONGU, ISTASYON, EMNIYET,
+  karar 0011). Otopilotun yeniden bağlanma davranışı Faz 7'de.
+- **(11) scipy:** sahibi sıfırların neden hesaplanmadığını sordu; açıklandı (sıfırlar ölçüm olmayan yerler; seyrek
+  çözüm aynı sonucu verir). Sahibi onayladı: scipy kalır, sıfırlar hesaplanmaz.
+- **(15) Pusula:** sahibi hangi veriyle sınandığını sordu (kendi 12 uçuş kaydımız; veri setlerinde pusula yok).
+  Karar: yön (pusula) çapası bir sonraki emre kadar kapalı; ayrıntılı sınamaya gerek yok.
+- **(17) Faz 5'in kalite eşikleri** onaylandı (KALITE).
+- **(18) Döngünün yön sınırı 10°** (koda girdi: `kasif.loop.LOOP_TURN_DEG`; DONGU).
+- **(19) Hızlı uçuşta haritanın bozulması:** ayrı iş açılmaz. Sahibinin sözü: "bizim projemiz için veri her şeyi
+  belirliyor ve bu veri seti bizim için çok da iyi değil".
+- **Otonomi planı onaylandı.** Planın soruları:
+  1. süre dolunca başlangıca döner;
+  2. "taranan alan" yok: otopilota **yalnız süre** verilir;
+  3. sınırlar onaylandı (0,3 m/s, 30°/s, engelden en az 0,8 m, yerden ~1,2 m);
+  4. yukarı bakış **+20°** (sahibi: pervane görüntüye girmiyor; köprünün sınırı yetiyor);
+  5. alan sınırı yok.
+- **FUEL:** depo incelendi ([inceleme/FUEL.md](inceleme/FUEL.md)): GPL-3.0, ROS 1, sürekli hızlı uçuş için. Önerim:
+  kodunu kopyalamak değil, yöntemini (sınır kümeleri, global tur, yerel inceltme) Kâşif'e kendi kodumuzla taşımak.
+- **Mini 3 Pro çalışması:** rapor [inceleme/SELIUNINA_2025.md](inceleme/SELIUNINA_2025.md); makale tarayıcıda
+  açıldı.
+- **Veri seti haritaları:** sahibi her veri setinden bir örnek istedi; TUM fr1/room, ICL-NUIM dizi 2, ETH3D sofa_1
+  (bu dizide gerçek yüzey yok; harita ayrıca kuruldu), EuRoC V1_02 sırayla açıldı.
+
+### Sahibinin dördüncü yanıtları (2026-12-13 gece)
+
+- **Otopilotun iki kipi:** "360" (her durakta tam tarama, sonraki durak en iyi tek durak) ve "curious" (FUEL'in
+  katmanları: sınır kümeleri, global tur, yerel inceltme; durakta yalnız hedef kümeye bakılır). Simülasyonda
+  karşılaştırılır ([OTONOMI_PLANI](OTONOMI_PLANI.md), "Otopilot kipleri").
+- **Köprünün telefona kurulumu ertelendi:** öncelik simülasyon (sahibinin sözü). Köprü 3.0.0 derli; APK asıl klasörde.
+- **(14) Eğim çapası:** sahibi açıklama ve öneri istedi; verildi. Önerim: kapalı kalsın; önce gimbalin bildirdiği eğim
+  ile kameranın gerçek eğimi arasındaki sabit fark kendi kayıtlarımızdan ölçülsün (zemine bakan karelerde Nested'in
+  zemini ile gimbalin "aşağı"sı); fark varsa düzeltilip açılır. Sahibinin kararı bekleniyor.
+- **Simülasyonun ilk adımı (7a):** ICL-NUIM oturma odası Open3D'yle (Filament, Vulkan, RTX 4060) Mini 3'ün kamerasıyla
+  çiziliyor: renk ~25–35 ms, derinlik ~20 ms. Işık haritaları (EXR, yarım duyarlıklı, ZIP) kendi okuyucumuzla PNG'ye
+  çevrildi (OpenCV'nin bu sürümünde EXR yok). Hazır sahne `data\simulasyon\icl_oturma_odasi\`; deneme aracı
+  `data\araclar\simulasyon\sahne_deneme.py`. Sıradaki: sanal köprü (sahte köprünün sözleşme 3 sunucusu üstüne;
+  H.264 kodlama PyAV'nin libx264'üyle).
+
+- **Simülasyon, 7a'nın ilk sürümü (2026-12-14):** `kasif.sim` (sanal köprü, sanal drone, ışın izlemeli sahne, ICL
+  hazırlığı), `scripts/simulasyon.py`, `LiveSource.stick` ve `protocol.stick`; sahte köprünün sunucusu `BridgeServer`
+  olarak ayrıldı. Belge [SIMULASYON](bilesenler/SIMULASYON.md); 17 yeni test (birim ve bütünleşik).
+  - Open3D'nin ekran kartı çizicisi (Filament, Vulkan) çizimlerin yaklaşık yarısında tamamen siyah kare döndürdü;
+    yerine ışın izleme (işlemcide, kararlı, testlerde çalışır; yarım boyda kare başına ~50 ms).
+  - Uçtan uca deneme: sanal ICL odasında gerçek istasyon (Nested), drone yerinde üç gimbal açısında döndü; 60
+    anahtar kare, zincir bir kez koptu, haritanın gerçek yüzeye uzaklığı ortanca 8,3 cm (yalnız fikir verir). Araç
+    `data\araclar\simulasyon\uctan_uca.py`, sonuç `data\simulasyon\kosular\uctan_uca_1\`.
+  - **Bulunan eksik:** canlı kipte (`istasyon.py --canli`) istasyona kameranın kalibrasyonu verilmiyor (`panel.run`;
+    kayıttan oynatmada veriliyor); Nested kamerayı kendisi kestiriyor. Düzeltilecek: hello'daki drone adıyla
+    `calibration.find`; sanal köprü için de bir kalibrasyon dosyası.
+  - Sıradaki: 7b (360 kipinde tarama ve otopilot), sonra 7c (curious kipi).
+
 ### Nihai hedef: otonom tarama (sahibinin isteği, 2026-12-13)
 
-- Otopilot açılırken taranacak alan (m²) ve süre verilir; süre bitene ya da o kadar alan taranana kadar açık kalır.
+- Otopilot açılırken yalnız süre verilir; süre dolunca başlangıca döner (sahibinin ikinci yanıtı: alan hedefi ve alan
+  sınırı yok).
 - **Her durakta tarama:** ilk bakılan yönden (anlatımda "kuzey") başlayıp saat yönünde sekiz yön (45°'de bir); her
   yönde üç bakış: aşağı (−30…−45°), düz (0°), yukarı (+20…+30°); her bakışta tara ve haritala. Açılar başlangıç
   değeri: simülasyonda ve uçuşta ayarlanabilir.
@@ -663,6 +1012,33 @@ Sahibi 2026-12-13'teki toplu listeyi yanıtladı (numaralar o listenin: 1–5 ö
   gimbal) ve DJI'ın simülatörünü açabiliyor; ama yer istasyonunda otopilot yok (Python tarafı yalnız gimbal ve dur
   komutu yolluyor) ve 2.0'ın kendi simülasyon ortamı yok (1.0'dakiler arşiv). Köprünün gimbal sınırı +20°
   (`DroneLink.kt`); +30° istenirse yükseltilir.
+
+### Bugünkü işler (2026-12-13)
+
+- **Commit ve gönderim:** `8af27cb` (Faz 6A ve kararlar); `main` = `origin/main`.
+- **Köprü 3.0.0** asıl klasörde derlendi, birim testleri geçti (`data\araclar\oturum_20261213\kopru_derleme.log`). Telefon USB'yle
+  bağlanınca kendiliğinden kurulacak (`data\araclar\oturum_20261213\kopru_kurulum.log`); sonra masada el sıkışma.
+- **Göz denetimi (13):** 31 Ekim'in döngüsüz ve döngülü haritaları yan yana açıldı (`data\araclar\oturum_20261213\yan_yana.py`; iki renk:
+  uçuşun ilk yarısı kırmızı, ikinci yarısı mavi). Sahibinin yanıtı bekleniyor; sonra eğim çapası (14) sorulur.
+- **Pusula sınaması (15):** 12 uçuş kaydı (odada 10, dışarıda 1 Kasım ve D) × iki kip × 12 değişke: döngüsüz, 5° ve
+  10° yön sınırlı döngü; her biri pusulasız ve pusulalı, eğimsiz ve eğimli. Araç `data\araclar\oturum_20261213\pusula_sinama.py` (Faz 5'in
+  `ucus_dongu.py`'sinden; kod asıl klasörün `main`'inden okunur, sınama sürerken değişmesin); sıra `pusula_sira.sh`;
+  sonuçlar `data\analiz\harita\pusula_20261213\`. Uygun kayıtların dökümü `data\araclar\oturum_20261213\kayit_taramasi.log`.
+  - **Bulgu:** poz grafiği yalnız bir döngü kapanınca çözülüyor. Döngü kapanmazsa çapalar (yükseklik, pusula, eğim)
+    hiç etki etmiyor: D'de dört döngüsüz değişke bire bir aynı. Faz 5'teki "pusula döngüsüz etkisiz" sonucu bu
+    yüzden; araç artık uçuşun sonunda grafiği bir kez çözüp ayrıca ölçüyor ("son"). Canlıda grafiğin döngü
+    beklemeden de çözülmesi (ör. birkaç anahtar karede bir) ayrı bir karar konusu.
+  - **Bellek:** aracın ilk sürümü her değişkenin alt haritalı haritasını koşu boyunca bellekte tutuyordu; uzun
+    uçuşlarda süreç 20 GB'a çıktı (sahibi Görev Yöneticisi'nde fark etti, 2026-12-13). Sıra durduruldu, araç
+    düzeltildi: derinlikler bir kez saklanıyor, haritalar en sonda değişke değişke kurulup siliniyor; süreç 10 GB'ı
+    aşarsa koşu kendini durduruyor. Yeni sürüm D'de ~3 GB. İlk sürümün altı koşusunun sonuçları
+    `data\analiz\harita\pusula_20261213\v1\`; sıra yeni sürümle baştan (20:22).
+  - **Sahibinin isteğiyle durduruldu** (2026-12-13, 20:35). Yeni sürümle yalnız D'nin iki koşusu (kayıttan ve canlı
+    kip) bitti; ilk sürümle D, 31 Ekim ve 5 Kasım (v1 klasörü). Kalan kayıtlar sınanmadı; yön çapasının kararı (15)
+    bekliyor. Sürdürmek için `pusula_sira.sh`'deki listeden biten kayıtlar çıkarılıp sıra yeniden başlatılır.
+- **ICP inceltmesi silindi (16):** `kasif.loop`, `kasif.datasets` (`--icp`), testi ve DONGU.md. Commit'lenmedi.
+- **Otonomi:** araştırma ve plan, [OTONOMI_PLANI](OTONOMI_PLANI.md); PLAN'a Faz 7 eklendi. İlk gerçekçi sahne
+  diskte: ICL-NUIM oturma odasının dokulu ve ışıklı modeli (`data\veri_setleri\icl\living_room_model`).
 
 ## Sahibin kararları (2026-12-10 öğleden sonra)
 
@@ -1106,6 +1482,11 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 
 ## Hatırlatmalar
 
+- **Eğim çapası** (sahibinin notu, 2026-12-14): gimbal ile kamera arasındaki sabit eğim farkı ölçülünce hatırlat;
+  fark varsa düzeltilip açılır.
+- **Yukarı bakışın ölçeği** (sahibinin notu, 2026-12-14): çapalardan ölçek taşıma gerçek veride de sınanınca
+  hatırlat; işe yararsa gerçek sistem için düşünülür.
+- **0,8 m kuralı** (sahibinin notu, 2026-12-14): simülasyonda güven artarsa kısaltılabilir.
 - **Pencere boyu ve haritanın ayrıntısı** (sahibinin sorusu, 2026-12-03): Faz 2'de 3, 4, 6 ve 8 karelik pencereler
   konumda neredeyse aynıydı; haritada da öyle mi, harita kare sayısıyla ayrıntılanmaz mı? Canlıda sahibinin ölçütü:
   seyir, engelden kaçış ve rota için yeterli mi. Claude'un yanıtı:
@@ -1245,3 +1626,8 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-12 | Claude (Opus 5.5) | Sahibinin talimatı ("gerekli her şeyi indir ve faz 6 bitene kadar devam et"): TensorRT indirildi ve denendi (öneri PyTorch), Nested'in ışın kolu budandı, poz grafiği seyrek (scipy), bekçinin harita sorgusu önbellekli, uzun oynatma (`--tekrar`), uçuş günlükleri ve özeti (`--ozet`), uçuş planı, FAZ6A raporu, 25010 değerlendirmesi, sunum, kapı (551 testin hepsi geçti, kapsam %97,33 (data/araclar/faz6_20261211/kapi2.log)). Betikler `data\araclar\faz6_20261211\`. |
 | 2026-12-13 | Claude (Opus 5.5) | Sahibinin isteğiyle yatırımcı tanıtımı: claude.ai'de 12 slaytlık özel sunum; herkese açık TUM verisinden derinlik karşılaştırması ve döngü kapamalı yol (betikler `data\araclar\tanitim_20261212\`). |
 | 2026-12-13 | Claude (Opus 5.5) | Sahibinin kararları (19 madde; "Sahibin kararları (2026-12-13)"): Faz 6A kapandı; commit, `main`'e birleştirme ve GitHub'a gönderim; ticari hedef yok (okul projesi); nihai hedef otonom tarama, önce simülasyon. AGENTS: ticari hedef, simülasyon kuralı, Open3D tuzağı. İstasyon penceresiyle 31 Ekim oynatıldı; Open3D'nin D tuşuyla depo klasörüne düşen dört derinlik görüntüsü depo dışına taşındı; 31 Ekim'in göz denetimi için iki harita yan yana açıldı (`data\araclar\oturum_20261213\yan_yana.py`). |
+| 2026-12-13 akşam | Claude (Opus 5.5) | Sahibinin ikinci ve üçüncü yanıtları: TensorRT paketleri kaldırıldı (PyTorch kalır), döngünün yön sınırı 10°, Faz 5 eşikleri onaylandı, pusula çapası kapalı, scipy kalır; zincir ilkesi canlı motorda uygulandı (parça köprüsü yok, `Status.paused`, bekçide "zincir"); FUEL ve Mini 3 Pro çalışması incelendi (`docs/inceleme/`); otonomi planı yalnız süreye göre güncellendi; veri seti haritaları ve eğim karşılaştırması gösterildi. Pusula sınaması sahibinin isteğiyle durdu (ilk sürüm 20 GB bellek kullanıyordu; düzeltildi). |
+| 2026-12-14 gece | Claude (Opus 5.5) | Sahibinin dördüncü yanıtları: iki otopilot kipi (360 ve curious), köprünün kurulumu ertelendi (öncelik simülasyon), eğim çapası açıklandı (öneri: önce gimbal-kamera eğim farkını ölç). Faz 7a'nın ilk sürümü: `kasif.sim` (sanal köprü, sanal drone, ışın izlemeli sahne, ICL hazırlığı), `scripts/simulasyon.py`, `LiveSource.stick`; sahte köprünün sunucusu `BridgeServer` olarak ayrıldı; SIMULASYON belgesi; 17 yeni test; hızlı kapı geçti (553 test, %95,59). Uçtan uca deneme: sanal ICL odasında gerçek istasyonun haritası gerçek yüzeye ortanca 8,3 cm. Filament'in siyah kareleri yüzünden çizim ışın izlemeyle. Canlı kipte kalibrasyonun istasyona verilmediği bulundu. |
+| 2026-12-14 gece (2) | Claude (Opus 5.5) | Sahibinin gece talimatıyla (kararlar sabaha; 02:24'te kullanım sınırı yenilendi, 04:30'da bir kez daha): canlı kipte kalibrasyon hello'dan; sanal gimbal 1 s; ideal algı (`kasif.sim.truth`); otopilotun 360 kipi (`kasif.autopilot`, OTOPILOT.md); uçtan uca koşu (`kasif.sim.run`, `simulasyon.py --tarama`); emniyetin kıyı kuralı (durulan yerde yalnız dolu küp); sahnede pencerenin dışı gök ve tuğla; geri bakış. ICL'de Nested'le 25 bakış, zincir tek parça. 7c: planlayıcı (`kasif.planner`), keşif görevi (360 ve curious kipleri), iki odalı sahne, `--kesif`; bulgular: ToF'un adımı ölçeği kaydırıyor, Nested yordamsal odalarda kötü. İki kipin karşılaştırması (iki oda, ideal): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m². Hızlı kapı 587 test, %94,70; yavaş simülasyon testleri (3) geçti. |
+| 2026-12-14 sabah | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle, sahibi uyurken: 7d'nin analiz aracı (`kasif.sim.analysis`; her anahtar karenin hatası koşullarıyla `kareler.csv`'ye, inceleme `--analiz`), ideal algının kare zamanı koşudan, otopilotta ayarlanabilir dönüş hızı (≤ 30°/s). ICL'de Nested'le üç dönüş hızında tarama: yukarı bakışta (+20°) derinlik %27–37 kısa (ToF o bakışın ölçeğini ölçemiyor; soru 11). Commit yok. |
+| 2026-12-14 sabah (2) | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle: analizde adım artık zincirin çapasına göre (şüpheli önceki kare karışmıyordu); koşular yinelendi. 20°/s'deki kopma yukarı bakışta; ikinci 20°/s koşusunda otopilot "IMU şüpheli, dur"da 14 dakika kilitlendi (Nested'in yukarı bakıştaki yön hatası); düzeltme: zincir dışı dur 30 s'de düzelmezse otopilot bırakır. Soru 12. Commit yok. |

@@ -1,0 +1,269 @@
+"""Simülasyonda uçtan uca koşu (Faz 7b; docs/bilesenler/SIMULASYON.md, "Koşu").
+
+Sanal köprü, yer istasyonu (canlı hat), emniyet bekçisi ve otopilot aynı süreçte çalışır; istasyon sanal köprüye gerçek
+köprüye bağlanır gibi bağlanır. Algı iki kiptedir: ideal (kasif.sim.truth: gerçek derinlik ve konum; ekran kartı
+gerekmez) ya da gerçekçi (verilen motor, ör. Nested'in ekran kartı süreci). Koşunun sonunda haritanın her noktasının
+sahnenin gerçek yüzeyine uzaklığı ölçülür ve her anahtar karenin hatası koşullarıyla kaydedilir (kasif.sim.analysis).
+Ölçüler yalnız fikir verir (AGENTS, "Simülasyon"); günlükler analiz içindir.
+
+Benzetme: uçuş simülatöründe tam bir görev: pilot (otopilot), kule (istasyon) ve emniyet görevlisi gerçek; uçak ve hava
+sanal."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from kasif import calibration, live, planner
+from kasif.autopilot import FULL, HEADINGS, TURN_DPS, Autopilot
+from kasif.engine import Engine
+from kasif.mapping import UNKNOWN
+from kasif.safety import Watch
+from kasif.sim import analysis
+from kasif.sim.bridge import CAMERA, SimBridge
+from kasif.sim.drone import Floats
+from kasif.sim.scene import MeshScene
+from kasif.sim.truth import TruthEngine
+from kasif.source import Frame
+from kasif.station import Runner, Station
+from kasif.sweep import DONE, Sweep
+
+CONNECT_S = 10.0
+SWEEP_S = 15.0  # kalkıştan sonraki fark taraması (kasif.sweep) en geç bu sürede biter
+COVERAGE_S = 15.0  # kapsama eğrisinin aralığı: bilinen alan bu kadar saniyede bir ölçülür
+
+
+@dataclass(frozen=True)
+class Report:
+    """Koşunun özeti."""
+
+    result: str | None  # otopilotun sonucu: "bitti" ya da bırakma nedeni
+    views: int  # tamamlanan bakış
+    seconds: float  # otopilotun süresi
+    keyframes: int
+    mapped: int
+    segments: int  # zincirin parçası: 1 ise zincir hiç kopmadı
+    loops: int
+    rejected: dict[str, int]  # seçicinin reddettikleri
+    weak: int
+    engine_errors: int
+    relinks: int  # zincir koptuğu için yapılan geri bakış
+    collisions: int
+    stops: int  # emniyetin dur komutu
+    error_cm: tuple[float, float, float] | None  # haritanın gerçek yüzeye uzaklığı: ortanca, %75, %90
+    points: int  # haritanın yüzey noktası
+    places: int = 0  # taranan durak
+    path_m: float = 0.0  # dronun gerçek yolu
+    area_m2: float | None = None  # uçuş yüksekliğinde bilinen alan (boş ya da dolu)
+    coverage: tuple[tuple[float, float], ...] = ()  # kapsama eğrisi: (otopilotun başından saniye, bilinen alan m²)
+
+    def lines(self) -> list[str]:
+        """Türkçe özet satırları."""
+        error = "ölçülmedi"
+        if self.error_cm is not None:
+            error = "ortanca {:.1f}, %75 {:.1f}, %90 {:.1f} cm".format(*self.error_cm)
+        return [
+            f"otopilot: {self.result}; {self.views} bakış, {self.seconds:.0f} s",
+            f"anahtar kare {self.keyframes}, haritada {self.mapped}, zayıf {self.weak}, "
+            f"motor hatası {self.engine_errors}",
+            f"zincir: {self.segments} parça, {self.loops} döngü, {self.relinks} geri bakış",
+            f"reddedilen: {self.rejected or 'yok'}",
+            f"emniyet: {self.stops} dur komutu, {self.collisions} çarpışma",
+            f"haritanın gerçek yüzeye uzaklığı: {error} ({self.points} nokta)",
+            f"keşif: {self.places} durak, {self.path_m:.1f} m yol, "
+            f"bilinen alan {'ölçülmedi' if self.area_m2 is None else f'{self.area_m2:.1f} m²'}",
+            "kapsama (s: m²): " + (", ".join(f"{t:.0f}: {a:.0f}" for t, a in self.coverage[::4]) or "yok"),
+        ]
+
+
+@dataclass
+class Sim:
+    """Kurulu bir simülasyon: sanal köprü, canlı kaynak, istasyon ve emniyet bekçisi (session kurar)."""
+
+    scene: MeshScene
+    start: Floats  # başlangıç yeri, KDA
+    bridge: SimBridge
+    source: live.LiveSource
+    station: Station
+    runner: Runner
+    watch: Watch
+    folder: Path | None
+    times: dict[int, int]  # paket numarası → köprü zamanı (ms)
+
+    def journal(self, name: str) -> Path | None:
+        return None if self.folder is None else self.folder / name
+
+    def area(self) -> float | None:
+        """Uçuş yüksekliğinde bilinen alan (planlayıcının kesitinde boş ya da dolu hücreler), m²."""
+        status = self.station.status()
+        if status.position is None:
+            return None
+        grid = planner.survey(self.station.state, self.station.clearance, status.position)
+        return float((grid.state != UNKNOWN).sum()) * grid.cell**2
+
+    def samples(self) -> list[analysis.Sample]:
+        """Her anahtar karenin koşulları ve hataları (kasif.sim.analysis); hat durduktan sonra (runner.stop)."""
+        station = self.station
+        poses = {} if station.loops is None else station.loops.poses
+        truth = dict(self.bridge.truth)  # köprü yayına devam ediyor: anlık kopya
+        return analysis.collect(station.placements, poses, truth, self.times, self.scene, CAMERA)
+
+    def report(
+        self, pilot: Autopilot, seconds: float, path_m: float = 0.0, coverage: tuple[tuple[float, float], ...] = ()
+    ) -> Report:
+        """Koşunun özeti; haritanın her yüzey noktasının sahnenin gerçek yüzeyine uzaklığıyla ve uçuş yüksekliğinde
+        bilinen alanla."""
+        status = self.station.status()
+        area = self.area()
+        points = self.station.atlas.points()
+        error = None
+        if len(points):
+            gap = 100.0 * self.scene.distance(points + self.start)  # istasyonun dünyası: ilk karenin yeri, yönler KDA
+            error = (float(np.median(gap)), float(np.percentile(gap, 75)), float(np.percentile(gap, 90)))
+        return Report(
+            result=pilot.result,
+            views=pilot.views_done,
+            seconds=seconds,
+            keyframes=status.keyframes,
+            mapped=status.mapped,
+            segments=status.segments,
+            loops=status.loops,
+            rejected=status.rejected,
+            weak=status.weak,
+            engine_errors=status.engine_errors,
+            relinks=pilot.relinks,
+            collisions=self.bridge.collisions,
+            stops=self.watch.stops,
+            error_cm=error,
+            points=len(points),
+            places=pilot.stops,
+            path_m=path_m,
+            area_m2=area,
+            coverage=coverage,
+        )
+
+
+@contextmanager
+def session(
+    scene: MeshScene,
+    start: Floats,
+    engine: Engine | None = None,
+    *,
+    folder: Path | None = None,
+    fps: int = 10,
+    lag_ms: float = 120.0,
+) -> Iterator[Sim]:
+    """Başlangıç yerinde (KDA, havada) sanal köprü, istasyon ve bekçi kurulur; kalkıştan sonraki fark taraması
+    beklenir. engine None ise ideal algı. folder: günlüklerin klasörü (gerçek değerler, izleme, emniyet)."""
+    start = np.asarray(start, np.float64)
+
+    def journal(name: str) -> Path | None:
+        return None if folder is None else folder / name
+
+    with (
+        SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=journal("gercek.jsonl")) as bridge,
+        live.LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source,
+    ):
+        if not source.wait_connected(CONNECT_S):
+            raise RuntimeError("sanal köprüye bağlanılamadı")
+        camera, _ = calibration.for_hello(source.hello)
+        times: dict[int, int] = {}
+        frames = _timed(source, times)
+        if engine is None:
+            engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA)
+        clock = source.clock
+
+        def now() -> float:
+            offset = clock.offset_ms
+            return live.now_ms() + (offset if offset is not None else 0.0)
+
+        line = Station(engine, now, lambda: source.last_telemetry, camera)
+        runner = Runner(line, frames, journal("izleme.jsonl")).start()
+        sweep = Sweep(source.command, lambda: source.lag)
+        watch = Watch(line, command=source.command, helpers=[sweep], journal=journal("emniyet.jsonl")).start()
+        try:
+            _wait(lambda: sweep.state == DONE, SWEEP_S)
+            _wait(lambda: line.status().queue == 0, 60.0)
+            yield Sim(scene, start, bridge, source, line, runner, watch, folder, times)
+        finally:
+            watch.stop()
+            source.close()
+            runner.stop()
+
+
+def fly(
+    scene: MeshScene,
+    start: Floats,
+    engine: Engine | None = None,
+    *,
+    duration_s: float | None = None,
+    mode: str = FULL,
+    headings: int = HEADINGS,
+    folder: Path | None = None,
+    fps: int = 10,
+    lag_ms: float = 120.0,
+    timeout_s: float = 900.0,
+    turn_dps: float = TURN_DPS,
+) -> Report:
+    """Otopilotla uçuş (session'ın ayarları): duration_s verilirse keşif (mode: 360 ya da curious), verilmezse
+    başlangıçta bir 360 tarama. Günlüklere otopilotunki ve anahtar karelerin kaydı (kareler.csv) eklenir; dronun
+    gerçek yolu 0,5 s'de bir ölçülür."""
+    with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms) as sim:
+        began = time.monotonic()
+        pilot = Autopilot(
+            sim.station,
+            sim.watch,
+            sim.source,
+            headings=headings,
+            duration_s=duration_s,
+            mode=mode,
+            journal=sim.journal("otopilot.jsonl"),
+            turn_dps=turn_dps,
+        ).start()
+        path_m, last = 0.0, sim.bridge.drone.position.copy()
+        coverage: list[tuple[float, float]] = []
+        while not pilot.done.wait(0.5):
+            now = sim.bridge.drone.position.copy()
+            path_m, last = path_m + float(np.linalg.norm(now - last)), now
+            elapsed = time.monotonic() - began
+            if elapsed >= len(coverage) * COVERAGE_S and (area := sim.area()) is not None:
+                coverage.append((elapsed, area))
+            if elapsed > timeout_s:
+                pilot.stop()
+                break
+        now = sim.bridge.drone.position.copy()
+        path_m += float(np.linalg.norm(now - last))
+        seconds = time.monotonic() - began
+        report = sim.report(pilot, seconds, path_m, tuple(coverage))
+        if folder is not None:
+            sim.runner.stop()  # harita durur; kareler yarışsız okunur
+            analysis.write(sim.samples(), folder / "kareler.csv")
+        return report
+
+
+def scan(scene: MeshScene, start: Floats, engine: Engine | None = None, **settings: Any) -> Report:
+    """Başlangıç yerinde bir 360 tarama (fly'ın ayarları)."""
+    return fly(scene, start, engine, **settings)
+
+
+def _timed(frames: Iterable[Frame], times: dict[int, int]) -> Iterator[Frame]:
+    """Kaynağın kareleri olduğu gibi geçer; her karenin paket numarası ve köprü zamanı not edilir (ideal algı ve
+    analiz gerçek pozu bununla bulur)."""
+    for frame in frames:
+        times[frame.index] = round(frame.t)
+        yield frame
+
+
+def _wait(condition: Callable[[], bool], timeout_s: float) -> bool:
+    end = time.monotonic() + timeout_s
+    while not condition():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True

@@ -1,9 +1,13 @@
 """Sade arayüz (kasif.panel): üstten harita çizimi, durum satırları, emniyet şeridi, pencere ve komut satırı. Canlı hat
 yapay kayıtla ve sahte motorla çalışır (test_station'daki gibi)."""
 
+from __future__ import annotations
+
 import dataclasses
+import gc
 import json
 import math
+import threading
 import time
 import tkinter
 from pathlib import Path
@@ -164,7 +168,11 @@ def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None
     assert again is points  # harita değişmedi: önbellekten
 
 
-def test_window_builds_and_refreshes(running: panel.Dashboard) -> None:
+def test_window_builds_and_refreshes(running: panel.Dashboard, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pencere kurulur ve yenilenir; canlıda otopilotun satırı: düğmeler keşfi başlatır ve bırakır (sahte otopilot).
+    Modülde tek Tk penceresi: kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi bulamıyor."""
+    monkeypatch.setattr(panel, "Autopilot", FakeAutopilot)
+    running.pilot = panel.Pilot(running.station, running.watch, object())  # type: ignore[arg-type]
     try:
         root = tkinter.Tk()
     except tkinter.TclError as error:
@@ -174,9 +182,52 @@ def test_window_builds_and_refreshes(running: panel.Dashboard) -> None:
         controls = panel.build(root, running)
         root.update()
         assert str(controls.banner["text"])
+        assert str(controls.status["text"]).startswith("Otopilot: kapalı")
         assert "anahtar kare" in str(controls.status["text"])
+        assert controls.start is not None
+        assert controls.release is not None
+        assert controls.said is not None
+        controls.start.invoke()
+        assert str(controls.said["text"]) == "Keşif başladı: 360 kipi, 5 dakika."
+        controls.release.invoke()
+        assert str(controls.said["text"]) == "Otopilot bırakıldı: kumanda yönetiyor."
     finally:
         root.destroy()
+        gc.collect()  # Tk görüntüleri ana iş parçacığında silinsin (başka iş parçacığında Tk hata verir)
+
+
+class FakeAutopilot:
+    """Otopilotun yerine: başlatılınca bir şey uçurmaz, bırakılınca biter (pencerenin mantığı sınansın)."""
+
+    def __init__(self, station: Any, watch: Any, link: Any, *, duration_s: float, mode: str, journal: Any) -> None:
+        self.duration_s, self.mode, self.journal = duration_s, mode, journal
+        self.done = threading.Event()
+        self.state, self.result = "tarama: bakış 1/25", None
+
+    def start(self) -> FakeAutopilot:
+        return self
+
+    def stop(self) -> None:
+        self.result = "durduruldu"
+        self.done.set()
+
+
+def test_pilot_starts_and_releases_the_autopilot(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(panel, "Autopilot", FakeAutopilot)
+    assert panel.Pilot(None, None, None).start("360", 5.0) == "Otopilot yalnız canlıda."  # type: ignore[arg-type]
+    pilot = panel.Pilot(None, None, object(), tmp_path / "otopilot.jsonl")  # type: ignore[arg-type]
+    assert pilot.summary() == "Otopilot: kapalı"
+    assert pilot.stop() == "Otopilot uçmuyor."
+    assert "0,5–30" in pilot.start("360", 45.0).replace(".", ",")
+    assert pilot.start("curious", 2.5) == "Keşif başladı: curious kipi, 2.5 dakika."
+    assert pilot.current is not None
+    assert (pilot.current.duration_s, pilot.current.mode) == (150.0, "curious")  # type: ignore[attr-defined]
+    assert pilot.flying
+    assert pilot.summary() == "Otopilot: tarama: bakış 1/25"
+    assert pilot.start("360", 5.0) == "Otopilot zaten uçuyor."
+    assert pilot.stop() == "Otopilot bırakıldı: kumanda yönetiyor."
+    assert not pilot.flying
+    assert pilot.summary() == "Otopilot: durduruldu"
 
 
 @pytest.mark.parametrize(

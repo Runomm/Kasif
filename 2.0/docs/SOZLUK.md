@@ -5,6 +5,7 @@ Projede geçen terimler, basit anlatımla.
 | Terim | Anlamı |
 |---|---|
 | 25010 | ISO/IEC 25010:2023. Yazılım kalitesini 9 özellikle tanımlayan uluslararası standart ([KALITE.md](KALITE.md)). |
+| 360 kipi | Otopilotun keşif kiplerinden biri: her durakta tam tarama (8 yön × 3 bakış, yılan düzeninde), sonra kazanç ÷ süre en iyi sonraki durak ([OTOPILOT](bilesenler/OTOPILOT.md), [PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Alt harita | Haritanın bir yapboz parçası (Faz 5a): birkaç anahtar karenin gördüğü yerin TSDF'i ve dünyada bir taban pozu. Döngü kapanınca parçalar yalnız kaydırılır, içleri bozulmaz ([ALT_HARITA](bilesenler/ALT_HARITA.md)). |
 | Anahtar kare | İşlenmeye değer kare: net çekilmiş ve yeni bir bakış açısı getiriyor. Her kare işlenmez. Video sıkıştırmadaki anahtar kare başka bir şeydir: bkz. I-kare. |
 | Annex-B | H.264 videonun bayt düzeni: her birim `00 00 00 01` başlangıç koduyla başlar. Köprü videoyu bu düzende yollar. |
@@ -20,6 +21,7 @@ Projede geçen terimler, basit anlatımla.
 | Birini çıkar | Bir denetim tutmayınca suçlu kareyi bulmak: kareler sırayla dışarıda bırakılıp pencere yeniden ölçülür. Hangisi çıkınca her şey tutuyorsa suçlu odur (karar 0011; [ZINCIR](bilesenler/ZINCIR.md)). |
 | ChArUco | Satranç tahtası ile ArUco işaretlerinin birleşimi: beyaz karelerde numaralı işaretler var. Satranç köşeleri kesin bulunur, işaretler her köşenin hangisi olduğunu söyler; tahtanın bir kısmı görünse de yeter. Kalibrasyonda ve kalkış tahtasında kullanılır. |
 | CUDA | NVIDIA ekran kartında hesap yapmayı sağlayan yazılım katmanı. |
+| Curious kipi | Otopilotun FUEL'in katmanlarıyla keşif kipi: durakta tam tarama yerine yalnız hedef sınır kümesine bakılır; sıra bütün kümeleri dolaşan global turdan, ilk birkaç bakış yerel inceltmeden ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Çapa (kare) | Canlı katmanın penceresinde yeni karenin yanına konan, yeri haritada zaten bilinen önceki anahtar kareler. Yeni kare onlara göre yerleşir; çapalar birbirini tutmazsa pencere şüphelidir ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Canlı katman düzeni"). |
 | Çekim penceresi | PC'de, köprüye bağlı küçük bir pencere: gimbal düğmeleri, kaydı başlat ve bitir, canlı önizleme ve tahta denetimi (`scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)). Drone elde ya da masadayken yapılan çekimler için: kalibrasyon, kalkış tahtası denemeleri. |
 | Çekül denemesi | Kalibrasyonu tahtadan bağımsız sınamak: gerçekte düz olan kenarlar (kapı, ekran çerçevesi) düzeltilmiş görüntüde düz görünmeli. Hangi bozulma gücünün onları en düz yaptığına bakılır. 2 Aralık kalibrasyonundaki bükük tahta böyle yakalandı ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
@@ -44,6 +46,7 @@ Projede geçen terimler, basit anlatımla.
 | Gecikme telafisi | Verinin yaşını (çekildiği andan bu yana geçen süreyi) hesaba katıp drone'un şimdiki yerini tahmin etmek. Görüntüde duvar 1 m'de ama veri 200 ms eski ve drone 0,5 m/s'yle ilerliyorsa duvar şimdi 0,9 m'dedir. |
 | Gerçek yüzey | Haritayı ölçmek için gerçek derinlikle (Kinect, lazer taraması, sentetik derinlik) ve gerçek yerlerle kurulan harita. Yalnız kameraların gördüğü yeri içerir. |
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
+| Global tur | Curious kipinde bütün sınır kümelerini en ucuz sırayla dolaşan tur (bedel: yol süresi + dönüş süresi); FUEL'in en üst katmanı ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
 | Güvenlik sorgusu | "Bu nokta boş ve en yakın engel en az r uzakta mı?" sorusu (`Map.safe`, Faz 4c). r drone'un merkezinden ölçülür: drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm) artı en az 30 cm pay (ölçüme göre), yani ~50 cm. |
@@ -57,10 +60,12 @@ Projede geçen terimler, basit anlatımla.
 | ICP | Adım adım en yakın nokta (Iterative Closest Point): iki nokta bulutunu üst üste oturtur. Her nokta öbür buluttaki en yakın noktayla eşlenir, eşleri en iyi çakıştıran kaydırma ve dönme bulunur, yinelenir. Benzetme: iki aydınger kâğıdındaki aynı çizimi kaydırıp döndürerek çakıştırmak. 31 Ekim'in iki yarısı böyle çakıştırıldı (göz denetimi, 2026-12-09). |
 | I-kare | Video sıkıştırmadaki anahtar kare: kendi başına çözülebilen kare. Aradaki kareler yalnız öncekinden farkı taşır; bir I-kare kaybolursa sonrakine kadar görüntü çözülemez. Drone'da her 29 karede bir gelir. |
 | İç parametreler (K) | Kameranın odak uzaklığı ve merkez noktası, piksel. Kamera kalibrasyonuyla ölçülür ([KALIBRASYON](bilesenler/KALIBRASYON.md)). |
+| İdeal algı | Simülasyonda Nested'in yerine sahnenin gerçek derinliğini ve konumunu veren motor: otopilotun ve planlayıcının mantığı derinliğin hatası karışmadan sınanır ([SIMULASYON](bilesenler/SIMULASYON.md)). |
 | İkiz (bulanık karenin ikizi) | Bulanık bir karenin penceresinde, aynı yere (20°'den yakın) bakan başka bir kare. Kalite testinde ikiz tek başına güvence çıkmadı ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). |
 | İlişki katsayısı (r) | İki ölçünün birlikte ne kadar değiştiği: 1 tam aynı yönde, 0 ilişkisiz, −1 tam ters. |
 | İmzalı satır | Köprü ile yer istasyonu arasındaki her mesajın sonuna eklenen kısa bir mühür (sözleşme 3): oturum anahtarıyla, sıra numarası ve yönle birlikte hesaplanır. Değiştirilen, yeniden oynatılan ya da ters yönden gelen satır reddedilir ([KOPRU](bilesenler/KOPRU.md)). |
 | IMU | Drone'daki ivme, dönüş ve pusula algılayıcıları. |
+| Işın izleme | Görüntüyü her piksel için kameradan bir ışın atarak çizmek: ışının çarptığı yüzeyin rengi pikselin rengi, ışının boyu derinliği olur. Simülasyonun çizicisi ([SIMULASYON](bilesenler/SIMULASYON.md)). |
 | Işın kolu | Nested'in göreli dalının başlığında, ışından poz bulmak için hesaplanan ikinci kol. Biz pozu kamera kod çözücüsünden aldığımız için kullanılmıyor; Faz 6'da hesaplanmaz oldu: başlık 2,3 kat hızlandı, derinlik bit bit aynı ([MOTOR](bilesenler/MOTOR.md)). |
 | Kalite kapısı | Stil, biçim, tip denetimi ve testleri tek komutla çalıştıran araç (`scripts/kalite.py`). Biri kalırsa kapı kalır. |
 | Kalite testi | Faz 2'nin ölçümü: pencere boyu, sayı duyarlığı, adım boyu, kare seçici ve kamera bilgisi Nested'in doğruluğunu nasıl değiştiriyor ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). Kalite kapısından ayrı. |
@@ -94,8 +99,10 @@ Projede geçen terimler, basit anlatımla.
 | Netlik | Görüntüdeki kenarların keskinliği (Laplace varyansı). Düz duvarda da düşüktür; kare seçici onu tek başına ret nedeni saymaz, düşükse fiziksel neden arar (yakın sahne, yakında hızlı gidiş). |
 | ONNX, TensorRT | ONNX, modelin evrensel bir dosya biçimi. TensorRT, bu dosyayı belirli bir ekran kartı için önceden derleyip hızlandıran NVIDIA aracı. |
 | Open3D | Açık kaynaklı üç boyut kütüphanesi (MIT lisansı). Haritanın TSDF'i, yüzeyi, ölçüsü ve görüntüleyicisi onunla (karar 0013). |
+| Otopilot | Drone'u sanal çubukla kendisi uçuran bileşen: durakta tarama, yol izleme, keşif; emniyet bekçisiyle birlikte, pilot her an devralır ([OTOPILOT](bilesenler/OTOPILOT.md)). |
 | Oturum anahtarı | Her bağlantıda, iki tarafın rastgele sayılarından ve ortak gizli anahtardan türetilen geçici anahtar (sözleşme 3). Satırlar ve video kareleri onunla imzalanır; başka bir oturumun satırı tutmaz. |
 | Parmak izi | Yer tanıma için anahtar kare başına bir sayı dizisi (1024 sayı): Nested'in metrik kolunun son katmanındaki sınıf işareti. Benzer yerin izi benzer; uçuşun ortalaması çıkarılarak kosinüsle karşılaştırılır (Faz 5). |
+| Planlayıcı | Haritaya bakıp sonraki durağı ya da bakışı ve oraya güvenli yolu seçen bileşen; süre bütçesini ve başlangıca dönüşü gözetir ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
 | p95 | Ölçümlerin %95'inin altında kaldığı değer. Ortalamadan farklı olarak ara sıra gelen kötü durumları da gösterir. |
 | Pencere | Nested'e birlikte verilen anahtar kareler (3–8). Arka plan katmanında komşu pencereler 2–3 kare paylaşır (karar 0011). Canlı katmanda pencere en yeni kare ile çapalardan oluşur; boyu 3 kare (sahibinin kararı, 2026-12-02). |
@@ -107,12 +114,15 @@ Projede geçen terimler, basit anlatımla.
 | Sahte köprü | Bir kaydı telefondaki köprü gibi yayınlayan PC programı. Testlerde drone ve telefonun yerini tutar; bilerek bozulabilir ([SAHTE_KOPRU](bilesenler/SAHTE_KOPRU.md)). |
 | Sahte motor | Nested'in testlerdeki yerine geçen; sanal bir kutu odadan kesin derinlik ve poz üreten program. Cevap bilindiği için motoru kullanan parçalar kesin sınanır. |
 | Sanal çubuk | DJI'ın, kumandanın çubukları yerine programın hız komutu vermesini sağlayan modu (Virtual Stick). |
+| Sanal köprü | Simülasyondaki drone'u telefondaki köprü gibi yayınlayan program: yer istasyonu ona gerçek köprüye bağlanır gibi bağlanır; görüntü bir 3B sahneden çizilir ([SIMULASYON](bilesenler/SIMULASYON.md)). |
 | Sanal ortam | Projenin kendi paket klasörü (`.venv`). Başka projelerin paketleriyle karışmaz. |
 | Sarı alan | Yalnız zayıf karelerin gördüğü yüzey: güvenilir değil, drone orayı yeniden çekmeli (karar 0011; `Map.weak_points`). |
 | Sessiz bozulma | Bir P-kare kaybolunca sonraki karelerin hatasız ve işaretsiz, ama yanlış çözülmesi. Sonraki I-kareye kadar sürer. |
 | Seyrek blok | Haritada yalnız görülen yerler için açılan küp grupları. Boş geniş alanlar bellek harcamaz. |
 | Seyrek matris | Çoğu öğesi sıfır olan matris; yalnız sıfır olmayanlar saklanır ve işlenir. Poz grafiğinde her yay yalnız iki düğümü bağladığı için normal denklemler seyrektir; seyrek çözüm uzun uçuşta 10 kattan hızlı ([POZ_GRAFIGI](bilesenler/POZ_GRAFIGI.md)). |
 | SE(3) | Katı dönüşüm: yer ve yön birlikte (6 sayı). Poz grafiğinin düğümleri SE(3): Nested'in ölçeği metrik, ölçek hatası birikmiyor (Sim(3) gerekmiyor). |
+| Sınır kümesi | Bilinen boşluğun bilinmeyene değdiği hücrelerin (sınır, frontier) bağlı bir öbeği: keşfin hedefleri ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
+| Sıra ilişkisi (Spearman ρ) | İki ölçünün aynı yönde değişip değişmediği, −1 ile 1 arasında: iki ölçüye göre ayrı ayrı sıraya dizilen şeylerin iki sırası ne kadar benziyor. +1: biri büyüdükçe öbürü hep büyüyor; 0: ilişki yok. Simülasyonda hatanın hangi koşulla arttığına bakarken kullanılır ([SIMULASYON](bilesenler/SIMULASYON.md), "Hatanın analizi"). |
 | Sim(3) | Benzerlik dönüşümü: yer, yön ve ölçek birlikte (7 sayı). Ölçeği pencereden pencereye biraz oynayan bir modelin yolunu düzeltirken ölçek de düzelir. |
 | Sistem testi | Bütün sistemi uçtan uca deneyen test: kayıtlarla, canlı köprüyle, gerçek uçuşla. |
 | Sorgu-yanıt (challenge-response) | Parola yollamadan kimlik kanıtlama: biri her seferinde yeni bir soru sorar, öteki ortak anahtarla hesapladığı yanıtı yollar. Kaydedilen eski bir yanıt yeni soruya uymaz. Kâşif'te yanıt HMAC ile hesaplanır. |
@@ -128,6 +138,7 @@ Projede geçen terimler, basit anlatımla.
 | ToF'la ölçek | Nested'in zeminden bulduğu kamera yüksekliğinin ToF'un ölçtüğüne oranı. Son güvenilir oranların ortancası zincirin ölçeğini düzeltir; altta eşya varken ölçüm alınmaz ([OLCEK](bilesenler/OLCEK.md)). |
 | TSDF | Her küpün "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" bilgisini tuttuğu harita. Birçok bakışın ortalaması gürültüyü süzer. |
 | TUM RGB-D | Münih Teknik Üniversitesi'nin veri seti: elde tutulan bir Kinect'in görüntüsü, derinliği ve hareket yakalama sistemiyle ölçülmüş gerçek konumu. Kalite testinde iki dizisi kullanıldı. |
+| Umutsuz hücre | İki ayrı bakışta görüş alanında kaldığı hâlde bilinmeyen kalan hücre (pencereden dışarısı, cam): planlayıcı onu kazanca saymaz ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Uzun oynatma | Bir kaydı tek istasyon oturumunda art arda oynatmak (`--olc --tekrar N`): saatlerce süren bir oturumda çökme ve bellek büyümesi aranır (KALITE, Güvenilirlik). |
 | Üçgen ağı | Haritanın yüzeyinin çizimi: TSDF'te işaretin artıdan eksiye döndüğü yerler üçgenlerle birleştirilir (marching cubes). PLY dosyası olarak açılır. |
 | Veri testi | Bütün veri seti dizilerinde canlı katmanın penceresini gerçek konuma göre ölçen tek komut (`scripts\veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)). Sahibinin kararıyla (2026-12-03) testler önce veriyle yapılır, uçuş yalnız veri yetmezse. |
@@ -141,6 +152,7 @@ Projede geçen terimler, basit anlatımla.
 | Yarış durumu (race condition) | İki iş parçacığı aynı veriye aynı anda dokununca sonucun hangisinin önce davrandığına bağlı olması. Köprüde bir örneği var (bulgu K7). |
 | Yatay denetim | Zincirin denetimi (karar 0011, Faz 6): iki kare boyunca DJI konum tutuyorsa (güvenilir kaynak, sağ çubuk ortada) Nested drone'u 0,4 m'lik çemberin (ve kameranın dönüş payının) dışına çıkaramaz ([ZINCIR](bilesenler/ZINCIR.md)). |
 | Yeniden izdüşüm hatası | Bilinen bir noktanın (ör. tahta köşesi) kamera modeliyle hesaplanan görüntü yeri ile görüntüde bulunan yeri arasındaki fark, piksel. Kalibrasyonun ne kadar tuttuğunu söyler. |
+| Yerel inceltme | Curious kipinde global turun ilk birkaç kümesinin bakış noktalarını, toplamı en ucuz olacak biçimde yeniden seçmek (FUEL) ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Yön çapası | Poz grafiğinde her anahtar karenin yönünü (dünyanın yukarısı çevresindeki dönüşü) DJI'ın pusulasına bağlayan yay; uçuş boyunca biriken dönme kaymasına karşı. Pusula iç mekânda yer yer şaşar: yay gürbüz (Huber). Faz 5'te döngü kapamayla birlikte denendi (sahibinin isteği). |
 | YRNS | Yer referanslı navigasyon. Yerdeki bilinen bir işarete göre konum bulmak (ör. kalkış tahtası). |
 | Yükseklik çapası | Kameranın yüksekliğini ToF'a bağlamak: ToF zemine uzaklığı kaymadan ölçer. Faz 4'te her zincir parçasına ayrı zemin koyuyordu (31 Ekim'de 7–11 cm basamak); Faz 5'te poz grafiğinde, bütün uçuşta tek zemin (sahibinin kararı, 2026-12-09). |

@@ -60,7 +60,7 @@ def wall_state(points: np.ndarray) -> np.ndarray:
     return np.where(np.asarray(points)[:, 1] >= 1.0, OCCUPIED, FREE).astype(np.int8)
 
 
-def wall_clearance(points: np.ndarray) -> np.ndarray:
+def wall_clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
     return np.clip(1.0 - np.asarray(points)[:, 1], 0.0, None)
 
 
@@ -168,11 +168,27 @@ def test_moving_into_unknown_space_warns() -> None:
     def state(points: np.ndarray) -> np.ndarray:
         return np.where(np.asarray(points)[:, 1] >= 0.3, UNKNOWN, FREE).astype(np.int8)
 
-    def clearance(points: np.ndarray) -> np.ndarray:
+    def clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
         return np.full(len(points), 2.0)
 
     moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
     assert codes(Supervisor().check(moving, clearance, state)) == {"bilinmeyen": "uyarı"}
+
+
+def test_unseen_space_counts_only_where_the_drone_goes() -> None:
+    """Kamera yalnız önünü görür: yerinde dönen drone gördüğü bölgenin kıyısında durur. Durulan yerde yalnız dolu küpler
+    engel sayılır; durma yolunun ilerisinde kıyı da."""
+
+    def clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
+        return np.full(len(points), 0.03 if shore else 0.9)  # kıyı 3 cm'de, dolu küp 0,9 m'de
+
+    def state(points: np.ndarray) -> np.ndarray:
+        return np.full(len(points), FREE, np.int8)
+
+    hovering = status(telemetry=telem(vel=[0.0, 0.0, 0.0]))
+    assert codes(Supervisor(AUTONOMOUS).check(hovering, clearance, state)) == {}
+    moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
+    assert codes(Supervisor(AUTONOMOUS).check(moving, clearance, state)) == {"engel": "dur"}
 
 
 def test_doubtful_last_view_and_ordering() -> None:
@@ -190,7 +206,7 @@ class Line:
     def status(self) -> Status:
         return self.now
 
-    def clearance(self, points: np.ndarray) -> np.ndarray:
+    def clearance(self, points: np.ndarray, shore: bool = True) -> np.ndarray:
         if self.broken:
             raise RuntimeError("harita okunamadı")
         return wall_clearance(points)
@@ -288,3 +304,10 @@ def test_watch_journal_writes_a_line_when_the_verdict_changes(tmp_path: Path) ->
     assert [row["level"] for row in rows] == ["tamam", "dur", "tamam"]
     assert rows[1]["findings"][0][:2] == ["dur", "bağlantı"]
     assert rows[1]["command"] is None  # elle uçuşta komut yok
+
+
+def test_broken_chain_pauses_the_map() -> None:
+    """Zincir koptu (canlı motor): harita yeniden bağlanana kadar durur; elle uyarı, otonomda dur."""
+    broken = status(paused=True)
+    assert codes(Supervisor().check(broken)) == {"zincir": "uyarı"}
+    assert codes(Supervisor(AUTONOMOUS).check(broken))["zincir"] == "dur"

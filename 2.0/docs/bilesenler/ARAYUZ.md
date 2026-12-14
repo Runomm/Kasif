@@ -21,7 +21,8 @@ Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları. Ayrınt
 ## Girdi ve çıktı
 
 - **Girdi:** canlı hat (`kasif.station.Station`) ve emniyet bekçisi (`kasif.safety.Watch`: son durum, karar, öğütler).
-- **Çıktı:** pencere, 100 ms'de bir yenilenir. Komut yollamaz: emniyetin komutlarını bekçi yollar.
+- **Çıktı:** pencere, 100 ms'de bir yenilenir. Komut yollamaz: emniyetin komutlarını bekçi, uçuş komutlarını
+  otopilot yollar. Canlıda pilot pencereden otopilotu başlatır ve bırakır.
 
 Komut satırı (`scripts/istasyon.py`):
 - `<kayıt>`: kayıt gerçek hızda, pencereyle (drone'suz deneme);
@@ -44,6 +45,10 @@ Komut satırı (`scripts/istasyon.py`):
 - **Durum satırları:** bağlantı (telemetrinin ve görüntünün yaşı, batarya), yükseklik (ToF, barometre, hız, bakışın
   dönüş hızı), harita (işlenen/seçilen anahtar kare, sıra, işlenme süresi ve parçaları, bekleyiş), konum (parça, döngü,
   konumun yaşı, ölçek, son hüküm), seçicinin reddettikleri. Sayılar Türkçe ondalıkla.
+- **Otopilotun satırı** (yalnız canlıda; [OTOPILOT](OTOPILOT.md)): kip (360 ya da curious), süre (0,5–30 dakika,
+  varsayılan 5), "Keşfi başlat", kırmızı "Bırak" ve bir ileti. Durum satırlarının başında otopilotun durumu. Uçuş kararı
+  pilotundur: düğmeye o basar; kumandanın çubuğuna dokununca ya da "Bırak"a basınca otopilot bırakır, kumanda drone'u
+  yeniden yönetir. Pencere kapanınca da bırakır. Otopilotun günlüğü kayıt klasörüne (`otopilot.jsonl`).
 - **Emniyet pencerede değil:** bekçi kendi iş parçacığında çalışır; pencere donsa ya da kapansa da emniyet sürer.
 - **Pencere Tkinter** (Türkçe yazı için; çekim penceresiyle aynı), görüntü ve harita OpenCV'yle çizilir.
 
@@ -56,6 +61,7 @@ sonra `scripts/harita.py` ile bakılır.
 - `Dashboard.view()`: pencerenin bir anlık içeriği (Tk'den bağımsız; testler doğrudan çağırır).
 - `build(root, dashboard)`: Tk penceresi; `window`: açar ve kapanınca hattı durdurur.
 - `run(...)`: kaynağı (kayıt ya da canlı köprü), motoru, hattı, bekçiyi kurar ve pencereyi açar.
+- `Pilot`: pencereden otopilot: `start(mode, minutes)`, `stop()`, `summary()` (durum satırı).
 
 ## Ayarlar
 
@@ -68,13 +74,15 @@ sonra `scripts/harita.py` ile bakılır.
 
 ## Testler
 
-`tests/unit/test_panel.py` (12 test):
+`tests/unit/test_panel.py` (13 test):
 - üstten harita: katmandaki engel açık, katmanın altındaki koyu; yeniden bakılacak yön sarı; drone'un burnu baktığı
   yönde; konum yoksa yolun sonuna ortalanır;
 - durum satırları Türkçe ondalıkla, bilinmeyen değer çizgiyle;
 - emniyet şeridi ve notlar;
 - çalışan bir hattan görünüm (görüntü, harita, satırlar; üstten görünüşün önbelleği);
-- gizli Tk penceresi kurulur ve yenilenir;
+- gizli Tk penceresi kurulur ve yenilenir; otopilotun satırı: durum satırlarının başında, düğmeler keşfi başlatır ve
+  bırakır (sahte otopilotla; modülde tek Tk penceresi: kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi bulamıyor);
+- `Pilot`: kayıtta otopilot yok; süre aralığı; başlatma, ikinci başlatma, bırakma, durum satırı;
 - komut satırı tek kaynak ister; `run` kaydı, hattı, bekçiyi ve pencereyi bağlar (sahte motor ve sahte pencereyle);
 - uçuştan sonraki özet: günlüklerden kararlar, tutmayan denetimler, düzeylerde geçen süre; telemetride çubuklar ve
   konum kaynağı (`--ozet`).
@@ -89,5 +97,7 @@ Günlüklerin yazımı bekçinin testinde (`test_safety.py`) ve hattın testinde
 ## Bilinen sınırlar
 
 - Uçuşta pilotla denenmedi (uçuş planı, FAZ6). Yazı boyları, renkler ve öğütlerin sıklığı uçuşta ayarlanacak.
-- Düğme yok: kayıt komut satırından (`--kaydet`); fark kalibrasyonunun gimbal taraması kalkıştan sonra kendiliğinden
-  (6f).
+- Kayıt düğmesi yok: kayıt komut satırından (`--kaydet`); fark kalibrasyonunun gimbal taraması kalkıştan sonra
+  kendiliğinden (6f).
+- Otopilotun düğmeleri yalnız simülasyonda ve sahte otopilotla sınandı; gerçek drone'la önce masada, DJI'ın
+  simülatörüyle (7e).

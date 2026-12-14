@@ -46,7 +46,10 @@ flowchart LR
 1. **Bakış:** gimbalin pitch ve yaw açısından kameranın baktığı yön. Ardışık iki karenin bakışları arasındaki açı bölü
    süre, o anın dönüş hızıdır. Karenin dönüş hızı, ±0,15 s çevresindeki en yüksek değerdir (karar 0011).
 2. **Vakit:** son anahtar kareden beri bakış 15° döndü ya da drone yatayda 0,4 m (hızın tümlevi), dikeyde 0,3 m
-   (barometrik yükseklik) yer değiştirdi. İlk kare için vakit hep gelmiştir.
+   (barometrik yükseklik) yer değiştirdi. İlk kare için vakit hep gelmiştir. Otopilot da isteyebilir (`request`,
+   neden "istek"): planlı bir bakışa varıp orada kare alınmadığını görünce. Gerekçe: kare iki bakışın arasında (gimbal
+   dönerken) alınmışsa bakışın kendisi 15°'yi doldurmaz ve alınmaz; sonraki dönüşle son kareden 45°'yi aşan bir
+   sıçrama olur. Simülasyonda zincir böyle koptu (2026-12-14; [OTOPILOT](OTOPILOT.md)).
 3. **İyi kare:** kullanılabilir, açıları biliniyor (±0,15 s'de telemetri boşluğu yok), bakış 30°/s'den yavaş dönüyor
    ve karanlık değil (küçültülmüş gri görüntünün ortalaması `DARK_MEAN`'in üstünde; aşağıda, "Karanlık kare").
    Netlik düşükse (son iyi anahtar karelerin ortancasının yarısının altı) fiziksel nedeni aranır:
@@ -120,6 +123,7 @@ sonsuz, denetimler uygulanmaz. Kumandanın Mod 2'de olduğu varsayılır (DJI'ı
 - **`Selector.push(frame)`:** kareyi alır; kararı verilebilen karelere (0,15 s eskiler) karar verir; seçilen anahtar
   kareleri döndürür (çoğu zaman boş liste).
 - **`Selector.finish()`:** akış bitti: kalan kareler karara bağlanır, bekleyen iyi aday varsa anahtar kare olur.
+- **`Selector.request()`:** vakit gelmese de sıradaki iyi kare anahtar kare olsun (otopilot; `Station.request_keyframe`).
 - **`Selector._decide`:** bir karenin kararı: dönüş hızı, vakit (`_trigger`), iyi mi (`_judge`, `_cause`), seçim ya da
   zayıf kare (`_emit`).
 - **`sharpness(frame)`:** netlik.
@@ -161,10 +165,11 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 
 ## Testler
 
-`tests/unit/test_selector.py`, 16 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
+`tests/unit/test_selector.py`, 17 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
 karanlık.
 
 - 10°/s'lik yavaş dönüş: her 15°'de bir anahtar kare, hiçbiri zayıf değil, hiçbir kare reddedilmiyor.
+- İstek: kımıldamayan kamerada istenince sıradaki iyi kare anahtar kare olur ("istek"), istek bir kez karşılanır.
 - 60°/s'lik dönüş: dönüşteki kareler reddediliyor; yerine dönüş bitip 0,15 s geçince gelen ilk iyi kare alınıyor; adım
   (90°) bildiriliyor.
 - Hiç bitmeyen hızlı dönüş: 2 s sonra zayıf anahtar kare; zayıf olmayanların hepsi 30°/s'den yavaş.

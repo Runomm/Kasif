@@ -1,0 +1,492 @@
+"""Otopilot, 360 kipi: bir durakta tarama (Faz 7b; docs/bilesenler/OTOPILOT.md; docs/OTONOMI_PLANI.md).
+
+Drone yerinde durur, sekiz yöne (45°'de bir, saat yönünde) döner, her yönde gimballe üç bakış alır: aşağı (−35°), düz
+(0°), yukarı (+20°). Bakışlar yılan düzeninde: bir yönde aşağıdan yukarıya, sonrakinde yukarıdan aşağıya; yönler arası
+dönüş aynı bakışta ve yavaş yapılır. Böylece ardışık anahtar kareler hep ortak bir görüş paylaşır (sıçrama kuralı,
+kasif.chain) ve zincir kopmaz. Tarama ilk bakışa dönerek biter: aynı yer yeniden görülür, küçük bir döngü kapanır.
+
+Benzetme: karanlık bir odada durup el feneriyle dört bir yana bakmak; feneri bir yönde aşağıdan yukarı, sonrakinde
+yukarıdan aşağı gezdirmek.
+
+Nasıl uçar:
+- Sanal çubuk (kasif.live.LiveSource.stick) saniyede 10 kez yollanır: yalnız dönüş hızı; yatay ve dikey hız sıfır.
+  Durağı drone'un kendi konum tutması tutar (DJI'ın görsel konumlama sistemi). Köprünün bekçisi 0,5 s çubuk gelmezse
+  drone'u durdurur.
+- Dönüş hızı yöne kalan açıyla orantılı, en çok turn_dps (TURN_DPS; sahibinin sınırı 30°/s, analiz koşuları sınırın
+  içinde değiştirebilir); kare seçici dönerken 15°'de bir kare alır. Gimbal komutla döner (köprü 1 s'de). Her
+  bakışta DWELL_S beklenir: seçici o bakışın karesini alır.
+- Harita geride kalırsa beklenir: sırada QUEUE_MAX'tan çok kare varken sonraki bakışa geçilmez; tarama sıra boşalınca
+  biter.
+
+Emniyet (kasif.safety.Watch; otopilot uçarken denetçi otonom kipte):
+- "dur": çubuk sıfır, tarama bekler. Yalnız zincir koptuysa ("zincir"): drone son bilinen anahtar karenin yönüne ve
+  eğimine yavaşça döner, döngü kapamanın tanımasıyla yeniden bağlanmayı RELINK_S bekler; bağlanmazsa otopilot bırakır
+  (zincir ilkesi; OTONOMI_PLANI). "yavaşla": dönüş yarı hızda.
+- Pilot çubuklara dokunursa (PILOT_STICK) otopilot hemen bırakır. Telemetri eskiyse çubuk sıfır.
+- Bırakırken: çubuk sıfır, sanal çubuk kapanır (kumanda drone'u yeniden yönetir), denetçi elle kipe döner."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import logging
+import math
+import threading
+import time
+from collections import Counter, deque
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+from kasif import planner, protocol
+from kasif.safety import AUTONOMOUS, MANUAL, Verdict, Watch
+from kasif.station import Station, Status
+
+PITCHES = (-35.0, 0.0, 20.0)  # aşağı (−30…−45°), düz, yukarı (sahibinin kararı: +20°, pervane görüntüye girmiyor)
+HEADINGS = 8  # 45°'de bir yön
+TURN_DPS = 20.0  # dönüş hızı; seçici 30°/s'den hızlı dönerken kare almaz
+TURN_LIMIT_DPS = 30.0  # sahibinin sınırı
+TURN_GAIN = 2.0  # dönüş hızı = kalan açı × bu (1/s): yöne yaklaşınca yavaşlar, aşmadan durur
+HEADING_TOL_DEG = 2.0  # yöne bu kadar yaklaşınca varılmış sayılır
+PITCH_TOL_DEG = 2.0
+AIM_S = 3.0  # gimbal bu sürede açıya varmazsa beklenmez (komut yollanamamış olabilir)
+DWELL_S = 1.0  # her bakışta bekleme: görüntünün gecikmesi (~0,1 s) + seçicinin en net kareyi seçmesi (0,4 s) + pay
+KEYFRAME_S = 2.0  # bakışta kare alınmadıysa seçiciden istenir ve en çok bu kadar beklenir
+KEY_TOL_DEG = 5.0  # son anahtar kare şimdiki bakıştan bu kadar uzaktaysa bu bakışta alınmamış sayılır
+QUEUE_MAX = 1  # sırada bundan çok anahtar kare varken sonraki bakışa geçilmez
+ENABLE_S = 3.0  # sanal çubuğun açılması için köprünün yanıtı bu kadar beklenir
+PERIOD_S = 0.1  # çubuk saniyede 10 kez (köprünün bekçisi 0,5 s)
+TELEMETRY_STALE_MS = 1000.0  # telemetri bundan eskiyse çubuk sıfır
+PILOT_STICK = 0.15  # kumanda çubuğu bundan çok itilirse pilot devralır (DJI'ın ölü bölgesi 0,05)
+RELINK_S = 90.0  # zincir koptuktan sonra yeniden bağlanma için beklenen süre
+STOP_S = 30.0  # emniyetin "dur"u (zincir dışı) bu kadar sürerse otopilot bırakır, pilot devralır
+SWEEP_DEG = 20.0  # geri bakışta yön bu kadar sağa ve sola gezdirilir: seçici 15°'de bir kare alır, döngü aranır
+SPEED_MPS = planner.SPEED_MPS  # yatay hız (sahibinin sınırı 0,3 m/s)
+TRAVEL_PITCH = -15.0  # giderken gimbal: önü ve yeri görsün
+FACE_DEG = 15.0  # gidilecek yöne bundan uzaksa önce yerinde dönülür (kamera hep gidilen yere baksın)
+ARRIVE_M = 0.15  # yol noktasına bu kadar yaklaşınca varılmış sayılır
+SLOW_GAIN = 0.8  # yaklaşırken hız = kalan yol × bu (1/s), en çok SPEED_MPS
+ODOMETRY_S = 15.0  # telemetrinin hızları bu kadar süre tutulur (son bilinen yerden bu yana yol)
+FULL, CURIOUS = "360", "curious"  # otopilot kipleri (sahibinin kararı, 2026-12-13)
+HOLD = (0.0, 0.0, 0.0, 0.0)
+
+Sticks = tuple[float, float, float, float]  # ileri, sağ, yukarı (m/s), dönüş (°/s); gövde ekseninde
+
+log = logging.getLogger(__name__)
+
+
+class Link(Protocol):
+    """Köprüye giden yol (kasif.live.LiveSource)."""
+
+    last_telemetry: protocol.Telemetry | None
+    acks: dict[int, dict[str, Any]]
+
+    def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool: ...
+
+    def command(self, name: str, args: dict[str, Any]) -> int | None: ...
+
+
+def views(start_deg: float, headings: int = HEADINGS, pitches: Sequence[float] = PITCHES) -> list[tuple[float, float]]:
+    """Bir duraktaki bakışlar, sırasıyla: (yön, gimbal eğimi). Yılan düzeni; son bakış ilk bakışın tekrarı (döngü)."""
+    out: list[tuple[float, float]] = []
+    for k in range(headings):
+        order = pitches if k % 2 == 0 else tuple(reversed(pitches))
+        out += [((start_deg + k * 360.0 / headings) % 360.0, pitch) for pitch in order]
+    return [*out, out[0]] if headings % 2 == 0 else out  # tek sayıda yönde son bakış ilkinin eğiminde bitmez
+
+
+class Autopilot:
+    """Bir durakta 360 tarama. start ile kendi iş parçacığında uçar; done dolunca result nedeni söyler ("bitti" ya da
+    bırakış nedeni). journal: olay günlüğü (JSON satırları)."""
+
+    def __init__(
+        self,
+        station: Station,
+        watch: Watch,
+        link: Link,
+        *,
+        headings: int = HEADINGS,
+        duration_s: float | None = None,
+        mode: str = FULL,
+        journal: Path | None = None,
+        period_s: float = PERIOD_S,
+        turn_dps: float = TURN_DPS,
+    ) -> None:
+        """duration_s: keşfin süresi; verilmezse yalnız bulunduğu yerde bir tarama. mode: keşfin kipi, FULL (360: her
+        durakta tam tarama) ya da CURIOUS (FUEL'in katmanları: yalnız hedef sınır kümesine bakış). turn_dps: dönüşün
+        en yüksek hızı (hatanın dönüşle değişimini ölçen koşular için; kasif.sim.analysis), en çok TURN_LIMIT_DPS."""
+        if not 0.0 < turn_dps <= TURN_LIMIT_DPS:
+            raise ValueError(f"dönüş hızı 0–{TURN_LIMIT_DPS:g}°/s olmalı: {turn_dps}")
+        self.station, self.watch, self.link = station, watch, link
+        self._turn_dps = turn_dps
+        self._headings = headings
+        self._duration = duration_s
+        self._mode = mode
+        self._outcome = "bitti"
+        self._odometry: deque[tuple[float, float, float]] = deque()  # (köprü zamanı ms, doğu, kuzey hızı m/s)
+        self._first: tuple[float, float] | None = None  # taramanın ilk bakışı
+        self._deadline: float | None = None  # keşifte başlangıca dönmüş olmanın son anı (monotonic, s)
+        self._home: tuple[float, float, float] | None = None  # keşfin başlangıcı (haritada)
+        self._journal = journal
+        self._period_s = period_s
+        self.state = "hazır"
+        self.result: str | None = None
+        self.views_done = 0
+        self.relinks = 0  # zincir koptuğu için yapılan geri bakış
+        self.stops = 0  # taranan durak
+        self.done = threading.Event()
+        self._halt = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="kasif-otopilot", daemon=True)
+
+    def start(self) -> Autopilot:
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        """Otopilotu bırakır (pilotun ya da programın isteği)."""
+        self._halt.set()
+        self._thread.join(timeout=5.0)
+
+    def _run(self) -> None:
+        try:
+            self._fly()
+        except Exception as error:  # otopilotun kendi hatası: bırak, kumanda yönetsin
+            log.exception("otopilot hata verdi")
+            self._finish(f"hata: {type(error).__name__}: {error}")
+        finally:
+            self.link.stick(*HOLD)
+            self.link.command("vs_disable", {})
+            self.watch.supervisor.mode = MANUAL
+            self.done.set()
+
+    def _fly(self) -> None:
+        sample = self.link.last_telemetry
+        if sample is None or sample.attitude is None or sample.flying is not True:
+            self._finish("drone uçmuyor ya da telemetri yok")
+            return
+        if not self._enable():
+            self._finish("sanal çubuk açılamadı")
+            return
+        self.watch.supervisor.mode = AUTONOMOUS
+        plan = views(sample.attitude[2], self._headings)
+        self._first = plan[0]
+        task = self._scan(plan) if self._duration is None else self._explore(plan, self._duration)
+        relink: Iterator[Sticks] | None = None
+        stopped: float | None = None  # zincir dışı "dur"un başladığı an (monotonic)
+        while not self._halt.wait(self._period_s):
+            sample, status = self.link.last_telemetry, self.station.status()
+            self._remember(sample)
+            if sample is not None and sample.sticks is not None and max(map(abs, sample.sticks)) > PILOT_STICK:
+                self._finish("pilot çubuklara dokundu")
+                return
+            latest = self.watch.latest
+            if sample is None or status.t - sample.t > TELEMETRY_STALE_MS or latest is None:
+                self.link.stick(*HOLD)
+                continue
+            verdict = latest[1]
+            stopping = {f.code for f in verdict.findings if f.level == "dur"}
+            if stopping == {"zincir"}:
+                stopped = None
+                if relink is None:
+                    relink = self._relink(status)
+                sticks = next(relink, None)
+                if sticks is None:
+                    self._finish("zincir bağlanamadı")
+                    return
+            elif stopping:
+                relink = None
+                stopped = time.monotonic() if stopped is None else stopped
+                if time.monotonic() - stopped > STOP_S:  # düzelmeyen dur (ör. IMU şüphesi): beklemek çözmez
+                    self._finish("emniyet durdurdu: " + ", ".join(sorted(stopping)))
+                    return
+                self.state = "durdu: " + ", ".join(sorted(stopping))
+                sticks = HOLD
+            else:
+                relink = stopped = None
+                sticks = next(task, None)
+                if sticks is None:
+                    self._finish(self._outcome)
+                    return
+                sticks = _slow(sticks, verdict)
+            self.link.stick(*sticks)
+        self._finish("durduruldu")
+
+    def _enable(self) -> bool:
+        number = self.link.command("vs_enable", {})
+        end = time.monotonic() + ENABLE_S
+        while number is not None and time.monotonic() < end:
+            ack = self.link.acks.get(number)
+            if ack is not None:
+                return bool(ack.get("ok"))
+            time.sleep(0.05)
+        return False
+
+    def _scan(self, plan: list[tuple[float, float]]) -> Iterator[Sticks]:
+        self._note("tarama", views=len(plan), start=round(plan[0][0], 1))
+        for number, (heading, pitch) in enumerate(plan, 1):
+            if self._overdue():
+                self._note("süre doldu", views=number - 1)
+                break
+            self.state = f"tarama: bakış {number}/{len(plan)}"
+            yield from self._turn(heading)
+            yield from self._aim(pitch)
+            yield from self._look()
+            self.views_done = number
+            self._note("bakış", number=number, heading=round(heading, 1), pitch=pitch)
+        self.state = "tarama: harita bekleniyor"
+        while self.station.status().queue > 0:
+            yield HOLD
+
+    def _explore(self, plan: list[tuple[float, float]], duration_s: float) -> Iterator[Sticks]:
+        """Keşif: tara, sonraki durağı seç (kasif.planner), git, yeniden tara; durak kalmayınca ya da süre yetmeyince
+        başlangıca dön. Her taramadan sonra drone'un görüş alanında bilinmeyen kalan hücreler umutsuz sayılır."""
+        deadline = time.monotonic() + duration_s
+        home = self._where()
+        self._deadline, self._home = deadline, home
+        attempts: Counter[planner.Cell] = Counter()  # hücre kaç bakışta görüş alanında kalıp bilinmeyen kaldı
+        visited: list[planner.Point] = []  # tam taramanın yapıldığı yerler
+        start = None if home is None else [round(v, 2) for v in home]
+        self._note("keşif", seconds=duration_s, mode=self._mode, home=start)
+        yield from self._scan(plan)  # iki kipte de başlangıçta tam tarama: ilk harita
+        self.stops += 1
+        looked: planner.Look | None = None
+        while True:
+            here = self._where()
+            if here is None or home is None:
+                self._outcome = "bitti: konum bilinmiyor, dönülemedi"
+                return
+            grid = planner.survey(self.station.state, self.station.clearance, here)
+            cell = grid.cell_of(here[:2])
+            if looked is None:
+                attempts.update(planner.visible(grid, cell))
+                visited.append(here[:2])
+            else:  # yalnız bakılan dilim
+                attempts.update(planner.visible(grid, cell, looked.heading, looked.span + planner.FOV_DEG / 2))
+            hopeless = {key for key, count in attempts.items() if count >= planner.HOPELESS_LOOKS}
+            if self._mode == CURIOUS:
+                sample = self.link.last_telemetry
+                yaw = 0.0 if sample is None or sample.attitude is None else sample.attitude[2]
+                looked = planner.next_look(grid, here[:2], home[:2], yaw, deadline - time.monotonic(), hopeless)
+                if looked is None:
+                    break
+                self._note(
+                    "bakış noktası",
+                    position=[round(v, 2) for v in looked.position],
+                    heading=round(looked.heading),
+                    span=round(looked.span),
+                    gain=round(looked.gain_m2, 1),
+                    travel=round(looked.travel_s, 1),
+                    clusters=looked.clusters,
+                    left=round(deadline - time.monotonic()),
+                )
+                self.state = f"kümeye gidiliyor ({self.stops + 1})"
+                yield from self._go(looked.path)
+                yield from self._gaze(looked)
+                self.stops += 1
+                continue
+            remaining = deadline - time.monotonic()
+            stop = planner.best_stop(grid, here[:2], home[:2], remaining, hopeless=hopeless, visited=tuple(visited))
+            if stop is None:
+                break
+            self._note(
+                "durak",
+                position=[round(v, 2) for v in stop.position],
+                gain=round(stop.gain_m2, 1),
+                travel=round(stop.travel_s, 1),
+                left=round(deadline - time.monotonic()),
+            )
+            self.state = f"durağa gidiliyor ({self.stops + 1})"
+            yield from self._go(stop.path)
+            sample = self.link.last_telemetry
+            yaw = 0.0 if sample is None or sample.attitude is None else sample.attitude[2]
+            yield from self._scan(views(yaw, self._headings))
+            self.stops += 1
+        self.state = "başlangıca dönülüyor"
+        here = self._where()
+        grid = planner.survey(self.station.state, self.station.clearance, here or home)
+        path = None if here is None else planner.route(grid, here[:2], home[:2])
+        self._note("dönüş", left=round(deadline - time.monotonic()), path=None if path is None else len(path))
+        if path is None:
+            self._outcome = "bitti: dönüş yolu bulunamadı"
+            return
+        yield from self._go(path)
+        self._outcome = "bitti: başlangıca dönüldü"
+
+    def _gaze(self, look: planner.Look) -> Iterator[Sticks]:
+        """Curious kipi: kümeye bak (gimbal düz); küme genişse yön kümenin iki ucuna süpürülür. Seçici 15°'de bir kare
+        alır; sonunda harita yetişir."""
+        self.state = "kümeye bakılıyor"
+        yield from self._aim(0.0)
+        offsets = (0.0, -look.span, look.span, 0.0) if look.span >= SWEEP_DEG / 2 else (0.0,)
+        for offset in offsets:
+            yield from self._turn(look.heading + offset)
+            yield from self._look()
+        while self.station.status().queue > 0:
+            yield HOLD
+
+    def _go(self, path: list[planner.Point]) -> Iterator[Sticks]:
+        """Yolu izle: her yol noktasına önce dön (kamera gidilen yere baksın), sonra ileri, en çok SPEED_MPS;
+        yaklaştıkça yavaşla. Harita geride kalırsa dur ve bekle."""
+        yield from self._aim(TRAVEL_PITCH)
+        for target in path[1:]:
+            while True:
+                here, sample = self._where(), self.link.last_telemetry
+                if here is None or sample is None or sample.attitude is None:
+                    yield HOLD
+                    continue
+                east, north = target[0] - here[0], target[1] - here[1]
+                distance = math.hypot(east, north)
+                if distance <= ARRIVE_M:
+                    break
+                error = _wrap(math.degrees(math.atan2(east, north)) - sample.attitude[2])
+                turn = max(-self._turn_dps, min(self._turn_dps, TURN_GAIN * error))
+                if abs(error) > FACE_DEG:
+                    yield (0.0, 0.0, 0.0, turn)
+                elif self.station.status().queue > QUEUE_MAX:
+                    yield HOLD
+                else:
+                    yield (min(SPEED_MPS, SLOW_GAIN * distance), 0.0, 0.0, turn)
+
+    def _where(self) -> tuple[float, float, float] | None:
+        """Şimdiki yer (haritada doğu, kuzey, yukarı): son bilinen anahtar karenin yeri + o andan beri telemetrinin
+        hızlarıyla alınan yol. Harita kareyi ~1 s geriden işlediği için yalnız son bilinen yer bayat kalırdı."""
+        status = self.station.status()
+        if status.position is None or not math.isfinite(status.lost_ms):
+            return None
+        since = status.t - status.lost_ms
+        east = north = 0.0
+        for (t0, v_east, v_north), (t1, _, _) in itertools.pairwise(self._odometry):
+            if t1 > since:
+                seconds = (t1 - max(t0, since)) / 1000.0
+                east, north = east + v_east * seconds, north + v_north * seconds
+        position = status.position
+        return position[0] + east, position[1] + north, position[2]
+
+    def _overdue(self) -> bool:
+        """Keşifte başlangıca dönüş vakti geldi mi: kalan süre, başlangıca kuş uçuşu uzaklığın 1,5 katını SPEED_MPS'le
+        gitmeye ve RESERVE_S paya yetmiyor. Planlayıcı durağı süreye göre seçer; bu denetim emniyet duraklamaları gibi
+        uzayan taramalar içindir (sahibinin kararı: süre dolunca başlangıca dönüş)."""
+        if self._deadline is None or self._home is None:
+            return False
+        here = self._where()
+        if here is None:
+            return False
+        back = 1.5 * math.dist(here[:2], self._home[:2]) / SPEED_MPS + planner.RESERVE_S
+        return self._deadline - time.monotonic() < back
+
+    def _remember(self, sample: protocol.Telemetry | None) -> None:
+        """Telemetrinin yatay hızını (KDA'dan doğu, kuzey) yol hesabı için sakla."""
+        if sample is None or sample.velocity is None:
+            return
+        if self._odometry and self._odometry[-1][0] >= sample.t:
+            return
+        self._odometry.append((sample.t, sample.velocity[1], sample.velocity[0]))
+        while self._odometry and sample.t - self._odometry[0][0] > ODOMETRY_S * 1000.0:
+            self._odometry.popleft()
+
+    def _turn(self, heading: float, limit: float | None = None) -> Iterator[Sticks]:
+        """Yöne dön: hız kalan açıyla orantılı, en çok limit (verilmezse turn_dps)."""
+        limit = self._turn_dps if limit is None else limit
+        while True:
+            sample = self.link.last_telemetry
+            if sample is None or sample.attitude is None:
+                yield HOLD
+                continue
+            error = _wrap(heading - sample.attitude[2])
+            if abs(error) <= HEADING_TOL_DEG:
+                return
+            yield (0.0, 0.0, 0.0, max(-limit, min(limit, TURN_GAIN * error)))
+
+    def _aim(self, pitch: float) -> Iterator[Sticks]:
+        """Gimbali açıya çevir; varana kadar (en çok AIM_S) dur."""
+        if self._pitch_near(pitch):
+            return
+        self.link.command("gimbal", {"pitch": pitch})
+        end = time.monotonic() + AIM_S
+        while time.monotonic() < end and not self._pitch_near(pitch):
+            yield HOLD
+
+    def _look(self) -> Iterator[Sticks]:
+        """Bakışta dur: seçici kareyi alsın, harita yetişsin. Son anahtar kare bu bakıştan değilse seçiciden istenir.
+        Neden: seçici bakış 15° değişince kare alır; kare iki bakışın arasında (gimbal dönerken) alınmışsa bakışın
+        kendisi alınmaz ve sonraki dönüşle son kareden 45°'yi aşan bir sıçrama olur (simülasyonda zincir böyle koptu,
+        2026-12-14). Kare sayısına bakmak yetmez: seçici kareye ~0,7 s geriden karar verir, dönerken çekilen kare
+        varıştan sonra sayılabilir; bu yüzden karenin bakışına bakılır."""
+        end = time.monotonic() + DWELL_S
+        while time.monotonic() < end:
+            yield HOLD
+        if not self._key_here():
+            self.station.request_keyframe()
+            end = time.monotonic() + KEYFRAME_S
+            while time.monotonic() < end and not self._key_here():
+                yield HOLD
+        while self.station.status().queue > QUEUE_MAX:
+            yield HOLD
+
+    def _key_here(self) -> bool:
+        """Son seçilen anahtar kare şimdiki bakıştan mı (gimbalin açılarıyla, KEY_TOL_DEG içinde)?"""
+        view, sample = self.station.status().key_view, self.link.last_telemetry
+        if view is None or sample is None or sample.gimbal is None:
+            return False
+        pitch, yaw = math.radians(sample.gimbal[1]), math.radians(sample.gimbal[2])
+        here = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), -math.sin(pitch))
+        cosine = max(-1.0, min(1.0, sum(a * b for a, b in zip(view, here, strict=True))))
+        return math.degrees(math.acos(cosine)) <= KEY_TOL_DEG
+
+    def _relink(self, status: Status) -> Iterator[Sticks]:
+        """Zincir koptu: bilinen bakışlara yarı hızda dön, her birinde yönü yavaşça sağa sola gezdir. Seçici yeni
+        kareler alır; döngü kapama onları eski karelerle tanırsa zincir bağlanır (denetim döngüsü taramaya döner).
+        Önce son bilinen anahtar karenin bakışı, sonra taramanın ilk bakışı: döngünün adayı en az LOOP_AGE_S önce
+        çekilmiş olmalı (kasif.loop; karar 0012); ilk bakışın kareleri en eskileridir."""
+        self.relinks += 1
+        self.state = "zincir koptu: bilinen bakışlara dönülüyor"
+        self._note("zincir koptu", heading=status.heading_deg, pitch=status.pitch_deg)
+        known: list[tuple[float, float | None]] = []
+        if status.heading_deg is not None:
+            known.append((status.heading_deg, status.pitch_deg))
+        if self._first is not None:
+            known.append(self._first)
+        end = time.monotonic() + RELINK_S
+        while time.monotonic() < end:
+            for heading, pitch in known:
+                if pitch is not None:
+                    yield from self._aim(max(-90.0, min(20.0, pitch)))
+                for offset in (0.0, SWEEP_DEG, -SWEEP_DEG, 0.0):
+                    yield from self._turn(heading + offset, self._turn_dps / 2)
+                    yield from self._look()
+                if time.monotonic() >= end:
+                    return
+
+    def _pitch_near(self, pitch: float) -> bool:
+        sample = self.link.last_telemetry
+        return sample is not None and sample.gimbal is not None and abs(sample.gimbal[1] - pitch) <= PITCH_TOL_DEG
+
+    def _finish(self, result: str) -> None:
+        self.result = result
+        self.state = result
+        self._note("son", result=result, views=self.views_done, stops=self.stops)
+
+    def _note(self, event: str, **fields: object) -> None:
+        log.info("otopilot: %s %s", event, fields)
+        if self._journal is None:
+            return
+        row = {"t": self.station.status().t, "event": event, **fields}
+        with self._journal.open("a", encoding="utf-8") as out:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _slow(sticks: Sticks, verdict: Verdict) -> Sticks:
+    """ "yavaşla": dönüş yarı hızda; yatay hız denetçinin sınırında."""
+    if verdict.level != "yavaşla":
+        return sticks
+    forward, right, up, turn = sticks
+    limit = verdict.speed_mps
+    horizontal = math.hypot(forward, right)
+    if limit is not None and horizontal > limit:
+        forward, right = forward * limit / horizontal, right * limit / horizontal
+    return forward, right, up, turn / 2.0
+
+
+def _wrap(angle: float) -> float:
+    """Açı farkı −180…180°."""
+    return (angle + 180.0) % 360.0 - 180.0

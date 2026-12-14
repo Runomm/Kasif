@@ -1,0 +1,309 @@
+# Otopilot: 360 kipi, bir durakta tarama (`kasif.autopilot`)
+
+## Ne için
+
+Sahibinin hedefi (2026-12-13): drone verilen sürede kendi uçarak taransın ([OTONOMI_PLANI](../OTONOMI_PLANI.md)). Bu
+bileşen hedefin ilk adımıdır (Faz 7b): drone bir durakta, yerinde durarak dört bir yana bakar ve haritayı kurdurur.
+Keşif görevi (Faz 7c) de buradadır: süre verilince drone tarar, sonraki durağı planlayıcıya seçtirir
+([PLANLAYICI](PLANLAYICI.md)), oraya gider, yeniden tarar; durak kalmayınca ya da süre yetmeyince başlangıca döner.
+İki kip var (sahibinin kararı, 2026-12-13): 360 (her durakta tam tarama) ve curious (FUEL'in katmanları: yalnız hedef
+sınır kümesine bakış).
+
+Benzetme: karanlık bir odada durup el feneriyle dört bir yana bakmak. Feneri bir yönde aşağıdan yukarı, sonrakinde
+yukarıdan aşağı gezdirirsin; her bakış bir öncekiyle örtüşür, hiçbir köşe kaçmaz.
+
+```mermaid
+flowchart LR
+    durum["İstasyonun durumu: sıra, zincir, son bilinen bakış"] --> oto["Otopilot (10 Hz)"]
+    karar["Emniyet bekçisinin kararı"] --> oto
+    telem["Telemetri: yön, gimbal, kumanda çubukları"] --> oto
+    oto -- "sanal çubuk: dönüş hızı" --> kopru["Köprü (gerçek ya da sanal)"]
+    oto -- "gimbal, sanal çubuk aç ve kapa" --> kopru
+    oto --> gunluk["Olay günlüğü (otopilot.jsonl)"]
+```
+
+## Girdi ve çıktı
+
+- **Girdi:**
+  - istasyonun durumu (`Station.status`): sıradaki anahtar kare; son bilinen anahtar karenin yönü ve eğimi;
+  - emniyet bekçisinin son kararı (`Watch.latest`);
+  - telemetri: gövdenin yönü (°), gimbalin eğimi (°), uçuyor mu, kumanda çubukları (−1…1);
+  - köprünün yanıtları (ack).
+- **Çıktı:**
+  - sanal çubuk (`LiveSource.stick`), saniyede 10 kez:
+    - yalnız dönüş hızı (°/s);
+    - yatay ve dikey hız sıfır.
+  - komutlar: `vs_enable` (başta), `gimbal` (eğim değişince), `vs_disable` (bırakırken);
+  - sonuç (`result`): "bitti" ya da bırakma nedeni; tamamlanan bakış sayısı; olay günlüğü (JSON satırları).
+
+## Nasıl çalışır
+
+**Bakışlar** (`views`): ilk yön, drone'un o anki yönüdür. Saat yönünde 45°'de bir sekiz yön, her yönde üç bakış: aşağı
+(−35°), düz (0°), yukarı (+20°; sahibinin kararı). Sıra yılan düzenindedir:
+
+| Yön | Bakışlar |
+|---|---|
+| 1 (0°) | aşağı → düz → yukarı |
+| 2 (45°) | yukarı → düz → aşağı |
+| 3 (90°) | aşağı → düz → yukarı |
+| … | … |
+| 8 (315°) | yukarı → düz → aşağı |
+| kapanış (0°) | aşağı (ilk bakışın tekrarı) |
+
+İki ardışık bakışta ya yalnız yön ya yalnız eğim değişir. Böylece:
+
+- ardışık anahtar kareler hep ortak bir görüş paylaşır: en büyük sıçrama 35°, sıçrama kuralının sınırı 45°
+  ([ZINCIR](ZINCIR.md));
+- yönler arası dönüş aynı eğimde, yavaş yapılır; kare seçici dönerken 15°'de bir kare alır;
+- son bakış ilkinin tekrarıdır: aynı yer yeniden görülür, küçük bir döngü kapanır ([DONGU](DONGU.md)).
+
+Toplam 25 bakış; simülasyonda bir durak ~63 s sürüyor.
+
+**Her bakışta:**
+
+1. Yöne dön: dönüş hızı kalan açının 2 katı, en çok 20°/s (sahibinin sınırı 30°/s). Yöne yaklaştıkça yavaşlar,
+   aşmadan durur. Yöne 2°'den yakınsa varılmış sayılır.
+2. Gimbali çevir: komut bir kez gider; köprü gimbali 1 s'de döndürür. Telemetri açıyı gösterince (2° pay) ya da 3 s
+   sonra geçilir.
+3. Bekle: 1 s. Görüntünün gecikmesi (~0,1 s) ve seçicinin en net kareyi seçmesi (0,4 s) buna sığar. Son seçilen
+   anahtar kare bu bakıştan değilse (5°'den uzaksa) seçiciden istenir, en çok 2 s beklenir. Neden: kare iki bakışın
+   arasında (gimbal dönerken) alınmışsa bakışın kendisi alınmaz, sonraki dönüşle son kareden 45°'yi aşan bir sıçrama
+   olur. İdeal algıyla iki odalı keşifte zincir böyle koptu (12°'de alınmış bir kareden sonra −35°'ye: 47°). Kare
+   sayısına bakmak yetmedi: seçici kareye ~0,7 s geriden karar verir, dönerken çekilen kare varıştan sonra sayılıyordu.
+   Sonra harita yetişene kadar: sırada 1'den çok anahtar kare varken sonraki bakışa geçilmez.
+
+Tarama, sıra boşalınca biter.
+
+**Denetim döngüsü:** her 0,1 s'de sırayla:
+
+1. Pilot kumanda çubuklarından birini 0,15'ten çok ittiyse otopilot hemen bırakır.
+2. Telemetri 1 s'den eskiyse ya da bekçinin kararı yoksa çubuk sıfır.
+3. Bekçi "dur" diyorsa:
+   - yalnız zincir koptuysa ("zincir"), geri bakış (zincir ilkesi, sahibinin kararı): drone bilinen bakışlara yarı
+     hızda (10°/s) döner, önce son bilinen anahtar karenin bakışına (yön ve eğim), sonra taramanın ilk bakışına. Her
+     birinde yönü yavaşça ±20° gezdirir: seçici yeni kareler alır, döngü kapama onları eski karelerle tanıyınca zincir
+     bağlanır ve tarama kaldığı yerden sürer. Döngünün adayı en az 30 s önce çekilmiş olmalı (karar 0012); son bilinen
+     kare çoğu zaman daha yeni, ilk bakışın kareleri ise en eskileri. 90 s'de bağlanmazsa otopilot bırakır;
+   - başka bir neden varsa çubuk sıfır, tarama bekler; karar düzelince sürer. 30 s'de düzelmezse otopilot bırakır
+     ("emniyet durdurdu: …"), pilot devralır: kimi bulgu drone dururken hiç temizlenmez. Örnek: IMU şüphesi yalnız
+     yeni anahtar karelerle temizlenir, duran drone kare üretmez (simülasyonda 14 dakikalık kilitlenme, 2026-12-14).
+4. "yavaşla"da dönüş yarı hızda; ileride yatay hız bekçinin sınırında (0,3 m/s).
+5. Yoksa taramanın sıradaki adımı.
+
+Tarama bir üreteçtir (Python generator): her çağrıda o anın çubuk komutunu verir ve kaldığı yeri hatırlar. "dur"da
+çağrılmaz, bu yüzden kendiliğinden bekler. Benzetme: kitap ayracı; okumayı bırakınca ayraç sayfada kalır.
+
+**Durak tutma:** taramada otopilot yatay hız vermez; durağı drone'un kendi konum tutması tutar (DJI'ın görsel konumlama
+sistemi). Kayma ölçülüp düzeltilmez (aşağıda, "Bilinen sınırlar").
+
+**Keşif görevi** (`duration_s` verilince; sahibinin kararı: yalnız süre, alan sınırı yok, süre dolunca başlangıca
+dönüş):
+
+1. Bulunduğu yerde 360 tarama (iki kipte de: ilk harita).
+2. Haritanın kesiti alınır; drone'un görüş alanında kalıp bilinmeyen kalan hücreler sayılır: iki bakışta bilinmeyen
+   kalan umutsuzdur (pencere, cam).
+3. Planlayıcı sonraki hedefi ve yolunu verir. Hedef yoksa 5'e geçilir.
+   - 360 kipi: kazanç ÷ süre en iyi durak (önceki durakların 1 m yakını hariç); orada tam tarama.
+   - Curious kipi: sınır kümeleri, global tur ve yerel inceltmeyle sonraki bakış; orada yalnız kümeye bakılır
+     (`_gaze`): gimbal düz, yön kümeye; küme genişse yön iki ucuna süpürülür.
+4. Drone yolu izler, hedefte tarar ya da bakar (2'ye).
+5. Başlangıca dönüş: haritada güvenli bir yolla.
+
+Sonuç: "bitti: başlangıca dönüldü", "bitti: dönüş yolu bulunamadı" ya da "bitti: konum bilinmiyor, dönülemedi".
+
+**Yol izleme** (`_go`): gimbal −15°'ye iner (önü ve yeri görsün). Her yol noktası için:
+
+- önce yerinde dönülür: kamera hep gidilen yere bakar; yöne 15°'den uzakken ilerlenmez;
+- sonra ileri, en çok 0,3 m/s; yaklaşırken hız kalan yolun 0,8 katı;
+- yöndeki sapma dönüş hızıyla düzeltilir;
+- yol noktasına 0,15 m kala sonrakine geçilir;
+- harita geride kalırsa (sırada 1'den çok kare) durulur ve beklenir.
+
+**Şimdiki yer** (`_where`): haritadaki son bilinen yer bayattır, çünkü harita kareyi ~1–3 s geriden işler. Bu yüzden
+son bilinen anahtar karenin anından bu yana telemetrinin hızlarıyla alınan yol eklenir. Benzetme: denizcinin parakete
+hesabı; son kerteriz noktasından bu yana hız × süre.
+
+**Bırakırken** (bitince, pilot devralınca, hata olunca): çubuk sıfır, `vs_disable` (kumanda drone'u yeniden yönetir),
+emniyet bekçisi elle kipe döner.
+
+**Emniyetle birlikte:** otopilot uçarken bekçi otonom kiptedir: "dur" kararında köprüye bir kez dur komutu yollar
+([EMNIYET](EMNIYET.md)). Köprünün dur komutu çubuğu sıfırlar ama sanal çubuğu kapatmaz; otopilot da "dur" sürdükçe sıfır
+yollar.
+
+Seçilmeyen yol: durakta sürekli dönmek (ör. 20°/s'de üç tam tur, her turda bir eğim). Yönler arası geçişte eğim
+değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede zincir bir kez koptu. Yılan düzeninde kopmadı
+(aşağıda, "Testler").
+
+## Önemli işlevler
+
+- `views(start_deg, headings, pitches)`: bir duraktaki bakışlar, sırasıyla (yön, eğim).
+- `Autopilot(station, watch, link, headings=8, duration_s=None, mode=FULL, journal=None, turn_dps=TURN_DPS)`; kipler
+  `FULL` ("360") ve `CURIOUS` ("curious"); `turn_dps` dönüşün en yüksek hızı (hatanın dönüşle değişimini ölçen
+  simülasyon koşuları için; [SIMULASYON](SIMULASYON.md), "Hatanın analizi"), sahibinin sınırını aşarsa `ValueError`:
+  - `start()`, `stop()`;
+  - `done` (olay), `result`, `state` (arayüz için kısa durum), `views_done`, `relinks`, `stops` (taranan durak).
+- `_explore`, `_gaze`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yol izleme, şimdiki yer, telemetrinin
+  hızları.
+- `Autopilot._fly`: denetim döngüsü; emniyet, pilot, telemetri.
+- `_scan`, `_turn`, `_aim`, `_look`, `_relink`: taramanın adımları (üreteç).
+- `_slow`: "yavaşla"da dönüş yarı hızda, yatay hız bekçinin sınırında.
+- `Link`: köprüye giden yolun arayüzü (`kasif.live.LiveSource` uyar).
+- Simülasyonda uçtan uca: `kasif.sim.run.fly` (`scan` tek tarama), `python scripts/simulasyon.py --tarama [--ideal]`,
+  `--kesif DAKİKA [--sahne iki_oda] [--kip 360|curious]`
+  ([SIMULASYON](SIMULASYON.md)).
+
+## Ayarlar
+
+Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
+
+| Ad | Değer | Neden |
+|---|---|---|
+| `PITCHES` | −35°, 0°, +20° | Aşağı −30…−45°; yukarı +20° (sahibinin kararı: pervane görüntüye girmiyor) |
+| `HEADINGS` | 8 | 45°'de bir yön |
+| `TURN_DPS` | 20°/s | Seçici 30°/s'den hızlıda kare almaz; analiz koşuları `turn_dps`'le değiştirir |
+| `TURN_LIMIT_DPS` | 30°/s | Sahibinin sınırı (otonomi planı) |
+| `STOP_S` | 30 s | Zincir dışı "dur" bu kadar sürerse otopilot bırakır; geçici nedenler (telemetri, engel) bundan kısa sürer |
+| `TURN_GAIN` | 2 1/s | Dönüş hızı = kalan açı × 2: yaklaşınca yavaşlar |
+| `HEADING_TOL_DEG`, `PITCH_TOL_DEG` | 2° | Varıldı sayılır |
+| `AIM_S` | 3 s | Gimbal varmazsa beklenmez |
+| `DWELL_S` | 1 s | Seçici o bakışın karesini alsın |
+| `KEYFRAME_S`, `KEY_TOL_DEG` | 2 s, 5° | Son anahtar kare bu bakıştan değilse (5°'den uzak) seçiciden istenir, en çok 2 s beklenir |
+| `QUEUE_MAX` | 1 | Harita geride kalırsa beklenir |
+| `PERIOD_S` | 0,1 s | Köprünün bekçisi 0,5 s çubuk gelmezse drone'u durdurur |
+| `TELEMETRY_STALE_MS` | 1000 ms | Telemetri bundan eskiyse çubuk sıfır |
+| `PILOT_STICK` | 0,15 | Pilotun devralması (DJI'ın ölü bölgesi 0,05) |
+| `RELINK_S` | 90 s | Zincir koptuktan sonra yeniden bağlanma beklemesi |
+| `SWEEP_DEG` | 20° | Geri bakışta yön bu kadar sağa ve sola gezdirilir (seçici 15°'de bir kare alır) |
+| `SPEED_MPS` | 0,3 m/s | Yatay hız (sahibinin sınırı) |
+| `TRAVEL_PITCH` | −15° | Giderken gimbal: önü ve yeri görsün |
+| `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
+| `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasına varış; yaklaşırken yavaşlama |
+| `ODOMETRY_S` | 15 s | Telemetrinin hızları bu kadar tutulur (şimdiki yerin hesabı) |
+
+## Hata durumları
+
+- Drone uçmuyorsa ya da telemetri yoksa başlamaz: "drone uçmuyor ya da telemetri yok".
+- Köprü sanal çubuğu 3 s içinde açmazsa: "sanal çubuk açılamadı".
+- Pilot çubuklara dokunursa: "pilot çubuklara dokundu".
+- Zincir 90 s'de bağlanmazsa: "zincir bağlanamadı".
+- Otopilotun kendi hatası: günlüğe yazılır, otopilot bırakır ("hata: …").
+
+Her durumda bırakırken çubuk sıfır, sanal çubuk kapalı, bekçi elle kipte. Köprü bağlantısı koparsa köprünün kendi
+bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
+
+## Testler
+
+- `tests/unit/test_autopilot.py` (sahte köprü, istasyon ve bekçiyle):
+  - bakışların sırası: 25 bakış, yılan düzeni, ardışık bakışta yalnız yön ya da yalnız eğim değişir, son bakış ilkinin
+    tekrarı;
+  - dönüş kısa yoldan ve sınırın içinde (170°'den −170°'ye saat yönünde);
+  - dönüş hızı düşürülebilir (10°/s), sahibinin sınırını (30°/s) aşamaz;
+  - düzelmeyen "dur" (IMU şüphesi) süre dolunca otopilotu bırakır: çubuk hep sıfır, sonunda sanal çubuk kapanır;
+  - gimbal komutu bir kez gider; varmayan gimbal beklenmez;
+  - harita geride kalınca beklenir; son anahtar kare bu bakıştan değilse (gimbal dönerken 12°'de alınmış) seçiciden
+    istenir, bu bakıştansa istenmez;
+  - tam tarama: her bakış, 17 gimbal komutu, yalnız dönüş (durak yerinde), sonunda `vs_disable` ve elle kip;
+  - "dur" (engel) ve eski telemetride çubuk sıfır, tarama ilerlemez; düzelince sürer;
+  - pilot devralır;
+  - zincir koptu: önce son bilinen bakışa, sonra taramanın ilk bakışına yarı hızda döner, her birinde yönü ±20°
+    gezdirir; bağlanmazsa bırakır, bağlanırsa tarama sürer;
+  - "yavaşla"; uçmayan drone ve açılmayan sanal çubuk;
+  - şimdiki yer: son bilinen yer + o andan beri telemetrinin hızlarıyla alınan yol (geriye giden zaman alınmaz);
+  - yol izleme: her yol noktasına önce yerinde döner, sonra en çok 0,3 m/s ile gider; harita geride kalınca bekler;
+  - süre: başlangıç 10 m uzakta ve kalan süre dönüşe yetmiyorsa tarama ilk bakıştan önce kesilir.
+- `tests/integration/test_sim_scan.py`: sanal köprü, istasyon (ideal algı), bekçi ve otopilot birlikte, kutu odada:
+  - tek yönde üç bakış: zincir tek parça, emniyet olayı yok, harita gerçek yüzeyde, günlükler yazılır;
+  - tam tarama (yavaş test, ~1 dk): 25 bakış, zincir tek parça, döngü kapanır;
+  - keşif, iki odalı sahnede, 150 s (yavaş test): ilk taramadan sonra hiçbir durağa süre yetmez, drone başlangıçta
+    kalır, "başlangıca dönüldü";
+  - curious kipi, iki odalı sahnede, 200 s (yavaş test): ilk taramadan sonra sınır kümelerine bakar (ya da süre
+    yetmez), başlangıca döner, çarpışma yok.
+- Simülasyon koşuları (2026-12-14; ölçüler yalnız fikir verir):
+
+  | Sahne, algı | Sonuç | Süre | Anahtar kare | Zincir | Döngü | Haritanın gerçek yüzeye uzaklığı |
+  |---|---|---|---|---|---|---|
+  | Kutu oda, ideal | 25 bakış | 63 s | 34 | tek parça | 1 | ortanca 0,1 cm, %90 2,2 cm |
+  | ICL oturma odası, ideal | 25 bakış | 63 s | 34 | tek parça | 1 | ortanca 0,3 cm, %90 3,1 cm |
+  | ICL, Nested; pencerenin dışı siyah | 21 bakış, sonra zincir koptu | 93 s | 33 | 2 parça | 0 | ortanca 12,9 cm, %90 35,1 cm |
+  | ICL, Nested; dış gök ve tuğla | 25 bakış | 69 s | 36 | tek parça | 1 | ortanca 12,4 cm, %90 48,9 cm |
+  | İki oda, ideal; 8 dk keşif | 2 durak, başlangıca dönüldü | 186 s | 95 | tek parça | 8 | ortanca 2,3 cm, %90 20,3 cm |
+
+  **İki kipin karşılaştırması** (iki oda, ideal algı, 8 dakikalık bütçe, 2026-12-14; aynı kod sürümü):
+
+  | | 360 | Curious |
+  |---|---|---|
+  | Bitiş | başlangıca dönüldü, 409 s | başlangıca dönüldü, 260 s |
+  | Durak ya da bakış | 4 tam tarama | 1 tam tarama + 6 bakış |
+  | Yol | 9,4 m | 12,6 m |
+  | Bilinen alan | 51,6 m² | 53,8 m² |
+  | Kapsama: 60 / 120 / 180 s | 26 / 37 / 48 m² | 26 / 48 / 51 m² |
+  | Zincir | 2 kopma, ikisi de geri bakışla bağlandı | tek parça |
+  | Emniyetin "dur" komutu | 7 | 15 |
+  | Haritanın gerçek yüzeye uzaklığı | ortanca 2,7, %90 21,7 cm | ortanca 2,4, %90 10,7 cm |
+
+  Curious aynı alanı daha kısa sürede taradı. 360'taki iki kopma bakışta kare alınıp alınmadığının kare sayısıyla
+  ölçülmesindendi (yukarıda, "Her bakışta"); bu koşudan sonra düzeltildi. "Dur" komutlarının çoğu yolda bilinmeyenin
+  kıyısındandı: giderken kamera önün üstünü görmüyor, emniyet o kıyıyı engel sayıyor (DURUM, soru 8).
+
+  **Son kodla yeniden** (bakış temelli kare denetimi; aynı sahne ve bütçe):
+
+  | | 360 | Curious |
+  |---|---|---|
+  | Bitiş | 412 s, başlangıca dönüldü | 186 s, başlangıca dönüldü |
+  | Durak ya da bakış | 4 tam tarama | 1 tam tarama + 4 bakış |
+  | Yol | 12,6 m | 3,2 m |
+  | Bilinen alan | 53,5 m² | 45,8 m² |
+  | Kapsama: 60 / 120 / 180 s | 26 / 36 / 49 m² | 26 / 32 / 46 m² |
+  | Zincir | tek parça, 14 döngü | tek parça, 7 döngü |
+  | Emniyetin "dur" komutu | 0 | 6 |
+
+  360'ta zincir artık kopmadı. Curious bu kez kuzeydeki odaya girmedi: bakışlar güneydeki odadan geçişe doğruydu,
+  kuzeydeki odanın uzak duvarı oradan 6 m'den uzaktı. Harita 6 m'den uzak derinliği işlemediği için o ışınlar boyunca
+  boşluk da işlenmedi, hücreler iki bakışta bilinmeyen kalıp umutsuz sayıldı ve keşif bitti. 360 kipinde tam taramanın
+  yan duvarlara giden ışınları kuzeydeki odanın önünü bilinir kıldığı için drone oraya girebildi. Önceki curious koşusu
+  (53,8 m²) bakışlarını geçişe daha yakından yaptığı için girebilmişti. Yani curious, uzak yüzeylerde boşluğu işlemeyen
+  harita kuralına daha duyarlı (DURUM, soru 9). Ölçüler yalnız fikir verir; tek sahne, iki koşu.
+
+  **ICL odasında keşif** (5,5 × 9 m, eşyalı; 360 kipi, 8 dakika): ideal algıyla 2 durak, sonra konum 34,5 cm aşağı
+  kaydı ve başlangıca dönüş yolu bulunamadı. Neden: ikinci durak 0,54 m'lik bir eşyanın üstündeydi; ölçek modülü
+  eşyanın üstündeki ToF'u zemin saydı, yükseklik çapası döngü kapanınca drone'u o kadar indirdi (DURUM, soru 10).
+  Nested'le ilk taramadan sonra durak bulunamadı: sahte yakın engeller güvenli hücreleri azaltıyor (7d).
+
+  İlk iki odalı keşif (360, umutsuz hücre kuralı tek bakışken): ilk durak güneydeki odada; planlayıcı geçişin 1,3 m
+  önünü seçti (7,7 m² yeni alan, 8,7 s yol);
+  oradan kuzeydeki oda göründü, durak kalmadı, drone döndü. Bilinen alan 48,5 m² (oda 5 × 9 m, duvarlar dahil);
+  dronun yolu 3,9 m. İstasyonun bildiği yer gerçeğinden ortanca 1,7 cm, en çok 4 cm. Haritanın uzak yerlerindeki hata
+  ölçekten: ToF'la ölçek 1,000'dan 1,022'ye kaydı. DJI ToF'u 0,1 m'lik adımlarla veriyor (sanal drone da öyle); sabit
+  yükseklikte bu yuvarlama, kameranın ToF'tan 2,3 cm yukarıda olduğunun eklenmesiyle birlikte ölçeğe sabit bir sapma
+  getiriyor (DURUM, 7d).
+
+  Nested'le ilk koşuda drone üçüncü bakışta "Engel 0,01 m" ile durdu: emniyet, drone'un durduğu yerde gördüğü bölgenin
+  kıyısını engel sayıyordu. Kural düzeltildi ([EMNIYET](EMNIYET.md)). İkinci koşuda zincir batıya bakan iki karede
+  koptu: Nested'in pozu telemetriyle tutmadı ("yön", "dikey", "hız"), iki şüpheli kare art arda gelince çapa kalmadı.
+  O bakışlar siyah çizilen pencereye ve düz duvara bakıyordu. Geri bakış 30 s'de bağlayamadı: döngünün adayı en az
+  30 s önce çekilmiş olmalı (karar 0012), son bilinen kare ise birkaç saniyelikti; drone yerinde beklediği için yeni
+  kare de gelmedi. İki düzeltme: sahne pencerenin dışını gök ve tuğla olarak çiziyor (ICL-NUIM'in görüntülerindeki
+  gibi), geri bakış bilinen bakışlarda yönü gezdirip yeni kare üretiyor. Üçüncü koşuda zincir kopmadı. Bu koşuda
+  emniyet 16 kez "yavaşla: engel" dedi: Nested'in haritasında drone'un 0,5 m yakınında sahte dolu küpler var (gerçek
+  en yakın engel 1 m'den uzakta). 7d'de incelenecek.
+
+## 25010
+
+- **İşlevsel uygunluk:** bir durakta 24 bakış ve kapanış; zincir kopmadan (7b'nin "bitti" tanımı).
+- **Güvenlik:** emniyet bekçisi her an durdurur; pilot her an devralır; bırakırken kumanda yönetir.
+- **Güvenilirlik:** eski telemetride ve harita geride kalınca beklenir; zincir koptuğunda ilkeye uygun geri bakış.
+- **Test edilebilirlik:** bütün mantık ekran kartısız ve gerçek drone'suz sınanır (sahte köprü, sanal köprü, ideal
+  algı).
+
+## Bilinen sınırlar
+
+- **Durak tutma DJI'a bırakıldı:** taramada kayma ölçülüp düzeltilmez. Simülasyonda drone kaymıyor; gerçekte görsel
+  konum tutma loş ve desensiz yerde kayabilir (OPTI işi, DURUM). Yol izlemede şimdiki yer haritadan ve telemetriden
+  hesaplanıyor; taramada da kullanılabilir.
+- **Süre:** keşifte her bakıştan önce bakılır: kalan süre başlangıca dönüşe (kuş uçuşunun 1,5 katı, 0,3 m/s) ve 30 s
+  paya yetmiyorsa tarama kesilir, drone döner (`_overdue`). Dönüş yolu kuş uçuşundan çok uzunsa yine geç kalınabilir.
+- **Yön çerçevesi:** zincir koptuğunda son bilinen yön haritadan, drone'un yönü telemetriden okunur. İkisinin aynı
+  çerçevede olduğu varsayılıyor (haritanın kuzeyi ilk karenin pusula yönünden). Pusula sapması bu varsayımı bozar.
+- **Gerçek drone'da sınanmadı:** DJI'ın sanal çubuğunda dönüş hızının işareti ve gövde ekseni masada, DJI'ın
+  simülatörüyle sınanacak (7e).
+- İstasyon penceresinden başlatma ve bırakma var ([ARAYUZ](ARAYUZ.md)); gerçek drone'la denenmedi.

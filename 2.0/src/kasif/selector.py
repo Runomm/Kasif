@@ -146,6 +146,7 @@ class Selector:
         self._last_moved = np.zeros(2)
         self._altitude: float | None = None  # ilk bilinen barometrik yükseklik
         self._due: tuple[float, str] | None = None  # vakit geldiyse: anı ve nedeni
+        self._wanted = False  # otopilot planlı bir bakışta anahtar kare istedi (request)
         self._candidates: list[_Entry] = []  # vakit geldikten sonraki iyi kareler
         self._fallback: list[_Entry] = []  # vakit geldikten sonraki bütün kullanılabilir kareler (zayıf kare için)
         self._sharp: deque[float] = deque(maxlen=SHARP_MEMORY)
@@ -223,10 +224,23 @@ class Selector:
                 out.append(self._emit(best, weak=True))
         return out
 
+    @property
+    def last_view(self) -> Floats | None:
+        """Son seçilen anahtar karenin bakışı (birim vektör, KDA); henüz yoksa None."""
+        return None if self._last is None else self._last.view
+
+    def request(self) -> None:
+        """Vakit gelmese de sıradaki iyi kare anahtar kare olsun. Otopilot planlı bir bakışa varıp kare alınmadığını
+        görünce ister: bakışın kendisi zincire girsin, ardışık iki anahtar kare arası planlı bakışlar arasındaki açıyı
+        aşmasın (sıçrama kuralı; kasif.autopilot). Herhangi bir iş parçacığından çağrılabilir."""
+        self._wanted = True
+
     def _trigger(self, entry: _Entry, view: Floats) -> str | None:
         last = self._last
         if last is None:
             return "ilk"
+        if self._wanted:
+            return "istek"
         if _angle(last.view, view) >= STEP_DEG:
             return "bakış"
         if float(np.linalg.norm(entry.moved - self._last_moved)) >= MOVE_M:
@@ -287,4 +301,5 @@ class Selector:
         if not weak:
             self._sharp.append(entry.sharpness)
         self._due, self._candidates, self._fallback = None, [], []
+        self._wanted = False
         return keyframe

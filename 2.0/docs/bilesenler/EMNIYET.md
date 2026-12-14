@@ -46,6 +46,7 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
 | Harita geride (sıradaki karenin bekleyişi) | — | 2 s | 5 s |
 | Konum: son bilinen yerden beri tahmini yol | hız bilinmiyorsa 5 s | 1 m | 2 m; harita durduysa |
 | Konum bilinmiyor (harita var ama zincir bağlanamadı) | elle | — | otonom |
+| Zincir koptu, harita durdu (canlı motor; yeniden bağlanana kadar) | elle | — | otonom |
 | Engel: durma yolunda en yakın engel | yol bilinmeyen yere giriyor | 0,5 m | 0,25 m ya da yolda dolu küp |
 | Alttaki boşluk (ToF) | 0,7 m'den alçak | — | — (otonomda alçalma yasak) |
 | IMU: son 3 anahtar karenin 2'sinde yön denetimi tutmadı | elle | — | otonom |
@@ -59,9 +60,14 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   en çok 2 s).
 - **Durma yolu:** tepki süresi (1 s: hattın gecikmesi ve komutun yolu) + fren (1,5 m/s²). Saniyede 1 m giderken 1,33
   m. Yol 0,2 m arayla örneklenir; her noktanın en yakın engele uzaklığına bakılır.
-- **Bilinmeyen yer engel sayılır** (Faz 4c): haritanın uzaklık sorgusu bilinmeyen ve dolu küpe 0 verir; görülen boşluğun
-  kıyısı da engeldir. Bu yüzden "engel" bulgusu yalnız boş noktaların uzaklığına bakar; bilinmeyen yere girmek ayrı bir
-  "uyarı"dır (önce oraya bakılmalı).
+- **Bilinmeyen yer engel sayılır** (Faz 4c), ama yalnız gidilen yolda. Haritanın uzaklık sorgusu bilinmeyen ve dolu
+  küpe 0 verir; görülen boşluğun kıyısı da engeldir. Bu yüzden "engel" bulgusu yalnız boş noktaların uzaklığına bakar;
+  bilinmeyen yere girmek ayrı bir "uyarı"dır (önce oraya bakılmalı).
+- **Durulan noktada kıyı sayılmaz, yalnız dolu küpler** (2026-12-14): kamera yalnız önünü görür; yerinde dönen drone
+  gördüğü bölgenin kıyısında durur, arkası hiç görülmemiştir. Kıyı orada da engel sayılınca simülasyonda otopilot
+  üçüncü bakışta "Engel 0,01 m" ile durdu ve ilerleyemedi; en yakın dolu küp 0,8 m'deydi. Bilinmeyen yer ancak oraya
+  gidilirse tehlikedir: durma yolunun ilerisindeki noktalarda kıyı engel sayılmaya devam eder (`Station.clearance`'ın
+  `shore` seçeneği).
 - **DJI'ın refleksleriyle uyum** (karar 0011): DJI zemine 0,5 m kala alçalmayı durdurur, altta beliren cisimde yükselir.
   Kâşif bunlardan önce davranır: 0,7 m'de uyarır, otonomda alçalmaya izin vermez.
 - **Uçmuyorken** (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır: masada haritanın geride kalması tehlike
@@ -118,7 +124,7 @@ frenin ivmesi.
 - ToF 0,45 m: uyarı; otonomda alçalma yasak;
 - durma yolunda engel: 1 m/s'de duvara gider (dur), 0,3 m/s'de bulgu yok, duvara yakın havada (yavaşla, dur);
 - gecikme telafisi: 0,4 s önceki yer duvardan 0,6 m uzak, ama kuzeye 1 m/s: şimdi 0,2 m (dur);
-- bilinmeyen yere gidiş uyarısı; bulguların sıralanması;
+- bilinmeyen yere gidiş uyarısı; durulan yerde kıyı engel sayılmaz, gidilen yolda sayılır; bulguların sıralanması;
 - bekçi: otonomda tehlike başına bir dur komutu, elle uçuşta komut yok, bakamayan bekçi "dur" der, kendi iş
   parçacığında çalışır, yardımcıların (fark taraması) öğütlerini ekler, yollanamayan dur komutunu bağlantı dönünce
   yeniden dener, karar değiştikçe günlüğe bir satır yazar (aynı karar yinelenmez).

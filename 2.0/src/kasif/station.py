@@ -54,7 +54,9 @@ class Settings:
 
     limits: Limits = LIVE  # kare seçicinin kipi: canlıda titiz (karar 0011)
     tof: bool = True  # ToF'la ölçek ve yükseklik çapası
-    loops: LoopSettings = field(default_factory=LoopSettings)  # poz grafiği ve döngü kapama (Faz 5)
+    # Poz grafiği ve döngü kapama (Faz 5). Canlı motorda kopan zincir yamanmaz: parça köprüsü yok, yeni parça bir
+    # döngüyle bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
+    loops: LoopSettings = field(default_factory=lambda: LoopSettings(bridge=False))
     colors: bool = False  # harita karelerin renkleriyle (yalnız görmek için; arayüzün üstten görünüşü renksiz)
 
 
@@ -89,6 +91,9 @@ class Status:
     telemetry: protocol.Telemetry | None  # son telemetri (ToF, hız, batarya, uçuyor mu)
     finished: bool  # kaynak bitti ve sıra boşaldı (kayıtta); canlıda bağlantı kapanınca
     error: str | None  # harita iş parçacığını durduran hata; yoksa None
+    paused: bool = False  # zincir koptu: son anahtar kare ilk kareye bağlı değil; haritalama bağlanana kadar durur
+    pitch_deg: float | None = None  # son bilinen yerde kameranın eğimi, yukarı artı (otopilot oraya geri bakar)
+    key_view: tuple[float, float, float] | None = None  # son seçilen anahtar karenin bakışı (birim vektör, KDA)
 
     def as_dict(self) -> dict[str, Any]:
         """İzleme günlüğünün satırı: JSON'a yazılabilir (sonsuz ve nan yerine None; telemetriden yalnız zamanı)."""
@@ -136,6 +141,7 @@ class Station:
         self._parts_ms = (math.nan, math.nan, math.nan)
         self._finished = False
         self._error: str | None = None
+        self._paused = False  # zincir koptu: haritalama yeniden bağlanana kadar duruyor
         self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
         self._version = 0  # harita her değiştiğinde artar (üstten görünüşün önbelleği)
         self._overview: tuple[int, Floats, Floats] | None = None  # (sürüm, engeller, yol)
@@ -191,17 +197,20 @@ class Station:
             return None
         picture = image if self.settings.colors else None
         with self._lock:
+            poses = self.loops.poses
             if moved:
-                self.atlas.move(self.loops.poses)
-            self.atlas.add(placement, self.loops.poses, picture, weak=key.weak, draw=not bridge)
+                self.atlas.move(poses)
+            self.atlas.add(placement, poses, picture, weak=key.weak, draw=not bridge)
             self._version += 1
             self.placements.append(placement)
             self._pending.popleft()
             self._weak += key.weak
             self._bridges += bridge
             self._mapped_t = key.frame.t
-            if known(placement, self.loops.poses):
+            if known(placement, poses):
                 self._trusted_t = key.frame.t
+            if placement.verdict not in DOUBTFUL:  # şüpheli kare parçayı değiştirmez
+                self._paused = placement.id not in poses
             seen_at = heading(key.view)
             if key.weak or placement.verdict in DOUBTFUL:
                 self._revisit.append(seen_at)
@@ -228,7 +237,7 @@ class Station:
         now = self._now()
         sample = self._telemetry()
         with self._lock:
-            position, heading = self._where()
+            position, heading, pitch = self._where()
             return Status(
                 t=now,
                 frames=self._frames,
@@ -257,15 +266,23 @@ class Station:
                 telemetry=sample,
                 finished=self._finished,
                 error=self._error,
+                paused=self._paused,
+                pitch_deg=pitch,
+                key_view=None if (view := self.selector.last_view) is None else (view[0], view[1], view[2]),
             )
 
-    def clearance(self, points: Floats) -> Floats:
-        """Noktaların (doğu, kuzey, yukarı; m) en yakın engele uzaklığı, m. Harita boşsa sonsuz."""
+    def request_keyframe(self) -> None:
+        """Seçiciden sıradaki iyi kareyi anahtar kare olarak ister (otopilot planlı bir bakışta; kasif.selector)."""
+        self.selector.request()
+
+    def clearance(self, points: Floats, shore: bool = True) -> Floats:
+        """Noktaların (doğu, kuzey, yukarı; m) en yakın engele uzaklığı, m. Harita boşsa sonsuz. shore: bilinen
+        bölgenin kıyısı da engel (kasif.mapping)."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
         with self._lock:
             if not self.placements:
                 return np.full(len(points), math.inf)
-            return self.atlas.clearance(points @ NED_TO_UP)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
+            return self.atlas.clearance(points @ NED_TO_UP, shore)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
 
     def preview(self) -> Frame | None:
         """Son kullanılabilir kare (arayüz gösterir; görüntüye çevirmek ~1 ms, çağıranın işi)."""
@@ -296,10 +313,10 @@ class Station:
                 return np.zeros(len(points), dtype=np.int8)  # hepsi bilinmiyor
             return self.atlas.state(points @ NED_TO_UP)
 
-    def _where(self) -> tuple[tuple[float, float, float] | None, float | None]:
-        """Son güvenilir yer ve kameranın yönü, haritada (doğu, kuzey, yukarı)."""
+    def _where(self) -> tuple[tuple[float, float, float] | None, float | None, float | None]:
+        """Son güvenilir yer (haritada doğu, kuzey, yukarı), kameranın yönü ve eğimi."""
         if self.loops is None:
-            return None, None
+            return None, None, None
         poses = self.loops.poses
         for placement in reversed(self.placements):
             if known(placement, poses):
@@ -307,8 +324,9 @@ class Station:
                 east, north, up = (NED_TO_UP @ pose[:3, 3]).tolist()
                 forward = pose[:3, 2]  # kameranın bakış ekseni, KDA
                 heading = math.degrees(math.atan2(forward[1], forward[0])) % 360.0
-                return (east, north, up), heading
-        return None, None
+                pitch = math.degrees(math.asin(max(-1.0, min(1.0, -float(forward[2])))))
+                return (east, north, up), heading, pitch
+        return None, None, None
 
 
 def known(placement: Placement, poses: dict[int, Floats]) -> bool:

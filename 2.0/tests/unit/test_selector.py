@@ -262,3 +262,16 @@ def test_selector_tracks_since_when_dji_holds_position(
         if key.frame.t - t0 > 3800:
             assert math.isinf(key.steady_since)
             assert math.isinf(key.held_since)
+
+
+def test_a_requested_keyframe_is_taken_without_a_new_view() -> None:
+    """Otopilot planlı bir bakışta ister (request): bakış değişmese de sıradaki iyi kare anahtar kare olur; istek bir
+    kez karşılanır."""
+    selector = Selector()
+    still = [frame(i, 0.0) for i in range(60)]  # 2 s kımıldamadan
+    keys = [key for f in still[:30] for key in selector.push(f)]
+    assert [k.reason for k in keys] == ["ilk"]
+    selector.request()
+    keys = [key for f in still[30:] for key in selector.push(f)] + selector.finish()
+    assert [k.reason for k in keys] == ["istek"]
+    assert keys[0].step_deg == pytest.approx(0.0)
