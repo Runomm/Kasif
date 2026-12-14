@@ -68,6 +68,12 @@ def command(number: int, name: str, args: dict[str, Any]) -> bytes:
     return encode({"type": "cmd", "id": number, "name": name, "args": args})
 
 
+def stick(seq: int, forward: float, right: float, up: float, yaw_rate: float) -> bytes:
+    """Sanal çubuk komutu (KOPRU.md, `stick`): gövde ekseninde hız, m/s ve °/s; yalnız sanal çubuk açıkken etkili.
+    Köprü sınırlarla kırpar; 0,5 s yeni stick gelmezse drone havada durur (otopilot sık yollar)."""
+    return encode({"type": "stick", "seq": seq, "fwd": forward, "right": right, "up": up, "yaw_rate": yaw_rate})
+
+
 def nonce() -> str:
     """Yeni, rastgele bir soru (onaltılık)."""
     return secrets.token_hex(NONCE_BYTES)

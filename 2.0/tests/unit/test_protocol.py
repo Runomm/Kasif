@@ -268,6 +268,19 @@ def test_command_from_the_station() -> None:
     assert protocol.decode(line) == {"type": "cmd", "id": 7, "name": "gimbal", "args": {"pitch": -30.0}}
 
 
+def test_stick_from_the_station() -> None:
+    """Sanal çubuk satırı KOPRU.md'deki biçimde (BridgeServer.kt'nin okuduğu adlar: fwd, right, up, yaw_rate)."""
+    line = protocol.stick(881, 0.5, 0.0, -0.2, 15.0)
+    assert protocol.decode(line) == {
+        "type": "stick",
+        "seq": 881,
+        "fwd": 0.5,
+        "right": 0.0,
+        "up": -0.2,
+        "yaw_rate": 15.0,
+    }
+
+
 def test_ping_from_the_station() -> None:
     """PC'nin pingi KOPRU.md'deki biçimde; köprü onu satır satır okur."""
     assert protocol.decode(protocol.ping(12, 1729790000123.4)) == {"type": "ping", "seq": 12, "t_pc": 1729790000123.4}

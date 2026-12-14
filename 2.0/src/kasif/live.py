@@ -97,6 +97,7 @@ class LiveSource:
         self.lag = self._assembler.lag  # video ile telemetri arasındaki fark; uçarken öğrenilir
         self.clock = Clock()
         self.connections = 0  # kurulan kontrol bağlantısı sayısı
+        self.hello: dict[str, Any] | None = None  # köprünün doğrulanmış son hello'su: drone'un adı (kalibrasyon)
         self.bad_lines = 0  # sözleşmeye uymadığı için atlanan satır
         self.bridge_dropped = 0  # köprünün attığı kare (sıra numarasındaki boşluklar; kuyruğu taşmış)
         self.acks: dict[int, dict[str, Any]] = {}  # komut numarası → köprünün yanıtı (ack)
@@ -133,6 +134,13 @@ class LiveSource:
         number = next(self._numbers)
         self._outgoing.put(protocol.command(number, name, args))
         return number
+
+    def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
+        """Sanal çubuk komutu (protocol.stick). Kimliği doğrulanmış bağlantı yoksa yollanmaz (False)."""
+        if not self._authenticated.is_set():
+            return False
+        self._outgoing.put(protocol.stick(next(self._numbers), forward, right, up, yaw_rate))
+        return True
 
     def __enter__(self) -> LiveSource:
         return self
@@ -228,7 +236,9 @@ class LiveSource:
         if message["type"] == "challenge":
             sock.sendall(handshake.answer(message))
             return None
-        return handshake.video_port(message)
+        port = handshake.video_port(message)
+        self.hello = message
+        return port
 
     def _handle(self, line: bytes, received: float) -> None:
         """El sıkışmadan sonra kontrol kanalından gelen bir satır."""

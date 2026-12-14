@@ -127,8 +127,7 @@ def recorded_camera(rec: Recording, size: tuple[int, int] = (1280, 720)) -> tupl
     """Kaydı çeken dronun kalibrasyonu (köprünün hello'sundaki drone_id'den): 3 × 3 kamera bilgisi ve dosyası; yoksa
     (None, None)."""
     hello = rec.meta.get("hello") or next((e for e in rec.events if e.get("type") == "hello"), {})
-    found = calibration.find(hello.get("drone_id"), size)
-    return (None, None) if found is None else (calibration.load(found)[0], found)
+    return calibration.for_hello(hello, size)
 
 
 def _keyframes(selector: Selector, rec: Recording) -> Iterator[Keyframe]:

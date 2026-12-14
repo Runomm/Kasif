@@ -51,6 +51,10 @@ telemetri, köprüye "vardığı" anda köprünün saatiyle, tam ms olarak damga
 
 ## Önemli işlevler
 
+- **`BridgeServer`** (2026-12-14): köprünün sunucu yanı (kapılar, kimlik, tek yer istasyonu, imzalı satırlar ve
+  kareler, bekçiler). `FakeBridge` onun üstünde kaydı oynatır, `kasif.sim.bridge.SimBridge` simülasyondaki drone'u
+  yayınlar ([SIMULASYON](SIMULASYON.md)). Gelen komutu `_command`, sanal çubuğu `_stick` karşılar.
+
 - **`FakeBridge(rec, key=..., drop=..., overflow=..., cut=..., offset_ms=...)`:** sunucuları açar ve yayını hazırlar.
 - **`authenticate(sock, key)`:** köprü tarafının sorgu-yanıtı; PC kanıtlarsa köprünün kanıtını döndürür.
 - **`now()`:** köprünün saati: PC saati (`live.now_ms`) + `offset_ms`. Testler bu farkı geri bulur.

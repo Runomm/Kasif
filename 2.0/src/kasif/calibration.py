@@ -293,6 +293,14 @@ def find(drone_id: object, size: tuple[int, int]) -> Path | None:
     return path if path.exists() else None
 
 
+def for_hello(
+    hello: dict[str, object] | None, size: tuple[int, int] = (1280, 720)
+) -> tuple[Floats | None, Path | None]:
+    """Köprünün hello'sundaki drone'un bu boydaki kalibrasyonu: 3 × 3 kamera bilgisi ve dosyası; yoksa (None, None)."""
+    found = find((hello or {}).get("drone_id"), size)
+    return (None, None) if found is None else (load(found)[0], found)
+
+
 def load(path: Path) -> tuple[Floats, Floats]:
     """Kalibrasyon dosyası (to_json'un yazdığı): 3 × 3 kamera matrisi ve bozulma (k1, k2, p1, p2, k3)."""
     content = json.loads(path.read_text(encoding="utf-8"))

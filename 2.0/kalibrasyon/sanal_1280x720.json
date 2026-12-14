@@ -1,0 +1,24 @@
+{
+  "drone": "sanal",
+  "recording": "yok: sanal köprünün kamerası (kasif.sim.bridge.CAMERA), mini3-01'in iç parametreleriyle, bozulmasız",
+  "created": "2026-12-14",
+  "size": [
+    1280,
+    720
+  ],
+  "fx": 962.962,
+  "fy": 961.113,
+  "cx": 642.418,
+  "cy": 370.713,
+  "distortion": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "rms_px": 0.0,
+  "holdout_px": null,
+  "views": 0,
+  "coverage": null
+}

@@ -103,8 +103,8 @@ Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda 
 
 ## Bilinen sınırlar
 
-- PC `cmd gimbal` (masa testi, fark taraması) ve `cmd stop` (emniyet bekçisi, otonomda) yollar. `stick` ve uçuş
-  komutları planlama ve keşifle gelecek.
+- PC `cmd gimbal` (masa testi, fark taraması) ve `cmd stop` (emniyet bekçisi, otonomda) yollar. `stick`'i yollayan
+  `LiveSource.stick` var (2026-12-14; simülasyonda sınandı, [SIMULASYON](SIMULASYON.md)); otopilot Faz 7'de.
 - El sıkışmadan sonra her mesaj oturum anahtarıyla imzalanıyor (sözleşme 3, Faz 6); şifrelenmiyor ([KOPRU.md](KOPRU.md)).
 - Köprünün sürüm 2'si 2026-11-27'de telefonda, gerçek drone'la masada denendi: el sıkışma geçti, video ve telemetri
   kesintisiz ([KOPRU.md](KOPRU.md)). Uçuşta ve bağlantı koparken henüz denenmedi.

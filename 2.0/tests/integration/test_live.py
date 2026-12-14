@@ -341,6 +341,8 @@ def test_commands_go_only_over_an_authenticated_connection(tmp_path, encode_h264
     rec = recording.load(recording_maker(tmp_path, encode_h264(300)))
     with FakeBridge(rec) as bridge, LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
         assert source.wait_connected(5.0)
+        assert source.hello is not None
+        assert source.hello["drone_id"] == "sahte"
         tilt = source.command("gimbal", {"pitch": -30.0})
         unknown = source.command("uc", {})
         wait_for(lambda: len(source.acks) == 2)
