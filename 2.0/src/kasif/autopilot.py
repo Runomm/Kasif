@@ -436,8 +436,8 @@ class Autopilot:
     def _relink(self, status: Status) -> Iterator[Sticks]:
         """Zincir koptu: bilinen bakışlara yarı hızda dön, her birinde yönü yavaşça sağa sola gezdir. Seçici yeni
         kareler alır; döngü kapama onları eski karelerle tanırsa zincir bağlanır (denetim döngüsü taramaya döner).
-        Önce son bilinen anahtar karenin bakışı, sonra taramanın ilk bakışı: döngünün adayı en az LOOP_AGE_S önce
-        çekilmiş olmalı (kasif.loop; karar 0012); ilk bakışın kareleri en eskileridir."""
+        Önce son bilinen anahtar karenin bakışı: kopan parçanın kareleri beklemeden döngü adayı olur (kasif.loop; karar
+        0012'nin güncellemesi, 2026-12-14). Sonra taramanın ilk bakışı."""
         self.relinks += 1
         self.state = "zincir koptu: bilinen bakışlara dönülüyor"
         self._note("zincir koptu", heading=status.heading_deg, pitch=status.pitch_deg)

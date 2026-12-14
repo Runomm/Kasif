@@ -49,7 +49,8 @@ gimbalinki (uçuşta kuzey-doğu-aşağı). Yaylar:
 işler: iz pencereden bağımsızdır ve her pencerede zaten hesaplanıyor (kanca; ek hesap yok). İzlerin hepsinde büyük
 bir ortak bileşen var (benzerlikler 0,95–1,00 arasına sıkışıyor); bu uçuşun izlerinin ortalaması çıkarılınca benzerlik
 ayırt edici oluyor. Aday:
-- en az 30 s önce çekilmiş (yakın geçmiş zincirle zaten bağlı);
+- aynı zincir parçasındaysa en az 30 s önce çekilmiş (yakın geçmiş zincirle zaten bağlı); kopan zincirin öbür
+  parçasındaki kare beklemeden aday olur (sahibinin kararı, 2026-12-14);
 - gimbale göre bakışı yeni kareninkine 45°'den yakın (sıçrama kuralı: Nested daha genişte çöker);
 - zayıf ve köprü karesi değil (bulanık ya da karanlık kare güvenilir ölçüm vermez);
 - benzerliği 0,4'ü geçen en benzer 3 kare.
@@ -97,7 +98,7 @@ Seçilmeyenler:
 
 | Sabit | Değer | Etkisi |
 |---|---|---|
-| `LOOP_AGE_S` | 30 s | Aday en az bu kadar eski (karar 0012). Veri setlerinin kısa dizilerinde döngü çıkmaz. |
+| `LOOP_AGE_S` | 30 s | Aynı parçadaki aday en az bu kadar eski (karar 0012; öbür parçadaki beklemez, 2026-12-14). Veri setlerinin kısa dizilerinde döngü çıkmaz. |
 | `VIEW_DEG` | 45° | Adayın bakışı (gimbal) yeni kareye bu kadar yakın. |
 | `CANDIDATES`, `SIMILARITY` | 3, 0,4 | En benzer kaç aday doğrulanır; ortalaması çıkarılmış izlerin benzerlik eşiği. |
 | `DEPTH_AGREE`, `AGREE_SHARE`, `AGREE_PIXELS` | %10, %40, 50 | Derinlik tutarlılığı (Map2SLAM). |
@@ -175,5 +176,5 @@ yanlış döngü yok; EuRoC'ta 15 döngünün ölçümü gerçekten 30 cm ya da 
   mekânda sapabilir.
 - Düz bir duvara paralel kayma derinlik denetiminden geçebilir; kayma sınırı ve GNC yakalıyor (testte üçü birlikte).
 - Doğrulama canlıda zincirle aynı motoru kullanıyor (ayrı iş parçacığı yok; yukarıda).
-- Döngü yalnız 30 s'den eski karelere kurulur: küçük bir odada hızlı dönülen yer o süre dolmadan döngü olamaz (zincir
-  zaten bağlı).
+- Döngü aynı parçada yalnız 30 s'den eski karelere kurulur: küçük bir odada hızlı dönülen yer o süre dolmadan döngü
+  olamaz (zincir zaten bağlı).

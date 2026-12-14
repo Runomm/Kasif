@@ -4,8 +4,10 @@ Benzetme: odada dolaşırken "burayı daha önce görmüştüm" deyip o anki tah
 
 1. Tanıma: her anahtar karenin parmak izi (Nested'in metrik kolunun son katmanındaki sınıf işareti; kasif.nested)
    eski karelerinkiyle karşılaştırılır. İzlerden bu uçuşun izlerinin ortalaması çıkarılır (bütün izlerin ortak
-   bileşeni atılınca benzerlik ayırt edici olur); benzerlik kosinüsle. Aday: en az LOOP_AGE_S önceki, gimbale göre
-   bakışı yeni kareninkine VIEW_DEG'den yakın karelerden en benzer CANDIDATES tanesi (benzerlik SIMILARITY'yi geçmeli).
+   bileşeni atılınca benzerlik ayırt edici olur); benzerlik kosinüsle. Aday: gimbale göre bakışı yeni kareninkine
+   VIEW_DEG'den yakın karelerden en benzer CANDIDATES tanesi (benzerlik SIMILARITY'yi geçmeli). Aynı parçadaki kare en
+   az LOOP_AGE_S önce çekilmiş olmalı; kopan zincirin öbür parçasındaki kare beklemeden aday olur (sahibinin kararı,
+   2026-12-14: yakın geçmiş yalnız aynı parçada zincirle bağlı).
 2. Doğrulama (Nested'le): yeni kare ve aday 2 karelik bir pencereyle Nested'e gider; göreli poz buradan. Denetimler:
    - derinlik: iki yönlü tutarlılık. Birinin derinliği öbürüne izdüşürülür; derinliği DEPTH_AGREE içinde tutan
      piksellerin payı iki yönde de AGREE_SHARE'den çok olmalı (Map2SLAM'in denetimi);
@@ -39,7 +41,7 @@ from kasif.evaluation import angle
 from kasif.graph import LOOP, PoseGraph, Solution, information
 from kasif.scale import TOF_OFFSET_M, Scale, scaled
 
-LOOP_AGE_S = 30.0  # aday en az bu kadar önce çekilmiş olmalı (karar 0012: yakın geçmiş zincirle zaten bağlı)
+LOOP_AGE_S = 30.0  # aynı parçadaki aday en az bu kadar önce çekilmiş olmalı (karar 0012: yakın geçmiş zincirle bağlı)
 VIEW_DEG = 45.0  # aday, yeni kareye gimbale göre bundan yakın bakmalı (sıçrama kuralı: Nested daha genişte çöker)
 CANDIDATES = 3  # en benzer kaç aday doğrulanır (PLAN: en iyi 3)
 SIMILARITY = 0.4  # ortalaması çıkarılmış izlerin benzerliği bundan küçükse aday değil. Deney (2026-12-10, veri
@@ -101,6 +103,7 @@ class _Node:
     joined: Floats | None  # ilk parçanın koordinatında (köprüyle)
     clues: Clues
     path: float  # m: ilk kareden beri yol (dünyadaki ilk tahminlerle)
+    segment: int  # zincirin parçası: yaş kuralı yalnız aynı parçada
     image: Image | None = None  # Nested'in boyunda; aday olamayan karede None
     fingerprint: Floats32 | None = None
 
@@ -146,7 +149,7 @@ class Loops:
         world = self._attach(placement, clues)
         previous = None if self._last is None else self._nodes[self._last]
         path = 0.0 if previous is None else previous.path + _distance(self.graph.poses[previous.id], world)
-        node = _Node(placement.id, seconds, placement.pose, placement.joined, clues, path)
+        node = _Node(placement.id, seconds, placement.pose, placement.joined, clues, path, placement.segment)
         if not (weak or bridge):
             node.image = _shrink(image)
         self._nodes[placement.id] = node
@@ -226,7 +229,8 @@ class Loops:
         return False
 
     def _candidates(self, node: _Node) -> list[tuple[_Node, float]]:
-        """Aday kareler, benzerlikten büyüğe: yeterince eski, bakışı yakın, benzerliği eşiği geçen en çok CANDIDATES."""
+        """Aday kareler, benzerlikten büyüğe: bakışı yakın, benzerliği eşiği geçen en çok CANDIDATES; aynı parçadakiler
+        yeterince eski."""
         assert node.fingerprint is not None
         prints = [n for n in self._nodes.values() if n.fingerprint is not None]
         mean = np.mean([n.fingerprint for n in prints], axis=0)
@@ -235,7 +239,7 @@ class Loops:
             n
             for n in prints
             if n.image is not None
-            and n.time <= node.time - self.settings.age_s
+            and (n.segment != node.segment or n.time <= node.time - self.settings.age_s)
             and math.degrees(math.acos(float(np.clip(n.clues.attitude[:, 2] @ view, -1.0, 1.0)))) < VIEW_DEG
         ]
         if not old:

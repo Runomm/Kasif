@@ -21,6 +21,9 @@
        döngülü veri seti dizilerinde doğru adayın bulunma oranı ölçülür.
     2. Aday: yeterince eski karelerden (zaman ve yolla: ör. 30 s ve 3 m; Map2SLAM'deki gibi anahtar kare sayısıyla
        değil, çünkü drone dururken anahtar kare gelmez); gimbale göre bakış ve telemetrinin kaba yeri de uymalı.
+       - **Güncelleme (2026-12-14, sahibinin kararı):** yaş kuralı yalnız aynı zincir parçasındaki adaylara
+         uygulanır. Kopan zincirin öbür parçasındaki kareler beklemeden aday olur: kuralın gerekçesi ("yakın geçmiş
+         zincirle zaten bağlı") yalnız aynı parçada doğru. Zincir koptuğunda geri bakış böylece hemen bağlanabilir.
     3. Çifte kontrol: yeni kare ve aday Nested'e iki karelik pencereyle; iki yönlü derinlik tutarlılığı (Map2SLAM:
        %10 içinde, iki yönde ≥ %40); ek olarak yön (gimbal), dikey (barometre, ToF) ve en küçük paralaks (Map2SLAM'de
        yok: neredeyse aynı yerden çekilmiş iki kare kolayca geçer).

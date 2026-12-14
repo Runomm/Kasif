@@ -82,8 +82,8 @@ Tarama, sıra boşalınca biter.
    - yalnız zincir koptuysa ("zincir"), geri bakış (zincir ilkesi, sahibinin kararı): drone bilinen bakışlara yarı
      hızda (10°/s) döner, önce son bilinen anahtar karenin bakışına (yön ve eğim), sonra taramanın ilk bakışına. Her
      birinde yönü yavaşça ±20° gezdirir: seçici yeni kareler alır, döngü kapama onları eski karelerle tanıyınca zincir
-     bağlanır ve tarama kaldığı yerden sürer. Döngünün adayı en az 30 s önce çekilmiş olmalı (karar 0012); son bilinen
-     kare çoğu zaman daha yeni, ilk bakışın kareleri ise en eskileri. 90 s'de bağlanmazsa otopilot bırakır;
+     bağlanır ve tarama kaldığı yerden sürer. Kopan parçanın kareleri beklemeden döngü adayı olur (karar 0012'nin
+     güncellemesi, 2026-12-14): son bilinen bakış hemen işe yarar. 90 s'de bağlanmazsa otopilot bırakır;
    - başka bir neden varsa çubuk sıfır, tarama bekler; karar düzelince sürer. 30 s'de düzelmezse otopilot bırakır
      ("emniyet durdurdu: …"), pilot devralır: kimi bulgu drone dururken hiç temizlenmez. Örnek: IMU şüphesi yalnız
      yeni anahtar karelerle temizlenir, duran drone kare üretmez (simülasyonda 14 dakikalık kilitlenme, 2026-12-14).

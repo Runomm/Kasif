@@ -148,6 +148,25 @@ def test_anchors_enter_the_graph() -> None:
     assert loops.graph.attitudes[0].yaw_sigma is not None
 
 
+def test_age_applies_only_within_a_segment() -> None:
+    """Kopan zincirin öbür parçasındaki kare 30 s beklemeden aday olur; aynı parçadaki yeni kare olmaz (sahibinin
+    kararı, 2026-12-14)."""
+    loops = loop.Loops(FakeEngine(Orbit()))
+    seen = chain.Clues(np.eye(3))
+
+    def node(index: int, segment: int, seconds: float, mark: list[float]) -> loop._Node:
+        loops._nodes[index] = loop._Node(
+            index, seconds, np.eye(4), None, seen, 0.0, segment, image=IMAGE, fingerprint=np.array(mark, np.float32)
+        )
+        return loops._nodes[index]
+
+    node(0, 0, 0.0, [1.0, 0.0, 0.0])  # öbür parça, 20 s önce
+    node(1, 1, 15.0, [0.9, 0.1, 0.0])  # aynı parça, 5 s önce: yaş kuralına takılır
+    node(2, 0, 10.0, [0.0, 0.0, 1.0])  # benzemiyor
+    new = node(3, 1, 20.0, [1.0, 0.0, 0.0])
+    assert [old.id for old, _ in loops._candidates(new)] == [0]
+
+
 def test_segment_bridge_only_in_the_replay_engine() -> None:
     """Zincir kopunca yeni parça (çapasız ilk kare) kayıt motorunda telemetri köprüsüyle eski parçaya bağlanır ve
     bilinir; canlı motorda (bridge kapalı) bir döngü bağlayana kadar bağlı değildir, haritaya girmez (sahibinin kararı,
