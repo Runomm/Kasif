@@ -17,7 +17,8 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
 - motor: pencere hata verdiyse uyarı (süreç kendini yeniden başlatır);
 - karanlık: seçici karanlık kare reddettiyse uyarı;
 - engel: durma yolunda (gecikme + fren) engel 0,5 m'den yakınsa yavaşla, 0,25 m'den yakınsa dur; yol bilinmeyen yere
-  giriyorsa uyarı (bilinmeyen yer, yolun ilerisinde engel sayılır; durulan yerde yalnız dolu küpler);
+  giriyorsa uyarı (bilinmeyen yer, yolun ilerisinde ve uçuş yüksekliğinin ±0,3 m'sinde engel sayılır; durulan yerde
+  yalnız dolu küpler);
 - alttaki boşluk: ToF 0,7 m'den alçaksa uyarı (DJI'ın refleks eşiği 0,5 m'ye 0,2 m pay); otonomda alçalma yasak;
 - IMU: son üç anahtar karenin ikisinde yön denetimi tutmadıysa uyarı; otonomda dur;
 - batarya: %20'de uyarı, %10'da dur;
@@ -52,9 +53,10 @@ Query = Callable[[Floats], npt.NDArray[np.generic]]
 
 
 class Clearance(Protocol):
-    """Haritanın engel mesafesi sorgusu (kasif.station.Station.clearance); shore: bilinen bölgenin kıyısı da engel."""
+    """Haritanın engel mesafesi sorgusu (kasif.station.Station.clearance); shore: bilinen bölgenin kıyısı da engel;
+    band: kıyı yalnız noktanın yüksekliğinin ±band içinde."""
 
-    def __call__(self, points: Floats, shore: bool = True) -> npt.NDArray[np.generic]: ...
+    def __call__(self, points: Floats, shore: bool = True, band: float | None = None) -> npt.NDArray[np.generic]: ...
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,9 @@ class Thresholds:
     stale_warn_ms: float = 5000.0  # hız bilinmezken konumun yaşı
     obstacle_slow_m: float = 0.5
     obstacle_stop_m: float = 0.25
+    shore_band_m: float = 0.3  # yolda bilinmeyenin kıyısı yalnız uçuş yüksekliğinin bu kadar altında ve üstünde engel:
+    # dronun boyu ve DJI'ın konum tutmasının (OPTI) kendiliğinden inip çıkması için pay (sahibinin şartı, 2026-12-14;
+    # OPTI ölçülünce ayarlanır). Dolu küpler her yönde sayılır.
     reaction_s: float = 1.0  # dur kararından drone'un frene başlamasına: hat gecikmesi + komutun yolu
     brake_mps2: float = 1.5  # temkinli fren ivmesi
     step_m: float = 0.2  # durma yolunun örnek aralığı
@@ -232,7 +237,9 @@ class Supervisor:
     def _obstacles(self, status: Status, clearance: Clearance, state: Query) -> list[Finding]:
         """Durma yolu: şimdiki yer (son bilinen yer + hız × konumun yaşı) ve hız yönünde, gecikme ve frenle durana
         kadar gidilecek yol. Yolun her noktasında en yakın engel aranır. Bilinmeyen yer ancak oraya gidilirse tehlike:
-        bilinen bölgenin kıyısı yalnız yolun ilerisinde engel sayılır; durulan yerde yalnız dolu küpler. Kamera yalnız
+        bilinen bölgenin kıyısı yalnız yolun ilerisinde ve uçuş yüksekliğinin ±shore_band_m'sinde engel sayılır
+        (giderken kamera önün üstünü görmez; kıyı her yönde sayılınca drone yeni bir bölgeye girerken dur-kalk
+        yapıyordu, simülasyon 2026-12-14); durulan yerde yalnız dolu küpler. Kamera yalnız
         önünü gördüğü için yerinde dönen drone gördüğü bölgenin kıyısında durur (arkası görülmedi); kıyı orada engel
         sayılsaydı otopilot hiç ilerleyemezdi (simülasyon, 2026-12-14)."""
         if status.position is None:
@@ -250,7 +257,7 @@ class Supervisor:
             path += [here + velocity / speed * step for step in steps]
         points = np.array(path)
         kinds = np.asarray(state(points))
-        distance = np.asarray(clearance(points), dtype=np.float64)
+        distance = np.asarray(clearance(points, band=lim.shore_band_m), dtype=np.float64)
         if kinds[0] == FREE:
             distance[0] = float(np.asarray(clearance(points[:1], shore=False), dtype=np.float64)[0])
         if np.any(kinds == OCCUPIED):

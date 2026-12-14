@@ -57,7 +57,8 @@ flowchart LR
 - `Station.push` (giriş), `Station.process` (harita), `Station.status` (her yerden).
 - `Station.clearance`, `Station.state`: haritada doğu-kuzey-yukarı noktalarla sorgu (harita KDA'dadır;
   `replay.NED_TO_UP` çevirir). `clearance`'ın `shore` seçeneği: bilinen bölgenin kıyısı da engel mi (emniyet durulan
-  noktada kıyıyı saymaz; [EMNIYET](EMNIYET.md)).
+  noktada kıyıyı saymaz; [EMNIYET](EMNIYET.md)); `band`: kıyı yalnız noktanın yüksekliğinin ±band içinde (emniyetin
+  yol denetimi).
 - `Station.request_keyframe`: seçiciden anahtar kare ister (otopilot planlı bir bakışta; [SECICI](SECICI.md)).
 - `Status.pitch_deg`: son bilinen anahtar karenin eğimi (otopilotun geri bakışı için); `Status.key_view`: son seçilen
   anahtar karenin bakışı (otopilot, planlı bakışta kare alınıp alınmadığını buna bakarak anlar).

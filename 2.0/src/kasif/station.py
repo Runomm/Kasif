@@ -275,14 +275,14 @@ class Station:
         """Seçiciden sıradaki iyi kareyi anahtar kare olarak ister (otopilot planlı bir bakışta; kasif.selector)."""
         self.selector.request()
 
-    def clearance(self, points: Floats, shore: bool = True) -> Floats:
+    def clearance(self, points: Floats, shore: bool = True, band: float | None = None) -> Floats:
         """Noktaların (doğu, kuzey, yukarı; m) en yakın engele uzaklığı, m. Harita boşsa sonsuz. shore: bilinen
-        bölgenin kıyısı da engel (kasif.mapping)."""
+        bölgenin kıyısı da engel (kasif.mapping); band: kıyı yalnız noktanın yüksekliğinin ±band içinde (submaps)."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
         with self._lock:
             if not self.placements:
                 return np.full(len(points), math.inf)
-            return self.atlas.clearance(points @ NED_TO_UP, shore)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
+            return self.atlas.clearance(points @ NED_TO_UP, shore, band)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
 
     def preview(self) -> Frame | None:
         """Son kullanılabilir kare (arayüz gösterir; görüntüye çevirmek ~1 ms, çağıranın işi)."""

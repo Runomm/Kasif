@@ -129,12 +129,14 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      İlk sonuç: yukarı bakışta (+20°) Nested'in derinliği %27–37 kısa (soru 11); otopilotta düzelmeyen "dur"daki
      kilitlenme bulundu ve düzeltildi (soru 12).
    - **Sahibinin 2026-12-14 kararlarından doğan işler** ("Sahibin kararları (2026-12-14)"), sırayla:
-     1. [ ] Commit (onaylandı): dalda, konuya göre parçalar.
-     2. [ ] Soru 11'in doğrulaması: Nested yukarı bakışta gerçek veride de kısa mı ölçüyor (veri setleri, gerçek
-        derinlikle), yoksa yalnız simülasyonda mı?
-     3. [ ] Soru 2 (30 s kuralı yalnız aynı parçada), soru 10 (barometre tanığına yalnız kabul edilenler; veri
-        testleri yeniden ölçülür), soru 8 (yolda kıyı yalnız uçuş bandında; bant OPTI'nin yalpalamasını kapsar;
-        sınır değerleriyle simülasyonda sınanır).
+     1. [x] Commit (onaylandı): dalda üç parça, `f0bffff` (13 Aralık kararları), `1da2e5b` (7a), `3094639` (7b–7d).
+     2. [x] Soru 11'in doğrulaması ("Sahibin kararları (2026-12-14)", 11): kısalma yalnız bizim çizimimizde.
+        Sıradaki: öneri yalnız simülasyonda açılan bir ayar olarak (sahibinin talimatı); sonra gerçek veride sınama.
+     2a. Kapı (hızlı), soru 2 ve 8'den sonra: 599 test geçti, kapsam %94,76 (`data\araclar\simulasyon\kapi_karar.log`).
+     3. Soru 2 [x] (30 s kuralı yalnız aynı parçada; karar 0012 güncellendi). Soru 8 [x] kod ve sınır testleri
+        (yolda kıyı yalnız ±0,3 m bandında; `shore_band_m`); kalan: simülasyonda tavana yakın engelli sahne ve OPTI
+        gibi inip çıkan drone. Soru 10 [ ] beklemede: onaylanan değişiklik eski bir iyileşme yolunu bozuyor;
+        sahibine soruldu ("Sahibin kararları (2026-12-14)", 10).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
@@ -693,11 +695,38 @@ anlatımını ve önerinin gerekçesini istedi.
     m'den küçültüldü). Sahibinin isteği: testleri görmek: drone'un simülasyonda nasıl hareket ettiği, kuş bakışı ve
     drone'un bakışı, ikisinde de duvar ve engellerin görselleştirmesi.
   - (10) Barometre tanığının ortancasına yalnız kabul edilen ölçümler girer. Onaylandı. Sahibinin sorusu: ölçümler
-    neye göre kabul ediliyor (yanıt yazışmada; özeti [OLCEK](bilesenler/OLCEK.md)'te).
+    neye göre kabul ediliyor (yanıt yazışmada; kural [OLCEK](bilesenler/OLCEK.md)'te).
+    - **Uygulanmadı, sahibine yeniden soruldu (2026-12-14 öğle):** reddedilen ölçümün hafızaya girmesi bilerek
+      konmuştu. Uçuşun ilk ölçümleri eşyanın üstünde alınırsa hafıza zemine böyle "iyileşiyor"
+      (`test_first_reading_over_furniture_heals`). Yalnız kabul edilenler girerse bu iyileşme bozulur: drone eşyanın
+      üstünden kalkarsa ölçek bütün uçuş boyunca yanlış kalabilir.
+    - **Önerim:** "eşya hep zeminin üstündedir" kuralı. ToF birden kısalırsa altta eşya var: bu ölçüm hafızaya
+      girmez. ToF birden uzarsa hafızadaki "zemin" aslında eşyaymış: yeni ölçüm zemin sayılır, hafıza ona döner.
+      Barometrenin yavaş kayması yine izlenir.
 - **Bekleyenler:**
   - (11) Sahibi hipotezin güçlendirilmesini istedi. Nested gerçek dünya verisiyle eğitildi; simülasyonun görüntüsünde
     şaşabilir ("elma tadımcısına ayva tattırmak"). Kendi veri setlerimizde (gerçek görüntü, gerçek derinlik) yukarı
     bakışta aynı sapma var mı, doğrulanacak.
+    - **Doğrulandı (2026-12-14 öğle; `data\araclar\simulasyon\yukari_bakis.py`, sonuç `data\analiz\yukari_bakis\`):**
+      Nested'in ham ölçeği (d̂/g, ToF'suz; 3 karelik pencere, 0,2–6 m) üç kaynakta, eğime göre:
+
+      | Kaynak | Aşağı (< −25°) | Hafif aşağı | Düz (±8°) | Yukarı (> 8°) |
+      |---|---|---|---|---|
+      | Bizim simülasyon (ICL'nin modeli, Open3D) | 0,888 | 0,908 | 0,899 | 0,659 (+20°: 0,616) |
+      | ICL-NUIM'in kendi görüntüleri (aynı oda, POV-Ray) | — | 0,901 | 0,956 | 1,050 |
+      | TUM RGB-D (gerçek Kinect; eğim ivmeölçerden) | 0,960 | 0,954 | 0,908 | 0,877 |
+
+      Aynı odanın gerçekçi çizimlerinde ve gerçek görüntüde yukarı bakışta büyük kısalma yok; TUM'da hafif bir eğilim
+      var (aşağıdan yukarıya %8). Kısalma bizim çizimimizden: hipotez doğrulandı. Pencere sayıları: sim 80, ICL 149,
+      TUM 324.
+    - **Çizimin hangi yanı:** yumuşatma (2 kat büyük çizip küçültmek), aydınlatma (gama 0,6) ve ICL'nin 4:3 kamerası
+      kısalmayı gidermedi: +20°'de düze göre oran 0,66; değişkelerle 0,67–0,70 (`cizim_deneme.py`, `cizim_oran.py`).
+      Kalan farklar: Open3D'nin pişmiş ışık dokularıyla çizimi ile POV-Ray'in ışık hesabı ve bakış yerleri (bizim
+      iki noktamız, ICL'nin yolları). Kesin ayrım için çizimimizi ICL'nin kendi pozlarında karşılaştırmak gerekir
+      (pozların hizalanması gerekiyor).
+    - **Sıradaki (sahibinin talimatı):** öneri (yeni pencerenin ölçeğini çapalardan taşımak) yalnız simülasyonda
+      açılan bir ayar olarak uygulanır. ToF'un ölçemediği bakışlarda (yukarı) çarpan 1'e dönmek yerine çapalardan
+      gelir. Sonra gerçek veride (veri setleri, kayıtlar) sınanır ve sahibine hatırlatılır.
     - Yalnız simülasyondaysa öneri (pencerenin ölçeğini çapalardan taşımak) yalnız simülasyonda uygulanır:
       simülasyon testlerine güvenle devam edilsin.
     - Gerçek veride de işe yararsa sonra düşünülür; sahibine testlerden sonra hatırlatılacak.

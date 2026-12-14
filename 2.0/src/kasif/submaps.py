@@ -54,6 +54,7 @@ RIGID_M, RIGID_DEG = (
     0.03,
     1.0,
 )  # katı uydurmadan sonra üyenin yeni yerinden en çok bu kadar farkı: yoksa yeniden kurulur
+BAND_REACH_M = 1.0  # bantlı kıyı sorgusu bu yarıçapta arar: emniyetin eşikleri (0,25 ve 0,5 m) içinde kalır
 SUBMAP_BLOCKS = 1_000  # parçanın başlangıçta ayırdığı blok yeri (~10 MB; gerekince büyür). Tek parça haritanınki
 # (20 000, ~200 MB) her parçaya ayrılınca EuRoC'ta bellek 15 GB'ı aştı (2026-12-10)
 
@@ -115,7 +116,8 @@ class Atlas:
         self._shores: dict[int, _Shore] = {}  # parça → kıyısı (artımlı)
         self._walls: dict[int, tuple[int, Floats, o3d.geometry.KDTreeFlann | None]] = {}  # parça → (sürüm, dolu
         # küpler parçanın koordinatında, arama ağacı)
-        self._shore_tree: tuple[tuple[int, ...], o3d.geometry.KDTreeFlann | None] | None = None  # (sürümler, ağaç)
+        self._shore_tree: tuple[tuple[int, ...], o3d.geometry.KDTreeFlann | None, Floats] | None = None  # sürümler,
+        # ağaç, kıyının noktaları
         self._fused: Map | None = None  # birleşik harita (önbellek)
         self.rebuilt = 0  # yeniden kurulan parça sayısı (move)
 
@@ -201,8 +203,10 @@ class Atlas:
         out: Floats = np.vstack(found)
         return out
 
-    def clearance(self, points: Floats, shore: bool = True) -> Floats:
+    def clearance(self, points: Floats, shore: bool = True, band: float | None = None) -> Floats:
         """Noktaların en yakın engele uzaklığı, m (Map.clearance gibi: boş olmayan noktada 0, engel yoksa sonsuz).
+        band verilirse kıyı yalnız noktanın yüksekliğinin ±band içinde sayılır (en çok BAND_REACH_M'ye kadar aranır;
+        dolu küpler her yönde). Emniyetin yol denetimi için: düz uçan drone yalnız kendi yüksekliğindekine çarpar.
         Dolu küplerin arama ağacı parça başına, parçanın koordinatında tutulur (parça değişmedikçe yeniden kurulmaz);
         kıyınınki bütün harita için, harita değişince. Emniyet bekçisi bunu saniyede 10 kez sorar: önbelleksiz hâli
         harita her değiştiğinde parça sayısıyla büyüyerek saniyeler sürüyordu (26 parçada 4,6 s; 2026-12-12)."""
@@ -221,10 +225,12 @@ class Atlas:
             versions = (self._epoch, *(s.version for s in self.submaps))
             if self._shore_tree is None or self._shore_tree[0] != versions:
                 cells = self._shore_points()
-                self._shore_tree = (versions, o3d.geometry.KDTreeFlann(_cloud(cells)) if len(cells) else None)
-            tree = self._shore_tree[1]
+                tree = o3d.geometry.KDTreeFlann(_cloud(cells)) if len(cells) else None
+                self._shore_tree = (versions, tree, cells)
+            _, tree, cells = self._shore_tree
             if tree is not None:
-                best = np.minimum(best, _nearest(tree, query))
+                near = _nearest(tree, query) if band is None else _nearest_in_band(tree, cells, query, band)
+                best = np.minimum(best, near)
         out[free] = best
         return out
 
@@ -352,6 +358,20 @@ class Atlas:
 def _nearest(tree: o3d.geometry.KDTreeFlann, points: Floats) -> Floats:
     """Her noktanın ağaçtaki en yakın noktaya uzaklığı, m."""
     return np.array([math.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points])
+
+
+def _nearest_in_band(tree: o3d.geometry.KDTreeFlann, cells: Floats, points: Floats, band: float) -> Floats:
+    """Her noktanın, yüksekliği kendisininkinin ±band içinde olan en yakın ağaç noktasına uzaklığı, m (KDA: yükseklik
+    z ekseninde). BAND_REACH_M'den uzaktakiler aranmaz: sonsuz."""
+    out = np.full(len(points), np.inf)
+    for k, point in enumerate(points):
+        count, found, squared = tree.search_radius_vector_3d(point, BAND_REACH_M)
+        if count:
+            index = np.asarray(found)
+            inside = np.abs(cells[index, 2] - point[2]) <= band
+            if inside.any():
+                out[k] = math.sqrt(float(np.asarray(squared)[inside].min()))
+    return out
 
 
 def _cloud(points: Floats) -> o3d.geometry.PointCloud:

@@ -2,11 +2,13 @@
 temkinli durum ve birleşik kıyı. Derinlik sahte motorun kutu odasından (kusursuz)."""
 
 import numpy as np
+import open3d as o3d
 import pytest
 
 from kasif import chain, mapping, submaps
 from kasif.engine import processed_size
 from kasif.fake_engine import FOCAL_RATIO, FakeEngine, Orbit, Room
+from kasif.submaps import _cloud, _nearest_in_band
 
 IMAGE = np.zeros((48, 64, 3), np.uint8)
 AHEAD = np.array([1.71, 0.0, 0.99])  # 0. kameranın bakış ışınında, 1,5 m önde: görülmüş boşluk (test_mapping'deki gibi)
@@ -237,3 +239,17 @@ def test_cached_shore_and_clearance_match_a_full_recount() -> None:
     atlas.move(bent)
     same()
     assert atlas.rebuilt >= 1
+
+
+def test_shore_in_band_counts_only_near_the_flight_height() -> None:
+    """Bantlı kıyı sorgusu (emniyetin yol denetimi): sınır değerleri. Nokta 1,2 m yükseklikte (KDA'da z = −1,2), bant
+    ±0,3 m: 0,29 m üstteki kıyı sayılır, 0,31 m üstteki sayılmaz; aramanın yarıçapı BAND_REACH_M."""
+    here = np.array([[0.0, 0.0, -1.2]])
+    cells = np.array([[0.0, 0.0, -1.49], [0.0, 0.0, -1.51], [0.0, 0.6, -1.2]])  # 0,29 ve 0,31 m üstte; 0,6 m yanda
+    tree = o3d.geometry.KDTreeFlann(_cloud(cells))
+    assert _nearest_in_band(tree, cells, here, 0.3)[0] == pytest.approx(0.29)
+    assert _nearest_in_band(tree, cells, here, 0.2)[0] == pytest.approx(0.6)  # yalnız yandaki
+    alone = cells[1:2]
+    assert np.isinf(_nearest_in_band(o3d.geometry.KDTreeFlann(_cloud(alone)), alone, here, 0.3)[0])  # bandın dışında
+    far = np.array([[submaps.BAND_REACH_M + 0.1, 0.0, -1.2]])
+    assert np.isinf(_nearest_in_band(o3d.geometry.KDTreeFlann(_cloud(far)), far, here, 0.3)[0])

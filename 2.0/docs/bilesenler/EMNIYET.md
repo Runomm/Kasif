@@ -68,6 +68,13 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   üçüncü bakışta "Engel 0,01 m" ile durdu ve ilerleyemedi; en yakın dolu küp 0,8 m'deydi. Bilinmeyen yer ancak oraya
   gidilirse tehlikedir: durma yolunun ilerisindeki noktalarda kıyı engel sayılmaya devam eder (`Station.clearance`'ın
   `shore` seçeneği).
+- **Yolda kıyı yalnız uçuş bandında** (sahibinin kararı ve şartı, 2026-12-14): giderken kamera önü ve yeri görür,
+  önün üstünü görmez. Kıyı her yönde sayılınca drone yeni bir bölgeye girerken dur-kalk yapıyordu (iki odalı keşifte
+  5 s'de 5 kez "dur: engel 0,20–0,25 m"; gerçek engel 1 m'den uzaktaydı). Artık yolun noktalarında kıyı yalnız
+  noktanın yüksekliğinin ±0,3 m'sinde sayılır (`shore_band_m`; `clearance`'ın `band` seçeneği); dolu küpler her
+  yönde. Bant dronun boyunu ve DJI'ın konum tutmasının (OPTI) kendiliğinden inip çıkmasını kapsar: sahibinin
+  uyarısı, "düz gidiyoruz" sanırken drone yükselip alçalabilir. OPTI ölçülünce ayarlanır; sınır değerleriyle
+  simülasyonda sınanır.
 - **DJI'ın refleksleriyle uyum** (karar 0011): DJI zemine 0,5 m kala alçalmayı durdurur, altta beliren cisimde yükselir.
   Kâşif bunlardan önce davranır: 0,7 m'de uyarır, otonomda alçalmaya izin vermez.
 - **Uçmuyorken** (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır: masada haritanın geride kalması tehlike
@@ -99,8 +106,8 @@ henüz yok; bugün iki basamak (yavaşla, dur) yetiyor ve sınanabiliyor.
 ## Ayarlar
 
 Eşikler `kasif.safety.Thresholds`'ta; başlangıç değerleridir (sahibinin kuralı: eşikler veriyle iyileştirilir). Uçuş
-gününde gerçek değerlerle yeniden bakılacak: hattın gerçek gecikmesi (6a'nın ölçümü), DJI'ın konum tutması (OPTI),
-frenin ivmesi.
+gününde gerçek değerlerle yeniden bakılacak: hattın gerçek gecikmesi (6a'nın ölçümü), DJI'ın konum tutması (OPTI;
+yoldaki kıyı bandı `shore_band_m` = 0,3 m onun inip çıkmasına göre), frenin ivmesi.
 
 ## Hata durumları
 
@@ -124,7 +131,8 @@ frenin ivmesi.
 - ToF 0,45 m: uyarı; otonomda alçalma yasak;
 - durma yolunda engel: 1 m/s'de duvara gider (dur), 0,3 m/s'de bulgu yok, duvara yakın havada (yavaşla, dur);
 - gecikme telafisi: 0,4 s önceki yer duvardan 0,6 m uzak, ama kuzeye 1 m/s: şimdi 0,2 m (dur);
-- bilinmeyen yere gidiş uyarısı; durulan yerde kıyı engel sayılmaz, gidilen yolda sayılır; bulguların sıralanması;
+- bilinmeyen yere gidiş uyarısı; durulan yerde kıyı engel sayılmaz, gidilen yolda sayılır (yalnız uçuş bandında;
+  kıyının bandın 0,29 m'si sayılır, 0,31 m'si sayılmaz: `test_submaps`); bulguların sıralanması;
 - bekçi: otonomda tehlike başına bir dur komutu, elle uçuşta komut yok, bakamayan bekçi "dur" der, kendi iş
   parçacığında çalışır, yardımcıların (fark taraması) öğütlerini ekler, yollanamayan dur komutunu bağlantı dönünce
   yeniden dener, karar değiştikçe günlüğe bir satır yazar (aynı karar yinelenmez).

@@ -12,7 +12,7 @@ import pytest
 
 from kasif import protocol, safety
 from kasif.mapping import FREE, OCCUPIED, UNKNOWN
-from kasif.safety import AUTONOMOUS, Supervisor, Watch
+from kasif.safety import AUTONOMOUS, Supervisor, Thresholds, Watch
 from kasif.station import Status
 
 T = 100_000.0
@@ -60,7 +60,7 @@ def wall_state(points: np.ndarray) -> np.ndarray:
     return np.where(np.asarray(points)[:, 1] >= 1.0, OCCUPIED, FREE).astype(np.int8)
 
 
-def wall_clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
+def wall_clearance(points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
     return np.clip(1.0 - np.asarray(points)[:, 1], 0.0, None)
 
 
@@ -168,7 +168,7 @@ def test_moving_into_unknown_space_warns() -> None:
     def state(points: np.ndarray) -> np.ndarray:
         return np.where(np.asarray(points)[:, 1] >= 0.3, UNKNOWN, FREE).astype(np.int8)
 
-    def clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
+    def clearance(points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
         return np.full(len(points), 2.0)
 
     moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
@@ -179,7 +179,7 @@ def test_unseen_space_counts_only_where_the_drone_goes() -> None:
     """Kamera yalnız önünü görür: yerinde dönen drone gördüğü bölgenin kıyısında durur. Durulan yerde yalnız dolu küpler
     engel sayılır; durma yolunun ilerisinde kıyı da."""
 
-    def clearance(points: np.ndarray, shore: bool = True) -> np.ndarray:
+    def clearance(points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
         return np.full(len(points), 0.03 if shore else 0.9)  # kıyı 3 cm'de, dolu küp 0,9 m'de
 
     def state(points: np.ndarray) -> np.ndarray:
@@ -189,6 +189,24 @@ def test_unseen_space_counts_only_where_the_drone_goes() -> None:
     assert codes(Supervisor(AUTONOMOUS).check(hovering, clearance, state)) == {}
     moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
     assert codes(Supervisor(AUTONOMOUS).check(moving, clearance, state)) == {"engel": "dur"}
+
+
+def test_unseen_space_on_the_way_counts_only_in_the_flight_band() -> None:
+    """Giderken kamera önün üstünü görmez: yolda bilinmeyenin kıyısı yalnız uçuş yüksekliğinin ±shore_band_m'sinde
+    sorulur (OPTI'nin inip çıkmasına pay; sahibinin şartı, 2026-12-14). Durulan yerde yine yalnız dolu küpler."""
+    asked: list[tuple[bool, float | None]] = []
+
+    def clearance(points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
+        asked.append((shore, band))
+        return np.full(len(points), 0.9)
+
+    def state(points: np.ndarray) -> np.ndarray:
+        return np.full(len(points), FREE, np.int8)
+
+    moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
+    Supervisor(AUTONOMOUS).check(moving, clearance, state)
+    assert asked == [(True, Thresholds().shore_band_m), (False, None)]
+    assert Thresholds().shore_band_m == 0.3
 
 
 def test_doubtful_last_view_and_ordering() -> None:
@@ -206,7 +224,7 @@ class Line:
     def status(self) -> Status:
         return self.now
 
-    def clearance(self, points: np.ndarray, shore: bool = True) -> np.ndarray:
+    def clearance(self, points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
         if self.broken:
             raise RuntimeError("harita okunamadı")
         return wall_clearance(points)
@@ -218,7 +236,7 @@ class Line:
 def test_watch_sends_one_stop_per_danger_when_autonomous() -> None:
     sent: list[str] = []
     line = Line(status(telemetry_age_ms=2000.0))
-    watch = Watch(line, Supervisor(AUTONOMOUS), command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type]
+    watch = Watch(line, Supervisor(AUTONOMOUS), command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type,func-returns-value]
     watch.check()
     watch.check()
     assert sent == ["stop"]  # tehlike sürerken yeniden yollanmaz
@@ -233,7 +251,7 @@ def test_watch_sends_one_stop_per_danger_when_autonomous() -> None:
 def test_watch_in_manual_flight_only_shows() -> None:
     sent: list[str] = []
     line = Line(status(telemetry_age_ms=2000.0))
-    watch = Watch(line, command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type]
+    watch = Watch(line, command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type,func-returns-value]
     assert watch.check()[1].level == "dur"
     assert sent == []
 
@@ -241,7 +259,7 @@ def test_watch_in_manual_flight_only_shows() -> None:
 def test_watch_that_cannot_look_says_stop() -> None:
     sent: list[str] = []
     line = Line(status(), broken=True)
-    watch = Watch(line, Supervisor(AUTONOMOUS), command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type]
+    watch = Watch(line, Supervisor(AUTONOMOUS), command=lambda name, args: sent.append(name) or len(sent))  # type: ignore[arg-type,func-returns-value]
     _, verdict, _ = watch.check()
     assert verdict.level == "dur"
     assert verdict.findings[0].code == "denetçi"
