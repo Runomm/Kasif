@@ -99,7 +99,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
 | 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
-| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Pazartesi (2026-12-21) sunumu; sahibinin (12b) seçeneği kararı ("Sahibin kararları (2026-12-15)"); arka planda kuyruğun kalanı (`data\araclar\simulasyon\yeniden_kosu_devam.sh`, akış `yeniden_kosu\sira.log`), bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`); keşfin iki sorunu (Sıradaki işler 6a) |
+| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Pazartesi (2026-12-21) sunumu; sahibinin (12b) seçeneği kararı ("Sahibin kararları (2026-12-15)"); bu gece kuyruğun kalanı (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, akış `yeniden_kosu\sira.log`), bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`); keşfin iki sorunu (Sıradaki işler 6a) |
 
 ## Sıradaki işler (sırayla)
 
@@ -851,8 +851,10 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
   - Keşif, ICL, Nested: 360 ve curious kipi ilk taramadan sonra ikinci durak bulamadı (27,5 m²; harita 7,8–8,0 cm).
   - Keşif, ICL, ideal algı, 360 kipi: 3 durak, 2,2 m yol, sonra "dönüş yolu bulunamadı"; harita hatası ortanca
     13 cm (ideal algıda olmamalı; incelenecek).
-  - Oturum kapanınca curious kipinin ideal keşfinde durdu; kalanı `yeniden_kosu_devam.sh` ile sürüyor (3 keşif,
-    sonra veri testleri A ve B).
+  - Oturum kapanınca curious kipinin ideal keşfinde durdu; kalanı `yeniden_kosu_devam.sh` ile sürdü: ICL curious
+    ideal ve iki odada 360 ideal bitti. Sahibinin isteğiyle ("bu testleri bu gece yapalım şuan çıkmam lazım") 21:12'de
+    durduruldu; iki odada curious ideal yarıda kaldı. **Gece koşulacak:** `data\araclar\simulasyon\yeniden_kosu_gece.sh`
+    (iki odada curious ideal, veri testleri A ve B).
 
 ## Gece çalışması (2026-12-14)
 
