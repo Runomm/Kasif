@@ -42,7 +42,8 @@ havuzda yer kaplamaz, yeni parça başlatmaz, birini çıkar'ın suçlaması da 
 ToF'la ölçek (Faz 4a; kasif.scale): ölçek verilirse her pencerenin derinliği ve yer değişimleri o anki çarpanla
 (Scale.factor) çarpılır; yerleştirilen her şüphesiz kareden (zemin görünüyor, ToF geçerli) yeni bir ölçüm alınır.
 Çarpan kestirime yavaşça yaklaşır (anahtar kare başına en çok %2): birden sıçrasa çapalar pencereyi tutmazdı. Yükseklik
-çapası verilirse kabul edilen ToF ölçümleri kameranın yüksekliğini de düzeltir."""
+çapası verilirse kabul edilen ToF ölçümleri kameranın yüksekliğini de düzeltir. Ölçeğin taşınması açıksa (Scale.carry;
+yalnız simülasyonda) pencerenin çarpanı çapalardan gelir; ToF taşınan ölçeği düzeltir (kasif.scale)."""
 
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ import numpy as np
 
 from kasif.engine import Engine, Floats, Image, Result, Window
 from kasif.evaluation import align_rotations, angle, camera_rotation
-from kasif.scale import TOF_OFFSET_M, Anchor, Scale, floor_height, scaled
+from kasif.scale import TOF_OFFSET_M, Anchor, Scale, floor_height
 from kasif.selector import Keyframe
 
 JUMP_DEG = 45.0  # çapa, yeni kareye ve öbür çapaya bundan yakın bakmalı (sıçrama kuralı; karar 0011)
@@ -106,6 +107,7 @@ class Placement:
     joined: Floats | None  # 4 × 4, ilk parçanın koordinatında (parça köprüleriyle); köprü kurulamadıysa None
     result: Result | None  # pencerenin sonucu (derinlik haritaya gider); yeni parçanın ilk karesinde None
     floor: bool = False  # ToF zemini ölçtü: ölçek bu ölçümü kabul etti (yükseklik çapası; kasif.loop)
+    factor: float = 1.0  # pencereye uygulanan ölçek çarpanı (kasif.scale: ToF'tan ya da çapalardan)
 
 
 @dataclass(frozen=True)
@@ -195,13 +197,18 @@ class Chain:
     def _measure(self, placement: Placement, clues: Clues) -> Placement:
         """ToF'la ölçeğin ölçümü (zemin görünüyorsa) ve yükseklik çapası (ölçüm kabul edildiyse). Sonuç: kare, çapa
         uygulandıysa yüksekliği düzeltilmiş."""
-        result = placement.result  # yeni kare pencerenin sonuncusu; derinliği o anki ölçekle çarpılmış
-        if self.scale is None or self.up is None or result is None:
+        result = placement.result  # yeni kare pencerenin sonuncusu; derinliği pencerenin çarpanıyla çarpılmış
+        if self.scale is None or result is None:
+            return placement
+        if self.up is None:  # zemin aranamaz: ölçek yalnız taşınır
+            self.scale.keep(result)
             return placement
         floor = floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
         pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(clues.attitude[:, 2] @ self.up)))))  # bakış, ufka göre
-        raw = None if floor is None else floor / self.scale.factor
+        raw = None if floor is None else floor / placement.factor
         accepted = self.scale.add(clues.tof, clues.altitude, raw, pitch)
+        tof = clues.tof
+        self.scale.keep(result, (tof + TOF_OFFSET_M) / floor if accepted and tof and floor else None)
         placement = dataclasses.replace(placement, floor=accepted)
         pairs = self._rotations[placement.segment][-RECENT * 3 :]
         if self.anchor is not None and self.scale.resets != self._resets:  # önceki "zemin" eşyaymış (kasif.scale)
@@ -218,7 +225,7 @@ class Chain:
         return dataclasses.replace(placement, pose=pose, joined=None if join is None else join @ pose)
 
     def _place(self, frame_id: int, image: Image, clues: Clues, anchors: list[_Link]) -> Placement:
-        result = self._run([(a.id, a.image) for a in anchors] + [(frame_id, image)])
+        result, factor = self._run([(a.id, a.image) for a in anchors] + [(frame_id, image)])
         pose, spread_m, spread_deg = locate([a.pose for a in anchors], result.poses)
         turn = turn_error(anchors[-1], pose, clues.attitude)
         climb = self._climb(anchors[-1], pose, clues)
@@ -249,6 +256,7 @@ class Chain:
             blamed,
             None if join is None else join @ pose,
             result,
+            factor=factor,
         )
 
     def _recheck(
@@ -259,7 +267,7 @@ class Chain:
         if len(anchors) == 1:
             return pose, "şüpheli", None
         older, newer = anchors
-        pair = self._run([(older.id, older.image), (newer.id, newer.image)])
+        pair, _ = self._run([(older.id, older.image), (newer.id, newer.image)])
         if not agree(np.linalg.inv(pair.poses[0]) @ pair.poses[1], np.linalg.inv(older.pose) @ newer.pose):
             self._recent = deque(
                 (dataclasses.replace(link, anchor=False) if link is newer else link for link in self._recent),
@@ -293,13 +301,14 @@ class Chain:
 
     def _estimate(self, anchor: _Link, frame_id: int, image: Image) -> Floats:
         """Yeni karenin yeri, yalnız bu çapayla iki karelik pencereden."""
-        result = self._run([(anchor.id, anchor.image), (frame_id, image)])
+        result, _ = self._run([(anchor.id, anchor.image), (frame_id, image)])
         estimate: Floats = anchor.pose @ np.linalg.inv(result.poses[0]) @ result.poses[1]
         return estimate
 
-    def _run(self, frames: list[tuple[int, Image]]) -> Result:
+    def _run(self, frames: list[tuple[int, Image]]) -> tuple[Result, float]:
+        """Pencerenin ölçeklenmiş sonucu ve uygulanan çarpan."""
         result = self.engine.run(Window([image for _, image in frames], [i for i, _ in frames], self.intrinsics))
-        return result if self.scale is None else scaled(result, self.scale.factor)
+        return (result, 1.0) if self.scale is None else self.scale.apply(result)
 
     def _bridge(self, clues: Clues) -> Floats | None:
         """Yeni parçanın ilk karesinin ilk parçanın koordinatındaki pozu. Son yerleştirilen karenin parçası gimbale

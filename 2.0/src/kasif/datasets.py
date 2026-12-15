@@ -31,7 +31,7 @@ Karartma (--karart; kasif.darkness): her dizi, ışığı doğrusal ışıkta 1;
 seçicinin karanlık sınırını (selector.DARK_MEAN) verir.
 
 Kullanım (2.0 klasöründe): .venv/Scripts/python scripts/veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...]
-[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--harita] [--dongu [--karsilastir]]]
+[--karart karanlik|kazanc [--kat K ...]] [--zincir [--olcek [--capa]] [--tasima] [--harita] [--dongu [--karsilastir]]]
 [--harita --boy 1 3 6]"""
 
 from __future__ import annotations
@@ -151,6 +151,7 @@ def chains(
     anchor: bool = False,
     loops: dict[str, Settings] | None = None,
     progress: Callable[[dict[str, dict[str, Any]], dict[str, dict[str, float]]], None] | None = None,
+    carry: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
     """Seçilen dizilerde anahtar kareleri sırayla zincire ekler ve zinciri gerçek konuma göre ölçer (chain_score).
     tof: zincir ToF'la ölçeği düzeltir (kasif.scale; yalnız EuRoC'ta, dünyanın yukarısı bilindiği için); ölçüye son
@@ -159,7 +160,9 @@ def chains(
     (<dizi>_harita.ply gerçeğe oturtulmuş, <dizi>_gercek.ply). loops: döngü kapamanın değişkenleri (ad → ayarlar);
     her biri aynı zincirle kendi poz grafiğini (ve out verilince alt haritalı haritasını) kurar; ölçüleri
     ölçülerin "loops" alanında, değişkenin adıyla (loop_score, map_scores). progress: her dizi bitince o ana kadarki
-    sonuçlarla çağrılır (ara kayıt). Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki gibi)."""
+    sonuçlarla çağrılır (ara kayıt). carry: zincir ölçeği çapalardan taşır (kasif.scale; simülasyonun ayarının
+    gerçek veride sınanması); EuRoC'ta ToF taşınan ölçeği düzeltir. Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki
+    gibi)."""
     chosen = [(name, folder) for name, folder in find(root) if not only or any(o in name for o in only)]
     scores: dict[str, dict[str, Any]] = {}
     info: dict[str, dict[str, float]] = {}
@@ -174,7 +177,7 @@ def chains(
             info[name] = _info(sequence, keys)
             gravity = (folder / "mav0").is_dir()  # EuRoC: dünyanın z'si yukarı
             ground = euroc.Ground.load(folder) if gravity and (folder / euroc.SCAN).is_file() else None
-            measure = Scale() if tof and gravity else None
+            measure = Scale(carry=carry) if (tof and gravity) or carry else None
             up = np.array([0.0, 0.0, 1.0]) if gravity else None
             chain = Chain(engine, sequence.intrinsics, up, measure, Anchor() if anchor and measure else None)
             built = None
@@ -735,6 +738,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zincir", action="store_true", help="pencereler yerine canlı katmanın zincirini ölç")
     parser.add_argument("--olcek", action="store_true", help="zincirde ToF'la ölçek düzeltmesi (yalnız EuRoC)")
     parser.add_argument("--capa", action="store_true", help="--olcek'e ek olarak yükseklik çapası")
+    parser.add_argument("--tasima", action="store_true", help="zincirde ölçeği çapalardan taşı (simülasyonun ayarı)")
     parser.add_argument("--dongu", action="store_true", help="--zincir'e ek olarak döngü kapama: döngüsüz ve döngülü")
     parser.add_argument("--karsilastir", action="store_true", help="--dongu'ya ek olarak doğrulamasız ve GNC'siz")
     parser.add_argument(
@@ -764,7 +768,16 @@ def main(argv: list[str] | None = None) -> int:
             (out / "zincir.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
 
         scores, info = chains(
-            make_engine, data / "veri_setleri", args.hizli, args.dizi, args.olcek, maps, args.capa, variants, write
+            make_engine,
+            data / "veri_setleri",
+            args.hizli,
+            args.dizi,
+            args.olcek,
+            maps,
+            args.capa,
+            variants,
+            write,
+            carry=args.tasima,
         )
         write(scores, info)
         print(chain_table(scores))

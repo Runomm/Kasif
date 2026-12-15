@@ -54,6 +54,9 @@ class Settings:
 
     limits: Limits = LIVE  # kare seçicinin kipi: canlıda titiz (karar 0011)
     tof: bool = True  # ToF'la ölçek ve yükseklik çapası
+    # Ölçeği çapalardan taşımak (kasif.scale): sahibinin kararı (2026-12-15) şimdilik yalnız simülasyonda açık; gerçek
+    # veride sınanınca yeniden değerlendirilir.
+    carry: bool = False
     # Poz grafiği ve döngü kapama (Faz 5). Canlı motorda kopan zincir yamanmaz: parça köprüsü yok, yeni parça bir
     # döngüyle bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
     loops: LoopSettings = field(default_factory=lambda: LoopSettings(bridge=False))
@@ -127,7 +130,7 @@ class Station:
         self._telemetry = telemetry
         self._camera, self._camera_size = camera, camera_size
         self.selector = Selector(self.settings.limits)
-        self.scale = Scale() if self.settings.tof else None
+        self.scale = Scale(carry=self.settings.carry) if self.settings.tof else None
         self.atlas = Atlas()
         self.chain: Chain | None = None
         self.loops: Loops | None = None

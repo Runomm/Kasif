@@ -239,6 +239,16 @@ def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recordi
     assert sample.attitude == samples[3].attitude
 
 
+def test_scale_carrying_is_off_unless_asked() -> None:
+    """Ölçeğin çapalardan taşınması canlı hatta kapalı; yalnız simülasyon açar (sahibinin kararı, 2026-12-15)."""
+    live_line = station.Station(FakeEngine(pose), lambda: 0.0)
+    sim_line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=True))
+    assert live_line.scale is not None
+    assert not live_line.scale.carry
+    assert sim_line.scale is not None
+    assert sim_line.scale.carry
+
+
 def test_live_engine_does_not_patch_a_broken_chain(flight: recording.Recording) -> None:
     """Canlı motorda parça köprüsü yok (sahibinin kararı, 2026-12-13): kopan zincirin yeni parçası bir döngüyle
     bağlanana kadar haritaya girmez. Kesintisiz uçuşta harita durmaz."""

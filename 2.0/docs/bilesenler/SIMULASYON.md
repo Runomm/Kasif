@@ -151,7 +151,8 @@ değiştirir.
 - `MeshScene.load(obj)`, `MeshScene.box(...)`, `view(pose, camera, size)`, `below(point)`, `clearance(point)`,
   `distance(points)`.
 - `TruthEngine(scene, truth, camera)`: ideal algı; `truth` paket numarasından gerçek pozu verir; `run(window)`.
-- `run.session(...)`: sanal köprü, istasyon ve bekçiyi kurar (`Sim`); `run.fly(scene, start, engine=None,
+- `run.session(...)`: sanal köprü, istasyon (ölçeğin çapalardan taşınması açık; aşağıda, "Bilinen sınırlar") ve
+  bekçiyi kurar (`Sim`); `run.fly(scene, start, engine=None,
   duration_s=None, headings=8, folder=...)`: uçtan uca koşu; `run.scan` tek tarama. `Report`: sonuç, bakış, anahtar
   kare, zincirin parçası, döngü, emniyet olayları, haritanın gerçek yüzeye uzaklığı, durak, yol, bilinen alan.
 - `MeshScene.two_rooms()`: iki odalı sahne.
@@ -255,5 +256,11 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   bir gök ve tuğla duvardır (derinliği yok, veri setinin derinliğinde de pencere boş). ICL'nin pişmiş ışığında tavanın
   köşeleri koyu.
 - **İdeal algı** yalnız mantığı sınar: Nested'in hatası, zincirin kopması ve sahte duvarlar orada görülmez.
+- **Nested'in ölçeği çizimlerimizde yukarı bakışta kısa** (+20°'de gerçeğin ~%66'sı). Aynı odanın ICL'deki kendi
+  görüntülerinde, TUM'da ve ETH3D'nin gerçek tavanında bu yok; nedeni bulunamadı (kenar basamakları, karanlık, en-boy
+  oranı, gürültü ve ince doku değil; DURUM, soru 11). Bu yüzden simülasyonun istasyonu ölçeği çapalardan taşır
+  (sahibinin kararı, 2026-12-15; [OLCEK](OLCEK.md), madde 7); canlı hatta bu ayar kapalı. Simülasyon gerçek hattan bu
+  kadar ayrılır. Nested'in yukarı bakışta yönü de daha sık şaşıyor (+20°'de pencerelerin %6'sında > 5°; ETH3D'nin
+  gerçek tavanında da %8): bu düzeltilmedi.
 - Open3D'nin ekran kartı çizicisi (Filament, Vulkan) bu bilgisayarda çizimlerin yaklaşık yarısında tamamen siyah
   kare döndürdü (2026-12-14). Bu yüzden ışın izleme kullanılıyor.

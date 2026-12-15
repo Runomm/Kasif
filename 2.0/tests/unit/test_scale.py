@@ -294,3 +294,118 @@ def test_scale_comes_from_similar_views() -> None:
     for _ in range(20):
         estimate.add(1.0, 5.0, None, pitch=0.0)  # ileri bakış: zemin görünmüyor
     assert estimate.factor == pytest.approx(1.0)
+
+
+def scan_pose(index: int) -> np.ndarray:
+    """Otopilotun 360 taramasının bakışları (yılan düzeni): 12 yön, her yönde aşağı (−35°), düz ve yukarı (+20°);
+    kamera 0,3 m'lik çemberde, 1,2 m yükseklikte. 36'dan sonra tarama yinelenir."""
+    turn, row = divmod(index % 36, 3)
+    pitch = ((-35.0, 0.0, 20.0) if turn % 2 == 0 else (20.0, 0.0, -35.0))[row]
+    heading, tilt = np.radians(30.0 * turn), np.radians(pitch)
+    position = np.array([0.3 * np.cos(heading), 0.3 * np.sin(heading), 1.2])
+    ahead = np.array([np.cos(heading) * np.cos(tilt), np.sin(heading) * np.cos(tilt), np.sin(tilt)])
+    return look_at(position, position + ahead)
+
+
+class ViewBias:
+    """Simülasyondaki Nested gibi (DURUM, soru 11): pencerenin ölçeği içeriğine bağlı. Yukarı bakan kareler pencereyi
+    kısaltır: hiçbiri yukarı bakmıyorsa 0,89; hepsi bakıyorsa 0,66."""
+
+    def __init__(self) -> None:
+        self.engine = FakeEngine(scan_pose)
+
+    def run(self, window: Window) -> Result:
+        up = np.mean([scan_pose(i)[2, 2] > 0.1 for i in window.ids])  # bakış yönünün yukarı bileşeni
+        return scale.scaled(self.engine.run(window), 0.89 - 0.23 * float(up))
+
+    def close(self) -> None:
+        self.engine.close()
+
+
+def test_carry_takes_the_scale_of_the_anchors() -> None:
+    """Dayanaksız pencere factor'la ölçeklenir; yerleşen karenin derinliği dayanak olur (penceredeki dayanaksız kare
+    de: yeni parçanın ilk karesi). Sonraki pencerenin çarpanı dayanağın bu penceredeki derinliğine oranıdır."""
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale(carry=True)
+    first = engine.run(Window([IMAGE, IMAGE], [0, 1]))
+    out, factor = estimate.apply(scale.scaled(first, 0.8))
+    assert factor == 1.0
+    estimate.keep(out)
+    window = engine.run(Window([IMAGE, IMAGE, IMAGE], [0, 1, 2]))
+    later, factor = estimate.apply(scale.scaled(window, 0.6))
+    assert factor == pytest.approx(0.8 / 0.6)
+    assert np.allclose(later.depth, 0.8 * window.depth, rtol=1e-4)
+    assert np.allclose(later.poses[:, :3, 3], 0.8 * window.poses[:, :3, 3], atol=1e-6)
+
+
+def test_carry_is_off_by_default() -> None:
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale()
+    out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [0, 1])))
+    estimate.keep(out)
+    _, factor = estimate.apply(scale.scaled(engine.run(Window([IMAGE, IMAGE], [1, 2])), 0.6))
+    assert factor == 1.0
+
+
+def test_tof_corrects_the_carried_scale_slowly() -> None:
+    """Motor %10 kısa ölçüyor. Taşınan ölçeği ToF düzeltir: üç ölçümden sonra kare başına en çok %2. Düzeltilen pay
+    hafızadaki hatalardan düşüldüğü için düzeltme hata kapanınca durur, aşmaz."""
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale(carry=True)
+    shares = []  # her yeni karenin ölçeklenmiş derinliğinin gerçeğe oranı
+    for i in range(1, 16):
+        result = engine.run(Window([IMAGE, IMAGE], [i - 1, i]))
+        out, _ = estimate.apply(scale.scaled(result, 0.9))
+        share = float(np.median(out.depth[-1] / result.depth[-1]))
+        shares.append(share)
+        estimate.keep(out, 1 / share)
+    steps = np.array(shares[1:]) / np.array(shares[:-1])
+    assert shares[:3] == pytest.approx([0.9] * 3)
+    assert shares[3] == pytest.approx(0.9 * (1 + scale.FACTOR_STEP))
+    assert np.all(steps <= 1 + scale.FACTOR_STEP + 1e-6)
+    assert shares[-1] == pytest.approx(1.0, abs=0.002)
+    assert max(shares) <= 1.002
+
+
+def test_a_window_without_anchors_restarts_the_carry() -> None:
+    """Dayanaksız pencerede (yeni parça) taşıma yeniden başlar: eski parçanın hataları unutulur, yeni parçada üç
+    ölçüm toplanmadan düzeltme yok."""
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale(carry=True)
+    for i in range(1, 4):
+        out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [i - 1, i])))
+        estimate.keep(out, 1.0)
+    restart, factor = estimate.apply(engine.run(Window([IMAGE, IMAGE], [10, 11])))
+    assert factor == estimate.factor
+    estimate.keep(restart, 1.2)
+    out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [11, 12])))
+    estimate.keep(out, 1.2)
+    _, factor = estimate.apply(engine.run(Window([IMAGE, IMAGE], [12, 13])))
+    assert factor == pytest.approx(1.0)  # iki ölçüm: düzeltme yok
+
+
+@pytest.mark.parametrize("carry", [False, True])
+def test_carried_scale_keeps_every_view_true(carry: bool) -> None:
+    """Simülasyondaki hata: yukarı bakan kareler pencereyi kısaltıyor, ToF yalnız zemini gören bakışların ölçeğini
+    ölçebiliyor. Taşımasız zincirde çarpan tek, pencerelerin ölçeği farklı: kimi bakışın derinliği %15'ten çok yanlış
+    (bu modelde aşağı bakış %21'e dek uzun). Taşımayla ölçek çapalardan gelir, ToF taşınan ölçeği düzeltir: ikinci
+    turda her bakışın derinliği gerçeğe %3 içinde. İkisinde de zincir kopmuyor."""
+    intrinsics, size = camera()
+    links = chain.Chain(ViewBias(), up=UP, scale=scale.Scale(carry=carry))
+    shares: dict[int, list[float]] = {}  # bakışın eğimi (°) → derinliğin gerçeğe oranı (ikinci tur)
+    verdicts = []
+    for i in range(72):
+        truth = scan_pose(i)
+        height = float(truth[2, 3])
+        placement = links.add(i, IMAGE, chain.Clues(truth[:3, :3], None, height, height - scale.TOF_OFFSET_M))
+        verdicts.append(placement.verdict)
+        if i >= 36 and placement.result is not None:
+            share = np.median(placement.result.depth[-1] / Room().depth(truth, intrinsics, size))
+            shares.setdefault(round(float(np.degrees(np.arcsin(truth[2, 2])))), []).append(float(share))
+    worst = {pitch: max(abs(s - 1) for s in values) for pitch, values in shares.items()}
+    assert links.segments == 1
+    assert "şüpheli" not in verdicts
+    if carry:
+        assert max(worst.values()) < 0.03
+    else:
+        assert max(worst.values()) > 0.15

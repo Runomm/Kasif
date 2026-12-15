@@ -36,7 +36,7 @@ yollarda sürmek.
 | EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; odanın lazer taraması (ToF'un taklidi ve haritanın gerçek yüzeyi için); IMU (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
 | ICL-NUIM | `icl\living_room_trajK_frei_png` | Bilgisayarla çizilmiş oturma odası, 4 dizi (2026-12-08): renkli kare 640 × 480, 30 Hz; kusursuz derinlik; gerçek yol; odanın gerçek yüzey modeli (`icl\living_room_model`, OBJ) | Sabit (odak 481,2 / 480) |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--harita] [--dongu [--karsilastir]]] [--harita --boy 1 3 6]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--tasima] [--harita] [--dongu [--karsilastir]]] [--harita --boy 1 3 6]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
@@ -46,6 +46,8 @@ yollarda sürmek.
     dizide en çok 12 anahtar kare.
   - `--olcek` (`--zincir` ile): zincir ToF'la ölçeği düzeltir ([OLCEK](OLCEK.md)); yalnız EuRoC'ta (ToF ve dünyanın
     yukarısı yalnız orada).
+  - `--tasima` (`--zincir` ile): zincir ölçeği çapalardan taşır (simülasyonun ayarı; [OLCEK](OLCEK.md), madde 7). ToF'suz
+    dizilerde de; EuRoC'ta ToF taşınan ölçeği düzeltir.
   - `--harita`: `--zincir` ile zincirden harita kurulur ve gerçek yüzeyle karşılaştırılır; yalnız `--harita` ile
     pencere boyu deneyi (gerçek yerle, `--boy`'daki boylarla; sonuç `harita.json`). Ölçüler ve yöntem
     [HARITA](HARITA.md)'da.

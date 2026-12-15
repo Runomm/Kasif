@@ -31,7 +31,7 @@ from kasif.sim.drone import Floats
 from kasif.sim.scene import MeshScene
 from kasif.sim.truth import TruthEngine
 from kasif.source import Frame
-from kasif.station import Runner, Station
+from kasif.station import Runner, Settings, Station
 from kasif.sweep import DONE, Sweep
 
 CONNECT_S = 10.0
@@ -183,7 +183,7 @@ def session(
             offset = clock.offset_ms
             return live.now_ms() + (offset if offset is not None else 0.0)
 
-        line = Station(engine, now, lambda: source.last_telemetry, camera)
+        line = Station(engine, now, lambda: source.last_telemetry, camera, settings=Settings(carry=True))
         runner = Runner(line, frames, journal("izleme.jsonl")).start()
         sweep = Sweep(source.command, lambda: source.lag)
         watch = Watch(line, command=source.command, helpers=[sweep], journal=journal("emniyet.jsonl")).start()

@@ -99,7 +99,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
 | 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
-| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d ve sahibinin 2026-12-14 kararlarının uygulaması commit'li (dalın son commit'i: git log) | Sahibinin (11) ve (12)a–b kararları ("Sahibin kararları (2026-12-14), ikinci tur"); sonra simülasyonun düzeltilmesi ve bütün simülasyon testleri baştan |
+| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Sahibinin (12)a–b kararı ("Sahibin kararları (2026-12-15)"); arka planda bütün simülasyon koşuları ve taşımanın gerçek veride sınaması (`data\araclar\simulasyon\yeniden_kosu.sh`, akış `yeniden_kosu\sira.log`); bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`) |
 
 ## Sıradaki işler (sırayla)
 
@@ -140,12 +140,13 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         ölçüm zemin); kalan: simülasyonda iki senaryo.
      3a. [x] Soru 2'nin testleri (ikinci tur): her durum için birim testleri, kopma senaryosu, veri setlerinde eski ve
         yeni kod. Kalan: Nested'le simülasyonda kopma (simülasyon düzelince).
-     3b. [ ] Soru 11: sahibinin kararı bekleniyor (önerim: çapalardan ölçek taşıma, simülasyonda açık ayar). Sonra
-        bütün simülasyon testleri baştan (sahibinin isteği; "Sahibin kararları (2026-12-14), ikinci tur", 12).
+     3b. [x] Soru 11 onaylandı ve uygulandı (2026-12-15; "Sahibin kararları (2026-12-15)"): ölçek çapalardan
+        taşınıyor, simülasyonda açık. [ ] Sırada bütün simülasyon testleri baştan (sahibinin isteği) ve gerçek veride
+        sınama.
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
-     6. [ ] Soru 12: sahibi adım adım açıklama istedi; karar bekliyor.
+     6. [ ] Soru 12: sahibi adım adım, sonra baştan sade anlatım istedi (2026-12-15); (a) ve (b) kararı bekliyor.
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -788,6 +789,26 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
   - **Bütün simülasyon testleri baştan yapılacak** (sahibinin isteği): Nested'li koşuların sonuçları geçersiz sayılır;
     simülasyon düzeltildikten sonra (11) 7b, 7c ve 7d'nin koşuları yinelenir. İdeal algının koşuları Nested'e bağlı
     değil, ama onlar da yinelenecek.
+
+## Sahibin kararları (2026-12-15)
+
+- **(11)** "11'i onaylıyorum". Uygulandı: ölçek çapalardan taşınıyor ([OLCEK](bilesenler/OLCEK.md), madde 7).
+  - Ayar: istasyonun `Settings.carry`; canlı hatta kapalı, simülasyonda açık (`kasif.sim.run`); veri testinde
+    `--tasima`.
+  - Nasıl: her pencerenin çarpanı, penceredeki çapaların derinliğinin kendi pencerelerindeki (ölçeklenmiş)
+    derinliklerine oranından. ToF'un kabul edilen ölçümü taşınan ölçeğin hatasını ölçer; hataların ortancası her yeni
+    karenin dayanağını en çok %2 düzeltir. Dayanak yoksa (yeni parça) eski ToF çarpanı.
+  - Birim testleri (`test_scale.py`, beşi yeni): pencerenin ölçeği içeriğine bağlı bir motorla (simülasyondaki gibi)
+    iki 360 taramada taşımasız zincirde kimi bakış %15'ten çok yanlış; taşımayla ikinci turda her bakış gerçeğe %3
+    içinde, zincir kopmuyor.
+  - Kapı (hızlı): 615 test geçti, kapsam %94,74 (`data\araclar\simulasyon\kapi_tasima2.log`).
+  - Sırada: bütün simülasyon testleri baştan (7b, 7c, 7d; Nested ve ideal) ve gerçek veride sınama (veri setleri).
+    Sonuç sahibine hatırlatılır ("Hatırlatmalar"). Sıra `data\araclar\simulasyon\yeniden_kosu.sh`'ta: 5 tarama, 6
+    keşif, sonra veri testi A (`--zincir --olcek`) ve B (aynısı, `--tasima`); günlükler `yeniden_kosu\`, akış
+    `sira.log`. İnceleme: `tasima_karsilastir.py KOŞU ...` (simülasyon, eğime göre) ve
+    `tasima_veri_karsilastir.py A B` (veri setleri).
+- **(12)** Sahibi baştan ve sade bir anlatım istedi ("12. Maddeyi 7 yasindaymisim gibi bastan anlatir misin");
+  yazışmada anlatıldı. (a) bırakma ve (b) IMU'nun aşağı bakışta sınanması için karar bekleniyor.
 
 ## Gece çalışması (2026-12-14)
 
@@ -1718,3 +1739,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-14 sabah | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle, sahibi uyurken: 7d'nin analiz aracı (`kasif.sim.analysis`; her anahtar karenin hatası koşullarıyla `kareler.csv`'ye, inceleme `--analiz`), ideal algının kare zamanı koşudan, otopilotta ayarlanabilir dönüş hızı (≤ 30°/s). ICL'de Nested'le üç dönüş hızında tarama: yukarı bakışta (+20°) derinlik %27–37 kısa (ToF o bakışın ölçeğini ölçemiyor; soru 11). Commit yok. |
 | 2026-12-14 sabah (2) | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle: analizde adım artık zincirin çapasına göre (şüpheli önceki kare karışmıyordu); koşular yinelendi. 20°/s'deki kopma yukarı bakışta; ikinci 20°/s koşusunda otopilot "IMU şüpheli, dur"da 14 dakika kilitlendi (Nested'in yukarı bakıştaki yön hatası); düzeltme: zincir dışı dur 30 s'de düzelmezse otopilot bırakır. Soru 12. Commit yok. |
 | 2026-12-14/15 | Claude (Opus 5.5) | Sahibinin 12 yanıtı: commit üç parça (13 Aralık, 7a, 7b–7d); soru 2 (30 s kuralı yalnız aynı parçada; her durumun testi, veri setlerinde eski/yeni aynı) ve soru 8 (yolda kıyı ±0,3 m bandında) uygulandı. Soru 11: kısalma simülasyonun çiziminden (ICL'nin görüntüleri, TUM ve ETH3D ceiling_1'de yok); nedeni beş denemede bulunamadı. Soru 10: "eşya hep zeminin üstündedir", ilk ölçüm zemin (birim testleri). Soru 12: tavana bakan gerçek görüntüde de dönüş hatası zaman zaman 5°'yi aşıyor (ETH3D %8); (a) ve (b) yeniden soruldu. |
+| 2026-12-15 | Claude (Opus 5.5) | Sahibi 11'i onayladı, 12'nin baştan sade anlatımını istedi. Ölçeğin çapalardan taşınması uygulandı (`Scale(carry=True)`; istasyonda `Settings.carry`, yalnız simülasyonda açık; veri testinde `--tasima`), beş birim testi; 12 yazışmada anlatıldı, (a) ve (b) kararı bekleniyor. Bütün simülasyon koşuları ve gerçek veri sınaması sıraya kondu (`data\araclar\simulasyon\yeniden_kosu.sh`, günlükler `yeniden_kosu\`). |

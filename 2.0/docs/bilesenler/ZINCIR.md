@@ -48,6 +48,8 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
   - `result`: pencerenin sonucu (derinlik haritaya gidecek, Faz 4).
   - `floor`: ToF zemini ölçtü, yani ölçek bu ölçümü kabul etti ([OLCEK](OLCEK.md)); poz grafiğinin yükseklik çapası
     bunu kullanır (Faz 5; [DONGU](DONGU.md)).
+  - `factor`: pencereye uygulanan ölçek çarpanı: ToF'la ölçekten ya da, taşıma açıksa, çapalardan ([OLCEK](OLCEK.md),
+    madde 7). Ölçek, zeminin Nested'in kendi ölçeğindeki yüksekliğini bununla bulur.
 
 ## Nasıl çalışır
 

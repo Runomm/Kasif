@@ -223,14 +223,14 @@ def test_main_measures_the_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     calls: list[tuple[object, ...]] = []
     score = datasets.chain_score([], [])
 
-    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress):
-        calls.append((root, quick, tuple(only), tof, out, anchor, loops))
+    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress, carry):
+        calls.append((root, quick, tuple(only), tof, out, anchor, loops, carry))
         progress({"yarim": score}, {})  # ara kayıt: dizi bitince
         return {"tum/freiburg1_desk": score}, {"tum/freiburg1_desk": {"frames": 12.0}}
 
     monkeypatch.setattr(datasets, "chains", fake_chains)
     assert datasets.main(["--zincir", "--hizli", "--dizi", "tum"]) == 0
-    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False, None)]
+    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False, None, False)]
     written = list((tmp_path / "data" / "veri_testi").glob("*/zincir.json"))
     assert len(written) == 1
     content = json.loads(written[0].read_text(encoding="utf-8"))

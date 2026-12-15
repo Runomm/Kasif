@@ -72,8 +72,9 @@ flowchart LR
 
 ## Ayarlar
 
-`Settings`: seçicinin kipi (canlıda `LIVE`), ToF, döngü kapamanın ayarları, harita renkleri. `JOURNAL_PERIOD_S` (0,5
-s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m).
+`Settings`: seçicinin kipi (canlıda `LIVE`), ToF, ölçeğin çapalardan taşınması (`carry`; canlıda kapalı, yalnız
+simülasyon açar: sahibinin kararı, 2026-12-15; [OLCEK](OLCEK.md)), döngü kapamanın ayarları, harita renkleri.
+`JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m).
 
 ## Hata durumları
 

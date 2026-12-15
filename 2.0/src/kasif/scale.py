@@ -17,7 +17,13 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
   çapasının zeminini yeniden kurar). Önceden reddedilen ölçümler de hafızaya giriyordu: drone eşyanın üstünde uzun
   bekleyince (360 tarama) eşya zemin sanılıyordu (simülasyon, 2026-12-14).
 - Ölçek, benzer bakıştan alınmış son geçerli oranların ortancasıdır: tek bir yanlış ölçüm ölçeği kaydıramaz. Zincir her
-  pencerenin derinliğini ve yer değişimlerini, ona yavaşça yaklaşan bir çarpanla çarpar (kasif.chain)."""
+  pencerenin derinliğini ve yer değişimlerini, ona yavaşça yaklaşan bir çarpanla çarpar (kasif.chain).
+- Ölçeği çapalardan taşımak (carry; sahibinin kararı, 2026-12-15: şimdilik yalnız simülasyonda açık): Nested'in ölçeği
+  pencereden pencereye değişir; simülasyonda yukarı bakışta %34 kısa (gerçek görüntüde bu boyda değil; DURUM, soru 11).
+  Taşımada pencerenin çarpanı, penceredeki çapaların bu penceredeki derinliğinin kendi pencerelerinde ölçeklenmiş
+  derinliklerine oranından gelir: aynı kare iki kez ölçülmüş, oran iki pencerenin ölçek farkıdır. Benzetme: bayrak
+  yarışı; ölçek elden ele geçer. ToF zemini gördükçe taşınan ölçeğin hatasını ölçer; son ölçümlerin ortancası her yeni
+  karenin dayanağını en çok FACTOR_STEP kadar düzeltir. Dayanak yoksa (yeni parçanın ilk penceresi) çarpan factor."""
 
 from __future__ import annotations
 
@@ -50,6 +56,7 @@ VIEW_DEG = 20.0  # ölçek benzer bakıştan: bakışın ufka göre açısı bun
 NEW_VIEW_JUMP = 0.35  # yeni bakışın ilk ölçümleri öbür bakışların ölçeğinden bundan çok ayrılamaz (Nested'in bakışa
 # bağlı farkı ~%30: C'de aşağı bakış 0,86, D'de ileri bakış 1,16; D'nin farklı yüzey ölçümleri %37–58 ayrıydı)
 ANCHOR_GAIN = 0.5  # yükseklik çapası: ToF'la zincirin yüksekliği arasındaki farkın her karede düzeltilen payı
+CARRY_STRIDE = 4  # taşımanın dayanağı derinliğin her 4. satırı ve sütunu (bellek: kare başına ~35 KB)
 
 
 def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floats) -> float | None:
@@ -101,15 +108,19 @@ class Scale:
     READY_SAMPLES ölçüm yoksa 1'e döner (Nested'e güvenilir), varsa ona; anahtar kare başına en çok FACTOR_STEP kadar
     değişir. Benzetme: dümeni bir anda kırmak yerine yavaşça çevirmek. Ölçek birden sıçrarsa eski ölçekle yerleştirilmiş
     çapalar yeni ölçekli pencereyi tutmaz, zincir bölünür (EuRoC, 2026-12-08: dizilerin dördünde dördüncü anahtar karede
-    yeni parça)."""
+    yeni parça). carry: ölçeği çapalardan taşı (modülün açıklaması; apply ve keep)."""
 
-    def __init__(self, samples: int = SAMPLES) -> None:
+    def __init__(self, samples: int = SAMPLES, carry: bool = False) -> None:
         self._ratios: deque[tuple[float | None, float]] = deque(maxlen=samples)  # (bakışın açısı °, oran)
         # ToF − barometre, zemindeki kabul edilmiş ölçümlerde: ortancası zeminin farkı; barometrenin kaymasını da izler
         self._gaps: deque[float] = deque(maxlen=GAP_SAMPLES)
         self._longer: list[float] = []  # zeminden birden uzun okunan ardışık farklar (önceki "zemin" eşya mıydı)
         self.resets = 0  # barometre tanığının zemini kaç kez yeni düzeye döndü (yükseklik çapası bunu izler)
-        self.factor = 1.0  # zincire uygulanan çarpan
+        self.factor = 1.0  # zincire uygulanan çarpan (taşımada yalnız dayanağı olmayan pencereye)
+        self.carry = carry
+        self._depths: dict[int, Floats32] = {}  # kare → ölçeklenmiş, seyreltilmiş derinliği: taşımanın dayanağı
+        # taşınan ölçeğin ToF'la ölçülen hataları (ToF'un yüksekliği / derinliğin yüksekliği); düzeltmeler düşülmüş
+        self._errors: deque[float] = deque(maxlen=GAP_SAMPLES)
 
     @property
     def value(self) -> float:
@@ -137,6 +148,47 @@ class Scale:
         goal = 1.0 if target is None else target
         self.factor = float(np.clip(goal, self.factor / (1 + FACTOR_STEP), self.factor * (1 + FACTOR_STEP)))
         return accepted
+
+    def apply(self, result: Result) -> tuple[Result, float]:
+        """Pencerenin ölçeği düzeltilmiş sonucu ve uygulanan çarpan. Taşımada çarpan, penceredeki dayanağı olan
+        karelerin dayanak derinliğinin bu penceredeki derinliğine oranlarının ortancası; dayanak yoksa (ya da taşıma
+        kapalıysa) factor. Dayanaksız pencerede taşıma yeniden başlar: eski hatalar o ölçeğe ait."""
+        factor = self._carried(result) if self.carry else None
+        if factor is None:
+            factor = self.factor
+            self._errors.clear()
+        return scaled(result, factor), factor
+
+    def keep(self, result: Result, error: float | None = None) -> None:
+        """Taşımada (yoksa bir şey yapmaz): şüphesiz yerleşen karenin (pencerenin sonuncusu) ölçeklenmiş derinliği
+        dayanak olur; penceredeki dayanaksız kareler de (yeni parçanın ilk karesi) bu pencereden alır. error: ToF'un
+        kabul edilmiş ölçümünde taşınan ölçeğin hatası (ToF'un yüksekliği / derinliğin yüksekliği). READY_SAMPLES
+        ölçümden sonra hataların ortancası yeni karenin dayanağını en çok FACTOR_STEP kadar düzeltir; düzeltme
+        hafızadaki hatalardan da düşülür (aynı hata iki kez düzeltilmesin). Benzetme: geri kalan saati her gün en
+        çok bir dakika ileri almak ve aldığını defterdeki ölçümlerden düşmek."""
+        if not self.carry:
+            return
+        if error is not None:
+            self._errors.append(error)
+        nudge = 1.0
+        if len(self._errors) >= READY_SAMPLES:
+            nudge = float(np.clip(np.median(self._errors), 1 / (1 + FACTOR_STEP), 1 + FACTOR_STEP))
+            self._errors = deque((e / nudge for e in self._errors), maxlen=GAP_SAMPLES)
+        for frame, depth in zip(result.ids[:-1], result.depth[:-1], strict=True):
+            self._depths.setdefault(frame, _thin(depth))
+        self._depths[result.ids[-1]] = _thin(result.depth[-1]) * np.float32(nudge)
+
+    def _carried(self, result: Result) -> float | None:
+        ratios = []
+        for frame, depth in zip(result.ids, result.depth, strict=True):
+            known = self._depths.get(frame)
+            mine = _thin(depth)
+            if known is None or known.shape != mine.shape:
+                continue
+            valid = np.isfinite(known) & np.isfinite(mine) & (known > 0) & (mine > 0)
+            ratios.append(known[valid] / mine[valid])
+        joined = np.concatenate(ratios) if ratios else np.empty(0)
+        return float(np.median(joined)) if joined.size else None
 
     def _take(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None) -> bool:
         if tof is None or not 0 < tof <= TOF_RANGE_M:
@@ -213,6 +265,11 @@ class Anchor:
         Sonuç: kameranın yüksekliğine eklenecek düzeltme (m)."""
         floor = self._floors.setdefault(segment, height - measured)
         return ANCHOR_GAIN * (floor + measured - height)
+
+
+def _thin(depth: Floats32) -> Floats32:
+    """Derinliğin seyreltilmiş kopyası (taşımanın dayanağı; kopya: büyük dizi bellekte kalmasın)."""
+    return np.ascontiguousarray(depth[::CARRY_STRIDE, ::CARRY_STRIDE])
 
 
 def scaled(result: Result, factor: float) -> Result:

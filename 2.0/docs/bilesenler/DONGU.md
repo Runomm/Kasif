@@ -57,7 +57,7 @@ ayırt edici oluyor. Aday:
 Kabul edilen bir döngüden sonra 3 anahtar kare döngü aranmaz (sınırlı sıklık).
 
 **2. Doğrulama.** Yeni kare ve aday, 2 karelik bir pencereyle Nested'e gider (kalibrasyonla; ToF'un ölçeğiyle
-çarpılır). Göreli poz buradan. Denetimler, sırayla:
+çarpılır; ölçek taşınıyorsa çarpan iki karenin dayanağından: [OLCEK](OLCEK.md), madde 7). Göreli poz buradan. Denetimler, sırayla:
 - **derinlik** (Map2SLAM'in denetimi): her karenin derinliği öbürüne izdüşürülür; izdüşen derinliği öbürünün o
   pikseldeki derinliğini %10 içinde tutan piksellerin, karenin geçerli bütün piksellerine payı iki yönde de %40'tan
   çok olmalı (en az 50 piksel). Payda bütün pikseller: örtüşme az olan döngü de zayıf kanıt sayılır.

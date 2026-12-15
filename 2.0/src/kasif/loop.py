@@ -39,7 +39,7 @@ from kasif.chain import Clues, Placement
 from kasif.engine import Engine, Floats, Floats32, Image, Result, Window, processed_size, scale_intrinsics
 from kasif.evaluation import angle
 from kasif.graph import LOOP, PoseGraph, Solution, information
-from kasif.scale import TOF_OFFSET_M, Scale, scaled
+from kasif.scale import TOF_OFFSET_M, Scale
 
 LOOP_AGE_S = 30.0  # aynı parçadaki aday en az bu kadar önce çekilmiş olmalı (karar 0012: yakın geçmiş zincirle bağlı)
 VIEW_DEG = 45.0  # aday, yeni kareye gimbale göre bundan yakın bakmalı (sıçrama kuralı: Nested daha genişte çöker)
@@ -111,7 +111,7 @@ class _Node:
 class Loops:
     """Poz grafiğini kurar ve döngüleri kapatır. engine: doğrulama pencereleri için (zincirinki); intrinsics: kameranın
     3 × 3 bilgisi (karelerin kendi boyunda); up: dünyanın yukarısı (gimbalin dünyasında; çapalar ve dikey denetim için);
-    scale: zincirin ToF'la ölçeği (doğrulama penceresi de onunla çarpılır)."""
+    scale: zincirin ToF'la ölçeği (doğrulama penceresi de onunla çarpılır; taşımada çarpan iki kareden)."""
 
     def __init__(
         self,
@@ -260,7 +260,7 @@ class Loops:
             intrinsics = scale_intrinsics(self.intrinsics, self._size, shrunk)
         result = self.engine.run(Window([old.image, new.image], [old.id, new.id], intrinsics))
         if self.scale is not None:
-            result = scaled(result, self.scale.factor)
+            result, _ = self.scale.apply(result)
         measured = np.linalg.inv(result.poses[0]) @ result.poses[1]
         agreement = agreement_share(result)
         turn = angle(measured[:3, :3].T @ (old.clues.attitude.T @ new.clues.attitude))

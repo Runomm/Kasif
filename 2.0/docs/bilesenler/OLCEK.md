@@ -73,6 +73,22 @@ flowchart LR
    kaçıncı katta olduğuna bakmak. Zeminin düzeyi her parçada ilk kabul edilen ölçümle kurulur (o ana kadar biriken
    birkaç cm'lik kayma pay olarak kalır, sonra büyümez). Her kabul edilen ölçümde farkın yarısı düzeltilir: ToF'un
    0,1 m'lik adımları titremeye dönüşmesin.
+7. **Ölçeği çapalardan taşımak** (`Scale(carry=True)`; sahibinin kararı, 2026-12-15: şimdilik yalnız simülasyonda
+   açık). Nested'in ölçeği pencereden pencereye değişir. Simülasyonda yukarı bakışta %34 kısa; ToF o bakışta zemini
+   göremediği için ölçemiyor, tek çarpan da bütün bakışlara uymuyor. Gerçek görüntüde bu kısalma yok (ICL'nin kendi
+   görüntüleri, TUM, ETH3D'nin tavanı; DURUM, soru 11): sorun simülasyonun çiziminde, nedeni bulunamadı.
+   - **Taşıma:** şüphesiz yerleşen her karenin ölçeklenmiş derinliği "dayanak" olarak saklanır (her 4. satır ve
+     sütun). Yeni pencerede çapalar da var: aynı kare iki kez ölçülmüş. Dayanağın bu penceredeki derinliğe oranlarının
+     ortancası pencerenin çarpanıdır; böylece yeni kare çapaların ölçeğini alır. Benzetme: bayrak yarışı; ölçek elden
+     ele geçer, Nested'in o pencerede neyi kısa gördüğü önemsizleşir. Döngünün doğrulama penceresi de iki karesinden
+     taşır ([DONGU](DONGU.md)).
+   - **ToF'un düzeltmesi:** ToF'un ölçümü kabul edilince taşınan ölçeğin hatası ölçülür: ToF'un yüksekliği bölü
+     derinlikten bulunan yükseklik. Üç ölçümden sonra son 15 hatanın ortancası her yeni karenin dayanağını en çok %2
+     düzeltir; düzeltilen pay hafızadaki hatalardan düşülür, aynı hata iki kez düzeltilmez. Benzetme: geri kalan
+     saati her gün en çok bir dakika ileri almak ve aldığını defterdeki ölçümlerden düşmek.
+   - **Dayanak yoksa** (yeni parçanın ilk penceresi) çarpan eskisi gibi `factor`; taşıma oradan yeniden başlar, eski
+     hatalar unutulur. Ölçeğin bakışa göre kestirimi (madde 4–5) hep öğrenilir: hem bu başlangıç hem Nested tanığı
+     için.
 
 Seçilmeyen yol: ölçeği her pencereye ayrı uygulamak (yalnız o anın ToF'uyla). ToF 0,1 m adımla geliyor ve eşyada
 sıçrıyor; tek ölçüm gürültülü. Karar 0011 "son geçerli ölçümlerin ortancası" diyor.
@@ -87,6 +103,8 @@ sabit kalır ([HARITA](HARITA.md)).
   `factor`: zincire uygulanan çarpan; `count`: ortancadaki ölçüm.
 - `scale.Anchor.correct(segment, height, measured)`: yükseklik çapasının düzeltmesi.
 - `scale.scaled(result, factor)`: pencerenin sonucu, derinlikleri ve yer değişimleri çarpılmış; yönler aynı.
+- `scale.Scale.apply(result)`: pencerenin ölçeklenmiş sonucu ve uygulanan çarpan (taşımada çapalardan, yoksa
+  `factor`). `scale.Scale.keep(result, error)`: taşımada yerleşen karenin dayanağı ve ToF'un ölçtüğü hata.
 
 ## Ayarlar
 
@@ -109,6 +127,10 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `READY_SAMPLES` | 3 | bu kadar ölçüm toplanmadan zincirin çarpanı 1 |
 | `FACTOR_STEP` | %2 | çarpanın anahtar kare başına en büyük değişimi |
 | `ANCHOR_GAIN` | 0,5 | yükseklik çapası: farkın her ölçümde düzeltilen payı |
+| `CARRY_STRIDE` | 4 | taşımanın dayanağı derinliğin her 4. satırı ve sütunu (kare başına ~35 KB) |
+
+Taşıma (`carry`) istasyonun ayarıdır (`Settings.carry`, [ISTASYON](ISTASYON.md)): canlı hatta kapalı, simülasyonda
+açık; veri testinde `--tasima`.
 
 ## Hata durumları
 
@@ -145,6 +167,13 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_anchor_pulls_height_back_to_tof`, `test_chain_height_stays_on_tof`: motor her adımda 3 cm yükselirken çapayla
   kayma büyümez, çapasız her adımda büyür.
 - `test_scaled_result_keeps_rotations`.
+- Taşıma (sahte motor, 360 taramanın bakışlarıyla): `test_carry_is_off_by_default`;
+  `test_carry_takes_the_scale_of_the_anchors` (dayanaksız pencere `factor`'la; sonraki pencere dayanağın ölçeğini
+  alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_the_carried_scale_slowly` (motor %10 kısa:
+  üç ölçümden sonra kare başına en çok %2, hata kapanınca durur, aşmaz); `test_a_window_without_anchors_restarts_the_carry`;
+  `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
+  taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
+  kopmuyor, şüpheli kare yok).
 
 Veri testi (`scripts/veri_testi.py --zincir --olcek`): EuRoC'ta ToF odanın lazer taramasından üretilir (drone'un
 altındaki ilk yüzey; eşyanın üstünde eşya; 0,1 m adımlı; `euroc.Ground`). Sonuç aşağıda, "Ölçüm".
@@ -254,3 +283,6 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 - Nested zemini yanlış düzeyde bulursa (ör. zemin görünmüyor, yalnız masanın üstü görünüyor) oran yanlıştır; ortanca ve
   Nested tanığı bunu çoğunlukla ayırır, ama hepsini değil.
 - ToF'suz veri setlerinde (TUM, ETH3D, ICL-NUIM) ölçek düzeltilmez: dünyanın yukarısı ve ToF yok.
+- Taşıma (madde 7) gerçek veride henüz sınanmadı; sahibine sonuçla hatırlatılacak. Zayıf yanları: ToF zemini uzun
+  süre görmezse (hep yukarı ya da ileri bakış) taşınan ölçeğin küçük hataları birikebilir; döngünün penceresi iki
+  karenin ölçeği ayrıysa ikisinin arasını alır. Simülasyonu gerçek hattan bu kadar ayırır.
