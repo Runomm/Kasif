@@ -137,6 +137,7 @@ class Chain:
         self.up = up
         self.scale = scale
         self.anchor = anchor
+        self._resets = 0  # ölçeğin zemini en son kaç kez yeni düzeye dönmüştü (yükseklik çapası onu izler)
         self.segments = 0
         self._recent: deque[_Link] = deque(maxlen=RECENT)  # son anahtar kareler; çapa yalnız anchor olanlardan
         self._last: _Link | None = None  # son yerleştirilen şüphesiz kare (köprü buradan kurulur)
@@ -203,6 +204,9 @@ class Chain:
         accepted = self.scale.add(clues.tof, clues.altitude, raw, pitch)
         placement = dataclasses.replace(placement, floor=accepted)
         pairs = self._rotations[placement.segment][-RECENT * 3 :]
+        if self.anchor is not None and self.scale.resets != self._resets:  # önceki "zemin" eşyaymış (kasif.scale)
+            self._resets = self.scale.resets
+            self.anchor.forget()
         if self.anchor is None or not accepted or clues.tof is None or len(pairs) < 2:
             return placement
         to_world, _ = align_rotations([own for own, _ in pairs], [gimbal for _, gimbal in pairs])

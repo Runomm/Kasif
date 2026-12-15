@@ -82,13 +82,61 @@ def test_furniture_below_is_rejected() -> None:
 
 
 def test_first_reading_over_furniture_heals() -> None:
-    """İlk ölçüm eşyanın üstünde (tanık yok, kabul edilir, oranı yanlış). Zemine geçince iki ölçüm reddedilir; sonra
-    barometrenin farkı zemindekine oturur, doğru ölçümler ortancayı düzeltir."""
+    """İlk ölçüm eşyanın üstünde: zemin sayılır (sahibinin kuralı: ilk ölçüm zemindir), oranı yanlış. Zemine geçince ToF
+    birden uzar: barometre tanığı susar, Nested'in henüz ölçeği yok, ölçümler alınır; uzama RESET_SAMPLES ölçüm sürünce
+    tanığın zemini yeni düzeye döner. Doğru ölçümler ortancayı düzeltir."""
     estimate = scale.Scale()
     assert estimate.add(0.5, 10.0, 1.5 * 1.1)
     floor = [estimate.add(1.5, 10.0, 1.5 * 1.1) for _ in range(5)]
-    assert floor == [False, False, True, True, True]
+    assert floor == [True, True, True, True, True]
+    assert estimate.resets == 1
     assert estimate.value == pytest.approx((1.5 + scale.TOF_OFFSET_M) / 1.65)
+
+
+def test_long_hover_over_furniture_does_not_become_floor() -> None:
+    """Drone eşyanın üstünde uzun bekler (bir 360 tarama, ~30 ölçüm): reddedilen ölçümler barometre tanığının
+    hafızasına girmediği için eşya zemin sayılmaz (ICL'de keşif, 2026-12-14; sahibinin kararı). Önceden ~8 ölçümde
+    hafıza eşyaya kayıyor ve eşya "zemin" diye kabul ediliyordu."""
+    estimate = scale.Scale()
+    for _ in range(5):
+        assert estimate.add(1.33, 10.0, 1.33 * 1.1)
+    over = [estimate.add(0.79, 10.0, 1.33 * 1.1) for _ in range(30)]  # ToF eşyanın üstünü, Nested zemini görüyor
+    assert not any(over)
+    assert estimate.count == 5
+    assert estimate.add(1.33, 10.0, 1.33 * 1.1)  # zemine dönünce yine alınır
+    assert estimate.resets == 0
+
+
+def test_takeoff_over_furniture_heals_when_the_floor_shows_up() -> None:
+    """Uçuş eşyanın üstünde başlar: ilk ölçüm zemin sayılır, ölçek yanlış öğrenilir. Drone zeminin üstüne geçince ToF
+    birden uzar; RESET_SAMPLES ölçüm sürünce önceki "zemin"in eşya olduğu anlaşılır (eşya hep zeminin üstündedir),
+    hafıza yeni düzeye döner ve doğru ölçümler alınır."""
+    estimate = scale.Scale()
+    for _ in range(4):
+        assert estimate.add(0.79, 10.0, 1.33 * 1.1)  # ToF masanın üstünü ölçüyor, Nested zemini görüyor
+    floor = [estimate.add(1.33, 10.0, 1.33 * 1.1) for _ in range(5)]
+    assert floor == [False, False, True, True, True]
+    assert estimate.resets == 1
+
+
+def test_one_long_reading_does_not_move_the_floor() -> None:
+    """Tek bir hatalı uzun ToF okuması (ör. yansıma) zemini değiştirmez: uzama RESET_SAMPLES ölçüm sürmeli."""
+    estimate = scale.Scale()
+    for _ in range(5):
+        estimate.add(1.33, 10.0, 1.33 * 1.1)
+    assert not estimate.add(1.9, 10.0, 1.33 * 1.1)  # tek uzun okuma: tanık susar, Nested tutmuyor
+    assert [estimate.add(1.33, 10.0, 1.33 * 1.1) for _ in range(3)] == [True, True, True]
+    assert estimate.resets == 0
+
+
+def test_anchor_forgets_its_floor() -> None:
+    """Yükseklik çapası zeminin düzeyini ilk güvenilir ölçümle kurar; ölçek önceki "zemin"in eşya olduğunu anlayınca
+    (Scale.resets) zincir çapaya unutturur ve düzey sonraki ölçümle yeniden kurulur."""
+    anchor = scale.Anchor()
+    assert anchor.correct(0, 1.0, 0.79) == pytest.approx(0.0)  # düzey eşyanın üstüne kuruldu
+    assert anchor.correct(0, 1.0, 1.33) == pytest.approx(0.27)  # zeminde: eski düzeye göre 27 cm düzeltme
+    anchor.forget()
+    assert anchor.correct(0, 1.0, 1.33) == pytest.approx(0.0)  # yeniden kuruldu
 
 
 class Stretch:

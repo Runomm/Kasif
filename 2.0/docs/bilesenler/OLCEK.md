@@ -39,9 +39,18 @@ flowchart LR
 2. **ToF'un yüksekliği:** ToF + 2,3 cm. Algılayıcı kameradan biraz aşağıda: C kaydında ToF, tahtaya göre ölçülen
    yükseklikten 2,3 cm az okudu ([TAHTA](TAHTA.md)).
 3. **Altta eşya var mı:** ToF eşyanın üstünde eşyayı ölçer. İki tanık bakar:
-   - Barometre: "ToF − barometre" farkı son ölçümlerin hepsinin ortancasından 15 cm'den çok ayrılıyorsa ToF sıçramıştır.
-     Barometre kayar (dakikada 0,2–0,3 m); ortanca son 15 ölçümden olduğu için kaymayı izler. Drone çoğu zaman zeminin
-     üstünde olduğundan ortanca zemindeki farktır.
+   - Barometre: "ToF − barometre" farkı zeminin farkından 15 cm'den çok ayrılıyorsa ToF sıçramıştır. Zeminin farkı
+     son 15 kabul edilmiş ölçümün ortancasıdır; barometrenin kaymasını (dakikada 0,2–0,3 m) böyle izler. Kurallar
+     (sahibinin kararı, 2026-12-14):
+     - İlk ölçüm zemindir.
+     - Hafızaya yalnız kabul edilen ölçümler girer. Önceden reddedilenler de giriyordu; drone eşyanın üstünde uzun
+       bekleyince (bir 360 tarama, ~30 ölçüm) hafıza eşyaya kayıyor, eşya "zemin" diye kabul ediliyordu (ICL'de
+       keşif: yükseklik 34,5 cm kaydı).
+     - Eşya hep zeminin üstündedir. ToF birden kısalırsa altta eşya var: tanık "eşya" der, hafıza değişmez.
+     - ToF birden uzarsa ve bu `RESET_SAMPLES` (3) ölçüm sürerse önceki "zemin" eşyaymış (ör. drone bir masanın
+       üstünden kalktı): hafıza yeni düzeye döner (`Scale.resets`), zincir yükseklik çapasının zeminini unutur ve
+       sonraki güvenilir ölçümle yeniden kurar. O üç ölçüm boyunca tanık susar; tek bir hatalı uzun okuma zemini
+       değiştiremez.
    - Nested: zemine yüksekliği o anki ölçekle çarpılınca ToF'u 15 cm içinde tutuyor mu.
 
    Biri ToF'u doğrularsa ölçüm alınır; biri tutmuyor ve öbürü doğrulamıyorsa alınmaz. İlk ölçümde tanık yoktur, alınır.
@@ -95,7 +104,8 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `MIN_FLOOR_DEG` | 20° | zemin noktası ufkun en az bu kadar altında görülmeli (yatık zemin kısa bulunuyor) |
 | `VIEW_DEG` | 20° | ölçek benzer bakıştan: bakışın açısı bundan yakın ölçümler |
 | `NEW_VIEW_JUMP` | 0,35 | yeni bakışın ilk ölçümleri öbür bakışların ölçeğinden bundan çok ayrılamaz (D uçuşu) |
-| `GAP_SAMPLES` | 15 | barometre tanığının ortancası (barometrenin kaymasını izler) |
+| `GAP_SAMPLES` | 15 | barometre tanığının ortancası: kabul edilmiş ölçümlerden (barometrenin kaymasını izler) |
+| `RESET_SAMPLES` | 3 | ToF bu kadar ardışık ölçümde zeminden uzun okursa önceki "zemin" eşyaymış (tek hatalı okuma yetmez) |
 | `READY_SAMPLES` | 3 | bu kadar ölçüm toplanmadan zincirin çarpanı 1 |
 | `FACTOR_STEP` | %2 | çarpanın anahtar kare başına en büyük değişimi |
 | `ANCHOR_GAIN` | 0,5 | yükseklik çapası: farkın her ölçümde düzeltilen payı |
@@ -117,7 +127,14 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_scale_is_the_median_of_trusted_ratios`: ortanca; ToF yokken, menzil dışında, zemin yokken ölçüm alınmaz.
 - `test_furniture_below_is_rejected`: masanın üstünde ToF 0,7 m azalınca ölçüm alınmaz; barometre kayınca Nested ToF'u
   doğrular, ölçüm alınır.
-- `test_first_reading_over_furniture_heals`: ilk ölçüm eşyanın üstündeyse iki ölçüm reddedilir, sonra ortanca düzelir.
+- `test_first_reading_over_furniture_heals`: ilk ölçüm eşyanın üstündeyse zemin sayılır; zemine geçince ToF birden
+  uzar, üç ölçümde barometre tanığının zemini yeni düzeye döner (`resets` 1), ortanca düzelir.
+- `test_long_hover_over_furniture_does_not_become_floor`: eşyanın üstünde 30 ölçüm: hiçbiri alınmaz, eşya zemin
+  sayılmaz; zemine dönünce ölçüm yine alınır (önceden ~8 ölçümde eşya zemin sanılıyordu).
+- `test_takeoff_over_furniture_heals_when_the_floor_shows_up`: uçuş masanın üstünde başlar, ölçek yanlış öğrenilir;
+  zemine geçince iki ölçüm reddedilir, üçüncüde zemin yeni düzeye döner ve doğru ölçümler alınır.
+- `test_one_long_reading_does_not_move_the_floor`: tek bir hatalı uzun ToF okuması zemini değiştirmez.
+- `test_anchor_forgets_its_floor`: yükseklik çapası zeminin düzeyini unutup sonraki ölçümle yeniden kurar.
 - `test_chain_takes_its_scale_from_tof`: motor yolu %20 uzun buluyor; ToF'la zincirin adımları gerçeğin %1 içinde
   (çarpan yavaşça yaklaşır, zincir tek parça, şüpheli kare yok), ToF'suz %20 uzun.
 - `test_factor_moves_slowly`: 3 ölçümden önce çarpan 1; sonra anahtar kare başına %2.
@@ -228,7 +245,9 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 - Yükseklik çapasında zeminin düzeyi her parçada ayrı ve parçanın ilk kabul edilen ölçümüyle kuruluyor (ilk ölçümde
   tanık yok). İki sonucu var: parçalar arasında zemin basamağı (31 Ekim'de 7–11 cm; köprünün dikey hatası örtülmüyor)
   ve drone eşyanın üstünden başlarsa düzeyin eşyanın boyu kadar yanlış kurulması (31 Ekim'de ilk ölçüm sonrakilerin
-  ortancasından en çok 1,4 cm ayrıydı). Çözüm: bütün parçalar için tek zemin, birçok ölçümün ortancasıyla.
+  ortancasından en çok 1,4 cm ayrıydı). İkincisi 2026-12-14'ten beri zemine geçince düzeliyor (barometre tanığı
+  zemini yeni düzeye döndürünce çapa da unutur); ama o ana dek alınan yükseklik düzeltmeleri geri alınmaz. Çözüm:
+  bütün parçalar için tek zemin, birçok ölçümün ortancasıyla.
 - ToF 0,1 m adımla geliyor (çerçeveler arasında doğrusal ara değerle). Drone sabit yükseklikte uzun süre durursa
   adımın yanlılığı (en çok ±5 cm, 1 m'de ±%5) ortancada kalır; yükseklik değiştikçe ortalanır.
 - `TOF_OFFSET_M` tek bir kayıttan (C); tahtanın dört denemesiyle yeniden ölçülmeli (sahibinin açık işleri, 1).

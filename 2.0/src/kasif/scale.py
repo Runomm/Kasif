@@ -11,6 +11,11 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
 - Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
   tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır.
+- Barometre tanığının zemini (sahibinin kararı, 2026-12-14): ilk ölçüm zemindir; hafızaya yalnız kabul edilen ölçümler
+  girer. Eşya hep zeminin üstündedir: ToF birden kısalırsa altta eşya var (hafıza değişmez). Birden uzarsa ve
+  RESET_SAMPLES ölçüm sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner (resets artar; zincir yükseklik
+  çapasının zeminini yeniden kurar). Önceden reddedilen ölçümler de hafızaya giriyordu: drone eşyanın üstünde uzun
+  bekleyince (360 tarama) eşya zemin sanılıyordu (simülasyon, 2026-12-14).
 - Ölçek, benzer bakıştan alınmış son geçerli oranların ortancasıdır: tek bir yanlış ölçüm ölçeği kaydıramaz. Zincir her
   pencerenin derinliğini ve yer değişimlerini, ona yavaşça yaklaşan bir çarpanla çarpar (kasif.chain)."""
 
@@ -37,6 +42,8 @@ JUMP_M = 0.15  # ToF bunu aşan bir farkla öbür tanıkları tutmuyorsa altta e
 SAMPLES = 61  # ölçek bu kadar son geçerli oranın ortancası: 15'te ortancanın kendisi oynayıp yolu büküyordu (EuRoC'ta
 # V2_03'te %18), 61'de yarısı; bütün uçuşun ortancasıyla aynı sonuç, ama canlıda hâlâ uyum sağlar (OLCEK, "Ölçüm")
 GAP_SAMPLES = 15  # barometre tanığının ortancası daha kısa: barometrenin kaymasını izlemeli
+RESET_SAMPLES = 3  # ToF bu kadar ardışık ölçümde zeminden uzun okursa önceki "zemin" eşyaymış (tek bir hatalı uzun
+# okuma zemini değiştiremesin)
 READY_SAMPLES = 3  # bu kadar ölçüm toplanmadan zincirin ölçeği değişmez
 FACTOR_STEP = 0.02  # zincire uygulanan ölçek anahtar kare başına en çok bu oranda değişir
 VIEW_DEG = 20.0  # ölçek benzer bakıştan: bakışın ufka göre açısı bundan yakın ölçümler (Nested'in ölçeği bakışa bağlı)
@@ -98,10 +105,10 @@ class Scale:
 
     def __init__(self, samples: int = SAMPLES) -> None:
         self._ratios: deque[tuple[float | None, float]] = deque(maxlen=samples)  # (bakışın açısı °, oran)
-        # ToF − barometre, son ölçümlerin hepsinde: drone çoğu zaman zeminin üstünde olduğu için ortancası zemindeki
-        # farktır; barometrenin kaymasını da izler. Yalnız kabul edilenler tutulsaydı, eşyanın üstündeki ilk ölçüm
-        # bütün sonrakileri reddettirebilirdi.
+        # ToF − barometre, zemindeki kabul edilmiş ölçümlerde: ortancası zeminin farkı; barometrenin kaymasını da izler
         self._gaps: deque[float] = deque(maxlen=GAP_SAMPLES)
+        self._longer: list[float] = []  # zeminden birden uzun okunan ardışık farklar (önceki "zemin" eşya mıydı)
+        self.resets = 0  # barometre tanığının zemini kaç kez yeni düzeye döndü (yükseklik çapası bunu izler)
         self.factor = 1.0  # zincire uygulanan çarpan
 
     @property
@@ -135,11 +142,8 @@ class Scale:
         if tof is None or not 0 < tof <= TOF_RANGE_M:
             return False
         height = tof + TOF_OFFSET_M
-        barometer = None
-        if altitude is not None:
-            gap = tof - altitude
-            barometer = abs(gap - float(np.median(self._gaps))) <= JUMP_M if self._gaps else None
-            self._gaps.append(gap)
+        gap = None if altitude is None else tof - altitude
+        barometer = None if gap is None else self._barometer(gap)
         if floor is None or floor <= 0:
             return False
         near = self.value_at(pitch)
@@ -150,6 +154,30 @@ class Scale:
         if self._other_views_disagree(pitch, ratio):
             return False
         self._ratios.append((pitch, ratio))
+        if gap is not None:
+            self._gaps.append(gap)
+        return True
+
+    def _barometer(self, gap: float) -> bool | None:
+        """Barometre tanığı: ToF'un barometreye göre farkı zeminin farkını tutuyor mu. Hafıza boşsa bu ilk ölçümdür ve
+        zemin sayılır. Fark birden küçülürse (ToF kısa) altta eşya: False. Birden büyürse (ToF uzun) RESET_SAMPLES
+        ölçüm boyunca tanık susar (None); sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner, True."""
+        if not self._gaps:
+            self._gaps.append(gap)
+            return True
+        jump = gap - float(np.median(self._gaps))
+        if jump <= JUMP_M:
+            self._longer.clear()
+            return jump >= -JUMP_M
+        if self._longer and abs(gap - float(np.median(self._longer))) > JUMP_M:
+            self._longer.clear()  # uzun okumalar birbirini tutmuyor: yeni bir düzey değil
+        self._longer.append(gap)
+        if len(self._longer) < RESET_SAMPLES:
+            return None
+        self._gaps.clear()
+        self._gaps.extend(self._longer)
+        self._longer.clear()
+        self.resets += 1
         return True
 
     def _other_views_disagree(self, pitch: float | None, ratio: float) -> bool:
@@ -174,6 +202,11 @@ class Anchor:
 
     def __init__(self) -> None:
         self._floors: dict[int, float] = {}  # parça → zeminin düzeyi (parçanın koordinatında, yukarı ekseninde)
+
+    def forget(self) -> None:
+        """Zeminin düzeylerini unut: ölçek, önceki "zemin"in eşya olduğunu anladı (Scale.resets); düzey her parçada
+        sonraki güvenilir ölçümle yeniden kurulur."""
+        self._floors.clear()
 
     def correct(self, segment: int, height: float, measured: float) -> float:
         """height: kameranın zincirdeki yüksekliği (m); measured: ToF'un söylediği yükseklik (ToF + TOF_OFFSET_M).
