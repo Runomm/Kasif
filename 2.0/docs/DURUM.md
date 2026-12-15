@@ -99,7 +99,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
 | 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
-| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Sahibinin (12)a–b kararı ("Sahibin kararları (2026-12-15)"); arka planda bütün simülasyon koşuları ve taşımanın gerçek veride sınaması (`data\araclar\simulasyon\yeniden_kosu.sh`, akış `yeniden_kosu\sira.log`); bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`) |
+| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Pazartesi (2026-12-21) sunumu; sahibinin (12b) seçeneği kararı ("Sahibin kararları (2026-12-15)"); arka planda kuyruğun kalanı (`data\araclar\simulasyon\yeniden_kosu_devam.sh`, akış `yeniden_kosu\sira.log`), bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`); keşfin iki sorunu (Sıradaki işler 6a) |
 
 ## Sıradaki işler (sırayla)
 
@@ -146,7 +146,11 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
-     6. [ ] Soru 12: sahibi adım adım, sonra baştan sade anlatım istedi (2026-12-15); (a) ve (b) kararı bekliyor.
+     6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [ ] (b) önerildiği gibi reddedildi (tavanı atlamak); seçeneğin
+        kararı bekleniyor ("Sahibin kararları (2026-12-15)").
+     6a. [ ] Keşfin iki sorunu: Nested'le ICL'de ikinci durak bulunamıyor; ideal algıyla 360 kipinde dönüş yolu
+        bulunamıyor, harita hatası 13 cm.
+     6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak.
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -284,7 +288,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 4. Harita (4a–4c) | Bitti ve kapandı (2026-12-09/10): sahibinin kararları verildi (FAZ4C, "Sahibin kararları (Faz 4)") | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
 | 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); `main`'de; kararların çoğu verildi (2026-12-13); göz denetimi, eğim ve yön çapası bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
 | 6. Sistem ve uçuş | 6A bitti ve kapandı (2026-12-12; kapı geçti; sahibinin onayıyla bölündü, `main`'de ve GitHub'da, 2026-12-13); 6B (test uçuşları) sahibiyle | [FAZ6A.md](raporlar/FAZ6A.md), [25010_DEGERLENDIRME.md](raporlar/25010_DEGERLENDIRME.md), [FAZ6A.pdf](raporlar/FAZ6A.pdf) |
-| 7. Otonom tarama | Plan yazıldı (sahibinin isteği, 2026-12-13; [OTONOMI_PLANI](OTONOMI_PLANI.md)); sahibinin yanıtları bekleniyor | — |
+| 7. Otonom tarama | Simülasyonda sürüyor: 7a–7d yazıldı (sanal köprü, otopilot 360 ve curious, planlayıcı, hata analizi); sahibinin 2026-12-14/15 kararları uygulandı; dalda commit'li, `main`'de değil ([OTONOMI_PLANI](OTONOMI_PLANI.md)) | — |
 
 ## Faz 6 işleri
 
@@ -832,7 +836,23 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
     `sira.log`. İnceleme: `tasima_karsilastir.py KOŞU ...` (simülasyon, eğime göre) ve
     `tasima_veri_karsilastir.py A B` (veri setleri).
 - **(12)** Sahibi baştan ve sade bir anlatım istedi ("12. Maddeyi 7 yasindaymisim gibi bastan anlatir misin");
-  yazışmada anlatıldı. (a) bırakma ve (b) IMU'nun aşağı bakışta sınanması için karar bekleniyor.
+  yazışmada anlatıldı. Sonra sahibinin kararı: "12a'yı onaylıyorum ancak 12b'de tavanı atlama fikrini beğenmedim."
+  - (a) onaylandı: zincir dışı "dur" 30 s'de düzelmezse otopilot bırakır (uygulanmıştı). 30°/s taramada çalıştı: IMU
+    alarmında kilitlenmedi, "emniyet durdurdu: imu" ile bitti (`20261215_204644`).
+  - (b) önerildiği gibi (sınama geçince tarama yukarı bakışı atlayarak sürer) uygulanmaz. Claude'un seçenek önerisi
+    (sahibine soruldu): sınama geçince aynı yukarı bakış bir kez yeniden denenir; yine tutmazsa o yön "yeniden
+    bakılacak" listesine girer, tavan atlanmaz.
+- **Sunum:** sahibi projeyi pazartesi (2026-12-21) sunacak; projenin durumunu sordu (yanıt yazışmada).
+- **Bütün simülasyon koşuları baştan** (ölçek taşımanın son hâliyle; `data\araclar\simulasyon\yeniden_kosu\`, akış
+  `sira.log`):
+  - ICL'de tarama, Nested: 10, 20, 30°/s'de harita hatası ortanca 6,3–6,4 cm, %90 18–20 cm (eski koşularda 10–12
+    ve 41–49 cm). Derinliğin gerçeğe oranı (20°/s) aşağı 0,95, düz 0,96, yukarı 0,97 (eskisi 0,92 / 0,81–0,93 /
+    0,74–0,76). İdeal algı: ICL'de 0,1 cm, kutu odada 0,0 cm.
+  - Keşif, ICL, Nested: 360 ve curious kipi ilk taramadan sonra ikinci durak bulamadı (27,5 m²; harita 7,8–8,0 cm).
+  - Keşif, ICL, ideal algı, 360 kipi: 3 durak, 2,2 m yol, sonra "dönüş yolu bulunamadı"; harita hatası ortanca
+    13 cm (ideal algıda olmamalı; incelenecek).
+  - Oturum kapanınca curious kipinin ideal keşfinde durdu; kalanı `yeniden_kosu_devam.sh` ile sürüyor (3 keşif,
+    sonra veri testleri A ve B).
 
 ## Gece çalışması (2026-12-14)
 
@@ -1764,3 +1784,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-14 sabah (2) | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle: analizde adım artık zincirin çapasına göre (şüpheli önceki kare karışmıyordu); koşular yinelendi. 20°/s'deki kopma yukarı bakışta; ikinci 20°/s koşusunda otopilot "IMU şüpheli, dur"da 14 dakika kilitlendi (Nested'in yukarı bakıştaki yön hatası); düzeltme: zincir dışı dur 30 s'de düzelmezse otopilot bırakır. Soru 12. Commit yok. |
 | 2026-12-14/15 | Claude (Opus 5.5) | Sahibinin 12 yanıtı: commit üç parça (13 Aralık, 7a, 7b–7d); soru 2 (30 s kuralı yalnız aynı parçada; her durumun testi, veri setlerinde eski/yeni aynı) ve soru 8 (yolda kıyı ±0,3 m bandında) uygulandı. Soru 11: kısalma simülasyonun çiziminden (ICL'nin görüntüleri, TUM ve ETH3D ceiling_1'de yok); nedeni beş denemede bulunamadı. Soru 10: "eşya hep zeminin üstündedir", ilk ölçüm zemin (birim testleri). Soru 12: tavana bakan gerçek görüntüde de dönüş hatası zaman zaman 5°'yi aşıyor (ETH3D %8); (a) ve (b) yeniden soruldu. |
 | 2026-12-15 | Claude (Opus 5.5) | Sahibi 11'i onayladı, 12'nin baştan sade anlatımını istedi. Ölçeğin çapalardan taşınması uygulandı (`Scale(carry=True)`; istasyonda `Settings.carry`, yalnız simülasyonda açık; veri testinde `--tasima`), beş birim testi; 12 yazışmada anlatıldı, (a) ve (b) kararı bekleniyor. İlk Nested taramaları yukarı bakışı düzeltti (0,75 → 0,93), ama bozuk bir pencereden sonra ölçek düştü ve toparlanmadı; teşhis (`ic_tutarlilik.py`) ve oynatmayla (`tasima_tekrar.py`) nedeni bulundu, ToF'un düzeltmesi hatanın yarısı (en çok %20) oldu. Bütün simülasyon koşuları ve gerçek veri sınaması yeniden sıraya kondu (`data\araclar\simulasyon\yeniden_kosu.sh`, günlükler `yeniden_kosu\`). |
+| 2026-12-15 (2) | Claude (Opus 5.5) | Sahibi 12a'yı onayladı, 12b'de tavanı atlamayı beğenmedi (seçenek soruldu); pazartesi (2026-12-21) sunumu için projenin durumunu sordu. Simülasyon koşuları ölçek taşımanın son hâliyle: taramalarda harita hatası ortanca 6,3 cm (eskisi 10–12); keşifte Nested'le ikinci durak yok, ideal algıyla dönüş yolu bulunamadı. Kuyruğun kalanı `yeniden_kosu_devam.sh`'ta. |
