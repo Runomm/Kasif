@@ -801,7 +801,31 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
   - Birim testleri (`test_scale.py`, beşi yeni): pencerenin ölçeği içeriğine bağlı bir motorla (simülasyondaki gibi)
     iki 360 taramada taşımasız zincirde kimi bakış %15'ten çok yanlış; taşımayla ikinci turda her bakış gerçeğe %3
     içinde, zincir kopmuyor.
-  - Kapı (hızlı): 615 test geçti, kapsam %94,74 (`data\araclar\simulasyon\kapi_tasima2.log`).
+  - Kapı (hızlı): 615 test geçti, kapsam %94,74 (`data\araclar\simulasyon\kapi_tasima2.log`). Commit `5e086e3` (ilk
+    sürüm).
+  - **İlk sınamalar ve düzeltme (2026-12-15 akşam):**
+    - İlk Nested taraması (20°/s) taşımayla uçtan uca sorunsuz: tek parça, emniyet olayı yok, harita %90 30 cm (eski
+      koşularda 41–49). Yukarı bakışın derinlik oranı 0,74–0,76'dan 0,93'e çıktı.
+    - Ama üç taramada da (10, 20, 30°/s) 136° yönünde yukarıdan düze geçişte ölçek birden %20–35 düştü ve taramanın
+      sonuna dek toparlanmadı (0,65–0,85).
+    - Teşhis (`data\araclar\simulasyon\ic_tutarlilik.py`, sonuç `data\analiz\ic_tutarlilik\`): karışık ve tek
+      bakışlı 56 pencerede Nested kareleri birbirine göre çoğunlukla tutarlı (yeni / çapalar ortanca 0,994–1,008),
+      ama 2 pencere bozuk (biri 0,71). Simülasyonun kamerasında dikey görüş 41°: zemini yalnız aşağı bakış görüyor.
+    - Oynatma (`tasima_tekrar.py`; aynı bakışlarla zincir yeniden): düşüş aynen üredi, o pencerede yeni kare
+      çapalarından %30 kısa. Hafızalı yavaş düzeltme (son 15 hatanın ortancası, kare başına %2) hatayı
+      kapatamıyordu: eski "doğru" ölçümler düzeltmeyi bastırıyordu.
+    - Düzeltme: ToF'un kabul edilen ölçümü karenin dayanağını hatanın yarısı kadar (en çok %20) düzeltiyor
+      ([OLCEK](bilesenler/OLCEK.md), madde 7). Aynı oynatmada bozuk pencereden 4 karede 0,9'a dönüş; 30°/s'de
+      taramanın geri kalanı 0,92–0,98 (%10'luk sınırla 9 kare, 0,81–0,94).
+    - ToF 0,1 m adımla okuduğu için derinliğin yüksekliği okumanın ±5 cm'si içindeyse düzeltme yok: ideal algıyla
+      kutu odada yuvarlamanın payı ölçeği %2 kaydırıyor, haritanın hatası 1 cm'den 3,3 cm'ye çıkıyordu (kapı
+      `kapi_tasima3.log`). Ölçeğin kalan hatası ToF'un adımı kadar (1,2 m'de en çok %4).
+    - Kapı (hızlı): 616 test geçti, kapsam %94,73 (`kapi_tasima4.log`).
+    - Denenip bırakılanlar: bakışa göre ToF kestirimine çekmek (Nested'in ham ölçeği penceredeki öbür karelere de
+      bağlı: düz bakış aşağıdan gelince 0,91, yukarıdan gelince 0,66) ve yeni karenin ölçeğini çapalarla örtüşmeden
+      bulmak (bozuk pencerede pozu da şaşıyor, düzeltmedi).
+    - Kuyruk keşiflerden önce durduruldu; yarıda kalan `20261215_195435` geçersiz. İlk sürümle yapılan taramalar
+      (`20261215_194645`, `_194827`, `_194945`, `_195143`, `_195316`) de geçersiz; yinelenecek.
   - Sırada: bütün simülasyon testleri baştan (7b, 7c, 7d; Nested ve ideal) ve gerçek veride sınama (veri setleri).
     Sonuç sahibine hatırlatılır ("Hatırlatmalar"). Sıra `data\araclar\simulasyon\yeniden_kosu.sh`'ta: 5 tarama, 6
     keşif, sonra veri testi A (`--zincir --olcek`) ve B (aynısı, `--tasima`); günlükler `yeniden_kosu\`, akış
@@ -1739,4 +1763,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-14 sabah | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle, sahibi uyurken: 7d'nin analiz aracı (`kasif.sim.analysis`; her anahtar karenin hatası koşullarıyla `kareler.csv`'ye, inceleme `--analiz`), ideal algının kare zamanı koşudan, otopilotta ayarlanabilir dönüş hızı (≤ 30°/s). ICL'de Nested'le üç dönüş hızında tarama: yukarı bakışta (+20°) derinlik %27–37 kısa (ToF o bakışın ölçeğini ölçemiyor; soru 11). Commit yok. |
 | 2026-12-14 sabah (2) | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle: analizde adım artık zincirin çapasına göre (şüpheli önceki kare karışmıyordu); koşular yinelendi. 20°/s'deki kopma yukarı bakışta; ikinci 20°/s koşusunda otopilot "IMU şüpheli, dur"da 14 dakika kilitlendi (Nested'in yukarı bakıştaki yön hatası); düzeltme: zincir dışı dur 30 s'de düzelmezse otopilot bırakır. Soru 12. Commit yok. |
 | 2026-12-14/15 | Claude (Opus 5.5) | Sahibinin 12 yanıtı: commit üç parça (13 Aralık, 7a, 7b–7d); soru 2 (30 s kuralı yalnız aynı parçada; her durumun testi, veri setlerinde eski/yeni aynı) ve soru 8 (yolda kıyı ±0,3 m bandında) uygulandı. Soru 11: kısalma simülasyonun çiziminden (ICL'nin görüntüleri, TUM ve ETH3D ceiling_1'de yok); nedeni beş denemede bulunamadı. Soru 10: "eşya hep zeminin üstündedir", ilk ölçüm zemin (birim testleri). Soru 12: tavana bakan gerçek görüntüde de dönüş hatası zaman zaman 5°'yi aşıyor (ETH3D %8); (a) ve (b) yeniden soruldu. |
-| 2026-12-15 | Claude (Opus 5.5) | Sahibi 11'i onayladı, 12'nin baştan sade anlatımını istedi. Ölçeğin çapalardan taşınması uygulandı (`Scale(carry=True)`; istasyonda `Settings.carry`, yalnız simülasyonda açık; veri testinde `--tasima`), beş birim testi; 12 yazışmada anlatıldı, (a) ve (b) kararı bekleniyor. Bütün simülasyon koşuları ve gerçek veri sınaması sıraya kondu (`data\araclar\simulasyon\yeniden_kosu.sh`, günlükler `yeniden_kosu\`). |
+| 2026-12-15 | Claude (Opus 5.5) | Sahibi 11'i onayladı, 12'nin baştan sade anlatımını istedi. Ölçeğin çapalardan taşınması uygulandı (`Scale(carry=True)`; istasyonda `Settings.carry`, yalnız simülasyonda açık; veri testinde `--tasima`), beş birim testi; 12 yazışmada anlatıldı, (a) ve (b) kararı bekleniyor. İlk Nested taramaları yukarı bakışı düzeltti (0,75 → 0,93), ama bozuk bir pencereden sonra ölçek düştü ve toparlanmadı; teşhis (`ic_tutarlilik.py`) ve oynatmayla (`tasima_tekrar.py`) nedeni bulundu, ToF'un düzeltmesi hatanın yarısı (en çok %20) oldu. Bütün simülasyon koşuları ve gerçek veri sınaması yeniden sıraya kondu (`data\araclar\simulasyon\yeniden_kosu.sh`, günlükler `yeniden_kosu\`). |

@@ -43,7 +43,8 @@ ToF'la ölçek (Faz 4a; kasif.scale): ölçek verilirse her pencerenin derinliğ
 (Scale.factor) çarpılır; yerleştirilen her şüphesiz kareden (zemin görünüyor, ToF geçerli) yeni bir ölçüm alınır.
 Çarpan kestirime yavaşça yaklaşır (anahtar kare başına en çok %2): birden sıçrasa çapalar pencereyi tutmazdı. Yükseklik
 çapası verilirse kabul edilen ToF ölçümleri kameranın yüksekliğini de düzeltir. Ölçeğin taşınması açıksa (Scale.carry;
-yalnız simülasyonda) pencerenin çarpanı çapalardan gelir; ToF taşınan ölçeği düzeltir (kasif.scale)."""
+yalnız simülasyonda) ölçek çapalardan gelir: pencereninki çapaların dayanağından, yeni karenin derinliğininki
+çapalarla örtüşmeden; ToF'un kabul edilen ölçümü taşınan ölçeğin hatasının yarısını düzeltir (kasif.scale)."""
 
 from __future__ import annotations
 
@@ -58,7 +59,7 @@ import numpy as np
 
 from kasif.engine import Engine, Floats, Image, Result, Window
 from kasif.evaluation import align_rotations, angle, camera_rotation
-from kasif.scale import TOF_OFFSET_M, Anchor, Scale, floor_height
+from kasif.scale import TOF_OFFSET_M, Anchor, Scale, floor_height, tof_error
 from kasif.selector import Keyframe
 
 JUMP_DEG = 45.0  # çapa, yeni kareye ve öbür çapaya bundan yakın bakmalı (sıçrama kuralı; karar 0011)
@@ -204,11 +205,10 @@ class Chain:
             self.scale.keep(result)
             return placement
         floor = floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
-        pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(clues.attitude[:, 2] @ self.up)))))  # bakış, ufka göre
         raw = None if floor is None else floor / placement.factor
-        accepted = self.scale.add(clues.tof, clues.altitude, raw, pitch)
+        accepted = self.scale.add(clues.tof, clues.altitude, raw, self._pitch(clues))
         tof = clues.tof
-        self.scale.keep(result, (tof + TOF_OFFSET_M) / floor if accepted and tof and floor else None)
+        self.scale.keep(result, tof_error(tof, floor) if accepted and tof and floor else None)
         placement = dataclasses.replace(placement, floor=accepted)
         pairs = self._rotations[placement.segment][-RECENT * 3 :]
         if self.anchor is not None and self.scale.resets != self._resets:  # önceki "zemin" eşyaymış (kasif.scale)
@@ -306,9 +306,15 @@ class Chain:
         return estimate
 
     def _run(self, frames: list[tuple[int, Image]]) -> tuple[Result, float]:
-        """Pencerenin ölçeklenmiş sonucu ve uygulanan çarpan."""
+        """Pencerenin ölçeklenmiş sonucu ve son kareye uygulanan çarpan (kasif.scale)."""
         result = self.engine.run(Window([image for _, image in frames], [i for i, _ in frames], self.intrinsics))
         return (result, 1.0) if self.scale is None else self.scale.apply(result)
+
+    def _pitch(self, clues: Clues) -> float | None:
+        """Karenin bakışının ufka göre açısı (°, aşağı eksi); dünyanın yukarısı bilinmiyorsa None."""
+        if self.up is None:
+            return None
+        return math.degrees(math.asin(max(-1.0, min(1.0, float(clues.attitude[:, 2] @ self.up)))))
 
     def _bridge(self, clues: Clues) -> Floats | None:
         """Yeni parçanın ilk karesinin ilk parçanın koordinatındaki pozu. Son yerleştirilen karenin parçası gimbale

@@ -260,7 +260,9 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   görüntülerinde, TUM'da ve ETH3D'nin gerçek tavanında bu yok; nedeni bulunamadı (kenar basamakları, karanlık, en-boy
   oranı, gürültü ve ince doku değil; DURUM, soru 11). Bu yüzden simülasyonun istasyonu ölçeği çapalardan taşır
   (sahibinin kararı, 2026-12-15; [OLCEK](OLCEK.md), madde 7); canlı hatta bu ayar kapalı. Simülasyon gerçek hattan bu
-  kadar ayrılır. Nested'in yukarı bakışta yönü de daha sık şaşıyor (+20°'de pencerelerin %6'sında > 5°; ETH3D'nin
+  kadar ayrılır. Nested çizimlerimizde arada bir pencereyi bozuk veriyor (ICL'de 136° yönünde yukarıdan düze geçişte
+  yeni kare çapalarından %30 kısa); taşıma bu hatayı ToF'un düzelttiği birkaç kare boyunca taşır. Kameranın dikey
+  görüşü 41°: ToF ölçeği yalnız aşağı bakışta ölçebiliyor. Nested'in yukarı bakışta yönü de daha sık şaşıyor (+20°'de pencerelerin %6'sında > 5°; ETH3D'nin
   gerçek tavanında da %8): bu düzeltilmedi.
 - Open3D'nin ekran kartı çizicisi (Filament, Vulkan) bu bilgisayarda çizimlerin yaklaşık yarısında tamamen siyah
   kare döndürdü (2026-12-14). Bu yüzden ışın izleme kullanılıyor.

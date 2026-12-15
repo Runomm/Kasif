@@ -79,16 +79,26 @@ flowchart LR
    görüntüleri, TUM, ETH3D'nin tavanı; DURUM, soru 11): sorun simülasyonun çiziminde, nedeni bulunamadı.
    - **Taşıma:** şüphesiz yerleşen her karenin ölçeklenmiş derinliği "dayanak" olarak saklanır (her 4. satır ve
      sütun). Yeni pencerede çapalar da var: aynı kare iki kez ölçülmüş. Dayanağın bu penceredeki derinliğe oranlarının
-     ortancası pencerenin çarpanıdır; böylece yeni kare çapaların ölçeğini alır. Benzetme: bayrak yarışı; ölçek elden
-     ele geçer, Nested'in o pencerede neyi kısa gördüğü önemsizleşir. Döngünün doğrulama penceresi de iki karesinden
-     taşır ([DONGU](DONGU.md)).
-   - **ToF'un düzeltmesi:** ToF'un ölçümü kabul edilince taşınan ölçeğin hatası ölçülür: ToF'un yüksekliği bölü
-     derinlikten bulunan yükseklik. Üç ölçümden sonra son 15 hatanın ortancası her yeni karenin dayanağını en çok %2
-     düzeltir; düzeltilen pay hafızadaki hatalardan düşülür, aynı hata iki kez düzeltilmez. Benzetme: geri kalan
-     saati her gün en çok bir dakika ileri almak ve aldığını defterdeki ölçümlerden düşmek.
-   - **Dayanak yoksa** (yeni parçanın ilk penceresi) çarpan eskisi gibi `factor`; taşıma oradan yeniden başlar, eski
-     hatalar unutulur. Ölçeğin bakışa göre kestirimi (madde 4–5) hep öğrenilir: hem bu başlangıç hem Nested tanığı
-     için.
+     ortancası (0,2–6 m'deki noktalar) pencerenin çarpanıdır; böylece yeni kare çapaların ölçeğini alır. Benzetme:
+     bayrak yarışı; ölçek elden ele geçer, Nested'in o pencerede neyi kısa gördüğü önemsizleşir. Döngünün doğrulama
+     penceresi de iki karesinden taşır ([DONGU](DONGU.md)).
+   - **ToF'un düzeltmesi:** kare yerleşince ToF'un ölçümü kabul edilirse taşınan ölçeğin hatası ölçülür: ToF'un
+     yüksekliği bölü karenin derinliğinden bulunan yükseklik. ToF 0,1 m'lik adımla okuduğu için derinliğin
+     yüksekliği okumanın ±5 cm'si içindeyse hata yok sayılır (yuvarlamanın payı ölçülemez; yoksa ölçek her ölçümde o
+     pay kadar kayardı: ideal algıyla bile %2). Dışındaysa karenin dayanağı hatanın yarısı kadar düzeltilir (en çok
+     %20; yükseklik çapasının kuralı gibi); sonraki kareler düzeltilmiş ölçeği taşır. Ölçeğin kalan hatası ToF'un
+     adımı kadar: 1,2 m'de en çok %4.
+   - **Dayanak yoksa** (yeni parçanın ilk penceresi) çarpan eskisi gibi `factor`. Ölçeğin bakışa göre kestirimi
+     (madde 4–5) hep öğrenilir: hem bu başlangıç hem Nested tanığı için.
+   - **Neden böyle (2026-12-15'in sınamaları, DURUM):**
+     - İlk sürümde ToF hataların ortancasıyla kare başına en çok %2 düzeltiyordu. Nested arada bir pencereyi bozuk
+       veriyor (simülasyonda üç taramanın üçünde de aynı bakışta yeni kare çapalarından %30–35 kısaydı). Hata
+       taşındı; hafızadaki eski "doğru" ölçümler düzeltmeyi bastırdı, ölçek taramanın sonuna dek 0,65–0,85'te kaldı.
+       Şimdiki kuralla 4 karede 0,9'a dönüyor.
+     - Bakışa göre ToF kestirimine çekmek denendi, bırakıldı: Nested'in ham ölçeği yalnız yeni karenin bakışına değil,
+       penceredeki öbür karelere de bağlı (düz bakış aşağıdan gelince 0,91, yukarıdan gelince 0,66).
+     - Yeni karenin ölçeğini çapalarla örtüşen yüzeylerden bulmak denendi, bırakıldı: bozuk pencerede Nested pozu
+       da şaşırıyor, düzeltmedi.
 
 Seçilmeyen yol: ölçeği her pencereye ayrı uygulamak (yalnız o anın ToF'uyla). ToF 0,1 m adımla geliyor ve eşyada
 sıçrıyor; tek ölçüm gürültülü. Karar 0011 "son geçerli ölçümlerin ortancası" diyor.
@@ -105,6 +115,7 @@ sabit kalır ([HARITA](HARITA.md)).
 - `scale.scaled(result, factor)`: pencerenin sonucu, derinlikleri ve yer değişimleri çarpılmış; yönler aynı.
 - `scale.Scale.apply(result)`: pencerenin ölçeklenmiş sonucu ve uygulanan çarpan (taşımada çapalardan, yoksa
   `factor`). `scale.Scale.keep(result, error)`: taşımada yerleşen karenin dayanağı ve ToF'un ölçtüğü hata.
+  `scale.tof_error(tof, floor)`: taşınan ölçeğin ToF'la hatası (okumanın yarım adımı içinde 1).
 
 ## Ayarlar
 
@@ -128,6 +139,10 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `FACTOR_STEP` | %2 | çarpanın anahtar kare başına en büyük değişimi |
 | `ANCHOR_GAIN` | 0,5 | yükseklik çapası: farkın her ölçümde düzeltilen payı |
 | `CARRY_STRIDE` | 4 | taşımanın dayanağı derinliğin her 4. satırı ve sütunu (kare başına ~35 KB) |
+| `CARRY_RANGE_M` | 0,2–6 m | taşıma yalnız bu derinlikteki noktalarla (haritanınki; uzak derinlik oynak) |
+| `CARRY_GAIN` | 0,5 | ToF'un kabul edilen ölçümü taşınan ölçeğin hatasının bu kadarını düzeltir |
+| `CARRY_STEP` | %20 | ... bir ölçümde en çok (%10'da bozuk pencereden dönüş 9 kare, %20'de 4 kare) |
+| `TOF_STEP_M` | 0,1 m | ToF'un adımı: derinliğin yüksekliği okumanın ±yarısı içindeyse hata yok (soru 7: kayıtlarda ölçülecek) |
 
 Taşıma (`carry`) istasyonun ayarıdır (`Settings.carry`, [ISTASYON](ISTASYON.md)): canlı hatta kapalı, simülasyonda
 açık; veri testinde `--tasima`.
@@ -169,8 +184,10 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_scaled_result_keeps_rotations`.
 - Taşıma (sahte motor, 360 taramanın bakışlarıyla): `test_carry_is_off_by_default`;
   `test_carry_takes_the_scale_of_the_anchors` (dayanaksız pencere `factor`'la; sonraki pencere dayanağın ölçeğini
-  alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_the_carried_scale_slowly` (motor %10 kısa:
-  üç ölçümden sonra kare başına en çok %2, hata kapanınca durur, aşmaz); `test_a_window_without_anchors_restarts_the_carry`;
+  alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_half_of_the_carried_error` (hatanın yarısı, en
+  çok %20; hatasız ölçüm değiştirmez); `test_tof_heals_a_bad_window` (bir pencerede yeni kare %30 kısa: hata taşınır,
+  aşağı bakışların ToF'u düzeltir, 8 kare sonra her bakış ToF'un adımı içinde, aşmaz); `test_tof_error_ignores_the_step`
+  (okumanın ±5 cm'si içinde hata yok);
   `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
   taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
   kopmuyor, şüpheli kare yok).
@@ -283,6 +300,10 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 - Nested zemini yanlış düzeyde bulursa (ör. zemin görünmüyor, yalnız masanın üstü görünüyor) oran yanlıştır; ortanca ve
   Nested tanığı bunu çoğunlukla ayırır, ama hepsini değil.
 - ToF'suz veri setlerinde (TUM, ETH3D, ICL-NUIM) ölçek düzeltilmez: dünyanın yukarısı ve ToF yok.
-- Taşıma (madde 7) gerçek veride henüz sınanmadı; sahibine sonuçla hatırlatılacak. Zayıf yanları: ToF zemini uzun
-  süre görmezse (hep yukarı ya da ileri bakış) taşınan ölçeğin küçük hataları birikebilir; döngünün penceresi iki
-  karenin ölçeği ayrıysa ikisinin arasını alır. Simülasyonu gerçek hattan bu kadar ayırır.
+- Taşıma (madde 7) gerçek veride henüz sınanmadı; sahibine sonuçla hatırlatılacak. Zayıf yanları:
+  - Nested'in bozuk verdiği bir pencerenin hatası, ToF zemini görene dek sonraki karelere taşınır.
+  - ToF zemini uzun süre görmezse (hep yukarı ya da ileri bakış) taşınan ölçeğin küçük hataları birikebilir.
+    Simülasyonun kamerasında dikey görüş 41°: zemini yalnız aşağı bakış (−35°) görüyor, düz bakış görmüyor.
+  - Döngünün penceresi iki karenin ölçeği ayrıysa ikisinin arasını alır.
+
+  Simülasyonu gerçek hattan bu kadar ayırır.

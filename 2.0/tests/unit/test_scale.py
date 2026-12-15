@@ -333,7 +333,7 @@ def test_carry_takes_the_scale_of_the_anchors() -> None:
     estimate.keep(out)
     window = engine.run(Window([IMAGE, IMAGE, IMAGE], [0, 1, 2]))
     later, factor = estimate.apply(scale.scaled(window, 0.6))
-    assert factor == pytest.approx(0.8 / 0.6)
+    assert factor == pytest.approx(0.8 / 0.6, rel=1e-4)  # yeni karenin çarpanı örtüşmeden (float32)
     assert np.allclose(later.depth, 0.8 * window.depth, rtol=1e-4)
     assert np.allclose(later.poses[:, :3, 3], 0.8 * window.poses[:, :3, 3], atol=1e-6)
 
@@ -347,41 +347,72 @@ def test_carry_is_off_by_default() -> None:
     assert factor == 1.0
 
 
-def test_tof_corrects_the_carried_scale_slowly() -> None:
-    """Motor %10 kısa ölçüyor. Taşınan ölçeği ToF düzeltir: üç ölçümden sonra kare başına en çok %2. Düzeltilen pay
-    hafızadaki hatalardan düşüldüğü için düzeltme hata kapanınca durur, aşmaz."""
+def test_tof_corrects_half_of_the_carried_error() -> None:
+    """ToF'un kabul edilen ölçümü taşınan ölçeğin hatasını ölçer; yerleşen karenin dayanağı hatanın yarısı kadar (en
+    çok %20) düzeltilir, sonraki pencere düzeltilmiş ölçeği taşır. Hatasız ölçüm dayanağı değiştirmez."""
     engine = FakeEngine(scan_pose)
     estimate = scale.Scale(carry=True)
-    shares = []  # her yeni karenin ölçeklenmiş derinliğinin gerçeğe oranı
-    for i in range(1, 16):
-        result = engine.run(Window([IMAGE, IMAGE], [i - 1, i]))
-        out, _ = estimate.apply(scale.scaled(result, 0.9))
-        share = float(np.median(out.depth[-1] / result.depth[-1]))
-        shares.append(share)
-        estimate.keep(out, 1 / share)
-    steps = np.array(shares[1:]) / np.array(shares[:-1])
-    assert shares[:3] == pytest.approx([0.9] * 3)
-    assert shares[3] == pytest.approx(0.9 * (1 + scale.FACTOR_STEP))
-    assert np.all(steps <= 1 + scale.FACTOR_STEP + 1e-6)
-    assert shares[-1] == pytest.approx(1.0, abs=0.002)
-    assert max(shares) <= 1.002
+    shares = []  # her yeni karenin derinliğinin gerçeğe oranı
+    first = scale.scaled(engine.run(Window([IMAGE, IMAGE], [0, 1])), 0.6)
+    estimate.keep(first, 1 / 0.6)  # %40 kısa: hatanın yarısı %29, en çok %20
+    for i in (2, 3, 4):
+        window = engine.run(Window([IMAGE, IMAGE], [i - 1, i]))
+        out, _ = estimate.apply(window)
+        shares.append(float(np.median(out.depth[-1] / window.depth[-1])))
+        estimate.keep(out, 1 / shares[-1] if i < 4 else 1.0)
+    assert shares[0] == pytest.approx(0.6 * (1 + scale.CARRY_STEP), rel=1e-4)
+    assert shares[1] == pytest.approx(shares[0] * (1 / shares[0]) ** scale.CARRY_GAIN, rel=1e-4)
+    assert shares[2] == pytest.approx(shares[1] * (1 / shares[1]) ** scale.CARRY_GAIN, rel=1e-4)
+    out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [4, 5])))
+    assert float(np.median(out.depth[-1] / engine.run(Window([IMAGE, IMAGE], [4, 5])).depth[-1])) == pytest.approx(
+        shares[2], rel=1e-4
+    )
 
 
-def test_a_window_without_anchors_restarts_the_carry() -> None:
-    """Dayanaksız pencerede (yeni parça) taşıma yeniden başlar: eski parçanın hataları unutulur, yeni parçada üç
-    ölçüm toplanmadan düzeltme yok."""
-    engine = FakeEngine(scan_pose)
-    estimate = scale.Scale(carry=True)
-    for i in range(1, 4):
-        out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [i - 1, i])))
-        estimate.keep(out, 1.0)
-    restart, factor = estimate.apply(engine.run(Window([IMAGE, IMAGE], [10, 11])))
-    assert factor == estimate.factor
-    estimate.keep(restart, 1.2)
-    out, _ = estimate.apply(engine.run(Window([IMAGE, IMAGE], [11, 12])))
-    estimate.keep(out, 1.2)
-    _, factor = estimate.apply(engine.run(Window([IMAGE, IMAGE], [12, 13])))
-    assert factor == pytest.approx(1.0)  # iki ölçüm: düzeltme yok
+class Glitch:
+    """Nested'in arada bir yaptığı gibi (simülasyon, 2026-12-15): verilen karenin yeni kare olduğu pencerede o karenin
+    derinliği çapalarından %30 kısa; pencerenin pozları doğru."""
+
+    def __init__(self, frame: int) -> None:
+        self.engine, self.frame = FakeEngine(scan_pose), frame
+
+    def run(self, window: Window) -> Result:
+        result = self.engine.run(window)
+        if window.ids[-1] == self.frame:
+            result.depth[-1] *= np.float32(0.7)
+        return result
+
+    def close(self) -> None:
+        self.engine.close()
+
+
+def test_tof_heals_a_bad_window() -> None:
+    """Yukarı bakıştan düze geçen karenin (16) penceresi bozuk: derinliği çapalarından %30 kısa. Hata taşınır (o karenin
+    kendi ToF ölçümü öbür bakışlardan %35'ten çok ayrıldığı için alınmaz); sonraki aşağı bakışların ToF ölçümleri her
+    seferinde hatanın yarısını düzeltir. 8 kare sonra her bakış ToF'un adımı içinde (1,2 m'de %4,2); düzeltme aşmaz."""
+    intrinsics, size = camera()
+    links = chain.Chain(Glitch(16), up=UP, scale=scale.Scale(carry=True))
+    shares = {}
+    for i in range(40):
+        truth = scan_pose(i)
+        height = float(truth[2, 3])
+        placement = links.add(i, IMAGE, chain.Clues(truth[:3, :3], None, height, height - scale.TOF_OFFSET_M))
+        if placement.result is not None:
+            shares[i] = float(np.median(placement.result.depth[-1] / Room().depth(truth, intrinsics, size)))
+    assert shares[16] == pytest.approx(0.7, abs=0.01)
+    assert all(abs(shares[i] - 1) < 0.05 for i in range(24, 40))
+    assert max(shares.values()) < 1.01
+    assert links.segments == 1
+
+
+def test_tof_error_ignores_the_step() -> None:
+    """ToF 0,1 m adımla okur: derinliğin yüksekliği okumanın ±5 cm'si içindeyse hata yok (yuvarlamanın payı ölçülemez);
+    dışındaysa ToF'un yüksekliği bölü derinliğin yüksekliği."""
+    height = 1.2 + scale.TOF_OFFSET_M
+    assert scale.tof_error(1.2, height - 0.049) == 1.0
+    assert scale.tof_error(1.2, height + 0.049) == 1.0
+    assert scale.tof_error(1.2, 0.8) == pytest.approx(height / 0.8)
+    assert scale.tof_error(1.2, 1.5) == pytest.approx(height / 1.5)
 
 
 @pytest.mark.parametrize("carry", [False, True])
