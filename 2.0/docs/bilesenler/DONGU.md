@@ -127,11 +127,20 @@ Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştir
   kayması %60'tan çok azalır;
 - aday kuralları: yaş (100 s'de döngü yok), sınırlı sıklık (iki döngü arası en az 3 kare), zayıf kare aday ve sorgu
   olmaz;
+- yaş kuralı yalnız aynı parçada (sahibinin kararı, 2026-12-14), her durum ayrı: aynı parçada 5 s önceki aday değil,
+  tam 30 s ve 40 s önceki aday; öbür parçada 5 s ve 40 s önceki aday;
+- **kopan zincir genç bir döngüyle bağlanır:** canlı motorda (köprü yok) zincir bir sıçramada kopar, drone geri döner;
+  yeni parça 30 s'den yeni bir eski kareye bağlanır, bütün kareler haritaya girer ve gerçeğe 5 cm içinde oturur; aynı
+  parçanın yeni kareleri denenmez;
 - **bilerek yanlış döngü:** Nested 1 m kaymış göreli poz verirse hiçbir döngü kabul edilmez (derinlik, kayma sınırı
   ya da GNC); doğrulama kapalıyken yanlış döngüler grafiğe girer, yol 30 cm'den çok kayar;
 - yön sınırı ayardan (`Settings.turn_deg`): 0,1°'de bütün döngüler "yön"le reddedilir;
 - aynı karenin iki kopyasında derinlik tutarlılığı tam;
 - çapalar grafiğe girer: ToF zemini ölçtüyse yükseklik (ToF + 2,3 cm), yön ve eğim ayarla.
+
+Yaş kuralının değişikliği veri setlerinde de sınandı (2026-12-14; eski ve yeni kod, `veri_testi.py --zincir --dongu`):
+ETH3D kidnap_1, large_loop_1 ve camera_shake_1'de döngü sayısı, yolun hatası ve yön hatası aynı; yanlış döngü yok.
+kidnap_1'de yeni kural daha çok aday denedi (doğrulama 1 s'den 5 s'ye), hiçbiri kabul edilmedi.
 
 `tests/integration/test_nested.py`: parmak izi kare başına birim vektör; aynı karenin izi farklı pencerelerde aynı;
 komşu kareler uzak kareden benzer. `tests/integration/test_loop_nested.py` (gerileme koruması): TUM fr1 room'da

@@ -148,23 +148,69 @@ def test_anchors_enter_the_graph() -> None:
     assert loops.graph.attitudes[0].yaw_sigma is not None
 
 
-def test_age_applies_only_within_a_segment() -> None:
-    """Kopan zincirin öbür parçasındaki kare 30 s beklemeden aday olur; aynı parçadaki yeni kare olmaz (sahibinin
-    kararı, 2026-12-14)."""
+@pytest.mark.parametrize(
+    ("segment", "seconds", "candidate"),
+    [
+        (1, 15.0, False),  # aynı parça, 5 s önce: yaş kuralına takılır
+        (1, -10.0, True),  # aynı parça, tam 30 s önce: sınırda aday
+        (1, -20.0, True),  # aynı parça, 40 s önce
+        (0, 15.0, True),  # kopan zincirin öbür parçası, 5 s önce: beklemeden aday
+        (0, -20.0, True),  # öbür parça, 40 s önce
+    ],
+)
+def test_age_applies_only_within_a_segment(segment: int, seconds: float, candidate: bool) -> None:
+    """Yaş kuralı (LOOP_AGE_S) yalnız aynı zincir parçasındaki adaylara: kopan zincirin öbür parçasındaki kare
+    beklemeden aday olur (sahibinin kararı, 2026-12-14). Yeni kare 20 s'de, 1. parçada."""
     loops = loop.Loops(FakeEngine(Orbit()))
     seen = chain.Clues(np.eye(3))
 
-    def node(index: int, segment: int, seconds: float, mark: list[float]) -> loop._Node:
+    def node(index: int, part: int, at: float, mark: list[float]) -> loop._Node:
         loops._nodes[index] = loop._Node(
-            index, seconds, np.eye(4), None, seen, 0.0, segment, image=IMAGE, fingerprint=np.array(mark, np.float32)
+            index, at, np.eye(4), None, seen, 0.0, part, image=IMAGE, fingerprint=np.array(mark, np.float32)
         )
         return loops._nodes[index]
 
-    node(0, 0, 0.0, [1.0, 0.0, 0.0])  # öbür parça, 20 s önce
-    node(1, 1, 15.0, [0.9, 0.1, 0.0])  # aynı parça, 5 s önce: yaş kuralına takılır
-    node(2, 0, 10.0, [0.0, 0.0, 1.0])  # benzemiyor
-    new = node(3, 1, 20.0, [1.0, 0.0, 0.0])
-    assert [old.id for old, _ in loops._candidates(new)] == [0]
+    node(0, segment, seconds, [1.0, 0.0, 0.0])  # aday: yeni kareye benziyor
+    node(1, 2, -50.0, [0.0, 0.0, 1.0])  # benzemeyen eski bir kare
+    new = node(2, 1, 20.0, [1.0, 0.0, 0.0])
+    assert [old.id for old, _ in loops._candidates(new)] == ([0] if candidate else [])
+
+
+def test_a_broken_chain_rejoins_through_a_young_loop() -> None:
+    """Canlı motorda (parça köprüsü yok) zincir bir sıçramada kopar; drone geri döner. Kopan parçanın kareleri 30 s'den
+    yeni olsa da döngü adayıdır: yeni parça hemen eski haritaya bağlanır (sahibinin kararı, 2026-12-14). Aynı parçanın
+    yeni kareleri aday olmaz."""
+    orbit = Orbit()
+    views = [0, 1, 2, 3, 4, 5, 10, 11, 10, 9, 8, 7, 6, 5]  # 5'ten 10'a ~70°'lik sıçrama, sonra 15°'lik adımlarla geri
+
+    def pose(k: int) -> Floats:
+        return orbit(views[k])
+
+    engine = FakeEngine(pose)
+    links = chain.Chain(engine)
+    loops = loop.Loops(engine, settings=loop.Settings(bridge=False))
+    segments = []
+    for k in range(len(views)):
+        seen = chain.Clues(pose(k)[:3, :3], pose(k)[:3, 3] - pose(0)[:3, 3])
+        placement = links.add(k, IMAGE, seen)
+        loops.add(placement, IMAGE, seen, k * SECONDS)
+        segments.append(placement.segment)
+        if k == 7:
+            assert 7 not in loops.poses  # kopan parça henüz haritada değil
+    assert segments[6] == segments[5] + 1  # sıçramada zincir koptu
+    assert segments[-1] == segments[6]  # geri dönüş aynı yeni parçada
+    accepted = [e for e in loops.events if e.verdict == "kabul"]
+    assert accepted
+    first = accepted[0]
+    assert segments[first.old] == segments[0]
+    assert segments[first.new] == segments[6]
+    assert (first.new - first.old) * SECONDS < loop.LOOP_AGE_S  # 30 s'den yeni aday
+    assert all(segments[e.old] != segments[e.new] for e in loops.events)  # aynı parçanın yeni kareleri denenmedi
+    assert all(k in loops.poses for k in range(len(views)))  # yeni parça haritaya bağlandı
+    for k in range(len(views)):
+        truth = pose(k).copy()
+        truth[:3, 3] -= pose(0)[:3, 3]
+        assert np.linalg.norm(loops.poses[k][:3, 3] - truth[:3, 3]) < 0.05
 
 
 def test_segment_bridge_only_in_the_replay_engine() -> None:

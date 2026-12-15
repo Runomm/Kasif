@@ -99,6 +99,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-12 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5; ikinci hesap); Faz 6A bitti | Sıradaki oturum | `main` = `origin/main` = `785ba71`; Faz 6'nın bütün işi çalışma kopyasında, commit'lenmedi | Sahibinin kararları ("Sahibine sorulacaklar (Faz 6; topluca)"); sonra commit ve birleştirme, köprü 3.0.0'ın kurulumu, 6B |
 | 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
+| 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d ve sahibinin 2026-12-14 kararlarının uygulaması commit'li (dalın son commit'i: git log) | Sahibinin (11) ve (12)a–b kararları ("Sahibin kararları (2026-12-14), ikinci tur"); sonra simülasyonun düzeltilmesi ve bütün simülasyon testleri baştan |
 
 ## Sıradaki işler (sırayla)
 
@@ -135,8 +136,12 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      2a. Kapı (hızlı), soru 2 ve 8'den sonra: 599 test geçti, kapsam %94,76 (`data\araclar\simulasyon\kapi_karar.log`).
      3. Soru 2 [x] (30 s kuralı yalnız aynı parçada; karar 0012 güncellendi). Soru 8 [x] kod ve sınır testleri
         (yolda kıyı yalnız ±0,3 m bandında; `shore_band_m`); kalan: simülasyonda tavana yakın engelli sahne ve OPTI
-        gibi inip çıkan drone. Soru 10 [ ] beklemede: onaylanan değişiklik eski bir iyileşme yolunu bozuyor;
-        sahibine soruldu ("Sahibin kararları (2026-12-14)", 10).
+        gibi inip çıkan drone. Soru 10 [x] kod ve birim testleri (ikinci tur: "eşya hep zeminin üstündedir"; ilk
+        ölçüm zemin); kalan: simülasyonda iki senaryo.
+     3a. [x] Soru 2'nin testleri (ikinci tur): her durum için birim testleri, kopma senaryosu, veri setlerinde eski ve
+        yeni kod. Kalan: Nested'le simülasyonda kopma (simülasyon düzelince).
+     3b. [ ] Soru 11: sahibinin kararı bekleniyor (önerim: çapalardan ölçek taşıma, simülasyonda açık ayar). Sonra
+        bütün simülasyon testleri baştan (sahibinin isteği; "Sahibin kararları (2026-12-14), ikinci tur", 12).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
@@ -731,6 +736,58 @@ anlatımını ve önerinin gerekçesini istedi.
       simülasyon testlerine güvenle devam edilsin.
     - Gerçek veride de işe yararsa sonra düşünülür; sahibine testlerden sonra hatırlatılacak.
   - (12) Sahibi düzelmeyen "dur" ve IMU şüphesinin adım adım açıklamasını istedi; karar ondan sonra.
+
+## Sahibin kararları (2026-12-14), ikinci tur
+
+Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
+
+- **(2)** "bu değişikliğin herhangi bir soruna sebep olmadığını doğrulamak için test gerçekleştir. ve istendiği gibi
+  çalıştığını her koşul için test et." Yapıldı:
+  - birim testleri, her durum ayrı: aynı parçada 5 s önceki aday değil; tam 30 s ve 40 s önceki aday; öbür parçada
+    5 s ve 40 s önceki aday;
+  - kopma senaryosu (canlı motor, parça köprüsü yok): zincir bir sıçramada kopar, drone geri döner. Yeni parça 30 s'den
+    yeni bir eski kareye bağlanır, bütün kareler haritaya girer ve gerçeğe 5 cm içinde oturur; aynı parçanın yeni
+    kareleri denenmez;
+  - veri setleri, eski ve yeni kod (`veri_testi.py --zincir --dongu`): ETH3D kidnap_1, large_loop_1, camera_shake_1'de
+    döngü sayısı ve yolun hatası aynı, yanlış döngü yok. kidnap_1'de yeni kural daha çok aday denedi (doğrulama 1 s'den
+    5 s'ye), hiçbirini kabul etmedi.
+  - Kalan: Nested'le simülasyonda kopma ve geri bakış (simülasyon düzelince; aşağıda, 12).
+- **(10)** "onaylıyorum testlere tabii tut beklendiği gibi çalışıyorsa bu şekilde devam edelim. her zaman ilk yükseklik
+  verisi zemin kabul edilsin sonradan ani bir artış ya da azalış olursa senin önerini dikkate alırız." Uygulandı
+  ([OLCEK](bilesenler/OLCEK.md)): ilk ölçüm zemin; hafızaya yalnız kabul edilen ölçümler; ToF birden kısalırsa eşya,
+  birden uzarsa ve 3 ölçüm sürerse önceki "zemin" eşyaymış (hafıza yeni düzeye döner, yükseklik çapası zemini
+  yeniden kurar). Birim testleri: eşyanın üstünde 30 ölçüm (eşya zemin sayılmıyor), eşyanın üstünden kalkış (üç
+  ölçümde iyileşiyor), tek hatalı uzun okuma (zemin değişmiyor), çapanın zemini unutması. Kalan: simülasyonda iki
+  senaryo (eşyanın üstünde uzun bekleme, eşyanın üstünden kalkış).
+- **(11)** "senin önerin nedir sadece simülasyonda oluşan bu hata için?"
+  - Gerçek yukarı bakışta kısalma yok, üçüncü bir kaynakla da: ETH3D ceiling_1 (gerçek bir tavana ~+34°) ölçek 0,944;
+    aşağı bakan sofa_1 0,918, table_3 0,980 (`data\araclar\simulasyon\eth3d_olcek.py`; gerçek derinlik yok, gerçek
+    yol var: pencerede derinlik ve yer değişimi aynı ölçekte).
+  - Çizimin nedeni bulunamadı. Elenenler: kenar basamakları, karanlık, en-boy oranı, algılayıcı gürültüsü, ince yüzey
+    dokusu (`cizim_deneme.py`, `cizim_oran.py`, `cizim_doku.py`). Çizimlerimiz çok pürüzsüz (8 × 8 blokta sapma
+    0,06–0,23; ICL 1,4–2,0; TUM 3,8), ama doku ve gürültü eklemek kısalmayı gidermedi. ICL'nin pozlarını sahneye
+    oturtup aynı pozda karşılaştırma denendi; ICP hizalaması tutmadı (`ayni_poz.py`).
+  - Önerim yanıtta (çapalardan ölçek taşıma, simülasyonda açık bir ayar olarak; gerçek veride sınanır).
+- **(12)** "bu sorun nested'ın simülasyon ortamındaki yanlış ölçümünden kaynaklanıyor olabilir mi? bunun tespit et,
+  test et. net bir cevap alalım ondan sonra (a) ve (b) onayını bana tekrar sor. ayrıca gerçekleştirdiğimiz testlerin
+  hepsini yanlış kabul edip baştan test gerçekleştir çünkü nested sim ortamını doğru ölçmüyordu."
+  - Nested'in dönüş hatası (zincirin yön denetimi gibi, sınır 5°), 3 karelik pencerelerde, ortanca / %90 ve 5°'yi
+    aşan pencere:
+
+    | Kaynak | Aşağı | Düz | Yukarı |
+    |---|---|---|---|
+    | Bizim simülasyon | 0,40 / 0,53°, %0 | 0,46 / 1,35°, %0 | +20°: 0,81 / 3,95°; yukarının %6'sı > 5° |
+    | ICL'nin kendi görüntüleri | 0,27 / 0,94°, %0 | 0,21 / 0,97°, %0 | 0,15 / 0,42°, %0 |
+    | TUM (gerçek; +8…+18°) | 0,83 / 2,35°, %0 | 0,97 / 1,78°, %0 | 1,03 / 2,05°, %0 |
+    | ETH3D ceiling_1 (gerçek tavan, +34°) | — | — | 1,64 / 4,64°, %8 > 5° |
+
+  - Yanıt: kısmen. Simülasyondaki kısalma çizimden; ama tavana bakan gerçek görüntüde de dönüş hatası zaman zaman
+    5°'yi aşıyor. Yanlış "IMU şüpheli" alarmı gerçek uçuşta da olabilir; +20°'de gerçekte daha seyrek olması
+    beklenir (TUM'un +18°'ye kadar yukarı bakışında hiç yok).
+  - (a) ve (b) sahibine yeniden soruldu.
+  - **Bütün simülasyon testleri baştan yapılacak** (sahibinin isteği): Nested'li koşuların sonuçları geçersiz sayılır;
+    simülasyon düzeltildikten sonra (11) 7b, 7c ve 7d'nin koşuları yinelenir. İdeal algının koşuları Nested'e bağlı
+    değil, ama onlar da yinelenecek.
 
 ## Gece çalışması (2026-12-14)
 
@@ -1660,3 +1717,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-14 gece (2) | Claude (Opus 5.5) | Sahibinin gece talimatıyla (kararlar sabaha; 02:24'te kullanım sınırı yenilendi, 04:30'da bir kez daha): canlı kipte kalibrasyon hello'dan; sanal gimbal 1 s; ideal algı (`kasif.sim.truth`); otopilotun 360 kipi (`kasif.autopilot`, OTOPILOT.md); uçtan uca koşu (`kasif.sim.run`, `simulasyon.py --tarama`); emniyetin kıyı kuralı (durulan yerde yalnız dolu küp); sahnede pencerenin dışı gök ve tuğla; geri bakış. ICL'de Nested'le 25 bakış, zincir tek parça. 7c: planlayıcı (`kasif.planner`), keşif görevi (360 ve curious kipleri), iki odalı sahne, `--kesif`; bulgular: ToF'un adımı ölçeği kaydırıyor, Nested yordamsal odalarda kötü. İki kipin karşılaştırması (iki oda, ideal): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m². Hızlı kapı 587 test, %94,70; yavaş simülasyon testleri (3) geçti. |
 | 2026-12-14 sabah | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle, sahibi uyurken: 7d'nin analiz aracı (`kasif.sim.analysis`; her anahtar karenin hatası koşullarıyla `kareler.csv`'ye, inceleme `--analiz`), ideal algının kare zamanı koşudan, otopilotta ayarlanabilir dönüş hızı (≤ 30°/s). ICL'de Nested'le üç dönüş hızında tarama: yukarı bakışta (+20°) derinlik %27–37 kısa (ToF o bakışın ölçeğini ölçemiyor; soru 11). Commit yok. |
 | 2026-12-14 sabah (2) | Claude (Opus 5.5) | Zamanlanmış sürdürmeyle: analizde adım artık zincirin çapasına göre (şüpheli önceki kare karışmıyordu); koşular yinelendi. 20°/s'deki kopma yukarı bakışta; ikinci 20°/s koşusunda otopilot "IMU şüpheli, dur"da 14 dakika kilitlendi (Nested'in yukarı bakıştaki yön hatası); düzeltme: zincir dışı dur 30 s'de düzelmezse otopilot bırakır. Soru 12. Commit yok. |
+| 2026-12-14/15 | Claude (Opus 5.5) | Sahibinin 12 yanıtı: commit üç parça (13 Aralık, 7a, 7b–7d); soru 2 (30 s kuralı yalnız aynı parçada; her durumun testi, veri setlerinde eski/yeni aynı) ve soru 8 (yolda kıyı ±0,3 m bandında) uygulandı. Soru 11: kısalma simülasyonun çiziminden (ICL'nin görüntüleri, TUM ve ETH3D ceiling_1'de yok); nedeni beş denemede bulunamadı. Soru 10: "eşya hep zeminin üstündedir", ilk ölçüm zemin (birim testleri). Soru 12: tavana bakan gerçek görüntüde de dönüş hatası zaman zaman 5°'yi aşıyor (ETH3D %8); (a) ve (b) yeniden soruldu. |
