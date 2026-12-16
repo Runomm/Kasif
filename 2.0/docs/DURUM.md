@@ -143,8 +143,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      3a. [x] Soru 2'nin testleri (ikinci tur): her durum için birim testleri, kopma senaryosu, veri setlerinde eski ve
         yeni kod. Kalan: Nested'le simülasyonda kopma (simülasyon düzelince).
      3b. [x] Soru 11 onaylandı ve uygulandı (2026-12-15; "Sahibin kararları (2026-12-15)"): ölçek çapalardan
-        taşınıyor, simülasyonda açık. [ ] Sırada bütün simülasyon testleri baştan (sahibinin isteği) ve gerçek veride
-        sınama.
+        taşınıyor, simülasyonda açık. [x] Gerçek veride sınama (2026-12-17 gecesi, A/B; "Gece günlüğü"): EuRoC'ta
+        6/6 dizide iyileştiriyor, ToF'suz dizilerde karışık. [ ] **Sahibinin kararı:** taşıma gerçek uçuşta (ToF'la)
+        açılsın mı (önerim: evet). [ ] Bütün simülasyon testleri baştan (sahibinin isteği).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
@@ -166,8 +167,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         splatting'le (canlıda değil). Sonuçlar "Akşam çalışması (2026-12-16)"da. Video (sahibinin isteği, 2026-12-16
         akşam: "ikisi birden"): [x] iki boyutlu dört video `data\sunum_video\`; [ ] üç boyutlu (FUEL'in Rviz
         görüntüsü gibi) ve 31 Ekim kaydı: bu gece ("Bu gecenin işleri").
-     6e. [x] İki odalı curious keşfi (10 dk, ideal, görselleştirmeyle; 2026-12-16 akşam). [ ] Veri testleri A/B
-        (`yeniden_kosu_gece.sh`): bu gece.
+     6e. [x] İki odalı curious keşfi (10 dk, ideal, görselleştirmeyle; 2026-12-16 akşam). [x] Veri testleri A/B
+        (`yeniden_kosu_gece.sh`; 2026-12-16/17 gecesi; sonuç 3b'de).
      6g. [ ] **Gerçek veride sahte engeller** (2026-12-16 akşam, görselleştirmeyle bulundu; "Akşam çalışması"):
         TUM fr3/long_office'te kameranın yüksekliğindeki bantta istasyonun engel hücrelerinin %75'i gerçek yüzeye
         0,3 m'den uzak, kamera yolunun 0,3 m yakınında 554 hücre. Gerçek uçuştan önce 6f (doluluk eşiği) ve soru 9
