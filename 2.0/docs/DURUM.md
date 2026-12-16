@@ -898,8 +898,10 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
   - Simülasyonun ToF'u artık kameranın 2,3 cm altından ölçüyor (gerçek drone gibi). Rapor haritayı ilk anahtar karenin
     gerçek yerine oturtuyor (başlangıç yerine değil).
   - Kapı (hızlı): 618 test geçti (`data\araclar\simulasyon\kapi_kesif2.log`).
-  - Açık kalan: incelemenin (`kasif.sim.analysis`) ideal koşularda konum ve adım hatası sütunları anlamsız (metrelerce;
-    Nested koşularında doğru). Nedeni bulunmadı.
+  - [x] İncelemenin (`kasif.sim.analysis`) ideal koşularda konum ve adım hatası sütunları anlamsızdı (metrelerce;
+    Nested koşularında doğru). Nedeni yukarıdaki başlangıç dizisi hatasıymış: 2026-12-16 akşamki ideal koşuda
+    (`20261216_194728`) adım ve yer hatası ~1e-16 m. Eski ideal koşuların `kareler.csv`'leri bozuk: incelemede
+    (`--analiz`) yalnız 2026-12-16 akşamından sonraki koşular verilmeli.
 - **Görselleştirme:** onaylandı. Harita, haritalama süreci, drone'un gördüğü sanal duvarlar; simülasyondan ve veri
   setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda değil). "videoya benden onay
   almadan başlama".
