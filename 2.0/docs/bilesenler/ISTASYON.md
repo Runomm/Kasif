@@ -70,7 +70,10 @@ flowchart LR
 - `summarize`: günlükten özet. Gecikme, yeni anahtar kare haritaya girince okunur (karenin o anki yaşı). Haritanın yaşı
   tek başına gecikme değildir: dron havada dururken yeni anahtar kare gelmez, harita eskimeden yaşlanır.
 - `measure`: ölçüm kipi (`scripts/istasyon.py <kayıt> --olc`); `--tekrar N`: kayıt tek oturumda N kez art arda
-  (uzun oynatma, `repeated` ve `period`; güvenilirliğin ölçümü, aşağıda).
+  (uzun oynatma, `repeated` ve `period`; güvenilirliğin ölçümü, aşağıda). `--gorsel`: haritalama sürecinin kaydı
+  (`Station.watch`, `kasif.visual.DataRecorder`; harita renkli kurulur, `Settings.colors`): her işlenen anahtar karede
+  kare, istasyonun pozu ve haritası; sonunda kareler çizilir ([GORSEL](GORSEL.md)). Çıktı depo dışında
+  (`data/analiz/istasyon/gorsel/<kayıt>/`).
 
 ## Ayarlar
 
@@ -84,7 +87,7 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 
 ## Testler
 
-`tests/unit/test_station.py` (13 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+`tests/unit/test_station.py` (14 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
 - hat kaydı 40 kat hızda haritalar: bütün anahtar kareler işlenir, sıra boşalır, günlük yazılır, özet okunur;
 - yaşlar saatle birlikte: sıradaki bekleyiş, son karenin ve telemetrinin yaşı, işlenince haritanın yaşı;
 - konum, bakış yönü ve uzaklık doğu-kuzey-yukarıda: kameranın gördüğü boşlukta uzaklık var; yukarı ekseni ters
@@ -93,7 +96,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 - `Pace` kareleri anlarına kadar tutar; `RecordedTelemetry` oynatmanın saatini izler;
 - zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler; bakış yönü pusula açısı;
 - art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir;
-- üstten görünüşün küpleri `np.unique(axis=0)` ile aynı küpler, aynı sırada (eksi yerler de).
+- üstten görünüşün küpleri `np.unique(axis=0)` ile aynı küpler, aynı sırada (eksi yerler de);
+- görselleştirmenin izleyicisi her işlenen anahtar karede kareyle, istasyonun pozuyla ve haritasıyla çağrılır.
 
 ## 25010
 

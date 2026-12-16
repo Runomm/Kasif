@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import open3d as o3d
 import pytest
@@ -112,3 +113,32 @@ def test_data_recorder_writes_the_mapping_and_draws_it(tmp_path: Path) -> None:
     assert (folder / "harita.ply").exists()
     assert visual.render_data(folder, folder / "kareler", "tum/deneme") == len(truth)
     assert len(list((folder / "kareler").glob("*.png"))) == len(truth)
+
+
+def test_recording_without_truth_draws_from_the_station_pose(tmp_path: Path) -> None:
+    """Gerçek konumu olmayan kayıt (kendi uçuşlarımız): kamera istasyonun pozundan; istasyonun yerleştiremediği kare
+    atlanır; gizleme son haritanın derinliğiyle; dönüşüm birim; kuş bakışında gerçek yol yok."""
+    poses = [looking(yaw) for yaw in (0.0, 0.1, 0.2)]  # duvara düz bakan kamera
+    seen = [poses[0], np.full((4, 4), np.nan), poses[2]]
+    closer = SimpleNamespace(poses={}, graph=SimpleNamespace(edges=[]))
+    mesh = o3d.geometry.TriangleMesh.create_box(0.2, 2.0, 2.0)
+    mesh.translate((2.0, -1.0, 0.5))  # wall() noktalarının duvarı
+    atlas = SimpleNamespace(obstacles=lambda shore=True: wall(), frames=0, mesh=lambda: mesh)
+    recorder = visual.DataRecorder(tmp_path / "gorsel")
+    recorder.begin("kayit", CAMERA, SIZE, lambda index, size: None)
+    image = np.full((SIZE[1], SIZE[0], 3), 90, np.uint8)
+    for k, pose in enumerate(seen):
+        closer.poses = {j: seen[j] for j in range(k + 1) if np.isfinite(seen[j]).all()}
+        atlas.frames = k + 1
+        recorder.frame(k, image, pose, closer, atlas, 1)  # type: ignore[arg-type]
+    recorder.end([0, 1, 2], seen, closer, atlas, None, up=np.array([0.0, 0.0, 1.0]), truth_known=False)  # type: ignore[arg-type]
+    folder = tmp_path / "gorsel" / "kayit"
+    final = np.load(folder / "son.npz")
+    assert not final["truth_known"]
+    assert final["transform"] == pytest.approx(np.eye(4))
+    assert visual.render_data(folder, folder / "kareler", "kayit") == 2
+    frame = cv2.imread(str(folder / "kareler" / "00000.png"))
+    left = frame[visual.HEADER_PX :, : frame.shape[1] - visual.PANEL_PX]
+    right = frame[visual.HEADER_PX :, -visual.PANEL_PX :]
+    assert (left[100:440, 200:520] != 90).any()  # duvarın noktaları haritanın yüzeyinde: gizlenmedi
+    assert not (right == visual.TRUE_COLOR).all(axis=-1).any()  # gerçek yol yok

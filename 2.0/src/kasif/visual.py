@@ -122,11 +122,13 @@ def bird_view(
     title: str,
     labels: tuple[str, str] = ("gerçek duvar ve eşya", "istasyonun engeli"),
     north: bool = True,
+    truth: bool = True,
 ) -> Image:
     """Kuş bakışı (BGR, PANEL_PX kare). Bütün yerler yatay düzlemde (x sağa, y yukarı), m: extent (en küçük, en büyük
     köşe); gray: gerçek yüzey (gray_cell boyunda hücreler); red: istasyonun engelleri (CELL_M); paths: (yol, renk);
     here: drone; heading: bakış yönü (rad, x'ten y'ye); spread: yarım görüş açısı (rad); known: istasyonun bildiği
-    yer. labels: lejantta gri ve kırmızının adı; north: y kuzey (kuzey oku çizilir)."""
+    yer. labels: lejantta gri ve kırmızının adı; north: y kuzey (kuzey oku çizilir); truth değilse gerçek konum yok
+    (lejantta yalnız istasyonun engeli ve yolu)."""
     low, high = np.asarray(extent[0], np.float64), np.asarray(extent[1], np.float64)
     room = (PANEL_PX - 2 * MAP_PAD_PX, PANEL_PX - MAP_TOP_PX - LEGEND_PX)  # haritanın alanı (en, boy), piksel
     span = np.maximum(high - low, 1e-6)
@@ -162,7 +164,8 @@ def bird_view(
     if known is not None:
         cv2.circle(panel, pixel(known), 5, PATH_COLOR, -1, cv2.LINE_AA)
     caption(panel, title, dark=False)
-    legend = ((labels[0], WALL_COLOR), (labels[1], OBSTACLE_COLOR), ("gerçek yol", TRUE_COLOR))
+    legend = [(labels[0], WALL_COLOR), (labels[1], OBSTACLE_COLOR), ("gerçek yol", TRUE_COLOR)] if truth else []
+    legend += [] if truth else [(labels[1], OBSTACLE_COLOR)]
     for k, (name, color) in enumerate((*legend, ("istasyonun bildiği yol", PATH_COLOR))):  # iki sütun
         x, y = 14 + 200 * (k % 2), PANEL_PX - LEGEND_PX + 26 + 22 * (k // 2)
         cv2.rectangle(panel, (x, y - 11), (x + 12, y + 1), color, -1)
@@ -287,15 +290,25 @@ class DataRecorder:
         )
         self.count += 1
 
-    def end(self, indices: list[int], truth: list[Floats], closer: Loops, atlas: Atlas, surface: Floats | None) -> None:
+    def end(
+        self,
+        indices: list[int],
+        truth: list[Floats],
+        closer: Loops,
+        atlas: Atlas,
+        surface: Floats | None,
+        up: Floats | None = None,
+        truth_known: bool = True,
+    ) -> None:
         """Dizinin sonu: indices ve truth haritaya giren anahtar karelerin sırası ve gerçek pozu; surface gerçek yüzey
-        (yoksa None)."""
+        (yoksa None); up dünyanın yukarısı (verilmezse pozlardan, up_of). truth_known değilse (kendi kayıtlarımız:
+        gerçek konum yok) truth istasyonun pozlarıdır, dönüşüm birimdir."""
         import open3d as o3d  # ağır içe aktarma: yalnız harita yazılırken
 
         poses = closer.poses
         pairs = [(poses[i], t) for i, t in zip(indices, truth, strict=True) if i in poses]
         transform = np.eye(4)
-        if len(pairs) >= 3:
+        if truth_known and len(pairs) >= 3:
             rotation, shift, _ = evaluation.umeyama(
                 np.array([p[:3, 3] for p, _ in pairs]), np.array([t[:3, 3] for _, t in pairs]), with_scale=False
             )
@@ -307,7 +320,8 @@ class DataRecorder:
             truth=np.array(truth).reshape(-1, 4, 4),
             estimate=estimate,
             transform=transform,
-            up=up_of(truth),
+            up=up_of([t for t in truth if np.isfinite(t).all()]) if up is None else np.asarray(up, np.float64),
+            truth_known=truth_known,
             surface=np.zeros((0, 3), np.float32) if surface is None else surface.astype(np.float32),
             camera=self._camera,
             size=np.array(self._size),
@@ -347,9 +361,14 @@ def plane(up: Floats) -> tuple[Floats, Floats]:
 
 
 def render_data(record: Path, out: Path, name: str) -> int:
-    """Veri setinin kaydından (record: DataRecorder'ın dizi klasörü) iki panelli kareler out'a (00000.png …); sayısı.
-    İstasyonun haritası gerçek dünyaya son.npz'deki katı dönüşümle oturtulur, kamera gerçek pozunda."""
+    """Veri setinin ya da kendi kaydımızın görselleştirme kaydından (record: DataRecorder'ın dizi klasörü) iki panelli
+    kareler out'a (00000.png …); sayısı. Veri setinde istasyonun haritası gerçek dünyaya son.npz'deki katı dönüşümle
+    oturtulur, kamera gerçek pozunda; gerçek konumu olmayan kayıtta (truth_known değil) kamera istasyonun pozundan
+    bakar, gizleme istasyonun son haritasının derinliğiyle yapılır, gerçek yüzey ve gerçek yol yoktur."""
+    import open3d as o3d  # ağır içe aktarma: yalnız kayıtta gerçek derinlik yoksa
+
     final = np.load(record / "son.npz")
+    known_truth = bool(final["truth_known"]) if "truth_known" in final.files else True
     transform, up = final["transform"], final["up"]
     camera, size = final["camera"], tuple(int(v) for v in final["size"])
     axis_x, axis_y = plane(up)
@@ -360,24 +379,46 @@ def render_data(record: Path, out: Path, name: str) -> int:
 
     surface = final["surface"].astype(np.float64)
     truth = final["truth"]
-    spread = math.atan2(size[0] / 2, camera[0, 0])
-    corners = flat(np.vstack([surface, truth[:, :3, 3]])) if len(surface) else flat(truth[:, :3, 3])
-    extent = (np.percentile(corners, 0.5, axis=0) - 0.3, np.percentile(corners, 99.5, axis=0) + 0.3)
+    seen = np.isfinite(truth).all(axis=(1, 2))
     files = sorted(record.glob("[0-9]*.npz"))
+    last = np.load(files[-1]) if files else None
+    reach = [surface, truth[seen, :3, 3]]
+    if last is not None and not len(surface):  # gerçek yüzey yok: kuş bakışının sınırı istasyonun haritasından
+        reach.append(transformed(last["obstacles"].astype(np.float64) * CELL_M, transform))
+    corners = flat(np.vstack(reach))
+    extent = (np.percentile(corners, 0.5, axis=0) - 0.3, np.percentile(corners, 99.5, axis=0) + 0.3)
+    spread = math.atan2(size[0] / 2, camera[0, 0])
+    small = (DEPTH_WIDTH, round(DEPTH_WIDTH * size[1] / size[0]))
+    small_camera = np.diag([small[0] / size[0], small[1] / size[1], 1.0]) @ camera
+    depth_of = None  # kayıtta gerçek derinlik yoksa gizleme son haritanın derinliğiyle
+    if (record / "harita.ply").exists():
+        mesh = o3d.io.read_triangle_mesh(str(record / "harita.ply"))
+        depth_of = MeshView(mesh) if len(mesh.triangles) else None
+    eye = "gerçek pozdan" if known_truth else "istasyonun pozundan"
+    title = f"Kameranın gözü: istasyonun haritası (sanal duvarlar), {eye}"
     out.mkdir(parents=True, exist_ok=True)
     walked: list[Floats] = []
+    count = 0
     for k, path in enumerate(files):
         shot = np.load(path)
-        image = decoded(shot["jpeg"])
         pose = shot["truth"]
-        depth = shot["depth"].astype(np.float32) if shot["depth"].size else None
+        if not np.isfinite(pose).all():  # istasyon bu kareyi yerleştirememiş (gerçek konumu olmayan kayıt)
+            continue
+        image = decoded(shot["jpeg"])
+        if shot["depth"].size:
+            depth = shot["depth"].astype(np.float32)
+        elif depth_of is not None:
+            depth = depth_of.depth(pose, small_camera, small).astype(np.float32)
+        else:
+            depth = None
         obstacles = transformed(shot["obstacles"].astype(np.float64) * CELL_M, transform)
-        title = "Kameranın gözü: istasyonun haritası (sanal duvarlar), gerçek pozdan"
         left = walls_in_view(image, obstacles, pose, camera, depth, title)
         level = pose[:3, 3] @ up
         band = np.abs(surface @ up - level) <= BAND_M if len(surface) else np.zeros(0, bool)
         near = np.abs(obstacles @ up - level) <= BAND_M
         walked.append(pose[:3, 3])
+        station_path = (flat(transformed(shot["path"], transform)), PATH_COLOR)
+        paths = ((flat(np.array(walked)), TRUE_COLOR), station_path) if known_truth else (station_path,)
         known = shot["pose"]
         forward = pose[:3, 2]
         right = bird_view(
@@ -385,19 +426,21 @@ def render_data(record: Path, out: Path, name: str) -> int:
             flat(surface[band]),
             0.02,
             flat(obstacles[near]),
-            ((flat(np.array(walked)), TRUE_COLOR), (flat(transformed(shot["path"], transform)), PATH_COLOR)),
+            paths,
             flat(pose[:3, 3])[0],
             math.atan2(forward @ axis_y, forward @ axis_x),
             spread,
-            None if not np.isfinite(known).all() else flat(transformed(known[:3, 3], transform))[0],
-            "Kuş bakışı: kameranın yüksekliği ±0,3 m",
+            None if not (known_truth and np.isfinite(known).all()) else flat(transformed(known[:3, 3], transform))[0],
+            f"Kuş bakışı: {'kameranın' if known_truth else 'drone' + chr(39) + 'un'} yüksekliği ±0,3 m",
             labels=("gerçek yüzey", "istasyonun engeli"),
             north=False,
+            truth=known_truth,
         )
         body = np.hstack([left, right])
         line = f"Kâşif · {name} · anahtar kare {k + 1}/{len(files)}   " + "   ".join(str(v) for v in shot["lines"])
-        cv2.imwrite(str(out / f"{k:05d}.png"), np.vstack([header(body.shape[1], line), body]))
-    return len(files)
+        cv2.imwrite(str(out / f"{count:05d}.png"), np.vstack([header(body.shape[1], line), body]))
+        count += 1
+    return count
 
 
 class MeshView:

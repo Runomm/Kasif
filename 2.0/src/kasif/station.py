@@ -23,7 +23,7 @@ from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
@@ -41,10 +41,15 @@ from kasif.selector import LIVE, Keyframe, Limits, Selector
 from kasif.source import Frame, RecordingSource
 from kasif.submaps import Atlas
 
+if TYPE_CHECKING:
+    from kasif.visual import DataRecorder
+
 TRUSTED = frozenset({"güvenilir", "yeniden ölçüldü"})  # konumu bilinen hükümler (kasif.chain)
 DOUBTFUL = frozenset({"şüpheli", "atlandı"})  # haritaya güvenilir giremeyen bakış: yeniden bakılmalı
 REVISIT_DEG = 20.0  # sonraki güvenilir kare bu kadar yakın bir yöne bakınca yeniden bakılacak yön silinir
 OVERVIEW_CELL_M = 0.1  # üstten görünüşün engel noktaları bu boyda küplere seyreltilir
+STREAM_SIZE = (1280, 720)  # köprünün yayınının boyu (kayıtların kamerası bu boyda)
+UNKNOWN_POSE = np.full((4, 4), np.nan)  # poz grafiğinin bilmediği anahtar kare
 PACK_BITS = 21  # cells: küpün her sırası 21 bit (±1 milyon küp; 10 cm'de ±100 km)
 PACK_HALF = 1 << (PACK_BITS - 1)
 JOURNAL_PERIOD_S = 0.5  # izleme günlüğüne bu aralıkla bir satır
@@ -150,6 +155,7 @@ class Station:
         self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
         self._version = 0  # harita her değiştiğinde artar (üstten görünüşün önbelleği)
         self._overview: tuple[int, Floats, Floats] | None = None  # (sürüm, engeller, yol)
+        self.watch: DataRecorder | None = None  # haritalama sürecinin kaydı (ölçümde --gorsel; kasif.visual)
 
     # --- giriş iş parçacığı ---
 
@@ -211,6 +217,10 @@ class Station:
             self._pending.popleft()
             self._weak += key.weak
             self._bridges += bridge
+            if self.watch is not None:  # anahtar karenin görüntüsü, istasyonun pozu ve haritası
+                segments = len({p.segment for p in self.placements})
+                pose = poses.get(placement.id, UNKNOWN_POSE)
+                self.watch.frame(placement.id, image, pose, self.loops, self.atlas, segments)
             self._mapped_t = key.frame.t
             if known(placement, poses):
                 self._trusted_t = key.frame.t
@@ -551,10 +561,18 @@ def summarize(journal: Path) -> Summary:
     )
 
 
-def measure(name: str, speed: float = 1.0, journal: Path | None = None, repeat: int = 1) -> tuple[Summary, Path]:
+def measure(
+    name: str,
+    speed: float = 1.0,
+    journal: Path | None = None,
+    repeat: int = 1,
+    watch: DataRecorder | None = None,
+) -> tuple[Summary, Path]:
     """Ölçüm kipi: kaydı gerçek hızda (speed katı) oynatır, Nested'i ayrı süreçte çalıştırır; izleme günlüğünü yazar
     ve özetler. Günlük verilmezse data/analiz/istasyon/ altına (kendi kayıtlarımızdan çıkanlar depo dışında kalır).
-    repeat: kayıt tek oturumda art arda kaç kez oynatılır (uzun oynatma)."""
+    repeat: kayıt tek oturumda art arda kaç kez oynatılır (uzun oynatma). watch: haritalama sürecinin kaydı
+    (kasif.visual; harita renkli kurulur): her anahtar karede istasyonun pozu ve haritası; kayıtta gerçek konum
+    yok, çizimde kamera istasyonun pozundan bakar."""
     from kasif.engine_process import EngineProcess, NestedSpec  # ekran kartı süreci yalnız burada açılır
 
     paths = config.load()
@@ -568,10 +586,20 @@ def measure(name: str, speed: float = 1.0, journal: Path | None = None, repeat: 
     engine.start()
     try:
         telemetry = RecordedTelemetry(rec, pace.now, turn if repeat > 1 else None)
-        station = Station(engine, pace.now, telemetry, camera)
+        station = Station(engine, pace.now, telemetry, camera, settings=Settings(colors=watch is not None))
+        if watch is not None:
+            if camera is None:
+                raise ValueError(f"{name}: kamera bilgisi yok (kalibrasyon); görselleştirme çizilemez")
+            station.watch = watch
+            watch.begin(name, camera, STREAM_SIZE, lambda index, size: None)
         runner = Runner(station, pace.frames(repeated(rec, repeat, turn)), journal).start()
         runner.wait()
         runner.stop()
+        if watch is not None and station.loops is not None:
+            poses = station.loops.poses
+            ids = [p.id for p in station.placements]
+            seen = [poses.get(i, UNKNOWN_POSE) for i in ids]
+            watch.end(ids, seen, station.loops, station.atlas, None, up=np.array(UP_NED), truth_known=False)
     finally:
         engine.close()
     return summarize(journal), journal

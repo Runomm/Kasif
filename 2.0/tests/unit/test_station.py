@@ -8,6 +8,7 @@ import json
 import math
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -210,6 +211,24 @@ def test_weak_and_failed_views_are_kept_for_revisit(flight: recording.Recording)
     engine.failing = keys[3].frame.index
     line.process(keys[3])  # motor hata verdi: bu bakış da yeniden çekilmeli
     assert line.status().revisit[-1] == pytest.approx(station.heading(keys[3].view))
+
+
+def test_watch_records_every_keyframe_with_the_station_pose(flight: recording.Recording) -> None:
+    """Görselleştirmenin kaydı (ölçümde --gorsel): her işlenen anahtar karede kareyle, istasyonun o anki pozuyla ve
+    haritasıyla çağrılır."""
+    calls: list[tuple[int, bool, int]] = []
+    watch = SimpleNamespace(
+        frame=lambda index, image, pose, closer, atlas, segments: calls.append(
+            (index, bool(np.isfinite(pose).all()), atlas.frames)
+        )
+    )
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    line.watch = watch  # type: ignore[assignment]
+    for key in keyframes(flight, line):
+        line.process(key)
+    assert [c[0] for c in calls] == [p.id for p in line.placements]
+    assert all(known for _, known, _ in calls)  # kopmasız uçuş: her karenin pozu biliniyor
+    assert [c[2] for c in calls] == sorted(c[2] for c in calls)  # harita büyüyor
 
 
 def test_heading_is_a_compass_angle() -> None:

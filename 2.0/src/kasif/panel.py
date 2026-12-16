@@ -363,6 +363,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kaydet", action="store_true", help="canlıda köprüden geleni kaydet (data/kayitlar)")
     parser.add_argument("--ozet", action="store_true", help="canlı uçuştan sonra kaydın günlüklerinin özeti")
     parser.add_argument("--tekrar", type=int, default=1, help="ölçümde kayıt art arda kaç kez oynatılır (uzun oynatma)")
+    parser.add_argument(
+        "--gorsel", action="store_true", help="--olc'ta haritalama sürecini kaydet ve çiz (kasif.visual; renkli harita)"
+    )
     args = parser.parse_args(argv)
     if (args.kayit is None) == (args.canli is None):
         parser.error("bir kayıt adı ya da --canli IP gerekli (ikisi birden değil)")
@@ -375,9 +378,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.olc:
         if args.kayit is None:
             parser.error("--olc yalnız kayıtla")
-        summary, journal = station.measure(args.kayit, args.hiz, repeat=args.tekrar)
+        watch = None
+        if args.gorsel:  # kendi kayıtlarımız: çıktı depo dışında (data/analiz/istasyon/gorsel/<kayıt>)
+            from kasif import visual
+
+            watch = visual.DataRecorder(config.load().recordings.parent / "analiz" / "istasyon" / "gorsel")
+        summary, journal = station.measure(args.kayit, args.hiz, repeat=args.tekrar, watch=watch)
         print(json.dumps(asdict(summary), ensure_ascii=False, indent=1))
         print(f"günlük: {journal}")
+        if watch is not None:
+            folder = watch.folder / args.kayit
+            print(f"{visual.render_data(folder, folder / 'kareler', args.kayit)} kare: {folder / 'kareler'}")
         return 0
     return run(args.kayit, args.canli, args.hiz, args.kaydet)
 

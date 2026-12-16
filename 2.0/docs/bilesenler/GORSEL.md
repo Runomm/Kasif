@@ -30,6 +30,10 @@ sırasında kamera kaydeder, yorum sonra çizilir.
   (10 cm'lik hücreler, istasyonun dünyasında), poz grafiğinin bildiği yol, zincirin parça ve döngü sayısı. Dizinin
   sonunda `son.npz` (istasyonun dünyasını gerçeğe oturtan katı dönüşüm, dünyanın yukarısı, gerçek yüzey, anahtar
   karelerin son pozları, kamera) ve `harita.ply` (son haritanın renkli ağı, istasyonun dünyasında).
+- **Kendi kayıtlarımız** (`scripts\istasyon.py <kayıt> --olc --gorsel`; `data/analiz/istasyon/gorsel/<kayıt>/`;
+  depo dışında): istasyonun yeniden oynatması aynı kaydı yazar (`Station.watch`; harita renkli kurulur). Gerçek konum
+  yoktur: kamera istasyonun pozundan bakar, gizleme istasyonun son haritasının derinliğiyle yapılır, kuş bakışında
+  gerçek yüzey ve gerçek yol çizilmez, istasyonun yerleştiremediği anahtar kare atlanır.
 - **Kareler** (`kareler/00000.png` …): solda kameranın gözü ve sanal duvarlar, sağda kuş bakışı.
 - **Gaussian splatting** (`splat/`): `splat.ply` (Gaussian splatting görüntüleyicileri açar, ör. SuperSplat),
   `olcu.json` (sınama karelerinde PSNR: lekeler ve ağ), `karsilastirma_*.png` (gerçek kare | lekeler | ağ),
@@ -125,7 +129,9 @@ gsplat yeniden kurulursa betik yeniden çalıştırılır.
 
 - `tests/unit/test_visual.py`: dünyanın yukarısı (dönen ve sabit kamera), kuş bakışının düzlemi; drone'un gözü
   noktaları çizer, gerçek yüzeyin arkasındakileri çizmez; kuş bakışının katmanları; veri setinin kaydı (dönüşüm 1 m'lik
-  kaymayı bulur, yukarı, ağ) ve kareleri.
+  kaymayı bulur, yukarı, ağ) ve kareleri; gerçek konumu olmayan kayıt (istasyonun pozundan, yerleştirilemeyen kare
+  atlanır, gizleme haritanın derinliğiyle, gerçek yol yok).
+- `tests/unit/test_station.py`: istasyonun izleyicisi her işlenen anahtar karede kareyle, pozla ve haritayla çağrılır.
 - `tests/unit/test_splat.py`: kameranın bakışı dik ve hedefe; bakışların odağı; tur; SSIM ve PSNR; başlangıç lekeleri;
   kaydın okunması (bilinmeyen poz atlanır); derlenmiş kodun denetimi; poz düzeltmesi katı dönüşüm (Rodrigues,
   scipy'nin dönmesiyle aynı); ağın boyanması (yalnız görülen köşeler); ağın görüntüsü. Ekran kartında (`gpu`): küçük
