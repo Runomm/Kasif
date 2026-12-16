@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from kasif import visual as drawing
 from kasif.sim import visual
 from kasif.sim.bridge import CAMERA
 from kasif.sim.drone import Drone
@@ -43,17 +44,18 @@ def wall_ahead(north_m: float = 2.0) -> np.ndarray:
 
 
 META = {"offset": OFFSET.tolist(), "camera": CAMERA.tolist(), "height": HEIGHT}
+LEFT_PX = 960  # 1280 × 720'lik kare 540 piksel boya
 
 
 def middle(frame: np.ndarray) -> np.ndarray:
     """Sol panelin ortası (başlığın ve renk ölçeğinin dışı)."""
-    top = visual.HEADER_PX + visual.VIEW_SIZE[1] // 4
-    return frame[top : top + visual.VIEW_SIZE[1] // 2, visual.VIEW_SIZE[0] // 4 : 3 * visual.VIEW_SIZE[0] // 4]
+    top = drawing.HEADER_PX + drawing.PANEL_PX // 4
+    return frame[top : top + drawing.PANEL_PX // 2, LEFT_PX // 4 : 3 * LEFT_PX // 4]
 
 
 def test_a_point_ahead_projects_to_the_principal_point() -> None:
     pose = north_camera()
-    pixels, depth = visual.project(np.array([[2.0, 0.0, HEIGHT]]), pose, CAMERA)
+    pixels, depth = drawing.project(np.array([[2.0, 0.0, HEIGHT]]), pose, CAMERA)
     assert depth[0] == pytest.approx(2.0)
     assert pixels[0] == pytest.approx([CAMERA[0, 2], CAMERA[1, 2]])
 
@@ -69,11 +71,11 @@ def test_render_draws_both_panels() -> None:
     walls = np.zeros((80, 80), bool)
     walls[60, :] = True  # gerçek duvar
     frame = visual.render(shot(3.0, wall_ahead()), META, walls, (-2.0, -2.0), np.array([[0.0, 0.0, HEIGHT]]))
-    assert frame.shape == (visual.HEADER_PX + visual.MAP_PX, visual.VIEW_SIZE[0] + visual.MAP_PX, 3)
-    right = frame[visual.HEADER_PX :, visual.VIEW_SIZE[0] :]
+    assert frame.shape == (drawing.HEADER_PX + drawing.PANEL_PX, LEFT_PX + drawing.PANEL_PX, 3)
+    right = frame[drawing.HEADER_PX :, LEFT_PX:]
     assert (middle(frame) != 128).any()  # sanal duvar çizildi
-    assert ((right == visual.OBSTACLE_COLOR).all(axis=-1)).any()  # istasyonun engeli
-    assert ((right == visual.WALL_COLOR).all(axis=-1)).any()  # gerçek duvar
+    assert ((right == drawing.OBSTACLE_COLOR).all(axis=-1)).any()  # istasyonun engeli
+    assert ((right == drawing.WALL_COLOR).all(axis=-1)).any()  # gerçek duvar
 
 
 def test_a_virtual_wall_behind_a_real_surface_is_not_drawn() -> None:

@@ -6,20 +6,15 @@ yorum sonra çizilir.
   karenin gerçek kamera pozu ve gerçek derinliği (küçük), istasyonun engelleri ve yolu (üstten görünüş; 10 cm'lik
   hücreler), istasyonun bildiği yer, otopilotun ve emniyetin durumu. Koşunun sonunda (finish) istasyonun dünyasını
   sahneye oturtan kayma ve gerçek duvarların uçuş yüksekliğindeki kesiti yazılır.
-- Çizim (render): her anlık görüntüden iki panelli bir kare (PNG).
-  - Solda drone'un gözü. Üstünde istasyonun haritasındaki engeller, gerçek kameradan izdüşürülmüş, uzaklığa göre renkli
-    yarı saydam bir örtü ("drone'un gördüğü sanal duvarlar"). Harita doğruysa örtü gerçek yüzeylerin üstüne düşer;
-    kayıksa yanına. Gerçek yüzeyin arkasında kalan hücreler çizilmez.
-  - Sağda kuş bakışı: gerçek duvarlar ve eşyalar (uçuş yüksekliğinin ±BAND_M bandında, gri), istasyonun engelleri
-    (aynı bantta, kırmızı), gerçek yol (yeşil), istasyonun bildiği yol (mavi), drone ve kameranın görüş açısı.
-  Kareler sırayla izlenince haritanın nasıl oluştuğu görülür.
+- Çizim (render): her anlık görüntüden iki panelli bir kare (PNG; çizim parçaları kasif.visual'da): solda drone'un
+  gözü ve istasyonun haritasındaki engeller ("sanal duvarlar"), sağda kuş bakışı (gerçek duvarlar ve eşyalar uçuş
+  yüksekliğinin ±BAND_M bandında). Kareler sırayla izlenince haritanın nasıl oluştuğu görülür.
 Eksenler: sahne KDA (kuzey, doğu, aşağı); istasyonun üstten görünüşü (doğu, kuzey, yukarı), başlangıcı ilk anahtar
 karenin yeri.
 """
 
 from __future__ import annotations
 
-import functools
 import json
 import math
 import time
@@ -34,26 +29,13 @@ import numpy.typing as npt
 from kasif.planner import BAND_M
 from kasif.replay import NED_TO_UP
 from kasif.sim.scene import MeshScene
+from kasif.visual import CELL_M, PATH_COLOR, TRUE_COLOR, bird_view, header, walls_in_view
 
 Floats = npt.NDArray[np.float64]
 Image = npt.NDArray[np.uint8]
 
 PERIOD_S = 0.5  # anlık görüntülerin aralığı
-CELL_M = 0.1  # istasyonun engel hücresi (Station.overview)
 DEPTH_SIZE = (160, 90)  # saklanan gerçek derinliğin boyu (gizleme sınaması için)
-HIDDEN_M = 0.3  # gerçek yüzeyin bu kadar arkasındaki sanal duvar çizilmez
-NEAR_M, FAR_M = 0.2, 8.0  # izdüşürülen engellerin uzaklık aralığı
-COLOR_NEAR_M, COLOR_FAR_M = 0.5, 5.0  # renk ölçeğinin uçları: yakın kırmızı, uzak mavi
-DOT_SHARE, DOT_PX = 0.12, (2, 6)  # sanal duvarın noktası: hücrenin ekrandaki boyunun payı, en az ve en çok yarıçap
-DOT_ALPHA = 0.85
-VIEW_SIZE = (960, 540)  # sol panel
-MAP_PX = 540  # sağ panel (kare)
-MAP_PAD_PX = 24  # kuş bakışında yanların payı
-MAP_TOP_PX, LEGEND_PX = 40, 64  # kuş bakışında başlığın ve lejantın yeri
-HEADER_PX = 36
-FOV_M = 1.2  # kuş bakışında görüş açısının boyu
-WALL_COLOR, OBSTACLE_COLOR = (175, 175, 175), (50, 50, 215)  # BGR
-TRUE_COLOR, PATH_COLOR = (70, 160, 60), (200, 110, 30)
 WALL_GRID_M = 0.05  # gerçek duvar kesitinin hücresi
 WALL_NEAR_M = 0.06  # sahnenin yüzeyine bu kadar yakın nokta duvar sayılır
 MARGIN_M = 0.5  # kuş bakışında sahnenin çevresine pay
@@ -206,137 +188,44 @@ def to_scene(points: Floats, offset: Floats) -> Floats:
     return out
 
 
-def project(points: Floats, pose: Floats, camera: Floats) -> tuple[Floats, Floats]:
-    """Sahnedeki noktaların (KDA) kameradaki görüntüsü: piksel (u, v) ve derinlik (optik eksen boyunca)."""
-    local = (np.asarray(points, np.float64) - pose[:3, 3]) @ pose[:3, :3]
-    z = local[:, 2]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        u = camera[0, 0] * local[:, 0] / z + camera[0, 2]
-        v = camera[1, 1] * local[:, 1] / z + camera[1, 2]
-    return np.stack([u, v], axis=1), z
-
-
 def render(
     shot: Snapshot, meta: dict[str, Any], walls: npt.NDArray[np.bool_], corner: tuple[float, float], true_path: Floats
 ) -> Image:
-    """İki panelli kare (BGR): solda drone'un gözü ve sanal duvarlar, sağda kuş bakışı. true_path: o ana dek gerçek
-    kamera yerleri (KDA)."""
+    """İki panelli kare (BGR): solda drone'un gözü ve sanal duvarlar, sağda kuş bakışı (x doğu, y kuzey). true_path: o
+    ana dek gerçek kamera yerleri (KDA)."""
     offset = np.array(meta["offset"], np.float64)
     camera = np.array(meta["camera"], np.float64)
-    left = _drone_view(shot, offset, camera)
-    right = _bird_view(shot, offset, camera, meta["height"], walls, corner, true_path)
-    body = np.hstack([left, right])
-    header = np.full((HEADER_PX, body.shape[1], 3), 24, np.uint8)
-    seconds = f"{shot.t:.1f}".replace(".", ",")
-    _text(header, f"Kâşif · simülasyon   t = {seconds} s   " + "   ".join(shot.lines), (12, 24), size=17)
-    return np.vstack([header, body])
+    title = "Drone'un gözü: istasyonun haritası (sanal duvarlar), gerçek kameradan"
+    obstacles = to_scene(shot.obstacles, offset) if len(shot.obstacles) else np.zeros((0, 3))
+    left = walls_in_view(shot.image, obstacles, shot.pose, camera, shot.depth, title)
 
+    def flat(points: Floats) -> Floats:  # KDA → (doğu, kuzey)
+        return np.asarray(points, np.float64).reshape(-1, 3)[:, [1, 0]]
 
-def _drone_view(shot: Snapshot, offset: Floats, camera: Floats) -> Image:
-    """Kare ve üstünde sanal duvarlar: her engel hücresi bir nokta, uzaklığa göre renkli; yakın olan büyük ve
-    uzaktakinin üstüne çizilir."""
-    height, width = shot.image.shape[:2]
-    scale = VIEW_SIZE[0] / width
-    bgr = cv2.cvtColor(shot.image, cv2.COLOR_RGB2BGR)
-    view = np.asarray(cv2.resize(bgr, VIEW_SIZE, interpolation=cv2.INTER_AREA), np.uint8)
-    if len(shot.obstacles):
-        points = to_scene(shot.obstacles, offset)
-        pixels, depth = project(points, shot.pose, camera)
-        inside = (depth > NEAR_M) & (depth < FAR_M) & (pixels[:, 0] >= 0) & (pixels[:, 0] < width)
-        inside &= (pixels[:, 1] >= 0) & (pixels[:, 1] < height)
-        dw, dh = shot.depth.shape[1], shot.depth.shape[0]
-        col = np.clip((pixels[inside, 0] * dw / width).astype(int), 0, dw - 1)
-        row = np.clip((pixels[inside, 1] * dh / height).astype(int), 0, dh - 1)
-        real = shot.depth[row, col]
-        shown = np.flatnonzero(inside)[(real <= 0) | (depth[inside] <= real + HIDDEN_M)]  # arkadakiler çizilmez
-        distance = np.linalg.norm(points[shown] - shot.pose[:3, 3], axis=1)
-        colors = _colors(distance)
-        size = camera[0, 0] * CELL_M / depth[shown] * scale  # hücrenin ekrandaki boyu, piksel
-        radius = np.clip(size * DOT_SHARE, *DOT_PX).astype(int)
-        overlay = view.copy()
-        for k in np.argsort(-depth[shown]):
-            x, y = int(pixels[shown[k], 0] * scale), int(pixels[shown[k], 1] * scale)
-            cv2.circle(overlay, (x, y), int(radius[k]), colors[k], -1, cv2.LINE_AA)
-        view = np.asarray(cv2.addWeighted(overlay, DOT_ALPHA, view, 1 - DOT_ALPHA, 0), np.uint8)
-    _caption(view, "Drone'un gözü: istasyonun haritası (sanal duvarlar), gerçek kameradan")
-    _colorbar(view)
-    return view
-
-
-def _bird_view(
-    shot: Snapshot,
-    offset: Floats,
-    camera: Floats,
-    height: float,
-    walls: npt.NDArray[np.bool_],
-    corner: tuple[float, float],
-    true_path: Floats,
-) -> Image:
-    """Kuş bakışı, kuzey yukarıda: gerçek duvarlar, istasyonun engelleri (uçuş yüksekliğinin bandında), iki yol, drone
-    ve görüş açısı."""
-    rows, cols = walls.shape
-    room = (MAP_PX - 2 * MAP_PAD_PX, MAP_PX - MAP_TOP_PX - LEGEND_PX)  # haritanın alanı (en, boy), piksel
-    px = min(room[0] / (cols * WALL_GRID_M), room[1] / (rows * WALL_GRID_M))  # piksel / metre
-    left = (MAP_PX - cols * WALL_GRID_M * px) / 2
-    bottom = LEGEND_PX + (room[1] - rows * WALL_GRID_M * px) / 2
-
-    def pixel(north: float, east: float) -> tuple[int, int]:
-        return round(left + (east - corner[1]) * px), round(MAP_PX - bottom - (north - corner[0]) * px)
-
-    panel = np.full((MAP_PX, MAP_PX, 3), 248, np.uint8)
-    north_cells, east_cells = np.nonzero(walls)
-    cell = max(1, round(WALL_GRID_M * px / 2))
-    for n, e in zip(north_cells, east_cells, strict=True):
-        x, y = pixel(corner[0] + (n + 0.5) * WALL_GRID_M, corner[1] + (e + 0.5) * WALL_GRID_M)
-        cv2.rectangle(panel, (x - cell, y - cell), (x + cell, y + cell), WALL_COLOR, -1)
-    if len(shot.obstacles):
-        points = to_scene(shot.obstacles, offset)
-        half = max(1, round(CELL_M * px / 2))
-        for n, e, _ in points[np.abs(points[:, 2] - height) <= BAND_M]:
-            x, y = pixel(n, e)
-            cv2.rectangle(panel, (x - half, y - half), (x + half - 1, y + half - 1), OBSTACLE_COLOR, -1)
-    north, east = shot.pose[0, 3], shot.pose[1, 3]
+    rows, cols = np.nonzero(walls)
+    gray = np.stack([corner[1] + (cols + 0.5) * WALL_GRID_M, corner[0] + (rows + 0.5) * WALL_GRID_M], axis=1)
+    low = np.array([corner[1], corner[0]])
+    extent = (low, low + np.array([walls.shape[1], walls.shape[0]]) * WALL_GRID_M)
+    band = np.abs(obstacles[:, 2] - meta["height"]) <= BAND_M
+    known = None if shot.position is None else flat(to_scene(shot.position, offset))[0]
+    path = to_scene(shot.path, offset) if len(shot.path) else np.zeros((0, 3))
     forward = shot.pose[:3, 2]
-    yaw = math.atan2(forward[1], forward[0])
-    spread = math.atan2(shot.image.shape[1] / 2, camera[0, 0])  # kameranın yarım yatay görüş açısı
-    here = pixel(north, east)
-    wedge = [here] + [
-        pixel(north + FOV_M * math.cos(a), east + FOV_M * math.sin(a)) for a in (yaw - spread, yaw + spread)
-    ]
-    shade = panel.copy()
-    cv2.fillPoly(shade, [np.array(wedge, np.int32)], (120, 200, 255), cv2.LINE_AA)
-    panel = np.asarray(cv2.addWeighted(shade, 0.35, panel, 0.65, 0), np.uint8)
-    for path, color in (
-        (true_path, TRUE_COLOR),
-        (to_scene(shot.path, offset) if len(shot.path) else shot.path, PATH_COLOR),
-    ):
-        if len(path) > 1:
-            line = np.array([pixel(n, e) for n, e, _ in path], np.int32)
-            cv2.polylines(panel, [line], False, color, 2, cv2.LINE_AA)
-    cv2.circle(panel, here, 7, (40, 40, 40), -1, cv2.LINE_AA)
-    cv2.line(
-        panel, here, pixel(north + 0.35 * math.cos(yaw), east + 0.35 * math.sin(yaw)), (40, 40, 40), 3, cv2.LINE_AA
+    right = bird_view(
+        extent,
+        gray,
+        WALL_GRID_M,
+        flat(obstacles[band]),
+        ((flat(true_path), TRUE_COLOR), (flat(path), PATH_COLOR)),
+        flat(shot.pose[:3, 3])[0],
+        math.atan2(forward[0], forward[1]),  # x doğu, y kuzey
+        math.atan2(shot.image.shape[1] / 2, camera[0, 0]),
+        known,
+        "Kuş bakışı: uçuş yüksekliği ±0,3 m",
     )
-    if shot.position is not None:
-        known = to_scene(shot.position, offset)[0]
-        cv2.circle(panel, pixel(known[0], known[1]), 5, PATH_COLOR, -1, cv2.LINE_AA)
-    _caption(panel, "Kuş bakışı: uçuş yüksekliği ±0,3 m", dark=False)
-    legend = (
-        ("gerçek duvar ve eşya", WALL_COLOR),
-        ("istasyonun engeli", OBSTACLE_COLOR),
-        ("gerçek yol", TRUE_COLOR),
-        ("istasyonun bildiği yol", PATH_COLOR),
-    )
-    for k, (text, color) in enumerate(legend):  # iki sütun
-        x, y = 14 + 200 * (k % 2), MAP_PX - LEGEND_PX + 26 + 22 * (k // 2)
-        cv2.rectangle(panel, (x, y - 11), (x + 12, y + 1), color, -1)
-        _text(panel, text, (x + 18, y), (40, 40, 40), 14)
-    bar = round(px)  # 1 m
-    cv2.line(panel, (MAP_PX - 20 - bar, MAP_PX - 20), (MAP_PX - 20, MAP_PX - 20), (40, 40, 40), 3)
-    _text(panel, "1 m", (MAP_PX - 20 - bar // 2 - 10, MAP_PX - 28), (40, 40, 40), 14)
-    cv2.arrowedLine(panel, (MAP_PX - 24, 58), (MAP_PX - 24, 30), (40, 40, 40), 2, cv2.LINE_AA, tipLength=0.3)
-    _text(panel, "K", (MAP_PX - 44, 50), (40, 40, 40), 15)
-    return panel
+    body = np.hstack([left, right])
+    seconds = f"{shot.t:.1f}".replace(".", ",")
+    line = f"Kâşif · simülasyon   t = {seconds} s   " + "   ".join(shot.lines)
+    return np.vstack([header(body.shape[1], line), body])
 
 
 def render_all(record: Path, out: Path) -> int:
@@ -366,47 +255,3 @@ def _summary(seconds: list[float]) -> dict[str, float]:
 def _scaled_camera(camera: Floats, source: tuple[int, int], target: tuple[int, int]) -> Floats:
     out: Floats = np.diag([target[0] / source[0], target[1] / source[1], 1.0]) @ np.asarray(camera, np.float64)
     return out
-
-
-def _colors(distance: Floats) -> list[tuple[int, int, int]]:
-    """Uzaklığın rengi (BGR): yakın kırmızı, uzak mavi (turbo renk ölçeği, COLOR_NEAR_M…COLOR_FAR_M)."""
-    share = np.clip((distance - COLOR_NEAR_M) / (COLOR_FAR_M - COLOR_NEAR_M), 0.0, 1.0)
-    values = np.round(255 * (1 - share)).astype(np.uint8).reshape(-1, 1)
-    mapped = cv2.applyColorMap(values, cv2.COLORMAP_TURBO).reshape(-1, 3)
-    return [(int(b), int(g), int(r)) for b, g, r in mapped]
-
-
-def _colorbar(image: Image) -> None:
-    """Sol altta uzaklığın renk ölçeği."""
-    x, y, width = 16, image.shape[0] - 30, 180
-    shade = image.copy()
-    cv2.rectangle(shade, (x - 10, y - 30), (x + width + 10, y + 26), (20, 20, 20), -1)
-    image[:] = cv2.addWeighted(shade, 0.6, image, 0.4, 0)
-    ramp = _colors(np.linspace(COLOR_NEAR_M, COLOR_FAR_M, width))
-    for k, color in enumerate(ramp):
-        cv2.line(image, (x + k, y - 5), (x + k, y + 5), color, 1)
-    _text(image, "sanal duvarın uzaklığı", (x, y - 12), size=14)
-    _text(image, f"{COLOR_NEAR_M:.1f} m".replace(".", ","), (x, y + 21), size=13)
-    _text(image, f"{COLOR_FAR_M:.0f} m", (x + width - 24, y + 21), size=13)
-
-
-def _caption(image: Image, text: str, dark: bool = True) -> None:
-    """Panelin sol üstünde başlık; görüntünün üstünde okunsun diye koyu, yarı saydam zeminde."""
-    width = round(8.2 * len(text)) + 20
-    if dark:
-        shade = image.copy()
-        cv2.rectangle(shade, (0, 0), (width, 30), (20, 20, 20), -1)
-        image[:] = cv2.addWeighted(shade, 0.6, image, 0.4, 0)
-    _text(image, text, (10, 21), (235, 235, 235) if dark else (40, 40, 40), 15)
-
-
-@functools.cache
-def _face() -> Any:
-    return cv2.FontFace("sans")
-
-
-def _text(
-    image: Image, text: str, org: tuple[int, int], color: tuple[int, int, int] = (235, 235, 235), size: int = 15
-) -> None:
-    """Türkçe harfli yazı (OpenCV 5'in yazı yüzü; eski yazı işlevi yalnız ASCII basar)."""
-    cv2.putText(image, text, org, color, _face(), size)

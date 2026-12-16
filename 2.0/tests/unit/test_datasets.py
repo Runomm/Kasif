@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from kasif import config, datasets, quality, tum
+from kasif import config, datasets, quality, tum, visual
 from kasif.engine import Engine, scale_intrinsics
 from kasif.fake_engine import FakeEngine, Orbit, Room
 
@@ -223,20 +223,77 @@ def test_main_measures_the_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     calls: list[tuple[object, ...]] = []
     score = datasets.chain_score([], [])
 
-    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress, carry):
-        calls.append((root, quick, tuple(only), tof, out, anchor, loops, carry))
+    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress, carry, watch):
+        calls.append((root, quick, tuple(only), tof, out, anchor, loops, carry, watch))
         progress({"yarim": score}, {})  # ara kayıt: dizi bitince
         return {"tum/freiburg1_desk": score}, {"tum/freiburg1_desk": {"frames": 12.0}}
 
     monkeypatch.setattr(datasets, "chains", fake_chains)
     assert datasets.main(["--zincir", "--hizli", "--dizi", "tum"]) == 0
-    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False, None, False)]
+    assert calls == [(tmp_path / "data" / "veri_setleri", True, ("tum",), False, None, False, None, False, None)]
     written = list((tmp_path / "data" / "veri_testi").glob("*/zincir.json"))
     assert len(written) == 1
     content = json.loads(written[0].read_text(encoding="utf-8"))
     assert content["sequences"]["tum/freiburg1_desk"]["frames"] == 12.0
     assert content["chains"]["tum/freiburg1_desk"]["keyframes"] == 0
     assert "tum/freiburg1_desk" in capsys.readouterr().out
+
+
+def test_main_records_the_mapping_with_gorsel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """--gorsel döngüyü ve haritayı da açar, kaydı zincire verir; kaydı biten her dizinin kareleri çizilir."""
+    monkeypatch.setattr(datasets.config, "load", lambda: config.Paths(tmp_path / "m", tmp_path / "data" / "kayitlar"))
+    seen: dict[str, object] = {}
+
+    def fake_chains(make_engine, root, quick, only, tof, out, anchor, loops, progress, carry, watch):
+        seen.update(out=out, loops=loops, watch=watch)
+        (watch.folder / "tum_deneme").mkdir(parents=True)
+        (watch.folder / "tum_deneme" / "son.npz").write_bytes(b"")
+        return {}, {}
+
+    drawn: list[tuple[Path, str]] = []
+    monkeypatch.setattr(datasets, "chains", fake_chains)
+    monkeypatch.setattr(visual, "render_data", lambda folder, out, name: drawn.append((out, name)) or 3)
+    assert datasets.main(["--zincir", "--gorsel", "--dizi", "tum"]) == 0
+    assert seen["out"] is not None
+    assert seen["loops"] == datasets.LOOPS
+    assert isinstance(seen["watch"], visual.DataRecorder)
+    assert [name for _, name in drawn] == ["tum_deneme"]
+
+
+class Watcher:
+    """Haritalama sürecinin kaydının yerine: çağrıları yazar."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, ...]] = []
+
+    def begin(self, name, camera, size, depth) -> None:
+        self.calls.append(("begin", name, size, depth(0, (16, 12)) is not None))
+
+    def frame(self, index, image, truth, closer, atlas, segments) -> None:
+        self.calls.append(("frame", index, segments, atlas.frames))
+
+    def end(self, indices, truth, closer, atlas, surface) -> None:
+        self.calls.append(("end", len(indices), len(truth), surface is not None))
+
+
+def test_chains_feed_the_mapping_record(tmp_path: Path, tum_maker) -> None:
+    """Zincir kayda döngülü değişkenin haritasını verir: dizinin başında, her anahtar karede ve sonunda (gerçek
+    yüzeyle)."""
+    tum_maker(tmp_path / "veri" / "tum" / "rgbd_dataset_freiburg3_uzun", frames=13, size=(160, 120))
+    truth = tum.load(datasets.find(tmp_path / "veri")[0][1])
+    watcher = Watcher()
+    datasets.chains(
+        lambda precision: FakeEngine(truth.pose),
+        tmp_path / "veri",
+        out=tmp_path / "cikti",
+        loops=datasets.LOOPS,
+        watch=watcher,  # type: ignore[arg-type]
+    )
+    frames = [c for c in watcher.calls if c[0] == "frame"]
+    assert watcher.calls[0] == ("begin", "tum/freiburg3_uzun", (160, 120), True)
+    assert len(frames) >= datasets.MIN_SEGMENT
+    assert [c[3] for c in frames] == sorted(c[3] for c in frames)  # harita büyüyor
+    assert watcher.calls[-1] == ("end", len(frames), len(frames), True)
 
 
 def test_chains_with_loop_variants(tmp_path: Path, tum_maker) -> None:

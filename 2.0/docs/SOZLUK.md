@@ -43,6 +43,7 @@ Projede geçen terimler, basit anlatımla.
 | FFmpeg, PyAV | FFmpeg, video kodlayıp çözen yaygın kütüphane; PyAV, onu Python'dan kullanmanın yolu. 2.0 videoyu PyAV ile çözer. |
 | frame_num (drone'un fişi) | H.264'te her referans kareyle bir artan, I-karede sıfırlanan sayaç. Drone'da 16'da başa sarar. Kodlayıcı onu her karenin içine yazar; atlaması yolda kayıp kare demektir ([KORUMA](bilesenler/KORUMA.md)). |
 | Gauss-Newton | Çok değişkenli en küçük kareler çözümü: hata, değişkenlerin küçük bir adımına göre doğrusallaştırılır, en iyi adım bulunur, tekrarlanır. Levenberg-Marquardt sönümlemesi adım hatayı artırırsa adımı kısaltır. Poz grafiği böyle çözülür. |
+| Gaussian splatting | Sahneyi binlerce yarı saydam, renkli, yumuşak kenarlı 3B lekeyle (Gauss) gösterme: bir kameradan bakınca lekeler yakından uzağa üst üste boyanır; lekeler gerçek karelere benzesin diye öğrenilir. Veri setlerinde son haritanın sunumu için, canlıda değil ([GORSEL](bilesenler/GORSEL.md)). |
 | Gecikme telafisi | Verinin yaşını (çekildiği andan bu yana geçen süreyi) hesaba katıp drone'un şimdiki yerini tahmin etmek. Görüntüde duvar 1 m'de ama veri 200 ms eski ve drone 0,5 m/s'yle ilerliyorsa duvar şimdi 0,9 m'dedir. |
 | Gerçek yüzey | Haritayı ölçmek için gerçek derinlikle (Kinect, lazer taraması, sentetik derinlik) ve gerçek yerlerle kurulan harita. Yalnız kameraların gördüğü yeri içerir. |
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
@@ -109,11 +110,13 @@ Projede geçen terimler, basit anlatımla.
 | Pencere zinciri | Pencereleri birbirine ekleyip uçuşun bütün yolunu çıkaran parça: her yeni anahtar kare, yeri bilinen iki çapa kareyle birlikte motora gider ([ZINCIR](bilesenler/ZINCIR.md)). Zincir sıçramada parçalara bölünür; parçaları telemetri köprüsü bağlar. |
 | Poz | Kameranın konumu ve baktığı yön, birlikte. |
 | Poz grafiği | Anahtar kareleri düğüm, aralarındaki ölçümleri yay kabul eden ağ. Bütün pozlar birlikte düzeltilir: döngünün gösterdiği kayma bütün yola dağılır ([POZ_GRAFIGI](bilesenler/POZ_GRAFIGI.md)). |
+| PSNR | Tepe sinyal-gürültü oranı (dB): çizilen görüntünün gerçeğe benzerliği; yüksek iyi. Gaussian splatting'in sınama karelerinde ölçülür ([GORSEL](bilesenler/GORSEL.md)). |
 | RTT | Gidiş-dönüş süresi: bir mesajın karşıya gidip yanıtının dönmesine kadar geçen süre. |
 | Saat kayması, ppm | İki saatin farkının zamanla değişmesi. ppm milyonda bir demek: milyonda 220, saatte 0,8 s. |
 | Sahte köprü | Bir kaydı telefondaki köprü gibi yayınlayan PC programı. Testlerde drone ve telefonun yerini tutar; bilerek bozulabilir ([SAHTE_KOPRU](bilesenler/SAHTE_KOPRU.md)). |
 | Sahte motor | Nested'in testlerdeki yerine geçen; sanal bir kutu odadan kesin derinlik ve poz üreten program. Cevap bilindiği için motoru kullanan parçalar kesin sınanır. |
 | Sanal çubuk | DJI'ın, kumandanın çubukları yerine programın hız komutu vermesini sağlayan modu (Virtual Stick). |
+| Sanal duvar | İstasyonun haritasındaki engel, drone'un görüntüsüne izdüşürülmüş: haritanın kameradan görünüşü. Görselleştirmede uzaklığa göre renkli noktalar ([GORSEL](bilesenler/GORSEL.md)). |
 | Sanal köprü | Simülasyondaki drone'u telefondaki köprü gibi yayınlayan program: yer istasyonu ona gerçek köprüye bağlanır gibi bağlanır; görüntü bir 3B sahneden çizilir ([SIMULASYON](bilesenler/SIMULASYON.md)). |
 | Sanal ortam | Projenin kendi paket klasörü (`.venv`). Başka projelerin paketleriyle karışmaz. |
 | Sarı alan | Yalnız zayıf karelerin gördüğü yüzey: güvenilir değil, drone orayı yeniden çekmeli (karar 0011; `Map.weak_points`). |
@@ -125,6 +128,7 @@ Projede geçen terimler, basit anlatımla.
 | Sıra ilişkisi (Spearman ρ) | İki ölçünün aynı yönde değişip değişmediği, −1 ile 1 arasında: iki ölçüye göre ayrı ayrı sıraya dizilen şeylerin iki sırası ne kadar benziyor. +1: biri büyüdükçe öbürü hep büyüyor; 0: ilişki yok. Simülasyonda hatanın hangi koşulla arttığına bakarken kullanılır ([SIMULASYON](bilesenler/SIMULASYON.md), "Hatanın analizi"). |
 | Sim(3) | Benzerlik dönüşümü: yer, yön ve ölçek birlikte (7 sayı). Ölçeği pencereden pencereye biraz oynayan bir modelin yolunu düzeltirken ölçek de düzelir. |
 | Sistem testi | Bütün sistemi uçtan uca deneyen test: kayıtlarla, canlı köprüyle, gerçek uçuşla. |
+| SSIM | Yapı benzerliği: iki görüntünün parlaklık, karşıtlık ve desen bakımından benzerliği (0–1; aynıysa 1). Gaussian splatting'in öğrenmesinde yitimin bir parçası. |
 | Sorgu-yanıt (challenge-response) | Parola yollamadan kimlik kanıtlama: biri her seferinde yeni bir soru sorar, öteki ortak anahtarla hesapladığı yanıtı yollar. Kaydedilen eski bir yanıt yeni soruya uymaz. Kâşif'te yanıt HMAC ile hesaplanır. |
 | Sözleşme, sözleşme testi | Sözleşme: iki programın konuşurken uyduğu kurallar (mesaj biçimi, alanlar, birimler). Sözleşme testi: iki tarafın aynı kurallara uyduğunu denetleyen test. |
 | Sysmem Fallback (bellek taşması) | Ekran kartının belleği dolunca Windows'un fazlasını sistem belleğine taşıması. Program çökmez ama yavaşlar (1,5–4 kat). Pencere boyu seçici bunu süreden anlayıp pencereyi küçültür. |

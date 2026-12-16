@@ -37,6 +37,7 @@ Kullanım (2.0 klasöründe): .venv/Scripts/python scripts/veri_testi.py [--hizl
 from __future__ import annotations
 
 import argparse
+import functools
 import itertools
 import json
 import logging
@@ -61,6 +62,7 @@ from kasif.scale import Anchor, Scale
 if TYPE_CHECKING:
     from kasif.mapping import Map, Space
     from kasif.submaps import Atlas
+    from kasif.visual import DataRecorder
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +80,7 @@ SCAN_SHRINK = 4  # EuRoC: taramadan derinlik bu kat küçük karede
 MIN_RATIO_PIXELS = 100  # pencere haritası: ölçek oranı için karede en az bu kadar gerçek derinlikli piksel
 WRONG_LOOP_M, WRONG_LOOP_DEG = 0.3, 5.0  # döngünün ölçümü gerçekten bundan çok ayrılıyorsa yanlış döngü
 LOOPS = {"dongusuz": Settings(search=False), "dongulu": Settings()}  # --dongu'nun değişkenleri
+WATCHED = "dongulu"  # --gorsel bu değişkenin haritasını kaydeder (canlıdaki ayar)
 COMPARE = {"dogrulamasiz": Settings(verify=False), "gncsiz": Settings(robust=False)}  # --karsilastir
 
 
@@ -152,6 +155,7 @@ def chains(
     loops: dict[str, Settings] | None = None,
     progress: Callable[[dict[str, dict[str, Any]], dict[str, dict[str, float]]], None] | None = None,
     carry: bool = False,
+    watch: DataRecorder | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
     """Seçilen dizilerde anahtar kareleri sırayla zincire ekler ve zinciri gerçek konuma göre ölçer (chain_score).
     tof: zincir ToF'la ölçeği düzeltir (kasif.scale; yalnız EuRoC'ta, dünyanın yukarısı bilindiği için); ölçüye son
@@ -161,8 +165,8 @@ def chains(
     her biri aynı zincirle kendi poz grafiğini (ve out verilince alt haritalı haritasını) kurar; ölçüleri
     ölçülerin "loops" alanında, değişkenin adıyla (loop_score, map_scores). progress: her dizi bitince o ana kadarki
     sonuçlarla çağrılır (ara kayıt). carry: zincir ölçeği çapalardan taşır (kasif.scale; simülasyonun ayarının
-    gerçek veride sınanması); EuRoC'ta ToF taşınan ölçeği düzeltir. Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki
-    gibi)."""
+    gerçek veride sınanması); EuRoC'ta ToF taşınan ölçeği düzeltir. watch: haritalama sürecinin kaydı (kasif.visual;
+    döngülü değişkenin haritası; out ve loops ister). Sonuç: dizi → ölçüler; ve dizi → bilgi (run'daki gibi)."""
     chosen = [(name, folder) for name, folder in find(root) if not only or any(o in name for o in only)]
     scores: dict[str, dict[str, Any]] = {}
     info: dict[str, dict[str, float]] = {}
@@ -190,6 +194,13 @@ def chains(
                 atlases = {k: submaps.Atlas() for k in closers}
             placements, truth, dark = [], [], 0
             moved = telemetry(sequence, [sequence.time(i) for i in keys])
+            watched = watch if WATCHED in atlases else None
+            if watched is not None:
+                assert sequence.intrinsics is not None  # veri setlerinin hepsinde kamera bilinir
+                full = _size(source, keys)
+                watched.begin(
+                    name, sequence.intrinsics, full, functools.partial(_depth, sequence, source, full, ground)
+                )
             for i, shift in zip(keys, moved, strict=True):
                 pose, image = source.pose(i), source.image(i)
                 assert pose is not None  # anahtar kareler gerçek pozu bilinen karelerden
@@ -209,6 +220,8 @@ def chains(
                         if changed:
                             atlases[kind].move(closer.poses)
                         atlases[kind].add(placements[-1], closer.poses)
+                if watched is not None:
+                    watched.frame(i, image, pose, closers[WATCHED], atlases[WATCHED], chain.segments)
             scores[name] = chain_score(placements, truth, dark)
             if measure is not None:
                 scores[name] |= {"tof_scale": measure.value, "tof_samples": measure.count}
@@ -221,6 +234,8 @@ def chains(
                     poses = closers[kind].poses
                     found = map_scores(atlas, placements, truth, surface, out, f"{name}_{kind}", space, poses)
                     scores[name]["loops"][kind] |= found
+                if watched is not None:
+                    watched.end([p.id for p in placements], truth, closers[WATCHED], atlases[WATCHED], surface)
             log.info("%s: %d anahtar kare, %d parça", name, len(keys), chain.segments)
             if progress is not None:
                 progress(scores, info)
@@ -362,6 +377,19 @@ def true_depth(
     if size != full:
         depth = np.asarray(cv2.resize(depth, size, interpolation=cv2.INTER_NEAREST), dtype=np.float32)
     return depth, camera
+
+
+def _depth(
+    sequence: tum.Sequence,
+    source: quality.TumSource,
+    full: tuple[int, int],
+    ground: euroc.Ground | None,
+    index: int,
+    size: tuple[int, int],
+) -> Floats32 | None:
+    """Karenin gerçek derinliği size boyunda (görselleştirmenin gizleme sınaması); yoksa None."""
+    measured = true_depth(sequence, source, index, full, ground, size)
+    return None if measured is None else measured[0]
 
 
 def _size(source: quality.TumSource, keys: Sequence[int]) -> tuple[int, int]:
@@ -742,6 +770,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dongu", action="store_true", help="--zincir'e ek olarak döngü kapama: döngüsüz ve döngülü")
     parser.add_argument("--karsilastir", action="store_true", help="--dongu'ya ek olarak doğrulamasız ve GNC'siz")
     parser.add_argument(
+        "--gorsel",
+        action="store_true",
+        help="--zincir'de haritalama sürecini kaydet ve çiz (--dongu ve --harita'yı da açar; kasif.visual)",
+    )
+    parser.add_argument(
         "--harita",
         action="store_true",
         help="harita kur, gerçek yüzeyle karşılaştır: --zincir ile zincirden; yalnız --harita'yla gerçek yerden ve "
@@ -758,7 +791,12 @@ def main(argv: list[str] | None = None) -> int:
         return NestedEngine(paths.models, precision)
 
     out = data / "veri_testi" / datetime.now().strftime("%Y%m%d_%H%M%S")
+    if args.gorsel:
+        args.dongu = args.harita = True
     if args.zincir:
+        from kasif import visual
+
+        watch = visual.DataRecorder(out / "gorsel") if args.gorsel else None
         maps = out if args.harita else None
         variants = (LOOPS | (COMPARE if args.karsilastir else {})) if args.dongu else None
 
@@ -778,8 +816,12 @@ def main(argv: list[str] | None = None) -> int:
             variants,
             write,
             carry=args.tasima,
+            watch=watch,
         )
         write(scores, info)
+        if watch is not None:
+            for folder in sorted(p for p in watch.folder.iterdir() if (p / "son.npz").exists()):
+                print(f"{visual.render_data(folder, folder / 'kareler', folder.name)} kare: {folder / 'kareler'}")
         print(chain_table(scores))
         if args.dongu:
             print("\n" + loop_table(scores))

@@ -36,7 +36,7 @@ yollarda sürmek.
 | EuRoC MAV | `euroc\vicon_roomN\VN_0K_…\VN_0K_…\mav0` | Gerçek bir drone'un uçuşu (iki Vicon odası, 6 dizi): gri kare 752 × 480, 20 Hz, okunurken bozulması giderilir; Vicon'la ölçülmüş konum (gövdenin; kameranınki gövdeye göre yerinden), dünyanın z'si yukarı; odanın lazer taraması (ToF'un taklidi ve haritanın gerçek yüzeyi için); IMU (kullanılmıyor) | `cam0/sensor.yaml` (bozulma giderilince pikselleri kare yeni kamera, 418 px) |
 | ICL-NUIM | `icl\living_room_trajK_frei_png` | Bilgisayarla çizilmiş oturma odası, 4 dizi (2026-12-08): renkli kare 640 × 480, 30 Hz; kusursuz derinlik; gerçek yol; odanın gerçek yüzey modeli (`icl\living_room_model`, OBJ) | Sabit (odak 481,2 / 480) |
 
-- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--tasima] [--harita] [--dongu [--karsilastir]]] [--harita --boy 1 3 6]`.
+- **Komut:** `.venv\Scripts\python scripts\veri_testi.py [--hizli] [--dizi AD ...] [--boy N ...] [--karart KİP [--kat K ...]] [--zincir [--olcek] [--tasima] [--harita] [--dongu [--karsilastir]] [--gorsel]] [--harita --boy 1 3 6]`.
   - `--hizli`: her dizide en çok 4 pencere (deneme).
   - `--dizi`: yalnız adında verilenlerden biri geçen diziler (ör. `--dizi eth3d freiburg1`).
   - `--boy`: pencere boyları; varsayılan 3 (canlı katman), `--boy 3 6` arka plan katmanınınkini de ölçer.
@@ -304,6 +304,9 @@ eklenenler; diziler yapay, motor sahte:
 - Karartma: her dizi her katta ölçülür, parlaklık ışıkla azalır (`test_datasets.py`).
 - Zincir: sahte motor gerçek pozları verince ATE ve kayma 0, ölçek 1, tek parça; kare başına ölçüler; hızlı deneme;
   karanlık anahtar kare zincire girmez; 1–2 karelik parçalar ölçüye girmez; komut satırı `zincir.json` yazar.
+- Görselleştirme (`--gorsel`; [GORSEL](GORSEL.md)): zincir kayda döngülü değişkenin haritasını dizinin başında, her
+  anahtar karede (harita büyüyor) ve sonunda gerçek yüzeyle verir; komut satırı döngüyü ve haritayı da açar, kaydı
+  biten her dizinin karelerini çizer.
 - EuRoC: dördeyin çevirisi (her dal), kameranın pozu gövdeninki çarpı `T_BS`, dizinin okunması (zaman, kamera,
   bozulma haritası, poz), paketin içindeki dizinin bulunması (`__MACOSX` atlanır), eksik anahtar hatası.
 - Değerlendirme (`test_evaluation.py`): bilinen benzerlik dönüşümü Umeyama'yla bulunur; %10 kısa yolda kayma %10.

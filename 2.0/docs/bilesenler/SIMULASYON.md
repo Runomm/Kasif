@@ -151,7 +151,8 @@ değiştirir.
 ### Görselleştirme (`kasif.sim.visual`; sahibinin isteği, soru 9 ve 2026-12-16)
 
 Koşuda drone'un nasıl hareket ettiği ve istasyonun ne "gördüğü". İki adım; çizim koşuyu yavaşlatmasın diye koşudan
-sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çizilir.
+sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çizilir. Çizim parçaları veri setleriyle ortak
+(`kasif.visual`; [GORSEL](GORSEL.md)).
 
 - **Kayıt** (`Recorder`; `--gorsel`): yarım saniyede bir anlık görüntü (`kosular/<an>/kayit/`):
   - drone'un son karesi (JPEG), o karenin gerçek kamera pozu ve gerçek derinliği (160 × 90);

@@ -110,6 +110,19 @@ Pencere: kameranın görüntüsü, üstten harita, emniyetin renkli şeridi, pil
 bekçisi [EMNIYET](docs/bilesenler/EMNIYET.md), uçuş testlerinin adımları [UCUS_PLANI](docs/UCUS_PLANI.md).
 Köprü 3.0.0 gerekir (her satır imzalı; eski köprüyle bağlanmaz).
 
+## Görselleştirme ve Gaussian splatting
+
+Simülasyonda: `scripts\simulasyon.py --tarama --gorsel` (ya da `--kesif N --gorsel`); var olan bir koşu için
+`--ciz KOŞU`. Veri setinde haritalama süreci ve son harita ([GORSEL](docs/bilesenler/GORSEL.md)):
+
+```powershell
+.venv\Scripts\python scripts\veri_testi.py --zincir --gorsel --dizi long_office
+.venv\Scripts\python scripts\splat.py ..\data\veri_testi\<an>\gorsel\<dizi>
+```
+
+Gaussian splatting'in gsplat'i kilit dosyasında; CUDA kodu bir kez derlenir: `.venv\Scripts\python
+scripts\gsplat_derle.py` (~10 dk; Visual Studio 2019 Build Tools ve CUDA 12.4 ister, nedeni GORSEL'de, "Kurulum").
+
 ## Faz sunumu (PDF)
 
 ```powershell

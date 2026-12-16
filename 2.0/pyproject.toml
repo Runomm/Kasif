@@ -27,6 +27,11 @@ module = ["depth_anything_3.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# gsplat tip dosyası taşımıyor (Gaussian splatting; yalnız kasif.splat, veri setlerinin son haritası)
+module = ["gsplat", "gsplat.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # scipy tip dosyası taşımıyor (ayrı scipy-stubs paketi var; seyrek matrisin iki işlevi için gerek görülmedi)
 module = ["scipy", "scipy.*"]
 ignore_missing_imports = true
