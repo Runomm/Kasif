@@ -5,7 +5,8 @@
   renk uzaklığı gösterir (0,5 m kırmızı … 5 m mavi), yakın nokta büyük ve uzaktakinin üstünde. Gerçek yüzeyin
   arkasında kalanlar çizilmez. Harita doğruysa noktalar gerçek yüzeylerin üstüne düşer, kayıksa yanına.
 - bird_view: kuş bakışı. Gerçek yüzey (gri), istasyonun engelleri (kırmızı), gerçek yol (yeşil), istasyonun bildiği
-  yol (mavi), drone ve kameranın görüş açısı.
+  yol (mavi), drone ve kameranın görüş açısı. Gri kırmızının üstüne çizilir: açıkta kalan kırmızının altında gerçek
+  yüzey yok (sahte engel ya da gerçek yüzeyin ölçemediği yer).
 
 Veri setleri (DataRecorder, render_data): veri testinin zinciri (datasets.chains, --gorsel) her anahtar karede bir
 anlık görüntü yazar: kare, gerçek poz, gerçek derinlik (küçük), istasyonun engelleri (10 cm'lik hücreler) ve bildiği
@@ -50,11 +51,12 @@ MAP_PAD_PX = 24  # kuş bakışında yanların payı
 MAP_TOP_PX, LEGEND_PX = 40, 64  # kuş bakışında başlığın ve lejantın yeri
 HEADER_PX = 36
 FOV_M = 1.2  # kuş bakışında görüş açısının boyu
-WALL_COLOR, OBSTACLE_COLOR = (175, 175, 175), (50, 50, 215)  # BGR
+WALL_COLOR, OBSTACLE_COLOR = (110, 110, 110), (60, 60, 225)  # BGR
 TRUE_COLOR, PATH_COLOR = (70, 160, 60), (200, 110, 30)
 JPEG_QUALITY = 95  # veri setinin kareleri (Gaussian splatting de bunları kullanır)
 DEPTH_WIDTH = 160  # saklanan gerçek derinliğin eni (gizleme sınaması için)
 SPREAD_SHARE = 0.05  # up_of: kameranın sağları bundan az yayılıyorsa yukarı onlardan çıkarılmaz
+PAINT_M = 0.03  # paint: ağın derinliği köşeninkinden bu kadar ayrıysa köşe o karede örtülü
 
 
 def project(points: Floats, pose: Floats, camera: Floats) -> tuple[Floats, Floats]:
@@ -143,8 +145,8 @@ def bird_view(
         return int(x), int(y)
 
     panel = np.full((PANEL_PX, PANEL_PX, 3), 248, np.uint8)
-    _stamp(panel, pixels(gray), max(1, round(gray_cell * px / 2)), WALL_COLOR)
-    _stamp(panel, pixels(red), max(1, round(CELL_M * px / 2)), OBSTACLE_COLOR)
+    _stamp(panel, pixels(red), max(1, math.ceil(CELL_M * px / 2)), OBSTACLE_COLOR)
+    _stamp(panel, pixels(gray), max(1, math.ceil(gray_cell * px / 2)), WALL_COLOR)  # üstte: kırmızının kalanı yüzeysiz
     wedge = [pixel(here)]
     for angle in (heading - spread, heading + spread):
         wedge.append(pixel(here + FOV_M * np.array([math.cos(angle), math.sin(angle)])))
@@ -413,14 +415,7 @@ class MeshView:
 
     def render(self, pose: Floats, camera: Floats, size: tuple[int, int]) -> Image:
         """pose'dan (kameradan dünyaya) görüntü, RGB; ağın görünmediği yer koyu gri."""
-        import open3d as o3d
-
-        width, height = size
-        u, v = np.meshgrid(np.arange(width) + 0.5, np.arange(height) + 0.5)
-        rays = np.stack([(u - camera[0, 2]) / camera[0, 0], (v - camera[1, 2]) / camera[1, 1], np.ones_like(u)], -1)
-        directions = rays.reshape(-1, 3) @ pose[:3, :3].T
-        casting = np.concatenate([np.broadcast_to(pose[:3, 3], directions.shape), directions], axis=1)
-        hit = self._scene.cast_rays(o3d.core.Tensor(casting.astype(np.float32)))
+        hit, directions = self._cast(pose, camera, size)
         seen = np.isfinite(hit["t_hit"].numpy())
         weights = hit["primitive_uvs"].numpy()[seen].astype(np.float64)
         corners = self._colors[self._triangles[hit["primitive_ids"].numpy()[seen].astype(np.int64)]]
@@ -428,7 +423,46 @@ class MeshView:
         color += weights[:, :1] * corners[:, 1] + weights[:, 1:] * corners[:, 2]
         facing = np.abs((hit["primitive_normals"].numpy()[seen] * directions[seen]).sum(axis=1))
         facing /= np.linalg.norm(directions[seen], axis=1)
-        image = np.full((height * width, 3), 40.0)
+        image = np.full((size[1] * size[0], 3), 40.0)
         image[seen] = 255 * color * (0.65 + 0.35 * facing)[:, None]
-        out: Image = image.reshape(height, width, 3).clip(0, 255).astype(np.uint8)
+        out: Image = image.reshape(size[1], size[0], 3).clip(0, 255).astype(np.uint8)
         return out
+
+    def depth(self, pose: Floats, camera: Floats, size: tuple[int, int]) -> Floats:
+        """pose'dan derinlik (optik eksen boyunca, m); ağın görünmediği yer sonsuz."""
+        hit, _ = self._cast(pose, camera, size)
+        out: Floats = hit["t_hit"].numpy().astype(np.float64).reshape(size[1], size[0])
+        return out  # ışının kamerada z bileşeni 1: boyu derinliktir
+
+    def _cast(self, pose: Floats, camera: Floats, size: tuple[int, int]) -> tuple[Any, Floats]:
+        import open3d as o3d
+
+        width, height = size
+        u, v = np.meshgrid(np.arange(width) + 0.5, np.arange(height) + 0.5)
+        rays = np.stack([(u - camera[0, 2]) / camera[0, 0], (v - camera[1, 2]) / camera[1, 1], np.ones_like(u)], -1)
+        directions = rays.reshape(-1, 3) @ pose[:3, :3].T
+        casting = np.concatenate([np.broadcast_to(pose[:3, 3], directions.shape), directions], axis=1)
+        return self._scene.cast_rays(o3d.core.Tensor(casting.astype(np.float32))), directions
+
+
+def paint(mesh: Any, images: Sequence[Image], poses: Sequence[Floats], camera: Floats) -> None:
+    """Ağın köşelerini karelerden boyar: her köşe, onu engelsiz gören (ağın derinliği köşeninkiyle PAINT_M içinde)
+    karelerdeki renklerinin ortalaması; hiçbirinde görünmeyen gri. Veri testinin haritası renk taşımaz."""
+    import open3d as o3d
+
+    view = MeshView(mesh)
+    vertices = np.asarray(mesh.vertices, np.float64)
+    total, count = np.zeros((len(vertices), 3)), np.zeros(len(vertices))
+    for image, pose in zip(images, poses, strict=True):
+        height, width = image.shape[:2]
+        depth = view.depth(pose, camera, (width, height))
+        pixels, along = project(vertices, pose, camera)
+        inside = (along > NEAR_M) & (pixels[:, 0] >= 0) & (pixels[:, 0] < width)
+        inside &= (pixels[:, 1] >= 0) & (pixels[:, 1] < height)
+        index = np.flatnonzero(inside)
+        u, v = pixels[index, 0].astype(int), pixels[index, 1].astype(int)
+        seen = np.abs(depth[v, u] - along[index]) <= PAINT_M
+        total[index[seen]] += image[v[seen], u[seen]] / 255.0
+        count[index[seen]] += 1
+    colors = np.where(count[:, None] > 0, total / np.maximum(count, 1)[:, None], 0.5)
+    mesh.vertex_colors = o3d.utility.Vector3dVector(colors)

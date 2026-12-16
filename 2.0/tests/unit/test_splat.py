@@ -106,6 +106,11 @@ def test_load_reads_known_frames_and_the_colored_map(tmp_path: Path) -> None:
     assert loaded.points.shape == (5, 3)
     assert loaded.colors == pytest.approx(np.tile([0.2, 0.4, 0.6], (5, 1)), abs=0.01)
     assert loaded.up == pytest.approx(UP)
+    mesh = mesh.subdivide_midpoint(2)  # yüzlerin içinde köşe olsun (kenardaki köşe ışınla ıskalanabilir)
+    mesh.paint_uniform_color([0.5, 0.5, 0.5])  # veri testinin haritası gibi tek tip gri: karelerden boyanır
+    o3d.io.write_triangle_mesh(str(tmp_path / "harita.ply"), mesh)
+    painted = splat.load(tmp_path)
+    assert np.abs(painted.colors - 0.5).max() > 0.1
 
 
 def test_ready_says_how_to_build_gsplat(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,6 +118,34 @@ def test_ready_says_how_to_build_gsplat(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(splat.importlib.util, "find_spec", lambda name: None)
     with pytest.raises(RuntimeError, match="gsplat_derle"):
         splat.ready()
+
+
+def test_correction_is_a_rigid_motion() -> None:
+    """Poz düzeltmesi: sıfırda dönüşüm yok; dönme eksen-açıdan (Rodrigues), öteleme olduğu gibi; düzeltilmiş poz."""
+    torch = pytest.importorskip("torch")
+    from scipy.spatial.transform import Rotation
+
+    assert splat.correction(torch.zeros(1, 6))[0].numpy() == pytest.approx(np.eye(4))
+    adjust = torch.tensor([[0.1, -0.2, 0.05, 0.3, 0.0, -0.1]])
+    delta = splat.correction(adjust)[0].numpy()
+    assert delta[:3, :3] == pytest.approx(Rotation.from_rotvec([0.1, -0.2, 0.05]).as_matrix(), abs=1e-6)
+    assert delta[:3, 3] == pytest.approx([0.3, 0.0, -0.1])
+    pose = ring(1)[0]
+    assert np.linalg.inv(splat.refined(pose, adjust[0])) == pytest.approx(delta @ np.linalg.inv(pose), abs=1e-5)
+
+
+def test_paint_colors_only_the_corners_a_frame_sees() -> None:
+    """Ağın köşeleri karelerden boyanır: kameraya bakan yüzün köşeleri karenin rengini alır, arkadakiler gri kalır."""
+    mesh = o3d.geometry.TriangleMesh.create_box(0.5, 0.5, 0.5).subdivide_midpoint(2)
+    mesh.translate((-0.25, -0.25, 2.0))
+    image = np.zeros((60, 80, 3), np.uint8)
+    image[..., 0] = 200
+    visual.paint(mesh, [image], [np.eye(4)], CAMERA)
+    vertices, colors = np.asarray(mesh.vertices), np.asarray(mesh.vertex_colors)
+    front = (vertices[:, 2] < 2.001) & (np.abs(vertices[:, :2]).max(axis=1) < 0.2)
+    assert front.sum() > 0
+    assert colors[front] == pytest.approx(np.tile([200 / 255, 0, 0], (front.sum(), 1)))
+    assert colors[vertices[:, 2] > 2.499] == pytest.approx(0.5)
 
 
 def test_mesh_view_draws_the_colored_map() -> None:
@@ -153,3 +186,9 @@ def test_training_learns_a_small_scene() -> None:
         ]
     )
     assert after > before + 5
+    assert params["adjust"].shape == (16, 6)  # karelerin poz düzeltmesi
+    k = next(k for k in range(16) if splat.held_out(k))
+    off = poses[k].copy()
+    off[:3, 3] += [0.03, -0.02, 0.0]  # istasyonun pozu gibi birkaç cm kaymış
+    fixed = splat.align(params, images[k], off, CAMERA)
+    assert np.linalg.norm(fixed[:3, 3] - poses[k][:3, 3]) < 0.5 * np.linalg.norm(off[:3, 3] - poses[k][:3, 3])

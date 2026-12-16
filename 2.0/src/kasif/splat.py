@@ -42,6 +42,9 @@ SSIM_SHARE = 0.2  # yitimde yapı benzerliğinin payı (3DGS makalesi)
 RATES = {"means": 1.6e-4, "scales": 5e-3, "quats": 1e-3, "opacities": 5e-2, "sh0": 2.5e-3, "shN": 2.5e-3 / 20}
 MEANS_DECAY = 0.01  # yerlerin öğrenme hızı sona doğru bu kata iner (yerler önce kaba, sonra ince düzeltilir)
 REFINE_SHARE = 0.7  # lekeler adımların bu payına kadar bölünür ve silinir
+POSE_RATE, POSE_DECAY = 1e-3, 0.01  # karelerin poz düzeltmesinin öğrenme hızı ve sona doğru inişi
+ALIGN_STEPS = 200  # sınama karesinin pozunun hizalanması
+FLAT_COLOR = 0.05  # ağın renklerinin yayılımı bundan azsa ağ renksiz sayılır (boyanır; veri testinin grisi 0,012)
 SH_C0 = 0.28209479177387814  # renk ile sıfırıncı küresel harmonik arasındaki çarpan
 
 
@@ -55,6 +58,7 @@ class Views:
     points: Floats  # (N, 3) lekelerin başlangıç yeri
     colors: Floats  # (N, 3) 0–1
     up: Floats  # dünyanın yukarısı
+    mesh: Any = None  # haritanın renkli ağı (karşılaştırma için)
 
 
 def ready() -> None:
@@ -79,18 +83,27 @@ def load(record: Path, limit: int = MAX_START) -> Views:
             images.append(visual.decoded(shot["jpeg"]))
             poses.append(pose)
     mesh = o3d.io.read_triangle_mesh(str(record / "harita.ply"))
+    flat = not mesh.has_vertex_colors() or float(np.asarray(mesh.vertex_colors).std()) < FLAT_COLOR
+    if flat:  # veri testinin haritası renk taşımaz (tek tip gri): öğrenme kareleri boyar (sınama girmez)
+        learn = [k for k in range(len(images)) if not held_out(k)]
+        visual.paint(mesh, [images[k] for k in learn], [poses[k] for k in learn], final["camera"])
     points = np.asarray(mesh.vertices, np.float64)
-    colors = np.asarray(mesh.vertex_colors, np.float64) if mesh.has_vertex_colors() else np.full(points.shape, 0.5)
+    colors = np.asarray(mesh.vertex_colors, np.float64)
     if len(points) > limit:
         chosen = np.random.default_rng(0).choice(len(points), limit, replace=False)
         points, colors = points[chosen], colors[chosen]
     up = final["transform"][:3, :3].T @ final["up"]  # gerçeğin yukarısı istasyonun dünyasında
-    return Views(images, np.array(poses).reshape(-1, 4, 4), final["camera"], points, colors, up)
+    return Views(images, np.array(poses).reshape(-1, 4, 4), final["camera"], points, colors, up, mesh)
 
 
 def train(views: Views, steps: int = STEPS, report: Callable[[int, float, int], None] | None = None) -> dict[str, Any]:
-    """Lekeleri öğrenir (ekran kartında); sınama kareleri (her HOLDOUT'uncu) girmez. report(adım, yitim, leke sayısı)
-    her 500 adımda. Sonuç: lekelerin değişkenleri (gsplat'in adlarıyla)."""
+    """Lekeleri ve öğrenme karelerinin pozlarının düzeltmesini birlikte öğrenir (ekran kartında); sınama kareleri (her
+    HOLDOUT'uncu) girmez. report(adım, yitim, leke sayısı) her 500 adımda. Sonuç: lekelerin değişkenleri (gsplat'in
+    adlarıyla) ve "adjust": karelerin düzeltmesi (K, 6; refined).
+
+    Poz düzeltmesi: istasyonun pozları ~10 cm ve ~1° hatalı (veri testi); lekeler buna uyamaz, uyduramadığını boşlukta
+    kırık parçalarla (floater) kapatır. Her kareye küçük bir katı düzeltme (dönme eksen-açı, öteleme) öğrenilir: bir
+    tür fotometrik demet ayarı; Gaussian splatting'in pozsuz ya da kaba pozlu yöntemlerindeki gibi."""
     ready()
     import torch
     from gsplat.strategy import DefaultStrategy
@@ -106,6 +119,9 @@ def train(views: Views, steps: int = STEPS, report: Callable[[int, float, int], 
     centers = views.poses[:, :3, 3]
     extent = float(np.linalg.norm(centers - centers.mean(axis=0), axis=1).max()) * 1.1  # sahnenin boyu (3DGS)
     params = start(views, device)
+    adjust = torch.nn.Parameter(torch.zeros(len(views.images), 6, device=device))
+    fitting = torch.optim.Adam([adjust], lr=POSE_RATE)
+    settle = torch.optim.lr_scheduler.ExponentialLR(fitting, gamma=POSE_DECAY ** (1.0 / steps))
     optimizers = {
         name: torch.optim.Adam(
             [{"params": params[name], "lr": rate * (extent if name == "means" else 1.0), "name": name}], eps=1e-15
@@ -118,19 +134,69 @@ def train(views: Views, steps: int = STEPS, report: Callable[[int, float, int], 
     state = strategy.initialize_state(scene_scale=extent)
     for step in range(steps):
         k = learn[int(rng.integers(len(learn)))]
-        image, info = draw(params, viewmats[k : k + 1], camera, (width, height), min(step // SH_EVERY, SH_DEGREE))
+        viewmat = correction(adjust[k : k + 1]) @ viewmats[k : k + 1]
+        image, info = draw(params, viewmat, camera, (width, height), min(step // SH_EVERY, SH_DEGREE))
         target = targets[k].float() / 255.0
         strategy.step_pre_backward(params, optimizers, state, step, info)
         loss = (1 - SSIM_SHARE) * (image - target).abs().mean() + SSIM_SHARE * (1 - ssim(image, target))
         loss.backward()
-        for optimizer in optimizers.values():
+        for optimizer in (*optimizers.values(), fitting):
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
         decay.step()
+        settle.step()
         strategy.step_post_backward(params, optimizers, state, step, info, packed=False)
         if report is not None and step % 500 == 0:
             report(step, float(loss), len(params["means"]))
-    return dict(params)
+    return dict(params) | {"adjust": adjust.detach()}
+
+
+def align(params: dict[str, Any], image: Image, pose: Floats, camera: Floats, steps: int = ALIGN_STEPS) -> Floats:
+    """Sınama karesinin pozunu lekeler sabitken hizalar (öğrenmeye girmeyen karenin pozu da istasyonunki: hatalı).
+    Pozsuz yöntemlerin ölçümündeki gibi; ölçü yalnız pozun değil haritanın da doğruluğunu göstersin diye."""
+    import torch
+
+    device = params["means"].device
+    height, width = image.shape[:2]
+    target = torch.from_numpy(image).to(device).float() / 255.0
+    viewmat = torch.from_numpy(np.linalg.inv(pose)).float().to(device)[None]
+    cameras = torch.from_numpy(camera).float().to(device)[None]
+    adjust = torch.nn.Parameter(torch.zeros(1, 6, device=device))
+    fitting = torch.optim.Adam([adjust], lr=POSE_RATE)
+    frozen = {k: v.detach() for k, v in params.items()}
+    for _ in range(steps):
+        drawn, _ = draw(frozen, correction(adjust) @ viewmat, cameras, (width, height))
+        loss = (1 - SSIM_SHARE) * (drawn - target).abs().mean() + SSIM_SHARE * (1 - ssim(drawn, target))
+        loss.backward()
+        fitting.step()
+        fitting.zero_grad(set_to_none=True)
+    return refined(pose, adjust.detach()[0])
+
+
+def correction(adjust: Any) -> Any:
+    """Düzeltmeler (K, 6: dönme eksen-açı rad, öteleme m) → kameranın koordinatında katı dönüşümler (K, 4, 4);
+    kameranın pozu: düzeltme @ dünyadan kameraya. Rodrigues: R = I + a·[ω]× + b·[ω]×², a = sin θ/θ, b = (1 − cos θ)/θ²
+    (sıfırda türevli kalsın diye θ'ya küçük bir pay eklenir)."""
+    import torch
+
+    omega, shift = adjust[:, :3], adjust[:, 3:]
+    theta = torch.sqrt((omega**2).sum(dim=1) + 1e-12)[:, None, None]
+    zero = torch.zeros_like(omega[:, 0])
+    cross = torch.stack(
+        [zero, -omega[:, 2], omega[:, 1], omega[:, 2], zero, -omega[:, 0], -omega[:, 1], omega[:, 0], zero], dim=1
+    ).reshape(-1, 3, 3)
+    eye = torch.eye(3, device=adjust.device).expand_as(cross)
+    rotation = eye + torch.sin(theta) / theta * cross + (1 - torch.cos(theta)) / theta**2 * cross @ cross
+    top = torch.cat([rotation, shift[:, :, None]], dim=2)
+    bottom = torch.tensor([0.0, 0.0, 0.0, 1.0], device=adjust.device).expand(len(adjust), 1, 4)
+    return torch.cat([top, bottom], dim=1)
+
+
+def refined(pose: Floats, adjust: Any) -> Floats:
+    """Düzeltilmiş poz (kameradan dünyaya): dünyadan kameraya olan düzeltmeyle çarpılmışın tersi."""
+    delta = correction(adjust[None])[0].cpu().numpy().astype(np.float64)
+    out: Floats = np.asarray(pose, np.float64) @ np.linalg.inv(delta)
+    return out
 
 
 def held_out(k: int) -> bool:
@@ -304,14 +370,19 @@ def main(argv: list[str] | None = None) -> int:
     seconds = time.monotonic() - began
     from gsplat import export_splats
 
-    parts = (params[k].detach() for k in ("means", "scales", "quats", "opacities", "sh0", "shN"))
+    parts = (params[k].detach() for k in ("means", "scales", "quats", "opacities", "sh0", "shN"))  # adjust girmez
     export_splats(*parts, format="ply", save_to=str(out / "splat.ply"))
     height, width = views.images[0].shape[:2]
-    mesh = visual.MeshView(o3d.io.read_triangle_mesh(str(args.kayit / "harita.ply")))
-    scores: dict[str, list[float]] = {"splat": [], "mesh": []}
+    o3d.io.write_triangle_mesh(str(out / "harita_renkli.ply"), views.mesh)
+    mesh = visual.MeshView(views.mesh)
+    scores: dict[str, list[float]] = {"splat": [], "mesh": [], "splat_unaligned": []}
     for n, k in enumerate(tests):
-        drawn = render(params, views.poses[k], views.camera, (width, height))
-        meshed = mesh.render(views.poses[k], views.camera, (width, height))
+        scores["splat_unaligned"].append(
+            psnr(render(params, views.poses[k], views.camera, (width, height)), views.images[k])
+        )
+        pose = align(params, views.images[k], views.poses[k], views.camera)
+        drawn = render(params, pose, views.camera, (width, height))
+        meshed = mesh.render(pose, views.camera, (width, height))
         scores["splat"].append(psnr(drawn, views.images[k]))
         scores["mesh"].append(psnr(meshed, views.images[k]))
         if n < 6:
@@ -322,6 +393,9 @@ def main(argv: list[str] | None = None) -> int:
         "held_out": len(tests),
         "psnr_splat_db": float(np.mean(scores["splat"])),
         "psnr_mesh_db": float(np.mean(scores["mesh"])),
+        "psnr_splat_unaligned_db": float(np.mean(scores["splat_unaligned"])),
+        "pose_fix_cm": float(np.median(np.linalg.norm(params["adjust"][:, 3:].cpu().numpy(), axis=1)) * 100),
+        "pose_fix_deg": float(np.degrees(np.median(np.linalg.norm(params["adjust"][:, :3].cpu().numpy(), axis=1)))),
         "splats": len(params["means"]),
         "steps": args.adim,
         "seconds": round(seconds, 1),

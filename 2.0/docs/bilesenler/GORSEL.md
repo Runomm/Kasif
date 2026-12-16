@@ -59,12 +59,19 @@ her birinin uzayda bir yeri, boyu, yönü, rengi ve saydamlığı var. Bir kamer
 üste boyanır. Öğrenme, çizilen görüntü gerçek kareye benzesin diye lekeleri adım adım düzeltir; ayrıntı isteyen
 yerde böler, gereksizi siler. TSDF ağı yüzeyleri verir ama ince ayrıntıyı ve parlamayı veremez.
 
-- Başlangıç: haritanın renkli ağının köşeleri (en çok 300 bin), renkleriyle; boy en yakın üç komşunun uzaklığı.
-- Pozlar istasyonun son pozlarıdır (poz grafiği), gerçek poz değil: harita istasyonun bildiğiyle kurulur.
+- Başlangıç: haritanın ağının köşeleri (en çok 300 bin), renkleriyle; boy en yakın üç komşunun uzaklığı. Veri
+  testinin haritası renk taşımaz: ağın her köşesi onu engelsiz gören öğrenme karelerindeki renklerinin ortalamasıyla
+  boyanır (`visual.paint`; görünürlük ağın kendi derinliğiyle sınanır).
+- Pozlar istasyonun son pozlarıdır (poz grafiği), gerçek poz değil: harita istasyonun bildiğiyle kurulur. Bu pozlar
+  ~10 cm ve ~1° hatalı; lekeler buna uyamaz, uyduramadığını boşlukta kırık parçalarla (floater) kapatır. Bu yüzden her
+  öğrenme karesinin pozuna küçük bir katı düzeltme (dönme eksen-açı, öteleme) lekelerle birlikte öğrenilir
+  (fotometrik demet ayarının bir türü; kaba pozlu Gaussian splatting yöntemlerindeki gibi).
 - Yitim: 0,8 × mutlak fark + 0,2 × (1 − SSIM) (3DGS makalesi). 7000 adım; lekeler adımların %70'ine kadar bölünür ve
   silinir (gsplat'in DefaultStrategy'si); renk bakışa bağlılığı (küresel harmonikler) her 1000 adımda bir derece
   artar, en çok 3.
 - Her 8. anahtar kare sınamaya ayrılır, öğrenmeye girmez: lekelerin ve ağın o karelerdeki PSNR'si karşılaştırılır.
+  Sınama karesinin pozu da istasyonunkidir (hatalı): ölçmeden önce lekeler sabitken pozu kısa bir süre hizalanır
+  (`splat.align`, 200 adım; pozsuz yöntemlerin ölçüm kuralı). Hizalamasız PSNR da yazılır.
 - Tur: kameraların baktığı yer (bakış ışınlarına en yakın nokta) çevresinde, kameralardan biraz yüksekte bir daire;
   bir drone'un sahneyi dönüp izlemesi gibi.
 
@@ -77,7 +84,10 @@ Canlıda kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran k
 - `visual.DataRecorder`: `begin` (dizi), `frame` (anahtar kare), `end` (son); `datasets.chains(watch=...)` çağırır.
 - `visual.render_data(record, out, name)`: veri setinin kayıttan kareleri.
 - `visual.MeshView(mesh).render(pose, camera, size)`: renkli ağın görüntüsü (ışın izleme, hafif gölge).
-- `splat.load`, `splat.train`, `splat.render`, `splat.orbit`; `scripts/splat.py KAYIT [--adim N] [--tur N]`.
+- `visual.paint(mesh, images, poses, camera)`: ağın köşelerini karelerden boyar.
+- `splat.load`, `splat.train` (lekeler ve poz düzeltmeleri), `splat.align` (sınama pozunun hizalanması),
+  `splat.correction` ve `splat.refined` (düzeltmenin dönüşümü, düzeltilmiş poz), `splat.render`, `splat.orbit`;
+  `scripts/splat.py KAYIT [--adim N] [--tur N]`.
 
 ## Kurulum
 
@@ -117,8 +127,10 @@ gsplat yeniden kurulursa betik yeniden çalıştırılır.
   noktaları çizer, gerçek yüzeyin arkasındakileri çizmez; kuş bakışının katmanları; veri setinin kaydı (dönüşüm 1 m'lik
   kaymayı bulur, yukarı, ağ) ve kareleri.
 - `tests/unit/test_splat.py`: kameranın bakışı dik ve hedefe; bakışların odağı; tur; SSIM ve PSNR; başlangıç lekeleri;
-  kaydın okunması (bilinmeyen poz atlanır); derlenmiş kodun denetimi; ağın görüntüsü. Ekran kartında (`gpu`): küçük
-  bir sahne gri başlangıçtan öğrenilir, sınama karelerinde PSNR 5 dB'den çok artar.
+  kaydın okunması (bilinmeyen poz atlanır); derlenmiş kodun denetimi; poz düzeltmesi katı dönüşüm (Rodrigues,
+  scipy'nin dönmesiyle aynı); ağın boyanması (yalnız görülen köşeler); ağın görüntüsü. Ekran kartında (`gpu`): küçük
+  bir sahne gri başlangıçtan öğrenilir, sınama karelerinde PSNR 5 dB'den çok artar; birkaç cm kaymış sınama pozu
+  hizalanınca kayma yarıdan çok azalır.
 - `tests/unit/test_sim_visual.py`: simülasyonun kaydı ve kareleri ([SIMULASYON](SIMULASYON.md)).
 
 ## 25010
