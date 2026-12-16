@@ -911,6 +911,13 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
 - **İndirme onayı:** "devam et gaussian splatting için indirme onayını veriyorum" (gsplat 1.5.3 ve yardımcıları,
   ~7,3 MB, PyPI). Sahibi bir arka plan işini (hızlı kapı) yanlışlıkla durdurdu; yeniden başlatıldı.
 
+## Gece günlüğü (2026-12-16/17)
+
+Sahibinin talimatı (2026-12-16, 23:2x): "gece, sabaha kadar sürecek olan işleri başlat, mobil verideyiz 100mb'den büyük bir şey indirme. sabaha kadar gerekli gördüğün ve yapabileceğin her işi yapmaya devam et, testler bitince bitti diye bekleme, kullanımın bitince yenilenmesini bekle ardından kaldığın yerden devam et." Sürdürme: oturuma bağlı zamanlayıcı (CronCreate, her saatin 7., 27. ve 47. dakikası); oturum kapanırsa yok olur, iş bitince silinir. Sıra: 31 Ekim için kayıt kodu, üç boyutlu video, TUM'un Gaussian splatting turu ve görüntüleyicinin açılışı, sunum PDF'i; A/B bitince 31 Ekim'in oynatması (Nested), Gaussian splatting'i ve videoları; A/B karşılaştırması.
+- 23:28 A/B veri testleri başladı (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, ilerleme `yeniden_kosu\sira.log`). Eski yarım koşunun klasörü `data\veri_testi\20261216_202329` (20:23, oturum bitince yarıda kaldı; kullanılmaz).
+- 00:1x Kendi kayıtlarımızda görselleştirme (`scripts\istasyon.py <kayıt> --olc --gorsel`; `Station.watch`, renkli harita; gerçek konumsuz çizim) commit `cdbc106`. Gaussian splatting'e `--genislik`, `--yalniz-tur` ve `splat.ply` okuma: `c0d1f8f`.
+- 00:2x 31 Ekim sırası kuruldu: `data\araclar\gece\sonra_31ekim.sh` A/B bitince (sira.log'da yeni 'hepsi bitti') istasyonun oynatmasını `--olc --gorsel`le, sonra Gaussian splatting'i (`--genislik 960`) çalıştırır; ilerleme `data\araclar\gece\sira.log`. Çıktılar depo dışında (`data\analiz\istasyon\gorsel\20261031_000429_514`).
+
 ## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
 
 Sahibinin sözü: "akşama hem bu 1-2 saatlik videoyu hem de 1-2 saatlik testi yaparız sabaha kadar". Sahibi
