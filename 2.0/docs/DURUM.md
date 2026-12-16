@@ -145,10 +145,13 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      3b. [x] Soru 11 onaylandı ve uygulandı (2026-12-15; "Sahibin kararları (2026-12-15)"): ölçek çapalardan
         taşınıyor, simülasyonda açık. [x] Gerçek veride sınama (2026-12-17 gecesi, A/B; "Gece günlüğü"): EuRoC'ta
         6/6 dizide iyileştiriyor, ToF'suz dizilerde karışık. [ ] **Sahibinin kararı:** taşıma gerçek uçuşta (ToF'la)
-        açılsın mı (önerim: evet). [ ] Bütün simülasyon testleri baştan (sahibinin isteği).
+        açılsın mı (önerim: evet). [x] Bütün simülasyon testleri baştan (sahibinin isteği; 2026-12-17 gecesi,
+        "Gece günlüğü"): bulunan ölçek kayması düzeltildi (6h).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
-     5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
+     5. [x] Soru 7 (ToF'un adımı; 2026-12-17 gecesi): gerçek drone'un 17 kaydında adım 0,1 m. [ ] Soru 3 (gimbal
+        ile kamera arasındaki eğim farkı): ilk ölçüm tahtayla ~2° (C ve D; montaj mı zeminin eğimi mi ayrılamadı);
+        sırada düz oda zemininde (31 Ekim) Nested'le. Ayrıntı "Gece günlüğü".
      6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [x] (b) önerildiği gibi reddedildi, değiştirilerek onaylandı ve
         uygulandı (2026-12-16; 6c).
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
@@ -173,6 +176,11 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         TUM fr3/long_office'te kameranın yüksekliğindeki bantta istasyonun engel hücrelerinin %75'i gerçek yüzeye
         0,3 m'den uzak, kamera yolunun 0,3 m yakınında 554 hücre. Gerçek uçuştan önce 6f (doluluk eşiği) ve soru 9
         (ışın boyunca boşluk oyma) birlikte ele alınmalı; sahibinin kararı ("Sonraya bırak": pazartesiden sonra).
+     6h. [x] **Gimbal eğilirken yanlış zemin ölçümü** (2026-12-17 gecesi; "Gece günlüğü" 02:05–02:25): ideal
+        algıdaki ölçek kaymasının nedeni. Düzeltme `a728edf`: gimbal 5°/s'den hızlı eğilirken zemin ölçülmüyor
+        (`chain.TILT_DPS`). [ ] Sahibinin onayı: yeni kural ve yan etkisi (bakışa inerken çekilen anahtar kare
+        ölçülmüyor; tek yönlü taramada ToF ölçümü kalmayabiliyor). [ ] Öneri: otopilot, bakışın anahtar karesi
+        eğilirken çekildiyse duruşta yeni kare istesin (ölçüm geri gelir; bakış başına en çok bir anahtar kare fazla).
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -934,6 +942,11 @@ Sahibinin talimatı (2026-12-16, 23:2x): "gece, sabaha kadar sürecek olan işle
 - 01:36 **Tam kapı kaldı**: 669 test geçti, kapsam %96; iki test kaldı (`data\araclar\gece\kapi_tam.log`): (1) motorun yeniden başlama süresi 10,4 s (eşik 10 s; ortama bağlı, eskiden de sınırda); (2) simülasyon tarama testi: ideal algıda harita 3,7 cm (eşik 1 cm), bu kez makine boşken. İkincisi ölçek bulgusunun küçük hâli olabilir: ToF düzeltmesi ideal algıda ara sıra tetikleniyor. Tanı koşusu 01:37'de başladı (`kosular\teshis_20261217_013712`).
 - 01:39 Tanı koşusu (ICL curious ideal, ToF kaydıyla; `kosular\teshis_20261217_013712`) sorunu yeniden üretmedi (harita ortanca 0,1, %90 1,3 cm): 61 ToF ölçümünün 16'sı kabul, hepsinde ToF ile zemin 5 cm içinde; ama 3'ü Nested tanığı yokken yalnız barometreyle kabul edilmiş (bu yolda düzeltme %20'ye kadar çıkabilir).
 - 01:50 Tarama testi 5 koşuda 1 kez kaldı; kalınca hata her seferinde tam 3,712749 cm (tam kapıdakiyle aynı): ya hep olan ya hiç olmayan bir olay. Olası neden: ToF'un 0,1 m'lik adımı. Drone 1,2 m'de konum tutarken birkaç cm inince okuma 1,2'den 1,1'e atlar (yuvarlama sınırı 1,173 m); karenin anındaki zeminle fark ±5 cm'lik ölü bölgeyi biraz aşar, ölçek ~%3 düzeltilir. Curious'taki büyük sapma (%33) ayrı bir şey olabilir (zemin kestirimine giren eşya). Kanıt için ToF kaydıyla 3 curious koşusu daha (`gece\teshis_curious_*.log`).
+- 02:05 **Kök neden bulundu; 01:50'deki yuvarlama tahmini yanlıştı.** Tarama testindeki 3,7 cm ile curious'taki ölçek kayması aynı olay. Simülasyonda görüntü telemetriden 120 ms geç geliyor; istasyon bu farkı uçuşun ilk dönüşünü ölçene dek 185 ms sayıyor (köprünün masa ölçümü). Bu yüzden gimbal 30°/s eğilirken karenin eğimi 65 ms önceki telemetriden, ~2° kayık alınıyor (curious'ta kare 31: istasyon −25,2°, gerçek −27°). Kayık eğimle derinlikten bulunan zemin kısa çıkıyor (1,2 m'de −35° bakışta her 1° ~2,2 cm). ToF'la fark ±5 cm'lik ölü bölgeyi aşınca taşıma tek ölçümle ölçeği %3–4 düzeltiyor; sonraki ölçümler ölü bölgenin içinde kaldığı için hata geri dönmüyor. Kanıt: gecikme tahmini 120 ms'den başlatılınca tarama 8/8, curious 4/4 temiz; önce 2/8 ve 2/3 bozuktu (`gece\tarama_teshis*.jsonl`, `gece\teshis_curious_*.log`; betikler `data\araclar\simulasyon\tarama_teshis.py`, `kesif_teshis.py`). Gerçek uçuşta da olabilir: fark uçuştan uçuşa 95–190 ms.
+- 02:25 **Düzeltme** (dalda, `a728edf`): kare seçici her anahtar karede gimbalin eğilme hızını da veriyor (`Keyframe.tilt_dps`, ±0,15 s'deki en hızlısı); zincir, gimbal 5°/s'den (`chain.TILT_DPS`) hızlı eğilirken zemini ölçmüyor. İki yeni test; belgeler OLCEK, SECICI, ZINCIR. Sonuç (varsayılan 185 ms'yle): tarama 10/10 temiz (0,02 cm; `gece\tarama_teshis_duzeltme.jsonl`), curious 3/3 temiz (0,1 cm). Yan etki: bakışa inerken çekilen anahtar kare artık ölçülmüyor. Curious'ta zeminli ölçüm koşu başına 16–20'den 14–17'ye indi; tek yönlü taramada 10 koşunun 4'ünde hiç ToF ölçümü kalmadı (ideal algıda zararsız; Nested'le ölçek o koşuda ToF'suz kalırdı). Gerçek kayıtlarda gimbalin titreşimi kuralı tetiklemiyor: telemetri 0,1° adımlı, dururken eğilme hızı %90'da 1–2,8°/s; işaretlenen kareler gerçek gimbal hareketleri (31 Ekim'de %9,7; `gece\egilme_gercek.py`, `egilme_gercek.txt`). Bir curious koşusu tek durakta bitti: ICL'de ikinci durağın kazancı 1,5 m², eşik 1 m² (`MIN_GAIN_M2`); sınırdaki bir karar, düzeltmeyle ilgisi görünmüyor.
+- 02:20 **Soru 7 (ToF'un adımı) kapandı:** gerçek drone'un ToF'lu 17 kaydının hepsinde değerler 0,1 m'nin katı, ayrı değerler arası en küçük fark 0,1 m, değişimlerin çoğu tek adım (`data\araclar\soru7\tof_adim.py`, `tof_adim.jsonl`). Tek istisna (0,01 m) sahte köprünün kaydı (5 Kasım, `sanal-mini3`). Simülasyonun varsayımı doğru.
+- 02:25 **Soru 3 (gimbal ile kameranın eğim farkı), ilk ölçüm:** C ve D'de tahtanın PnP pozu (kamera dik aşağı, gimbal −89,6…−90°) gimbalin "yukarı"sından ortanca 2,3° ve 1,6° ayrı: kameranın x ekseninde +2,2° ve +1,8°, y'de −0,6° ve −0,5° (`data\araclar\soru3\egim_farki.py`, `egim_farki.txt`). Drone neredeyse dönmediği için (3° ve 10°) kameraya bağlı fark ile zeminin eğimi ayrılamıyor. Sıradaki: düz oda zemininde (31 Ekim, dönüşlü) Nested'in zemin normaliyle aynı karşılaştırma. Fark kameradaysa 1,2 m'de −35° bakışta zemin ~4 cm kayar, ToF ölçeği ~%3 yanlış olur (bu gecenin bulgusuyla aynı tür).
+- 02:27 Tam kapı (`a728edf`) başladı: `gece\kapi_tam2.log`.
 
 ## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
 
@@ -1674,6 +1687,13 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 
 ## Sahibin kararını bekleyenler
 
+- **Gece bulguları (2026-12-17; "Gece günlüğü"):**
+  1. Gimbal eğilirken zemin ölçülmesin (6h; dalda `a728edf`, istenirse geri alınır). Önerim: kalsın.
+  2. Otopilot, bakışın anahtar karesi eğilirken çekildiyse duruşta yeni kare istesin (6h). Önerim: evet; önce
+     simülasyonda ölçülür.
+  3. Taşıma gerçek uçuşta ToF'la açılsın mı (3b). Önerim: evet; bu gecenin hatası düzeltildi.
+  4. Soru 3: gimbal ile kamera arasında ~2°'lik eğim farkı olabilir (tahtayla; oda zemininde doğrulanacak). Fark
+     kameradaysa kalibrasyon sabiti olarak düzeltilmesini önereceğim: 1,2 m'de ToF ölçeğini ~%3–4 kaydırır.
 - **Faz 4'ün kalan kararları** ([FAZ4A.md](raporlar/FAZ4A.md), [FAZ4C.md](raporlar/FAZ4C.md); verilenler yukarıda,
   "Sahibin kararları (2026-12-09, öğleden sonra)"). Yükseklik çapası, karşılaştırma bitene dek kodda kapalı.
   1. Yükseklik çapası: 31 Ekim'de açık ve kapalı karşılaştırıldı (sahibinin onayıyla, 2026-12-09; OLCEK, "Ölçüm"):
