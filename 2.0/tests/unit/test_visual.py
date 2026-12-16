@@ -160,3 +160,19 @@ def test_recording_without_truth_draws_from_the_station_pose(tmp_path: Path) -> 
     right = frame[visual.HEADER_PX :, -visual.PANEL_PX :]
     assert (left[100:440, 200:520] != 90).any()  # duvarın noktaları haritanın yüzeyinde: gizlenmedi
     assert not (right == visual.TRUE_COLOR).all(axis=-1).any()  # gerçek yol yok
+
+
+def test_video_writes_every_frame_and_holds_the_last(tmp_path: Path) -> None:
+    """Video: kareler sırayla, son kare bekletilir; H.264, boy çifte yuvarlanır."""
+    av = pytest.importorskip("av")
+    frames = []
+    for k in range(3):
+        path = tmp_path / f"{k:05d}.png"
+        cv2.imwrite(str(path), np.full((61, 81, 3), 60 * k, np.uint8))
+        frames.append(path)
+    count = visual.video(frames, tmp_path / "v.mp4", fps=10, hold_s=0.5)
+    assert count == 3 + 5
+    with av.open(str(tmp_path / "v.mp4")) as container:
+        stream = container.streams.video[0]
+        assert (stream.codec_context.name, stream.width, stream.height) == ("h264", 80, 60)
+        assert sum(1 for _ in container.decode(video=0)) == count

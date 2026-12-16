@@ -543,3 +543,31 @@ def height_colors(heights: Floats, low: float, high: float) -> Floats:
     bgr = cv2.applyColorMap(values, cv2.COLORMAP_TURBO).reshape(-1, 3)
     out: Floats = bgr[:, ::-1].astype(np.float64) / 255.0
     return out
+
+
+def video(frames: Sequence[Path], out: Path, fps: float = 10.0, repeat: int = 1, hold_s: float = 1.5) -> int:
+    """Karelerden video (MP4, H.264; PyAV'ın libx264'ü; PowerPoint ve tarayıcı oynatır): frames sırayla, repeat kez;
+    son kare hold_s bekletilir. Boy çifte yuvarlanır (yuv420p). Yazılan kare sayısı."""
+    from fractions import Fraction
+
+    import av
+
+    first = cv2.imread(str(frames[0]))
+    assert first is not None
+    height, width = first.shape[0] - first.shape[0] % 2, first.shape[1] - first.shape[1] % 2
+    rate = Fraction(fps).limit_denominator(1000)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sequence = [p for _ in range(repeat) for p in frames] + [frames[-1]] * round(hold_s * fps)
+    with av.open(str(out), mode="w", options={"movflags": "faststart"}) as container:
+        stream = container.add_stream("libx264", rate=rate)
+        stream.width, stream.height, stream.pix_fmt = width, height, "yuv420p"
+        stream.options = {"crf": "20", "preset": "slow"}
+        for path in sequence:
+            read = cv2.imread(str(path))
+            assert read is not None
+            image = np.ascontiguousarray(read[:height, :width], np.uint8)
+            for packet in stream.encode(av.VideoFrame.from_ndarray(image, format="bgr24")):
+                container.mux(packet)
+        for packet in stream.encode():
+            container.mux(packet)
+    return len(sequence)

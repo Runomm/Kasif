@@ -113,7 +113,9 @@ Köprü 3.0.0 gerekir (her satır imzalı; eski köprüyle bağlanmaz).
 ## Görselleştirme ve Gaussian splatting
 
 Simülasyonda: `scripts\simulasyon.py --tarama --gorsel` (ya da `--kesif N --gorsel`); var olan bir koşu için
-`--ciz KOŞU`. Veri setinde haritalama süreci ve son harita ([GORSEL](docs/bilesenler/GORSEL.md)):
+`--ciz KOŞU`, üç boyutlu (FUEL'in Rviz görüntüsü gibi) `--ciz3b KOŞU --sahne SAHNE`. Kendi kayıtlarımızda:
+`scripts\istasyon.py <kayıt> --olc --gorsel` (çıktı depo dışında). Karelerden video: `scripts\video.py KLASÖR
+ÇIKTI.mp4 --hiz 12`. Veri setinde haritalama süreci ve son harita ([GORSEL](docs/bilesenler/GORSEL.md)):
 
 ```powershell
 .venv\Scripts\python scripts\veri_testi.py --zincir --gorsel --dizi long_office

@@ -96,6 +96,17 @@ Canlıda kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran k
   `splat.correction` ve `splat.refined` (düzeltmenin dönüşümü, düzeltilmiş poz), `splat.render`, `splat.orbit`;
   `scripts/splat.py KAYIT [--adim N] [--tur N]`.
 
+## Sunumda
+
+- **Videolar:** `scripts\video.py KLASÖR ÇIKTI.mp4 --hiz N` (`visual.video`; H.264, PowerPoint ve tarayıcı
+  oynatır). Simülasyon ve açık veri setleri `data\sunum_video\`; sahibinin odası `data\sunum_video_oda\` (depoya ve
+  sunum PDF'ine girmez).
+- **Canlı döndürme:** çevrimdışı görüntüleyici (antimatter15/splat, MIT; sahibinin onayıyla indirildi, depo dışında:
+  `data\araclar\splat_goruntuleyici\`). `hazirla.py KAYIT AD` öğrenilmiş lekeleri hızlı `.splat` biçimine çevirir ve
+  `AD_ac.bat` yazar: yerel sunucuyu açar, Edge'de güzel bir açılış bakışıyla başlatır. Görüntüleyicinin kamera kuralı
+  bizimkiyle aynı (z ileri, y aşağı); açılış bakışı adresteki matristen (`#[16 sayı]`, sütun sıralı, dünyadan
+  kameraya).
+
 ## Kurulum
 
 Gaussian splatting için gsplat 1.5.3 ve yardımcıları (ninja, jaxtyping, rich …; ~7,3 MB, PyPI; sahibinin onayıyla
@@ -133,7 +144,8 @@ gsplat yeniden kurulursa betik yeniden çalıştırılır.
 - `tests/unit/test_visual.py`: dünyanın yukarısı (dönen ve sabit kamera), kuş bakışının düzlemi; drone'un gözü
   noktaları çizer, gerçek yüzeyin arkasındakileri çizmez; kuş bakışının katmanları; veri setinin kaydı (dönüşüm 1 m'lik
   kaymayı bulur, yukarı, ağ) ve kareleri; gerçek konumu olmayan kayıt (istasyonun pozundan, yerleştirilemeyen kare
-  atlanır, gizleme haritanın derinliğiyle, gerçek yol yok).
+  atlanır, gizleme haritanın derinliğiyle, gerçek yol yok); küpler ve yüksekliğin rengi; video (her kare, son kare
+  bekletilir, H.264).
 - `tests/unit/test_station.py`: istasyonun izleyicisi her işlenen anahtar karede kareyle, pozla ve haritayla çağrılır.
 - `tests/unit/test_splat.py`: kameranın bakışı dik ve hedefe; bakışların odağı; tur; SSIM ve PSNR; başlangıç lekeleri;
   kaydın okunması (bilinmeyen poz atlanır); derlenmiş kodun denetimi; poz düzeltmesi katı dönüşüm (Rodrigues,
