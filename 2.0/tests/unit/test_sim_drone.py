@@ -43,6 +43,17 @@ def test_forward_command_moves_along_the_heading_with_a_lag() -> None:
     assert abs(east.position[0]) < 1e-9
 
 
+def test_the_start_given_is_not_moved() -> None:
+    """Drone kendi konumunu kopyalar: verilen başlangıç dizisi uçarken değişmez (önceden değişiyordu; simülasyonun
+    raporu haritayı drone'un son yerine göre ölçüyordu, 2026-12-16)."""
+    start = np.array([1.0, 2.0, -1.2])
+    d = sim.Drone(start)
+    d.virtual_stick = True
+    fly(d, 2.0, (1.0, 0.0, 0.0, 0.0))
+    assert d.position[0] > 1.5
+    assert start.tolist() == [1.0, 2.0, -1.2]
+
+
 def test_commands_are_clamped_and_need_the_virtual_stick() -> None:
     fast = sim.Drone(np.zeros(3))
     fast.virtual_stick = True
@@ -119,6 +130,7 @@ def test_telemetry_is_a_valid_bridge_message() -> None:
     assert sample.tof == pytest.approx(1.2)
     assert sample.altitude == pytest.approx(0.0)
     assert d.telemetry(0.0, below=9.0)["tof"] is None
+    assert d.telemetry(0.0, below=1.27)["tof"] == pytest.approx(1.2)  # algılayıcı kameranın 2,3 cm altında
 
 
 def test_camera_axes_follow_heading_and_gimbal() -> None:

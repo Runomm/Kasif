@@ -304,13 +304,15 @@ class Autopilot:
         self.state = "başlangıca dönülüyor"
         here = self._where()
         grid = planner.survey(self.station.state, self.station.clearance, here or home)
-        path = None if here is None else planner.route(grid, here[:2], home[:2])
-        self._note("dönüş", left=round(deadline - time.monotonic()), path=None if path is None else len(path))
-        if path is None:
-            self._outcome = "bitti: dönüş yolu bulunamadı"
+        if here is None:
+            self._outcome = "bitti: konum bilinmiyor, dönülemedi"
             return
+        path = planner.route(grid, here[:2], home[:2])
+        gap = math.dist(path[-1], home[:2])  # başlangıca ulaşılamıyorsa yol ona en yakın güvenli yerde biter
+        self._note("dönüş", left=round(deadline - time.monotonic()), path=len(path), gap=round(gap, 2))
         yield from self._go(path)
-        self._outcome = "bitti: başlangıca dönüldü"
+        near = gap <= planner.CELL_M
+        self._outcome = "bitti: başlangıca dönüldü" if near else f"bitti: başlangıcın {gap:.1f} m yakınına dönüldü"
 
     def _gaze(self, look: planner.Look) -> Iterator[Sticks]:
         """Curious kipi: kümeye bak (gimbal düz); küme genişse yön kümenin iki ucuna süpürülür. Seçici 15°'de bir kare

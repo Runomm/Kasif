@@ -54,7 +54,13 @@ flowchart LR
   - Telemetri DJI'ınki gibidir:
     - tutum ivmeden gelir (hızlanırken öne eğilir);
     - hız, yükseklik ve ToF 0,1'lik adımla verilir;
+    - ToF algılayıcısı kameranın 2,3 cm altında (gerçek drone'da ölçüldü, `TOF_OFFSET_M`; 2026-12-16'ya dek kameranın
+      tam altındaydı ve ölçek bu farkı boşuna ekliyordu);
     - ToF 8 m'den uzakta ölçmez.
+  - Drone konumunu kopyalar. 2026-12-16'ya dek verilen başlangıç dizisini yerinde değiştiriyordu; rapor haritayı
+    drone'un son yerine göre ölçüyordu. O güne dek keşif koşularının "haritanın gerçek yüzeye uzaklığı" geçersizdir
+    (yerinde taramalar etkilenmedi). Rapor artık istasyonun dünyasını ilk anahtar karenin gerçek yerine oturtur
+    (inceleme gibi; drone ilk kareye dek birkaç cm kayabiliyor).
 - **Çarpışma:** dron bir yüzeye 0,15 m'den çok yaklaşırsa önceki yerinde durdurulur ve çarpışma sayılır.
 - **Sahne** (`kasif.sim.scene.MeshScene`): çizim ışın izlemeyle, işlemcide (Open3D `RaycastingScene`):
   - Her piksel için kameradan bir ışın atılır; çarptığı üçgenin doku koordinatından renk okunur. Bütün dokular tek bir
@@ -200,7 +206,8 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   - eski stick'te durur;
   - gimbal her açıya 1 s'de döner, sınırda kalır;
   - iniş ve aşmadan kalkış;
-  - telemetri köprünün mesajı gibi (`protocol.telemetry` kabul eder);
+  - telemetri köprünün mesajı gibi (`protocol.telemetry` kabul eder); ToF kameranın 2,3 cm altından;
+  - verilen başlangıç dizisi uçarken değişmez;
   - kameranın eksenleri.
 - `tests/unit/test_sim_scene.py`:
   - derinlik tam (duvara 2,5 m, 2,0 m; 45°'de zemin), görüntü desenli, her piksel bir yüzey görür;

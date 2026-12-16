@@ -292,13 +292,18 @@ def best_stop(
     return best
 
 
-def route(grid: Grid, here: Point, goal: Point) -> list[Point] | None:
-    """here'den goal'e geçilebilir hücrelerde kısaltılmış yol; yoksa None."""
+def route(grid: Grid, here: Point, goal: Point) -> list[Point]:
+    """here'den goal'e geçilebilir hücrelerde kısaltılmış yol. goal'e ulaşılamıyorsa ulaşılabilen hücrelerden goal'e en
+    yakınına: başlangıca dönüşte başlangıcın hücresi haritada 0,8 m kuralını tutmayabilir (0,2 m'lik ızgara ve küp payı
+    yüzünden gerçekte ~0,9 m'lik açıklık 0,7 görünür; simülasyon, 2026-12-16), drone yine de oraya en yakın güvenli yere
+    döner. Hiçbir yere gidilemiyorsa yol yalnız drone'un yeridir."""
     start, target = grid.cell_of(here), grid.cell_of(goal)
     mask = passable(grid, start, target)
     dist, previous = distances(grid, start, mask)
     if not np.isfinite(dist[target]):
-        return None
+        rows, cols = np.nonzero(np.isfinite(dist))  # drone'un hücresi hep içinde (uzaklığı 0)
+        nearest = int(np.argmin(np.hypot(rows - target[0], cols - target[1])))
+        target = (int(rows[nearest]), int(cols[nearest]))
     return shorten(grid, path_to(grid, previous, target), mask)
 
 

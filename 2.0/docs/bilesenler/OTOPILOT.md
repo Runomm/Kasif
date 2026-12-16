@@ -109,7 +109,8 @@ dönüş):
 4. Drone yolu izler, hedefte tarar ya da bakar (2'ye).
 5. Başlangıca dönüş: haritada güvenli bir yolla.
 
-Sonuç: "bitti: başlangıca dönüldü", "bitti: dönüş yolu bulunamadı" ya da "bitti: konum bilinmiyor, dönülemedi".
+Sonuç: "bitti: başlangıca dönüldü", "bitti: başlangıcın X m yakınına dönüldü" (başlangıç haritada 0,8 m kuralını
+tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinmiyor, dönülemedi".
 
 **Yol izleme** (`_go`): gimbal −15°'ye iner (önü ve yeri görsün). Her yol noktası için:
 

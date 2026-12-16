@@ -137,8 +137,10 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 ## Hata durumları
 
 - Aday yok (her yer görüldü, umutsuz ya da süre yetmiyor): `None`; otopilot başlangıca döner.
-- Başlangıca yol yok: `route` `None` verir; otopilot "dönüş yolu bulunamadı" der ve bırakır (drone havada durur, pilot
-  devralır).
+- Başlangıca yol yok: `route` başlangıca ulaşılabilen en yakın güvenli hücrede biter; otopilot oraya döner ve uzaklığı
+  söyler ("başlangıcın 0,2 m yakınına dönüldü"). Neden: başlangıcın hücresi haritada 0,8 m kuralını tutmayabilir;
+  0,2 m'lik ızgara ve küp payı yüzünden gerçekte ~0,9 m'lik açıklık 0,7 görünür (ICL'de ideal algıyla, 2026-12-16;
+  önceden "dönüş yolu bulunamadı"). Hiçbir yere gidilemiyorsa yol drone'un yerinde biter.
 - Konum bilinmiyorsa (zincir bağlı değil) planlama yapılmaz; otopilot bırakır.
 
 ## Testler
@@ -151,7 +153,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 - En iyi durak geçişin önünde: doğudaki odanın çoğunu gösterir; yolu geçilebilir hücrelerden; süresi yol ÷ hız; süre
   yetmezse durak yok.
 - Umutsuz hücreler kazanç getirmez.
-- Yol bölme duvarını geçişten dolanır.
+- Yol bölme duvarını geçişten dolanır. Hedef köşede, duvarlara 0,3 m ise yol hedefe en yakın güvenli hücrede biter
+  (`test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall`).
 - Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı.
 - Aynı yere yeniden durak konmaz.
 - Curious: sınır kümeleri geçişin önünde, umutsuzlar sayılmaz; geniş küme bölünür; tur 8 düğümde tam (bütün sıralarla

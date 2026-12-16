@@ -99,9 +99,20 @@ def test_hopeless_cells_bring_no_gain() -> None:
 def test_route_goes_through_the_opening() -> None:
     grid = grid_of(World(known_east=5.0), here=(0.0, 0.0, 0.0))  # iki oda da biliniyor
     path = planner.route(grid, (-2.5, -1.5), (2.5, -1.5))
-    assert path is not None
     assert max(north for _, north in path) > 0.6  # bölmenin ucunu dolanır
     assert math.dist(path[-1], (2.5, -1.5)) < planner.CELL_M
+
+
+def test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall() -> None:
+    """Hedef köşede, duvarlara 0,3 m (0,8 m kuralını tutmuyor): yol hedefe en yakın güvenli yerde biter, kurala
+    uyarak. Başlangıca dönüşte görüldü: başlangıcın hücresi haritada kuralı tutmuyordu, dönüş yolu bulunamıyordu."""
+    grid = grid_of(World())
+    here, goal = (-2.5, -1.5), (-3.7, -2.7)
+    path = planner.route(grid, here, goal)
+    end = grid.cell_of(path[-1])
+    assert grid.walls[end] >= planner.CLEARANCE_M
+    assert math.dist(path[-1], goal) < math.dist(here, goal)
+    assert math.dist(path[-1], goal) < 1.0  # iki duvara da kuralı tutan en yakın hücre: (−3,0; −2,0), ~0,99 m
 
 
 def test_the_drone_can_leave_a_pocket_next_to_it() -> None:

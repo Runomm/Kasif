@@ -87,7 +87,6 @@ class Sim:
     """Kurulu bir simülasyon: sanal köprü, canlı kaynak, istasyon ve emniyet bekçisi (session kurar)."""
 
     scene: MeshScene
-    start: Floats  # başlangıç yeri, KDA
     bridge: SimBridge
     source: live.LiveSource
     station: Station
@@ -98,6 +97,17 @@ class Sim:
 
     def journal(self, name: str) -> Path | None:
         return None if self.folder is None else self.folder / name
+
+    def _offset(self) -> Floats | None:
+        """İstasyonun dünyasından sahneye kayma (eksenler ikisinde de KDA): ilk anahtar karenin gerçek yeri eksi poz
+        grafiğindeki yeri (kasif.sim.analysis gibi). Başlangıç yeri değil: drone ilk kareye dek birkaç cm kayabilir."""
+        poses = {} if self.station.loops is None else self.station.loops.poses
+        for placement in self.station.placements:
+            stamp = self.times.get(placement.id)
+            if placement.id in poses and stamp in self.bridge.truth:
+                offset: Floats = self.bridge.truth[stamp][:3, 3] - poses[placement.id][:3, 3]
+                return offset
+        return None
 
     def area(self) -> float | None:
         """Uçuş yüksekliğinde bilinen alan (planlayıcının kesitinde boş ya da dolu hücreler), m²."""
@@ -122,9 +132,10 @@ class Sim:
         status = self.station.status()
         area = self.area()
         points = self.station.atlas.points()
+        offset = self._offset()
         error = None
-        if len(points):
-            gap = 100.0 * self.scene.distance(points + self.start)  # istasyonun dünyası: ilk karenin yeri, yönler KDA
+        if len(points) and offset is not None:
+            gap = 100.0 * self.scene.distance(points + offset)
             error = (float(np.median(gap)), float(np.percentile(gap, 75)), float(np.percentile(gap, 90)))
         return Report(
             result=pilot.result,
@@ -190,7 +201,7 @@ def session(
         try:
             _wait(lambda: sweep.state == DONE, SWEEP_S)
             _wait(lambda: line.status().queue == 0, 60.0)
-            yield Sim(scene, start, bridge, source, line, runner, watch, folder, times)
+            yield Sim(scene, bridge, source, line, runner, watch, folder, times)
         finally:
             watch.stop()
             source.close()

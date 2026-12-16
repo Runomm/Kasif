@@ -148,9 +148,15 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
      6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [ ] (b) önerildiği gibi reddedildi (tavanı atlamak); seçeneğin
         kararı bekleniyor ("Sahibin kararları (2026-12-15)").
-     6a. [ ] Keşfin iki sorunu: Nested'le ICL'de ikinci durak bulunamıyor; ideal algıyla 360 kipinde dönüş yolu
-        bulunamıyor, harita hatası 13 cm.
+     6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
+        13 cm düzeldi; Nested'le ikinci durak yokluğu sahnenin ve sahte yakın engellerin sonucu (karar bekliyor).
      6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak.
+     6c. [ ] 12b (onaylandı, 2026-12-16): IMU sınaması, tavana +10°'de bir kez yeniden bakış, yine tutmazsa o tavan
+        atlanır.
+     6d. [ ] Görselleştirme (onaylandı, 2026-12-16): harita, haritalama süreci, drone'un gördüğü sanal duvarlar;
+        simülasyondan ve veri setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda
+        değil). Video sahibinin onayı olmadan başlamaz.
+     6e. [ ] Akşam: iki odalı curious keşfi (10 dk; 6a–6d'den sonra) ve veri testleri A/B (`yeniden_kosu_gece.sh`).
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -855,6 +861,38 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
     ideal ve iki odada 360 ideal bitti. Sahibinin isteğiyle ("bu testleri bu gece yapalım şuan çıkmam lazım") 21:12'de
     durduruldu; iki odada curious ideal yarıda kaldı. **Gece koşulacak:** `data\araclar\simulasyon\yeniden_kosu_gece.sh`
     (iki odada curious ideal, veri testleri A ve B).
+
+## Sahibin kararları (2026-12-16)
+
+- **Keşfin iki sorunu:** "bir an önce analiz et, sorun bul ve çöz". Teşhis (`data\araclar\simulasyon\kesif_teshis.py`,
+  koşular `data\simulasyon\kosular\teshis_*`):
+  - **İdeal algıda 13 cm ve "dönüş yolu bulunamadı"** iki ayrı hataydı:
+    - Sanal drone verilen başlangıç dizisini kopyalamadan konumu olarak kullanıyordu; dizi uçarken değişiyordu.
+      Rapor haritayı drone'un son yerine göre ölçüyordu: keşiflerde harita hatası şişkin çıkıyordu (yerinde
+      taramalar etkilenmedi). Pozlar ve derinlik gerçeğe eşitti. Düzeltildi (drone konumunu kopyalar); gerçek hata
+      ortanca 3,3 cm.
+    - Başlangıcın hücresi haritada engelden yatayda 0,70 m görünüyordu (0,2 m'lik ızgara ve küp payı; gerçekte
+      ~0,9 m): 0,8 m kuralı yüzünden başlangıca yol yoktu. Artık yol başlangıca ulaşılabilen en yakın güvenli hücrede
+      biter ("başlangıcın 0,2 m yakınına dönüldü").
+    - Eşyanın zemin sanılması bu koşularda olmadı: eşyanın üstündeki bütün ToF ölçümleri reddedildi.
+  - **Nested'le ikinci durak yok:** planlayıcıda hata değil. ICL odasında drone'un bölgesi uçuş yüksekliğinde
+    neredeyse her yanından kapalı; ideal algıda bile en iyi aday 1,04 m² gösteriyor (eşik 1 m²). Nested'in haritasında
+    dolu hücrelerin %23'ü sahte (gerçek yüzeye 30 cm'den uzak), duvarların iç yüzünde 20–40 cm; kalan aralıkları
+    kapatıyor, en iyi aday 0,0 m². Seçenekler sahibine soruldu ("en az 2 kare" şartı, sahne).
+  - Simülasyonun ToF'u artık kameranın 2,3 cm altından ölçüyor (gerçek drone gibi). Rapor haritayı ilk anahtar karenin
+    gerçek yerine oturtuyor (başlangıç yerine değil).
+  - Kapı (hızlı): 618 test geçti (`data\araclar\simulasyon\kapi_kesif2.log`).
+  - Açık kalan: incelemenin (`kasif.sim.analysis`) ideal koşularda konum ve adım hatası sütunları anlamsız (metrelerce;
+    Nested koşularında doğru). Nedeni bulunmadı.
+- **Görselleştirme:** onaylandı. Harita, haritalama süreci, drone'un gördüğü sanal duvarlar; simülasyondan ve veri
+  setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda değil). "videoya benden onay
+  almadan başlama".
+- **12b:** "onaylıyorum yeniden bakışta kamera biraz daha aşağı baksın (örn +20 dereceyse +10 dereceye düşsün) hala
+  IMU geçmezse o zaman oradaki tavanı atlarız."
+- **Testler:** uzun veri testleri akşam; 10 dakikalık iki odalı keşif yukarıdakilerden sonra.
+- **Uçuş testi:** sahibi en az bir uçuş istiyor (yeni kurallarla, yavaş dönüşlü, tam otonom), önce simülasyonda
+  mükemmelleştirilmiş olarak; "sürekli in kalk debug yapamayız". Yanıt yazışmada.
+- **Soru:** Visual Studio'daki "agent" ve Claude'un IDE eklentisi (yanıt yazışmada).
 
 ## Gece çalışması (2026-12-14)
 

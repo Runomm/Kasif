@@ -18,6 +18,8 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from kasif.scale import TOF_OFFSET_M
+
 Floats = npt.NDArray[np.float64]
 
 MAX_HORIZONTAL_MPS, MAX_VERTICAL_MPS, MAX_YAW_RATE_DPS = 3.0, 2.0, 60.0  # köprünün kırptığı (Protocol.kt)
@@ -57,7 +59,9 @@ class Drone:
     start: Floats = field(default_factory=lambda: np.zeros(3))  # kalkış noktası (yükseklik buna göre)
 
     def __post_init__(self) -> None:
-        self.position = np.asarray(self.position, np.float64)
+        # Kopya: verilen dizi yerinde değişmesin. Önceden çağıranın başlangıç dizisi drone'la birlikte kayıyordu;
+        # keşifte haritanın gerçek yüzeye uzaklığı drone'un son yerine göre ölçülüyordu (2026-12-16).
+        self.position = np.array(self.position, np.float64)
         self.start = self.position.copy()
 
     def stick(self, forward: float, right: float, up: float, yaw_rate: float, now: float) -> None:
@@ -155,7 +159,8 @@ class Drone:
             "flying": self.flying,
             "vel": [_step(v) for v in self.velocity],
             "alt": _step(height),
-            "tof": None if below is None or below > TOF_MAX_M else _step(below),
+            # ToF algılayıcısı kameranın TOF_OFFSET_M altında (gerçek drone'da ölçüldü; ölçek bunu ekler)
+            "tof": None if below is None or below > TOF_MAX_M else _step(below - TOF_OFFSET_M),
             "bat": round(self.battery),
             "rc": [0.0, 0.0, 0.0, 0.0],
             "pos_src": "MVO",
