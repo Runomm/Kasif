@@ -68,9 +68,11 @@ def ready() -> None:
         raise RuntimeError(r"gsplat'in CUDA kodu derlenmemiş: .venv\Scripts\python scripts\gsplat_derle.py")
 
 
-def load(record: Path, limit: int = MAX_START) -> Views:
+def load(record: Path, limit: int = MAX_START, width: int | None = None) -> Views:
     """Veri setinin görselleştirme kaydından (kasif.visual.DataRecorder'ın dizi klasörü) öğrenmenin girdisi: istasyonun
-    son pozu bilinen anahtar kareler, haritanın renkli ağının köşeleri (en çok limit; eşit seyreltilir)."""
+    son pozu bilinen anahtar kareler, haritanın renkli ağının köşeleri (en çok limit; eşit seyreltilir). width: kareler
+    bu enden genişse küçültülür (kamera bilgisi de; öğrenme pikselle orantılı sürer)."""
+    import cv2
     import open3d as o3d  # ağır içe aktarma: yalnız harita okunurken
 
     final = np.load(record / "son.npz")
@@ -82,18 +84,51 @@ def load(record: Path, limit: int = MAX_START) -> Views:
         if pose is not None:
             images.append(visual.decoded(shot["jpeg"]))
             poses.append(pose)
+    camera = np.asarray(final["camera"], np.float64)
+    if width is not None and images and images[0].shape[1] > width:
+        share = width / images[0].shape[1]
+        size = (width, round(images[0].shape[0] * share))
+        images = [np.asarray(cv2.resize(i, size, interpolation=cv2.INTER_AREA), np.uint8) for i in images]
+        camera = np.diag([share, share, 1.0]) @ camera
     mesh = o3d.io.read_triangle_mesh(str(record / "harita.ply"))
     flat = not mesh.has_vertex_colors() or float(np.asarray(mesh.vertex_colors).std()) < FLAT_COLOR
     if flat:  # veri testinin haritası renk taşımaz (tek tip gri): öğrenme kareleri boyar (sınama girmez)
         learn = [k for k in range(len(images)) if not held_out(k)]
-        visual.paint(mesh, [images[k] for k in learn], [poses[k] for k in learn], final["camera"])
+        visual.paint(mesh, [images[k] for k in learn], [poses[k] for k in learn], camera)
     points = np.asarray(mesh.vertices, np.float64)
     colors = np.asarray(mesh.vertex_colors, np.float64)
     if len(points) > limit:
         chosen = np.random.default_rng(0).choice(len(points), limit, replace=False)
         points, colors = points[chosen], colors[chosen]
     up = final["transform"][:3, :3].T @ final["up"]  # gerçeğin yukarısı istasyonun dünyasında
-    return Views(images, np.array(poses).reshape(-1, 4, 4), final["camera"], points, colors, up, mesh)
+    return Views(images, np.array(poses).reshape(-1, 4, 4), camera, points, colors, up, mesh)
+
+
+def read(path: Path, device: Any = "cpu") -> dict[str, Any]:
+    """Öğrenilmiş lekeler splat.ply'den (gsplat'in export_splats biçimi: x y z, f_dc_*, f_rest_*, opacity, scale_*,
+    rot_*; hepsi float32, değişkenler öğrenmedeki gibi: logit saydamlık, log boy): yeniden öğrenmeden çizmek için."""
+    import torch
+
+    data = path.read_bytes()
+    end = data.index(b"end_header\n") + len(b"end_header\n")
+    header = data[:end].decode("ascii").splitlines()
+    count = int(next(line.split()[2] for line in header if line.startswith("element vertex")))
+    names = [line.split()[2] for line in header if line.startswith("property float")]
+    values = np.frombuffer(data, np.float32, count * len(names), end).reshape(count, len(names))
+
+    def pick(prefix: str) -> npt.NDArray[np.float32]:
+        return values[:, [k for k, name in enumerate(names) if name.startswith(prefix)]]
+
+    rest = pick("f_rest_")  # her leke için önce kırmızının, sonra yeşilin, sonra mavinin katsayıları
+    found = {
+        "means": values[:, [names.index("x"), names.index("y"), names.index("z")]],
+        "scales": pick("scale_"),
+        "quats": pick("rot_"),
+        "opacities": values[:, names.index("opacity")],
+        "sh0": pick("f_dc_")[:, None, :],
+        "shN": rest.reshape(count, 3, -1).transpose(0, 2, 1),
+    }
+    return {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in found.items()}
 
 
 def train(views: Views, steps: int = STEPS, report: Callable[[int, float, int], None] | None = None) -> dict[str, Any]:
@@ -355,10 +390,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("kayit", type=Path, help="veri testinin görselleştirme kaydındaki dizi klasörü")
     parser.add_argument("--adim", type=int, default=STEPS, help="öğrenme adımı")
     parser.add_argument("--tur", type=int, default=24, help="sahnenin çevresindeki bakış sayısı")
+    parser.add_argument("--genislik", type=int, help="kareler bu enden genişse küçültülür (öğrenme daha kısa sürer)")
+    parser.add_argument("--yalniz-tur", action="store_true", help="öğrenme yok: splat.ply'den yalnız tur bakışları")
     args = parser.parse_args(argv)
     out = args.kayit / "splat"
     out.mkdir(parents=True, exist_ok=True)
-    views = load(args.kayit)
+    views = load(args.kayit, width=args.genislik)
+    if args.yalniz_tur:  # akıcı tur videosu için çok bakış (öğrenilmiş lekelerle)
+        ready()
+        params = read(out / "splat.ply", "cuda")
+        height, width = views.images[0].shape[:2]
+        turn = out / "tur_lekeler"
+        turn.mkdir(exist_ok=True)
+        for n, pose in enumerate(orbit(views, args.tur)):
+            drawn = cv2.cvtColor(render(params, pose, views.camera, (width, height)), cv2.COLOR_RGB2BGR)
+            cv2.imwrite(str(turn / f"{n:05d}.png"), drawn)
+        print(f"{args.tur} bakış: {turn}")
+        return 0
     tests = [k for k in range(len(views.images)) if held_out(k)]
     print(f"{len(views.images)} kare ({len(tests)} sınama), {len(views.points)} başlangıç lekesi", flush=True)
     began = time.monotonic()

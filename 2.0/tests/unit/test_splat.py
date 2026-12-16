@@ -111,6 +111,24 @@ def test_load_reads_known_frames_and_the_colored_map(tmp_path: Path) -> None:
     o3d.io.write_triangle_mesh(str(tmp_path / "harita.ply"), mesh)
     painted = splat.load(tmp_path)
     assert np.abs(painted.colors - 0.5).max() > 0.1
+    small = splat.load(tmp_path, width=40)  # kareler ve kamera yarıya
+    assert small.images[0].shape == (30, 40, 3)
+    assert small.camera[0, 0] == pytest.approx(CAMERA[0, 0] / 2)
+
+
+def test_read_returns_the_exported_splats(tmp_path: Path) -> None:
+    """splat.ply'den okunan lekeler gsplat'in yazdıklarıyla aynı (yeniden öğrenmeden çizmek için)."""
+    torch = pytest.importorskip("torch")
+    gsplat = pytest.importorskip("gsplat")
+    grid = np.random.default_rng(1).uniform(-1.0, 1.0, (30, 3))
+    params = splat.start(views(ring(), grid), torch.device("cpu"))
+    with torch.no_grad():
+        params["shN"].normal_()  # bakışa bağlı renk de gidip gelsin
+    names = ("means", "scales", "quats", "opacities", "sh0", "shN")
+    gsplat.export_splats(*(params[k].detach() for k in names), format="ply", save_to=str(tmp_path / "splat.ply"))
+    found = splat.read(tmp_path / "splat.ply")
+    for name in names:
+        assert found[name].numpy() == pytest.approx(params[name].detach().numpy(), abs=1e-6), name
 
 
 def test_ready_says_how_to_build_gsplat(monkeypatch: pytest.MonkeyPatch) -> None:
