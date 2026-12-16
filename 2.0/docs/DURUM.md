@@ -148,8 +148,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [ ] Soru 7 (ToF'un adımı) ve soru 3 (gimbal ile kamera arasındaki eğim farkı): kayıtlardan, uçuşsuz.
-     6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [ ] (b) önerildiği gibi reddedildi (tavanı atlamak); seçeneğin
-        kararı bekleniyor ("Sahibin kararları (2026-12-15)").
+     6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [x] (b) önerildiği gibi reddedildi, değiştirilerek onaylandı ve
+        uygulandı (2026-12-16; 6c).
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
         13 cm düzeldi; Nested'le ikinci durak yokluğu sahnenin ve sahte yakın engellerin sonucu (karar bekliyor).
      6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak.
