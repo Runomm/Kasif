@@ -928,6 +928,7 @@ Sahibinin talimatı (2026-12-16, 23:2x): "gece, sabaha kadar sürecek olan işle
 - 00:40 Çevrimdışı görüntüleyicinin başlatıcısı: `data\araclar\splat_goruntuleyici\hazirla.py KAYIT AD` lekeleri hızlı `.splat` biçimine çevirir (TUM: 91 → 12,4 MB) ve `AD_ac.bat` yazar (yerel sunucu + Edge, güzel açılış bakışıyla). TUM için `tum_ofis_ac.bat` denendi: masaya bakarak açılıyor, saniyede 60 kare. Akıcı tur videosu `data\sunum_video\7_tum_gaussian_tur_akici.mp4` (240 bakış, 11,5 s).
 - 00:50 31 Ekim'in Gaussian splatting'i: 100 kare (12 sınama), 1,13 milyon leke, 11 dk. Sınama PSNR'ı lekelerle 23,8 dB, ağla 18,4 dB (hizalamasız lekeler 19,7 dB); poz düzeltmesi ortanca 2,6 cm, 0,9°. Çıktı `data\analiz\istasyon\gorsel\20261031_000429_514\splat\`; görüntüleyici `data\araclar\splat_goruntuleyici\oda_31ekim_ac.bat` (36 MB); tur videosu `data\sunum_video_oda\2_31ekim_gaussian_tur.mp4`. Hepsi depo dışında (oda).
 - 00:5x Simülasyon testleri baştan (sahibinin isteği; `data\araclar\gece\sim_yeniden.sh`: 5 tarama, 5 keşif; görselleştirmesiz) ve ardından tam kalite kapısı sıraya kondu; ilerleme `data\araclar\gece\sira.log`, günlükler `gece\sim\`.
+- 00:55 Video aracı depoda (`kasif.visual.video`, `scripts\video.py`; testli), sunumda kullanım GORSEL'de: commit `1b6a0f8`. Simülasyonun ilk tekrar taraması (Nested 20°/s, `kosular\20261217_005209`): 41 anahtar kare, tek parça, 1 döngü, harita ortanca 5,9 cm (%90 25,9), kayıp kare 0. Sıra sürüyor (9 koşu ve tam kapı, ~2 saat).
 
 ## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
 
