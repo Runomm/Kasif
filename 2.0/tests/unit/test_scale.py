@@ -415,6 +415,31 @@ def test_tof_error_ignores_the_step() -> None:
     assert scale.tof_error(1.2, 1.5) == pytest.approx(height / 1.5)
 
 
+@pytest.mark.parametrize("tilt_dps", [0.0, 30.0])
+def test_floor_is_not_measured_while_the_gimbal_tilts(tilt_dps: float) -> None:
+    """Simülasyon (2026-12-17): video ile telemetri arasındaki fark yanlış bilinirken (uçuşun ilk dönüşüne dek) gimbal
+    eğilirken karenin eğimi birkaç derece kayık alınır. Aşağı bakışa inen karede (5) eğim 3° kayıkken zemin 1,2 m yerine
+    ~1,14 m bulunur; o ölçüm alınırsa taşınan ölçek ~%3 kayar ve ToF'un adımı içinde kaldığı için geri dönmez. Gimbal
+    TILT_DPS'ten hızlı eğilirken zemin ölçülmez, ölçek doğru kalır."""
+    intrinsics, size = camera()
+    tilt = np.radians(3.0)
+    wrong = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(tilt), -np.sin(tilt)], [0.0, np.sin(tilt), np.cos(tilt)]])
+    links = chain.Chain(FakeEngine(scan_pose), up=UP, scale=scale.Scale(carry=True))
+    for i in range(12):
+        truth = scan_pose(i)
+        height = float(truth[2, 3])
+        moving = i == 5
+        attitude = truth[:3, :3] @ wrong if moving else truth[:3, :3]
+        tof = height - scale.TOF_OFFSET_M
+        placement = links.add(i, IMAGE, chain.Clues(attitude, None, height, tof, tilt_dps=tilt_dps if moving else 0.0))
+    assert placement.result is not None
+    share = float(np.median(placement.result.depth[-1] / Room().depth(truth, intrinsics, size)))
+    if tilt_dps > chain.TILT_DPS:
+        assert share == pytest.approx(1.0, abs=0.002)
+    else:
+        assert share > 1.02  # kayık zeminle ölçülseydi
+
+
 @pytest.mark.parametrize("carry", [False, True])
 def test_carried_scale_keeps_every_view_true(carry: bool) -> None:
     """Simülasyondaki hata: yukarı bakan kareler pencereyi kısaltıyor, ToF yalnız zemini gören bakışların ölçeğini

@@ -82,6 +82,20 @@ def test_fast_turn_is_rejected_and_the_first_good_frame_after_it_is_taken() -> N
     assert selector.rejected["dönüş"] > 0
 
 
+def test_tilt_is_the_gimbal_pitch_rate() -> None:
+    """Eğilme hızı yalnız gimbalin eğiminin değişimi (zincir, gimbal eğilirken zemini ölçmez: kasif.chain.TILT_DPS).
+    Gimbal 1–2,5 s arası 0°'den −30°'ye 20°/s iner, 3. saniyeden sonra bakış 10°/s döner: inişte seçilen anahtar karenin
+    eğilme hızı 20°/s; dönüşte seçilenlerinki 0, dönüş hızları 10°/s × cos 30°."""
+    frames = [
+        frame(i, 10.0 * max(0.0, i / FPS - 3.0), pitch=-20.0 * min(1.5, max(0.0, i / FPS - 1.0)))
+        for i in range(int(7.0 * FPS))
+    ]
+    keys, _ = run(frames)
+    assert [k.reason for k in keys] == ["ilk", "bakış", "bakış", "bakış", "bakış"]
+    assert [k.tilt_dps for k in keys] == pytest.approx([0.0, 20.0, 0.0, 0.0, 0.0])
+    assert all(k.turn_dps == pytest.approx(10.0 * math.cos(math.radians(30.0))) for k in keys[2:])
+
+
 def test_replay_limits_take_fast_turn_and_dim_frames() -> None:
     """Kayıttan işlerken (REPLAY) sınırlar gevşek: 60°/s'lik dönüşte de her 15°'de bir anahtar kare alınır (canlıda
     dönüş bitene kadar hiç alınmaz); loş kare (parlaklık ~21) alınır, gerçekten karanlık kare (~3) yine alınmaz."""

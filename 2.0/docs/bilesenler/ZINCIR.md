@@ -34,6 +34,8 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
   - `Clues.moved`: başlangıçtan beri kaba yer değişimi (m, KDA): yatayı hızın tümlevi, dikeyi barometreden. Kare
     seçici anahtar karede verir (`Keyframe.moved`). Yalnız parça köprüsü kullanır.
   - `Clues.altitude`, `Clues.tof`: barometrik yükseklik ve ToF (m); dikey denetimin tanıkları.
+  - `Clues.tilt_dps`: karenin ±0,15 s çevresinde gimbalin en hızlı eğilmesi (°/s; `Keyframe.tilt_dps`). 5°/s'den
+    (`TILT_DPS`) hızlıysa zemin ölçülmez: karenin eğimi güvenilmez ([OLCEK](OLCEK.md)).
   - `chain.clues(keyframe)` hepsini seçicinin anahtar karesinden kurar.
 - **Ayar:** kameranın bilgisi (3 × 3, görüntünün kendi boyunda); motor Nested'in odağını ona göre kırpar
   ([MOTOR](MOTOR.md), "Kamera bilgisi verilirse"). Dünyanın yukarısı (gimbalin dünyasında; KDA'da `UP_NED`); verilmezse
@@ -131,6 +133,7 @@ Yok; sabitler kodda (karar 0011'in değerleri ve veri testinin ölçümü):
 | `SPREAD_M`, `SPREAD_DEG` | 10 cm, 3° | İki ölçüm bundan çok ayrılırsa birbirini tutmuyor (ortak kare, birini çıkar); 15 cm sınandı, karışık (Ölçüm) |
 | `TURN_DEG` | 5° | Penceredeki dönüş gimbalinkinden bundan çok ayrılırsa yön tutmuyor (3°'de yanlış alarm iki kat) |
 | `CLIMB_M` | 15 cm | Nested'in yükselmesi en yakın tanıktan bundan çok ayrılırsa dikey tutmuyor (ToF 0,1 m adımlı) |
+| `TILT_DPS` | 5°/s | Gimbal bundan hızlı eğilirken zemin ölçülmez (karenin eğimi video–telemetri farkının payı kadar kayık) |
 
 ## Hata durumları
 

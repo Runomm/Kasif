@@ -150,6 +150,11 @@ açık; veri testinde `--tasima`.
 ## Hata durumları
 
 - Zemin görünmüyorsa (yukarı ya da ufka bakış, zemin payı az) ölçüm yok; ölçek eskisi gibi kalır.
+- Gimbal eğilirken (karenin ±0,15 s çevresinde 5°/s'den hızlı; `chain.TILT_DPS`) ölçüm yok: karenin eğimi, video ile
+  telemetri arasındaki farkın bilinmeyen payı kadar kayık olabilir (fark ilk dönüşe dek 185 ms sayılır, gerçekte
+  95–190 ms). 1,2 m'de −35° bakışta her 1° kayma zemini ~2 cm kısa buldurur. Simülasyonda (2026-12-17) gimbal 30°/s
+  eğilirken 65 ms'lik pay tek bir yanlış düzeltmeyle taşınan ölçeği %4 kaydırıyordu; ToF'un adımı içinde kaldığı için
+  geri dönmüyordu.
 - ToF yoksa (DJI kullanmıyor), sıfırsa (drone yerde) ya da 8 m'den uzaksa ölçüm yok.
 - Hiç ölçüm yoksa ölçek 1: zincir Nested'in ölçeğiyle çalışır (ToF'suz platform, menzil dışı).
 
@@ -187,7 +192,8 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_half_of_the_carried_error` (hatanın yarısı, en
   çok %20; hatasız ölçüm değiştirmez); `test_tof_heals_a_bad_window` (bir pencerede yeni kare %30 kısa: hata taşınır,
   aşağı bakışların ToF'u düzeltir, 8 kare sonra her bakış ToF'un adımı içinde, aşmaz); `test_tof_error_ignores_the_step`
-  (okumanın ±5 cm'si içinde hata yok);
+  (okumanın ±5 cm'si içinde hata yok); `test_floor_is_not_measured_while_the_gimbal_tilts` (eğimi 3° kayık karenin
+  ölçümü alınsa ölçek ~%3 kayar; gimbal eğilirken alınmaz);
   `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
   taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
   kopmuyor, şüpheli kare yok).
