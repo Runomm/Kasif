@@ -57,6 +57,7 @@ class MeshScene:
     ) -> None:
         corners = np.asarray(vertices, np.float64) @ TO_NED.T
         self.bounds = (corners.min(axis=0), corners.max(axis=0))  # sahnenin köşeleri, KDA (görselleştirme)
+        self.corners, self.triangles = corners, np.asarray(triangles, np.int64)  # ağ, KDA (üç boyutlu çizim)
         mesh = o3d.t.geometry.TriangleMesh()
         mesh.vertex.positions = o3d.core.Tensor(np.asarray(vertices, np.float32))
         mesh.triangle.indices = o3d.core.Tensor(np.asarray(triangles, np.int32))

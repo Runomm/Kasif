@@ -177,7 +177,16 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
   - sağda kuş bakışı: gerçek duvarlar ve eşyalar (gri), istasyonun engelleri (kırmızı; ikisi de uçuş yüksekliğinin
     bandında), gerçek yol (yeşil), istasyonun bildiği yol (mavi), drone ve kameranın görüş açısı.
 
-  Kareler sırayla izlenince haritanın oluşması görülür. Videoya çevirmek sahibinin onayıyla.
+  Kareler sırayla izlenince haritanın oluşması görülür. Videoya çevirmek sahibinin onayıyla (onaylandı, 2026-12-16;
+  `data\araclar\gorsel\video.py`, `data\sunum_video\`).
+- **Üç boyutlu çizim** (`render_3d`; `--ciz3b KOŞU --sahne SAHNE`; sahibinin isteği, FUEL'in Rviz görüntüsü gibi):
+  yukarıdan eğik sabit bir bakış (`gorsel3b/`). Sahnenin gerçek modeli tavansız, yarı saydam gri; istasyonun her
+  andaki haritası yüksekliğe göre renkli 10 cm'lik küpler (zeminden 2 m'nin üstü kesilir: Nested'in tavanı gerçek
+  tavandan alçak çıkabilir, ICL'de 2,3 m); drone'un gerçek yolu ve kameranın görüş konisi. Çizici Open3D'nin
+  ekransız çizicisi (Filament, ekran kartında). Filament nesneler değişince ara sıra siyah görüntü döndürüyor (ilk
+  denemede karelerin ~%15'i): siyah gelen kare yeniden çizilir. Drone yerinde dururken iki aynı noktalı yol çizgisi
+  Filament'i durdurur: yol uzunluğu sıfırdan büyükken eklenir. Kayıt sahneyi saklamaz: `--sahne` koşununkiyle aynı
+  verilir.
 
 ## Önemli işlevler
 
@@ -273,7 +282,8 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
     fikir verir.
 - `tests/unit/test_sim_visual.py`: önündeki nokta görüntünün ortasına düşer; istasyonun noktası sahneye (eksenler ve
   kayma); iki panelli kare (sanal duvar, istasyonun engeli, gerçek duvar); gerçek yüzeyin arkasındaki sanal duvar
-  çizilmez; kayıt yarım saniyede bir yazar, sonunda meta ve duvarlar, her anlık görüntüden bir kare.
+  çizilmez; kayıt yarım saniyede bir yazar, sonunda meta ve duvarlar, her anlık görüntüden bir kare. Ekran kartında
+  (`gpu`): üç boyutlu çizim her anlık görüntüden boş olmayan bir kare.
 
 ## 25010
 

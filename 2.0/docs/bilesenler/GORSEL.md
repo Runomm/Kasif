@@ -87,7 +87,10 @@ Canlıda kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran k
 - `visual.bird_view(extent, gray, gray_cell, red, paths, here, heading, spread, known, title, labels, north)`.
 - `visual.DataRecorder`: `begin` (dizi), `frame` (anahtar kare), `end` (son); `datasets.chains(watch=...)` çağırır.
 - `visual.render_data(record, out, name)`: veri setinin kayıttan kareleri.
-- `visual.MeshView(mesh).render(pose, camera, size)`: renkli ağın görüntüsü (ışın izleme, hafif gölge).
+- `visual.MeshView(mesh).render(pose, camera, size)`: renkli ağın görüntüsü (ışın izleme, hafif gölge); `depth`:
+  aynı bakıştan derinlik.
+- `visual.cubes(centers, size, colors)`: hücrelerin küp ağı (yüzleri düz, 24 köşe ve 12 üçgen); `height_colors`:
+  yüksekliğin rengi (alçak mavi, yüksek kırmızı). Simülasyonun üç boyutlu çizimi kullanır ([SIMULASYON](SIMULASYON.md)).
 - `visual.paint(mesh, images, poses, camera)`: ağın köşelerini karelerden boyar.
 - `splat.load`, `splat.train` (lekeler ve poz düzeltmeleri), `splat.align` (sınama pozunun hizalanması),
   `splat.correction` ve `splat.refined` (düzeltmenin dönüşümü, düzeltilmiş poz), `splat.render`, `splat.orbit`;

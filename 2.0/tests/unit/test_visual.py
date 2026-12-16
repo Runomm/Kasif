@@ -115,6 +115,24 @@ def test_data_recorder_writes_the_mapping_and_draws_it(tmp_path: Path) -> None:
     assert len(list((folder / "kareler").glob("*.png"))) == len(truth)
 
 
+def test_cubes_have_six_flat_faces_and_height_colors() -> None:
+    """Küpler (üç boyutlu çizimde haritanın hücreleri): her biri 24 köşe ve 12 üçgen, yüzleri düz (köşe dikmeleri
+    eksen boyunca), renkleri köşelerinde; yükseklik rengi alçakta mavi, yüksekte kırmızı."""
+    centers = np.array([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    colors = visual.height_colors(np.array([0.0, 3.0]), 0.0, 3.0)
+    assert colors[0, 2] > colors[0, 0]  # alçak: mavi baskın
+    assert colors[1, 0] > colors[1, 2]  # yüksek: kırmızı baskın
+    mesh = visual.cubes(centers, 0.1, colors)
+    assert len(mesh.vertices) == 48
+    assert len(mesh.triangles) == 24
+    normals = np.abs(np.asarray(mesh.vertex_normals))
+    assert normals.max(axis=1) == pytest.approx(np.ones(48))  # her köşenin dikmesi bir eksen
+    vertices = np.asarray(mesh.vertices)
+    assert vertices[:24].min(axis=0) == pytest.approx([-0.05] * 3)
+    assert vertices[24:].max(axis=0) == pytest.approx([1.05, 2.05, 3.05])
+    assert np.asarray(mesh.vertex_colors)[24:] == pytest.approx(np.tile(colors[1], (24, 1)))
+
+
 def test_recording_without_truth_draws_from_the_station_pose(tmp_path: Path) -> None:
     """Gerçek konumu olmayan kayıt (kendi uçuşlarımız): kamera istasyonun pozundan; istasyonun yerleştiremediği kare
     atlanır; gizleme son haritanın derinliğiyle; dönüşüm birim; kuş bakışında gerçek yol yok."""

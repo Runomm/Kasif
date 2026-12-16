@@ -509,3 +509,37 @@ def paint(mesh: Any, images: Sequence[Image], poses: Sequence[Floats], camera: F
         count[index[seen]] += 1
     colors = np.where(count[:, None] > 0, total / np.maximum(count, 1)[:, None], 0.5)
     mesh.vertex_colors = o3d.utility.Vector3dVector(colors)
+
+
+def cubes(centers: Floats, size: float, colors: Floats) -> Any:
+    """Küplerin üçgen ağı (Open3D): her küpün altı yüzü ayrı köşelerle (keskin gölge), köşe renkleri colors (N, 3; 0–1).
+    Üç boyutlu çizimde haritanın hücreleri (FUEL'in Rviz görüntüsündeki gibi)."""
+    import open3d as o3d
+
+    faces = []
+    for axis in range(3):
+        for sign in (-1.0, 1.0):
+            normal = np.zeros(3)
+            normal[axis] = sign
+            u, v = np.roll(np.eye(3), -(axis + 1), axis=0)[:2]  # öteki iki eksen; u × v = dikme (dışa bakan yüz)
+            u, v = (u, v) if sign > 0 else (v, u)
+            faces.append([normal + a * u + b * v for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    corners = np.array(faces).reshape(-1, 3) * size / 2  # 24 köşe: 6 yüz × 4
+    quads = np.arange(24).reshape(6, 4)
+    triangles = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])  # 12 üçgen
+    count = len(centers)
+    mesh = o3d.geometry.TriangleMesh()
+    mesh.vertices = o3d.utility.Vector3dVector((np.asarray(centers)[:, None, :] + corners[None]).reshape(-1, 3))
+    mesh.triangles = o3d.utility.Vector3iVector((triangles[None] + 24 * np.arange(count)[:, None, None]).reshape(-1, 3))
+    mesh.vertex_colors = o3d.utility.Vector3dVector(np.repeat(np.asarray(colors, np.float64), 24, axis=0))
+    mesh.compute_vertex_normals()
+    return mesh
+
+
+def height_colors(heights: Floats, low: float, high: float) -> Floats:
+    """Yüksekliğin rengi (RGB, 0–1): alçak mavi, yüksek kırmızı (turbo renk ölçeği; FUEL'in görüntüsündeki gibi)."""
+    share = np.clip((np.asarray(heights) - low) / max(high - low, 1e-6), 0.0, 1.0)
+    values = np.round(255 * share).astype(np.uint8).reshape(-1, 1)
+    bgr = cv2.applyColorMap(values, cv2.COLORMAP_TURBO).reshape(-1, 3)
+    out: Floats = bgr[:, ::-1].astype(np.float64) / 255.0
+    return out

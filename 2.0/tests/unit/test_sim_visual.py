@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -112,3 +113,25 @@ def test_recorder_writes_snapshots_and_draws_them(tmp_path: Path) -> None:
     assert "obstacles" not in np.load(tmp_path / "kayit" / "00001.npz")  # harita değişmedi: engeller yazılmadı
     second = visual.snapshot(tmp_path / "kayit" / "00001.npz", first.obstacles)
     assert second.obstacles is first.obstacles
+
+
+@pytest.mark.gpu
+def test_render_3d_draws_every_snapshot(tmp_path: Path) -> None:
+    """Üç boyutlu çizim (Open3D'nin ekransız çizicisi, ekran kartında): her anlık görüntüden bir kare, boş değil."""
+    scene = MeshScene.box(4.0, 5.0, 2.6)
+    image = np.full((720, 1280, 3), 100, np.uint8)
+    times = iter((1000.0, 1100.0))
+    poses = {1000: Drone(np.array([0.0, 0.0, -1.2])).camera(), 1100: Drone(np.array([0.3, 0.2, -1.2])).camera()}
+    seen = (wall_ahead(), np.zeros((1, 3)))
+    station = SimpleNamespace(
+        preview=lambda: SimpleNamespace(t=next(times), rgb=lambda: image),
+        status=lambda: SimpleNamespace(position=(0.0, 0.0, 0.0)),
+        overview=lambda: seen,
+    )
+    recorder = visual.Recorder(tmp_path / "kayit", station, scene, CAMERA, poses, lambda: ("a",), 0.0)
+    assert recorder.capture(0.0)
+    assert recorder.capture(0.6)
+    recorder.finish(np.array([0.0, 0.0, -1.2]), -1.2)
+    assert visual.render_3d(tmp_path / "kayit", scene, tmp_path / "gorsel3b") == 2
+    for path in sorted((tmp_path / "gorsel3b").iterdir()):
+        assert cv2.imread(str(path)).mean() > 100  # açık zemin: boş (siyah) kare değil

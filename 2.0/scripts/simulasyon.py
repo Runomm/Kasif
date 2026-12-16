@@ -53,6 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--analiz", nargs="*", metavar="KOŞU", help="koşuların kayıtlarını incele (verilmezse hepsi)")
     parser.add_argument("--gorsel", action="store_true", help="taramada ya da keşifte görselleştirmeyi kaydet ve çiz")
     parser.add_argument("--ciz", metavar="KOŞU", help="bir koşunun görselleştirme kaydından kareleri yeniden çiz")
+    parser.add_argument(
+        "--ciz3b", metavar="KOŞU", help="bir koşunun kaydından üç boyutlu kareler (sahnesi --sahne'yle)"
+    )
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     paths = config.load()
@@ -71,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
         scene, start = MeshScene.two_rooms(), TWO_ROOMS_START
     else:
         scene, start = MeshScene.box(), BOX_START
+    if args.ciz3b is not None:
+        return _draw3d(data / "simulasyon" / "kosular" / args.ciz3b, scene)
     folder = data / "simulasyon" / "kosular" / datetime.now().strftime("%Y%m%d_%H%M%S")
     folder.mkdir(parents=True)
     if args.tarama or args.kesif is not None:
@@ -159,6 +164,18 @@ def _draw(run: Path) -> int:
         return 1
     count = visual.render_all(run / "kayit", run / "gorsel")
     print(f"{count} kare: {run / 'gorsel'}")
+    return 0 if count else 1
+
+
+def _draw3d(run: Path, scene: MeshScene) -> int:
+    """Koşunun görselleştirme kaydından üç boyutlu kareler (gorsel3b/; FUEL'in Rviz görüntüsü gibi)."""
+    from kasif.sim import visual
+
+    if not (run / "kayit" / "meta.json").exists():
+        print(f"görselleştirme kaydı yok: {run}")
+        return 1
+    count = visual.render_3d(run / "kayit", scene, run / "gorsel3b")
+    print(f"{count} kare: {run / 'gorsel3b'}")
     return 0 if count else 1
 
 
