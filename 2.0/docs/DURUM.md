@@ -151,8 +151,13 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
         13 cm düzeldi; Nested'le ikinci durak yokluğu sahnenin ve sahte yakın engellerin sonucu (karar bekliyor).
      6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak.
-     6c. [ ] 12b (onaylandı, 2026-12-16): IMU sınaması, tavana +10°'de bir kez yeniden bakış, yine tutmazsa o tavan
-        atlanır.
+     6c. [x] 12b (onaylandı ve uygulandı, 2026-12-16; [OTOPILOT](bilesenler/OTOPILOT.md)): IMU sınaması, tavana
+        +10°'de bir kez yeniden bakış, yine tutmazsa o tavan atlanır; sınama geçmezse bırakma. Kapı: 622 test
+        (`data\araclar\simulasyon\kapi_12b.log`). 30°/s Nested taramasında (`20261216_150720`) alarm çıkmadı;
+        simülasyonda gözlem sürüyor.
+     6f. [ ] Sahte yakın engeller (Nested): harita kesme payı içindeki küpleri de dolu sayıyor (`FREE_TSDF` 0,99);
+        Nested'in derinliği oynadıkça pay duvarların önüne yayılıyor. Doluluğu yüzeye daha yakın bir eşikle tanımlamak
+        ölçülecek; emniyet paylarını değiştirdiği için sahibinin kararı.
      6d. [ ] Görselleştirme (onaylandı, 2026-12-16): harita, haritalama süreci, drone'un gördüğü sanal duvarlar;
         simülasyondan ve veri setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda
         değil). Video sahibinin onayı olmadan başlamaz.

@@ -259,15 +259,78 @@ def test_danger_and_stale_telemetry_hold_the_drone(quick: None) -> None:
 
 
 def test_a_stop_that_does_not_clear_hands_over_to_the_pilot(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Düzelmeyen "dur" (IMU şüphesi drone dururken yeni kare gelmediği için hiç temizlenmez): otopilot bırakır."""
+    """Düzelmeyen "dur" (12a): STOP_S'den sonra otopilot bırakır, pilot devralır."""
     monkeypatch.setattr(autopilot, "STOP_S", 0.2)
     drone, watch = FakeDrone(), FakeWatch()
-    watch.say("dur", Finding("dur", "imu", "IMU şüpheli."))
+    watch.say("dur", Finding("dur", "engel", "Engel 0,20 m'de: dur."))
     pilot = Autopilot(FakeStation(), watch, drone, period_s=0.001)  # type: ignore[arg-type]
     pilot.start()
     assert pilot.done.wait(10.0)
-    assert pilot.result == "emniyet durdurdu: imu"
+    assert pilot.result == "emniyet durdurdu: engel"
     assert set(drone.sticks) == {HOLD}
+    assert drone.names()[-1] == "vs_disable"
+
+
+def test_imu_probe_looks_down_and_sweeps(quick: None) -> None:
+    """12b: IMU sınaması gimbali aşağıya (−35°) indirir, yönü yarı hızda ±SWEEP_DEG gezdirir, her bakışta kare alır."""
+    drone = FakeDrone(yaw=90.0)
+    station = FakeStation(link=drone)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    for sticks in pilot._probe((90.0, 20.0)):
+        drone.stick(*sticks)
+    pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
+    assert pitches == [autopilot.PROBE_PITCH]
+    tolerance = autopilot.HEADING_TOL_DEG + 1.0
+    assert max(drone.yaws) == pytest.approx(90.0 + autopilot.SWEEP_DEG, abs=tolerance)
+    assert min(drone.yaws) == pytest.approx(90.0 - autopilot.SWEEP_DEG, abs=tolerance)
+    assert max(abs(yaw) for *_, yaw in drone.sticks) <= TURN_DPS / 2
+    assert station.requests >= 1  # her bakışta kare (sahte drone'da gimbal gövdeyle dönmediği için bir istek yetiyor)
+    assert pilot.probes == 1
+
+
+def test_after_the_probe_the_ceiling_is_relooked_lower_once(quick: None) -> None:
+    """Sınama geçince son tavan bakışına +10°'de bir kez yeniden bakılır, sonra alarmdan önceki bakışa dönülür. Aynı
+    tavanda alarm yinelenirse o tavan atlanır (sahibinin kararı, 2026-12-16)."""
+    drone = FakeDrone()
+    pilot = Autopilot(FakeStation(link=drone), FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._ceiling = (90.0, 20.0)
+    for sticks in pilot._resume((0.0, -35.0)):
+        drone.stick(*sticks)
+    pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
+    assert pitches == [autopilot.RELOOK_PITCH, -35.0]
+    assert max(drone.yaws) == pytest.approx(90.0, abs=autopilot.HEADING_TOL_DEG + 1.0)
+    assert drone.yaws[-1] == pytest.approx(0.0, abs=autopilot.HEADING_TOL_DEG + 1.0)
+    drone.commands.clear()
+    drone.last_telemetry = telem(yaw=30.0, pitch=0.0)
+    for sticks in pilot._resume((30.0, 0.0)):  # aynı tavan: atlanır
+        drone.stick(*sticks)
+    assert [name for name, _ in drone.commands] == []  # yeniden bakış yok, zaten alarmdan önceki bakışta
+
+
+def test_imu_alarm_that_clears_resumes_the_scan(quick: None) -> None:
+    """IMU alarmı: otopilot beklemez, sınar; aşağı bakışın kareleri alarmı kaldırınca tarama kaldığı yerden sürer."""
+    drone, watch = FakeDrone(), FakeWatch()
+    watch.say("dur", Finding("dur", "imu", "IMU şüpheli."))
+    pilot = Autopilot(FakeStation(link=drone), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    wait_until(lambda: ("gimbal", {"pitch": autopilot.PROBE_PITCH}) in drone.commands)
+    watch.say("tamam")  # yeni kareler yön denetimini geçti
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "bitti"
+    assert pilot.views_done == 25
+    assert pilot.probes == 1
+
+
+def test_imu_alarm_that_persists_hands_over(quick: None) -> None:
+    """Aşağı bakışta da yön tutmuyorsa IMU bozuk sayılır: sınamadan sonra otopilot bırakır (12a)."""
+    drone, watch = FakeDrone(), FakeWatch()
+    watch.say("dur", Finding("dur", "imu", "IMU şüpheli."))
+    pilot = Autopilot(FakeStation(link=drone), watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "emniyet durdurdu: imu (aşağı bakışta da tutmadı)"
+    assert pilot.probes == 1
+    assert any(sticks != HOLD for sticks in drone.sticks)  # sınamada döndü
     assert drone.names()[-1] == "vs_disable"
 
 

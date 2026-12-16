@@ -84,9 +84,17 @@ Tarama, sıra boşalınca biter.
      birinde yönü yavaşça ±20° gezdirir: seçici yeni kareler alır, döngü kapama onları eski karelerle tanıyınca zincir
      bağlanır ve tarama kaldığı yerden sürer. Kopan parçanın kareleri beklemeden döngü adayı olur (karar 0012'nin
      güncellemesi, 2026-12-14): son bilinen bakış hemen işe yarar. 90 s'de bağlanmazsa otopilot bırakır;
+   - yalnız IMU şüpheliyse ("imu") IMU sınanır (12b; sahibinin kararı, 2026-12-16). Beklemek çözmez: alarm yalnız
+     yeni anahtar karelerle kalkar, duran drone kare üretmez (simülasyonda 14 dakikalık kilitlenme, 2026-12-14).
+     - Sınama: gimbal −35°'ye iner, yön yarı hızda ±20° gezdirilir, her bakışta kare alınır. Aşağı bakışta Nested'in
+       yön hatası hiçbir kaynakta 5°'yi aşmadı (DURUM, soru 12); yeni kareler yön denetimini geçerse alarm kalkar.
+     - Alarm kalkarsa IMU sağlam, yanılan tavana bakan Nested'di: son tavan bakışına +10°'de (daha az yukarı) bir kez
+       yeniden bakılır, sonra alarm geldiğindeki bakışa dönülür ve tarama sürer. Aynı tavanda alarm yinelenirse (yine
+       sınanır) o tavan atlanır.
+     - Sınamanın sonunda alarm sürüyorsa IMU bozuk sayılır: otopilot bırakır ("emniyet durdurdu: imu (aşağı bakışta
+       da tutmadı)").
    - başka bir neden varsa çubuk sıfır, tarama bekler; karar düzelince sürer. 30 s'de düzelmezse otopilot bırakır
-     ("emniyet durdurdu: …"), pilot devralır: kimi bulgu drone dururken hiç temizlenmez. Örnek: IMU şüphesi yalnız
-     yeni anahtar karelerle temizlenir, duran drone kare üretmez (simülasyonda 14 dakikalık kilitlenme, 2026-12-14).
+     ("emniyet durdurdu: …"), pilot devralır (12a; sahibinin onayı, 2026-12-16).
 4. "yavaşla"da dönüş yarı hızda; ileride yatay hız bekçinin sınırında (0,3 m/s).
 5. Yoksa taramanın sıradaki adımı.
 
@@ -174,7 +182,9 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `TELEMETRY_STALE_MS` | 1000 ms | Telemetri bundan eskiyse çubuk sıfır |
 | `PILOT_STICK` | 0,15 | Pilotun devralması (DJI'ın ölü bölgesi 0,05) |
 | `RELINK_S` | 90 s | Zincir koptuktan sonra yeniden bağlanma beklemesi |
-| `SWEEP_DEG` | 20° | Geri bakışta yön bu kadar sağa ve sola gezdirilir (seçici 15°'de bir kare alır) |
+| `SWEEP_DEG` | 20° | Geri bakışta ve IMU sınamasında yön bu kadar sağa ve sola gezdirilir (seçici 15°'de bir kare alır) |
+| `PROBE_PITCH` | −35° | IMU sınamasının eğimi: aşağı bakışta Nested'in yön hatası 5°'yi aşmadı |
+| `RELOOK_PITCH` | +10° | Sınama geçince tavana bu eğimde bir kez yeniden bakılır (sahibinin kararı, 2026-12-16) |
 | `SPEED_MPS` | 0,3 m/s | Yatay hız (sahibinin sınırı) |
 | `TRAVEL_PITCH` | −15° | Giderken gimbal: önü ve yeri görsün |
 | `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
@@ -199,7 +209,12 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
     tekrarı;
   - dönüş kısa yoldan ve sınırın içinde (170°'den −170°'ye saat yönünde);
   - dönüş hızı düşürülebilir (10°/s), sahibinin sınırını (30°/s) aşamaz;
-  - düzelmeyen "dur" (IMU şüphesi) süre dolunca otopilotu bırakır: çubuk hep sıfır, sonunda sanal çubuk kapanır;
+  - düzelmeyen "dur" (engel) süre dolunca otopilotu bırakır: çubuk hep sıfır, sonunda sanal çubuk kapanır;
+  - IMU şüphesi (12b): sınama gimbali −35°'ye indirir, yönü yarı hızda ±20° gezdirir; geçince son tavana +10°'de bir
+    kez yeniden bakılır, alarmdan önceki bakışa dönülür, aynı tavanda ikinci kez bakılmaz; alarm kalkınca tarama
+    sürer (25 bakış), kalkmazsa otopilot bırakır (`test_imu_probe_looks_down_and_sweeps`,
+    `test_after_the_probe_the_ceiling_is_relooked_lower_once`, `test_imu_alarm_that_clears_resumes_the_scan`,
+    `test_imu_alarm_that_persists_hands_over`);
   - gimbal komutu bir kez gider; varmayan gimbal beklenmez;
   - harita geride kalınca beklenir; son anahtar kare bu bakıştan değilse (gimbal dönerken 12°'de alınmış) seçiciden
     istenir, bu bakıştansa istenmez;

@@ -19,9 +19,10 @@ Nasıl uçar:
   biter.
 
 Emniyet (kasif.safety.Watch; otopilot uçarken denetçi otonom kipte):
-- "dur": çubuk sıfır, tarama bekler. Yalnız zincir koptuysa ("zincir"): drone son bilinen anahtar karenin yönüne ve
-  eğimine yavaşça döner, döngü kapamanın tanımasıyla yeniden bağlanmayı RELINK_S bekler; bağlanmazsa otopilot bırakır
-  (zincir ilkesi; OTONOMI_PLANI). "yavaşla": dönüş yarı hızda.
+- "dur": çubuk sıfır, tarama bekler; STOP_S'de düzelmezse otopilot bırakır. Yalnız zincir koptuysa ("zincir"): drone
+  son bilinen anahtar karenin yönüne ve eğimine yavaşça döner, döngü kapamanın tanımasıyla yeniden bağlanmayı RELINK_S
+  bekler; bağlanmazsa otopilot bırakır (zincir ilkesi; OTONOMI_PLANI). Yalnız IMU şüpheliyse ("imu") IMU sınanır
+  (_probe, _resume): beklemek çözmez, drone dururken yeni kare gelmez. "yavaşla": dönüş yarı hızda.
 - Pilot çubuklara dokunursa (PILOT_STICK) otopilot hemen bırakır. Telemetri eskiyse çubuk sıfır.
 - Bırakırken: çubuk sıfır, sanal çubuk kapanır (kumanda drone'u yeniden yönetir), denetçi elle kipe döner."""
 
@@ -61,6 +62,8 @@ PILOT_STICK = 0.15  # kumanda çubuğu bundan çok itilirse pilot devralır (DJI
 RELINK_S = 90.0  # zincir koptuktan sonra yeniden bağlanma için beklenen süre
 STOP_S = 30.0  # emniyetin "dur"u (zincir dışı) bu kadar sürerse otopilot bırakır, pilot devralır
 SWEEP_DEG = 20.0  # geri bakışta yön bu kadar sağa ve sola gezdirilir: seçici 15°'de bir kare alır, döngü aranır
+PROBE_PITCH = PITCHES[0]  # IMU sınaması aşağı bakışta: orada Nested'in yön hatası hiçbir kaynakta 5°'yi aşmadı
+RELOOK_PITCH = 10.0  # sınama geçince tavana bu eğimde bir kez yeniden bakılır (sahibinin kararı, 2026-12-16)
 SPEED_MPS = planner.SPEED_MPS  # yatay hız (sahibinin sınırı 0,3 m/s)
 TRAVEL_PITCH = -15.0  # giderken gimbal: önü ve yeri görsün
 FACE_DEG = 15.0  # gidilecek yöne bundan uzaksa önce yerinde dönülür (kamera hep gidilen yere baksın)
@@ -133,6 +136,9 @@ class Autopilot:
         self.result: str | None = None
         self.views_done = 0
         self.relinks = 0  # zincir koptuğu için yapılan geri bakış
+        self.probes = 0  # IMU şüphesi için yapılan sınama
+        self._ceiling: tuple[float, float] | None = None  # son tavan bakışı (yön, eğim): IMU alarmında yeniden bakılır
+        self._relooked: set[tuple[float, float]] = set()  # yeniden bakılmış tavanlar: alarm yinelenirse atlanır
         self.stops = 0  # taranan durak
         self.done = threading.Event()
         self._halt = threading.Event()
@@ -173,6 +179,9 @@ class Autopilot:
         task = self._scan(plan) if self._duration is None else self._explore(plan, self._duration)
         relink: Iterator[Sticks] | None = None
         stopped: float | None = None  # zincir dışı "dur"un başladığı an (monotonic)
+        probe: Iterator[Sticks] | None = None  # IMU sınaması (12b)
+        resume: Iterator[Sticks] | None = None  # sınama geçti: tavana yeniden bakış, sonra alarmdan önceki bakışa dönüş
+        view: tuple[float, float] | None = None  # IMU alarmı geldiğinde drone'un bakışı (yön, eğim)
         while not self._halt.wait(self._period_s):
             sample, status = self.link.last_telemetry, self.station.status()
             self._remember(sample)
@@ -186,28 +195,42 @@ class Autopilot:
             verdict = latest[1]
             stopping = {f.code for f in verdict.findings if f.level == "dur"}
             if stopping == {"zincir"}:
-                stopped = None
+                stopped = probe = resume = view = None
                 if relink is None:
                     relink = self._relink(status)
                 sticks = next(relink, None)
                 if sticks is None:
                     self._finish("zincir bağlanamadı")
                     return
+            elif stopping == {"imu"}:  # 12b: IMU sınanır
+                relink = stopped = resume = None
+                if probe is None:
+                    view = self._view() if view is None else view  # ikinci alarmda da ilk alarmın bakışına dönülür
+                    probe = self._probe(view)
+                sticks = next(probe, None)
+                if sticks is None:  # sınama bitti, alarm sürüyor: IMU bozuk sayılır (12a: bırak)
+                    self._finish("emniyet durdurdu: imu (aşağı bakışta da tutmadı)")
+                    return
             elif stopping:
-                relink = None
+                relink = probe = resume = view = None
                 stopped = time.monotonic() if stopped is None else stopped
-                if time.monotonic() - stopped > STOP_S:  # düzelmeyen dur (ör. IMU şüphesi): beklemek çözmez
+                if time.monotonic() - stopped > STOP_S:  # düzelmeyen dur: beklemek çözmez
                     self._finish("emniyet durdurdu: " + ", ".join(sorted(stopping)))
                     return
                 self.state = "durdu: " + ", ".join(sorted(stopping))
                 sticks = HOLD
             else:
                 relink = stopped = None
-                sticks = next(task, None)
-                if sticks is None:
-                    self._finish(self._outcome)
-                    return
-                sticks = _slow(sticks, verdict)
+                if probe is not None and view is not None:  # alarm kalktı: IMU sağlam, yanılan Nested'di
+                    probe, resume = None, self._resume(view)
+                step = None if resume is None else next(resume, None)
+                if step is None:
+                    resume = view = None
+                    step = next(task, None)
+                    if step is None:
+                        self._finish(self._outcome)
+                        return
+                sticks = _slow(step, verdict)
             self.link.stick(*sticks)
         self._finish("durduruldu")
 
@@ -231,6 +254,8 @@ class Autopilot:
             yield from self._turn(heading)
             yield from self._aim(pitch)
             yield from self._look()
+            if pitch > 0.0:
+                self._ceiling = (heading, pitch)
             self.views_done = number
             self._note("bakış", number=number, heading=round(heading, 1), pitch=pitch)
         self.state = "tarama: harita bekleniyor"
@@ -458,6 +483,45 @@ class Autopilot:
                     yield from self._look()
                 if time.monotonic() >= end:
                     return
+
+    def _view(self) -> tuple[float, float]:
+        """Drone'un şimdiki bakışı: (gövdenin yönü, gimbalin eğimi), derece."""
+        sample = self.link.last_telemetry
+        heading = 0.0 if sample is None or sample.attitude is None else sample.attitude[2]
+        pitch = 0.0 if sample is None or sample.gimbal is None else sample.gimbal[1]
+        return heading, pitch
+
+    def _probe(self, view: tuple[float, float]) -> Iterator[Sticks]:
+        """IMU'nun sınaması (12b; sahibinin kararı, 2026-12-16). "IMU şüpheli" yön denetimi son üç karenin ikisinde
+        tutmayınca gelir; tavana bakışta Nested de yanılabilir, bekçi ikisini ayıramaz. Gimbal aşağıya (PROBE_PITCH)
+        iner, yön ±SWEEP_DEG gezdirilir, her bakışta kare alınır. Aşağı bakışta Nested'in yön hatası hiçbir kaynakta
+        5°'yi aşmadı (DURUM, soru 12): yeni kareler denetimi geçerse alarm kendiliğinden kalkar (IMU sağlam), geçmezse
+        üreteç biter ve otopilot bırakır. view: alarm geldiğindeki bakış."""
+        self.probes += 1
+        self.state = "IMU sınanıyor: aşağı bakış"
+        self._note("imu sınaması", heading=round(view[0], 1), pitch=round(view[1], 1))
+        yield from self._aim(PROBE_PITCH)
+        for offset in (0.0, SWEEP_DEG, -SWEEP_DEG, 0.0):
+            yield from self._turn(view[0] + offset, self._turn_dps / 2)
+            yield from self._look()
+
+    def _resume(self, view: tuple[float, float]) -> Iterator[Sticks]:
+        """Sınama geçti: IMU sağlam, yanılan tavana bakan Nested'di. Son tavan bakışına RELOOK_PITCH'te (daha az yukarı)
+        bir kez yeniden bakılır; aynı tavanda alarm yinelenirse o tavan atlanır. Sonra alarmdan önceki bakışa
+        (view) dönülür: görev kaldığı yerden sürer."""
+        self._note("imu sınaması geçti")
+        ceiling = self._ceiling
+        if ceiling is not None and ceiling not in self._relooked:
+            self._relooked.add(ceiling)
+            self.state = "tavana yeniden bakılıyor"
+            self._note("tavana yeniden bakış", heading=round(ceiling[0], 1), pitch=RELOOK_PITCH)
+            yield from self._aim(min(ceiling[1], RELOOK_PITCH))
+            yield from self._turn(ceiling[0])
+            yield from self._look()
+        elif ceiling is not None:
+            self._note("tavan atlandı", heading=round(ceiling[0], 1))
+        yield from self._aim(view[1])
+        yield from self._turn(view[0])
 
     def _pitch_near(self, pitch: float) -> bool:
         sample = self.link.last_telemetry
