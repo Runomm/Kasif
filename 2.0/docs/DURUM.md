@@ -936,26 +936,27 @@ başlatmadan uzun iş başlatılmaz ("saatler sürecek testi şimdi başlatma").
 sahibinin mobil verisi az. Gerekenlerin hepsi yerinde (2026-12-16 akşam denetlendi): derlenmiş gsplat, PyAV'ın
 libx264'ü, Open3D'nin ekransız çizicisi (Filament, ekran kartında çalışıyor), veri setleri, 31 Ekim kaydı.
 
-1. **Üç boyutlu video, simülasyon** (FUEL'in Rviz görüntüsü gibi): yukarıdan eğik bakış; sahnenin gerçek modeli
+1. [x] **Üç boyutlu video, simülasyon** (FUEL'in Rviz görüntüsü gibi; 2026-12-17 gecesi: `--ciz3b`, videolar 5 ve 6): yukarıdan eğik bakış; sahnenin gerçek modeli
    yarı saydam gri, istasyonun her andaki haritası yüksekliğe göre renkli küpler, drone'un görüş konisi ve yolu.
    Girdi: iki odalı keşfin kaydı (`data\simulasyon\kosular\20261216_194728\kayit`; sahne `MeshScene.two_rooms()`),
    istenirse ICL taraması (`20261216_172106`). Çizici: `open3d.visualization.rendering.OffscreenRenderer`.
-2. **Veri setleri, Gaussian splatting'le** (sahibinin isteği: istasyonun haritası sahte engellerle karışık
+2. [x] **Veri setleri, Gaussian splatting'le** (2026-12-17 gecesi: akıcı tur videosu 7, görüntüleyici) (sahibinin isteği: istasyonun haritası sahte engellerle karışık
    görünmesin diye): TUM fr3/long_office'in son haritasının akıcı turu (daha çok bakış; öğrenilmiş lekeleri saklamak
    ya da `splat.ply`'yi okumak gerekir), istenirse haritalama süreci.
-3. **31 Ekim kaydı** (`data\kayitlar\20261031_000429_514`, 889 MB; sahibinin isteği): istasyonun yeniden oynatması
+3. [x] **31 Ekim kaydı** (2026-12-17 gecesi; "Gece günlüğü") (`data\kayitlar\20261031_000429_514`, 889 MB; sahibinin isteği): istasyonun yeniden oynatması
    görselleştirmeyle (drone'un gözü istasyonun pozundan, kuş bakışında istasyonun engelleri ve yolu; gerçek yüzey
    yok), son haritanın Gaussian splatting'i ve tur videosu. **Gizlilik:** sahibinin odası; bütün çıktılar `data\`
    altında kalır, depoya, belgelere ve sunum PDF'ine girmez, yüklenmez.
-4. **Veri testleri A/B** (`data\araclar\simulasyon\yeniden_kosu_gece.sh`): saatler sürer, en sona; bitince
+4. [x] **Veri testleri A/B** (2026-12-17 gecesi; sonuç "Sıradaki işler" 3b'de) (`data\araclar\simulasyon\yeniden_kosu_gece.sh`): saatler sürer, en sona; bitince
    `tasima_veri_karsilastir.py` ile karşılaştırma ve soru 11'in gerçek veri sonucu.
 
-5. **Çevrimdışı Gaussian splatting görüntüleyicisi** (sahibinin onayıyla indirildi, 2026-12-16 gece; antimatter15/splat,
+5. [x] **Çevrimdışı Gaussian splatting görüntüleyicisi** (sahibinin onayıyla indirildi, 2026-12-16 gece; antimatter15/splat,
    GitHub `raw.githubusercontent.com/antimatter15/splat/main/`, MIT, 4 dosya 69 KB): `data\araclar\splat_goruntuleyici\`.
    `index.html` tarayıcıda açılır, `.ply`/`.splat` sürükle-bırakla yüklenir (internet gerekmez). Denendi: TUM'un
    `splat.ply`'si (386 bin leke, 91 MB, kopyası `tum_long_office.ply`) saniyede 53 karede. Yapılacak: görüntüleyici
    y'si aşağı eksenler bekliyor ve açılış kamerası kendi örnek sahnesine göre; haritayı onun eksenlerine çevirip
-   (merkez, yukarı −y) güzel bir açılış bakışı hazırlamak (sunumda canlı döndürmek için). Not: `?url=` göreli adı
+   (merkez, yukarı −y) güzel bir açılış bakışı hazırlamak (sunumda canlı döndürmek için). [x] Yapıldı: `hazirla.py`
+   ve `*_ac.bat` (görüntüleyicinin kamera kuralı bizimkiyle aynı; açılış bakışı adresteki matristen). Not: `?url=` göreli adı
    huggingface'e yönlendirir; yerelde tam adres ya da sürükle-bırak kullanılır.
 
 Ekran kartında aynı anda tek ağır iş: önce 1–3 (Nested ve Gaussian splatting sırayla), sonra 4.
