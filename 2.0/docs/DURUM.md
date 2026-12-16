@@ -101,6 +101,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
 | 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Pazartesi (2026-12-21) sunumu; sahibinin (12b) seçeneği kararı ("Sahibin kararları (2026-12-15)"); bu gece kuyruğun kalanı (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, akış `yeniden_kosu\sira.log`), bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`); keşfin iki sorunu (Sıradaki işler 6a) |
 | 2026-12-16 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme (`kasif.sim.visual`, `--gorsel`, `--ciz KOŞU`) ve istasyonun hızlı `cells`'i bu dalda commit'li; hızlı kapı bu commit için çalıştırılmadı (ruff, mypy, test_sim_visual, test_station'ın yeni testi geçti). Yeni çizimle kareler: `data/simulasyon/kosular/20261216_171357/gorsel` (113 kare; ilk sürüm 22 kayıp kareye yol açtı, nedeni SIMULASYON.md'de) | 6d sürüyor: (1) doğrulama taramasının sonucu `data/araclar/simulasyon/gorsel_tarama3.log` (kayıp kare 0 olmalı; `kayit/meta.json` içinde `cost_ms`); (2) hızlı kapı; (3) iki odada keşif `--kesif 600 --kip curious --ideal --sahne iki_oda --gorsel` (sahibinin 10 dk'lık testi de bu); (4) veri setleri: zincir ve harita anlık görüntüleri (`datasets.chains`'e kayıt), son harita; Gaussian splatting için sahibinden indirme onayı: gsplat 1.5.3 (PyPI, py3-none-any, 6,5 MB) + ninja 0,3 + jaxtyping 0,06 + wadler-lindig 0,02 + rich 0,3 + markdown-it-py 0,1 + mdurl 0,01 MB (~7,3 MB), CUDA kodu ilk çalışmada derlenir (CUDA 12.4 + VS 2022); (5) bu gece `yeniden_kosu_gece.sh` |
+| 2026-12-16 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme ve Gaussian splatting dalda commit'li (dalın son commit'i: git log); hızlı kapı geçti (`kapi_gorsel3.log`). gsplat sanal ortamda, CUDA kodu derlenmiş (`.venv\Lib\site-packages\gsplat\csrc.pyd`) | Bu gece veri testleri A/B (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, ilerleme `yeniden_kosu\sira.log`); bitince `tasima_veri_karsilastir.py` ile karşılaştırma ve sahibine soru 11'in gerçek veri sonucu. Sonra sunum (6b), videonun onayı (6d), 6g/6f/soru 9 pazartesiden sonra, perşembe tam kapı ve `main`'e birleştirme |
 
 ## Sıradaki işler (sırayla)
 
@@ -160,10 +161,16 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         Nested'in derinliği oynadıkça pay duvarların önüne yayılıyor. Doluluğu yüzeye daha yakın bir eşikle tanımlamak
         ölçülecek; emniyet paylarını değiştirdiği için sahibinin kararı. Sahibi: "Sonraya bırak" (2026-12-16):
         pazartesiden sonra.
-     6d. [ ] Görselleştirme (onaylandı, 2026-12-16): harita, haritalama süreci, drone'un gördüğü sanal duvarlar;
-        simülasyondan ve veri setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda
-        değil). Video sahibinin onayı olmadan başlamaz.
-     6e. [ ] Akşam: iki odalı curious keşfi (10 dk; 6a–6d'den sonra) ve veri testleri A/B (`yeniden_kosu_gece.sh`).
+     6d. [x] Görselleştirme (onaylandı, 2026-12-16; [GORSEL](bilesenler/GORSEL.md)): simülasyonda ve veri setlerinde
+        drone'un gözünde sanal duvarlar, kuş bakışı, haritalama süreci; veri setlerinin son haritası Gaussian
+        splatting'le (canlıda değil). Sonuçlar "Akşam çalışması (2026-12-16)"da. [ ] Video: sahibinin onayı bekleniyor
+        (kareler hazır).
+     6e. [x] İki odalı curious keşfi (10 dk, ideal, görselleştirmeyle; 2026-12-16 akşam). [ ] Veri testleri A/B
+        (`yeniden_kosu_gece.sh`): bu gece.
+     6g. [ ] **Gerçek veride sahte engeller** (2026-12-16 akşam, görselleştirmeyle bulundu; "Akşam çalışması"):
+        TUM fr3/long_office'te kameranın yüksekliğindeki bantta istasyonun engel hücrelerinin %75'i gerçek yüzeye
+        0,3 m'den uzak, kamera yolunun 0,3 m yakınında 554 hücre. Gerçek uçuştan önce 6f (doluluk eşiği) ve soru 9
+        (ışın boyunca boşluk oyma) birlikte ele alınmalı; sahibinin kararı ("Sonraya bırak": pazartesiden sonra).
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -900,6 +907,48 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
 - **Uçuş testi:** sahibi en az bir uçuş istiyor (yeni kurallarla, yavaş dönüşlü, tam otonom), önce simülasyonda
   mükemmelleştirilmiş olarak; "sürekli in kalk debug yapamayız". Yanıt yazışmada.
 - **Soru:** Visual Studio'daki "agent" ve Claude'un IDE eklentisi (yanıt yazışmada).
+- **İndirme onayı:** "devam et gaussian splatting için indirme onayını veriyorum" (gsplat 1.5.3 ve yardımcıları,
+  ~7,3 MB, PyPI). Sahibi bir arka plan işini (hızlı kapı) yanlışlıkla durdurdu; yeniden başlatıldı.
+
+## Akşam çalışması (2026-12-16)
+
+Görselleştirme ve Gaussian splatting ([GORSEL](bilesenler/GORSEL.md)). Bütün kareler simülasyondan ya da açık veri
+setinden (TUM); sahibinin odası yok.
+
+- **Simülasyon** (`scripts\simulasyon.py --gorsel`, `--ciz KOŞU`): kayıt ilk sürümde koşuyu bozuyordu (22 kayıp
+  kare; istasyonun üstten görünüşü harita değiştikçe ~1 s, `np.unique(axis=0)`; engeller her anlık görüntüde
+  sıkıştırılarak yazılıyordu). Düzeltildi: `station.cells` 7 kat hızlı (canlı pencere de yararlanır), engeller yalnız
+  değişince. Doğrulama: ICL taraması kayıp kare 0 (`kosular\20261216_172106`).
+- **İki odalı keşif** (curious, ideal, 10 dk bütçe; `kosular\20261216_194728`, 346 kare, özet `ozet.png`): 5,2
+  dakikada bitti ve başlangıca döndü; 8 durak, 13,5 m yol, bilinen alan 51 m² (60 s: 24, 120 s: 39, 181 s: 47);
+  180 anahtar kare, tek parça, 10 döngü; çarpışma ve dur komutu 0, kayıp kare 0. Kaydın yükü bu büyük haritada
+  koşunun ~%29'u (üstten görünüş; kayıp kare yine 0).
+- **Veri seti** (`scripts\veri_testi.py --zincir --gorsel --dizi long_office`; `data\veri_testi\20261216_193505`):
+  TUM fr3/long_office, 75 anahtar kare, tek parça, 6 döngü (yol hatası 15,4 → 11,8 cm; ölçekli 6,9 cm). 75 kare,
+  özet `gorsel\tum_freiburg3_long_office_household\ozet.png`.
+- **Bulgu (6g):** kuş bakışında istasyonun engelleri kameranın yüksekliğindeki bantta odayı dolduruyor. Ölçüm:
+  bantta 10 384 engel hücresinin %75'i Kinect'in gerçek yüzeyine 0,3 m'den, %33'ü 1 m'den uzak (kameraya 3 m'den
+  yakın olanlarda da %75); kamera yolunun 0,3 m yakınında 554 hücre (kesin sahte). Bir kısmı Kinect'in ölçemediği
+  yüzeyler olabilir (siyah ekran, cam); yol yakınındakiler olamaz. Simülasyonda (Nested) aynı ölçü %23'tü. Neden:
+  TSDF yalnız ölçülen yüzeyin kesme payı içini günceller; tek bir kötü derinlik haritasının bıraktığı sahte yüzeyi
+  sonraki bakışlar silemez. Çözüm adayları 6f (doluluk eşiği) ve soru 9 (ışın boyunca boşluk oyma).
+- **Gaussian splatting:** gsplat'in CUDA kodu bu bilgisayarda derlendi (`scripts\gsplat_derle.py`; üç Windows engeli
+  GORSEL'de: GCC bayrağı, `small` makrosu, eksik Visual Studio 2022 kurulumu → 2019 Build Tools). Öğrenme 7000 adım
+  (~7 dk). Sınama karelerinde (her 8.) PSNR:
+
+  | Sürüm | Lekeler | Ağ (TSDF) |
+  |---|---|---|
+  | İlk: istasyonun pozlarıyla | 16,9 dB | 11,3 dB (gri ağ) |
+  | Pozlar lekelerle birlikte inceltilir, sınama pozu hizalanır | 18,5 dB | 11,4 dB (gri ağ) |
+  | + ağ karelerden boyanır | **19,4 dB** | **13,8 dB** |
+
+  Poz düzeltmeleri ortanca 2,7 cm ve 0,6°. Çıktı `...\splat\` (`splat.ply`, karşılaştırma ve tur görüntüleri,
+  `tur_ozet.png`); ilk iki sürüm `splat_ilk`, `splat_iki`. Lekeler kameraların gördüğü yerde nesneleri seçilir
+  gösteriyor; sınama karelerinde birkaç kırık parça (floater) kaldı.
+- Kapılar (hızlı): 642 test (`data\araclar\simulasyon\kapi_gorsel2.log`); son hâl 644 test, kapsam %94
+  (`kapi_gorsel3.log`). İlk kapıda simülasyon testi 3,8 cm'yle kalmıştı: aynı anda paket kuruluyordu; tek başına ve
+  makine boşken geçiyor (yük altında oynak).
+- Gece kuyruğu (`yeniden_kosu_gece.sh`): iki odalı keşif çıkarıldı (yukarıda koşuldu); kalan veri testleri A ve B.
 
 ## Gece çalışması (2026-12-14)
 
@@ -1832,3 +1881,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-14/15 | Claude (Opus 5.5) | Sahibinin 12 yanıtı: commit üç parça (13 Aralık, 7a, 7b–7d); soru 2 (30 s kuralı yalnız aynı parçada; her durumun testi, veri setlerinde eski/yeni aynı) ve soru 8 (yolda kıyı ±0,3 m bandında) uygulandı. Soru 11: kısalma simülasyonun çiziminden (ICL'nin görüntüleri, TUM ve ETH3D ceiling_1'de yok); nedeni beş denemede bulunamadı. Soru 10: "eşya hep zeminin üstündedir", ilk ölçüm zemin (birim testleri). Soru 12: tavana bakan gerçek görüntüde de dönüş hatası zaman zaman 5°'yi aşıyor (ETH3D %8); (a) ve (b) yeniden soruldu. |
 | 2026-12-15 | Claude (Opus 5.5) | Sahibi 11'i onayladı, 12'nin baştan sade anlatımını istedi. Ölçeğin çapalardan taşınması uygulandı (`Scale(carry=True)`; istasyonda `Settings.carry`, yalnız simülasyonda açık; veri testinde `--tasima`), beş birim testi; 12 yazışmada anlatıldı, (a) ve (b) kararı bekleniyor. İlk Nested taramaları yukarı bakışı düzeltti (0,75 → 0,93), ama bozuk bir pencereden sonra ölçek düştü ve toparlanmadı; teşhis (`ic_tutarlilik.py`) ve oynatmayla (`tasima_tekrar.py`) nedeni bulundu, ToF'un düzeltmesi hatanın yarısı (en çok %20) oldu. Bütün simülasyon koşuları ve gerçek veri sınaması yeniden sıraya kondu (`data\araclar\simulasyon\yeniden_kosu.sh`, günlükler `yeniden_kosu\`). |
 | 2026-12-15 (2) | Claude (Opus 5.5) | Sahibi 12a'yı onayladı, 12b'de tavanı atlamayı beğenmedi (seçenek soruldu); pazartesi (2026-12-21) sunumu için projenin durumunu sordu. Simülasyon koşuları ölçek taşımanın son hâliyle: taramalarda harita hatası ortanca 6,3 cm (eskisi 10–12); keşifte Nested'le ikinci durak yok, ideal algıyla dönüş yolu bulunamadı. Kuyruğun kalanı `yeniden_kosu_devam.sh`'ta. |
+| 2026-12-16 | Claude (Opus 5.5) | Keşfin iki sorunu (drone başlangıç dizisini kopyalamıyordu; başlangıca en yakın güvenli hücreye dönüş), 12b (IMU sınaması, tavana +10°'de yeniden bakış), görselleştirme (simülasyon ve veri setleri; `kasif.visual`, `kasif.sim.visual`), istasyonun üstten görünüşü 7 kat hızlı, Gaussian splatting (`kasif.splat`; gsplat derlendi; TUM fr3/long_office'te sınama PSNR'ı 19,4 dB, ağ 13,8 dB), iki odalı keşif (ideal, 5,2 dk, 8 durak, 51 m²). Bulgu: gerçek veride sahte engeller (6g). Kapı: 644 test. |
