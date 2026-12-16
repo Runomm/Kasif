@@ -163,8 +163,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         pazartesiden sonra.
      6d. [x] Görselleştirme (onaylandı, 2026-12-16; [GORSEL](bilesenler/GORSEL.md)): simülasyonda ve veri setlerinde
         drone'un gözünde sanal duvarlar, kuş bakışı, haritalama süreci; veri setlerinin son haritası Gaussian
-        splatting'le (canlıda değil). Sonuçlar "Akşam çalışması (2026-12-16)"da. [ ] Video: sahibinin onayı bekleniyor
-        (kareler hazır).
+        splatting'le (canlıda değil). Sonuçlar "Akşam çalışması (2026-12-16)"da. Video (sahibinin isteği, 2026-12-16
+        akşam: "ikisi birden"): [x] iki boyutlu dört video `data\sunum_video\`; [ ] üç boyutlu (FUEL'in Rviz
+        görüntüsü gibi) ve 31 Ekim kaydı: bu gece ("Bu gecenin işleri").
      6e. [x] İki odalı curious keşfi (10 dk, ideal, görselleştirmeyle; 2026-12-16 akşam). [ ] Veri testleri A/B
         (`yeniden_kosu_gece.sh`): bu gece.
      6g. [ ] **Gerçek veride sahte engeller** (2026-12-16 akşam, görselleştirmeyle bulundu; "Akşam çalışması"):
@@ -910,6 +911,29 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
 - **İndirme onayı:** "devam et gaussian splatting için indirme onayını veriyorum" (gsplat 1.5.3 ve yardımcıları,
   ~7,3 MB, PyPI). Sahibi bir arka plan işini (hızlı kapı) yanlışlıkla durdurdu; yeniden başlatıldı.
 
+## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
+
+Sahibinin sözü: "akşama hem bu 1-2 saatlik videoyu hem de 1-2 saatlik testi yaparız sabaha kadar". Sahibi
+başlatmadan uzun iş başlatılmaz ("saatler sürecek testi şimdi başlatma"). İndirme yok: yurtta internet güvenilmez,
+sahibinin mobil verisi az. Gerekenlerin hepsi yerinde (2026-12-16 akşam denetlendi): derlenmiş gsplat, PyAV'ın
+libx264'ü, Open3D'nin ekransız çizicisi (Filament, ekran kartında çalışıyor), veri setleri, 31 Ekim kaydı.
+
+1. **Üç boyutlu video, simülasyon** (FUEL'in Rviz görüntüsü gibi): yukarıdan eğik bakış; sahnenin gerçek modeli
+   yarı saydam gri, istasyonun her andaki haritası yüksekliğe göre renkli küpler, drone'un görüş konisi ve yolu.
+   Girdi: iki odalı keşfin kaydı (`data\simulasyon\kosular\20261216_194728\kayit`; sahne `MeshScene.two_rooms()`),
+   istenirse ICL taraması (`20261216_172106`). Çizici: `open3d.visualization.rendering.OffscreenRenderer`.
+2. **Veri setleri, Gaussian splatting'le** (sahibinin isteği: istasyonun haritası sahte engellerle karışık
+   görünmesin diye): TUM fr3/long_office'in son haritasının akıcı turu (daha çok bakış; öğrenilmiş lekeleri saklamak
+   ya da `splat.ply`'yi okumak gerekir), istenirse haritalama süreci.
+3. **31 Ekim kaydı** (`data\kayitlar\20261031_000429_514`, 889 MB; sahibinin isteği): istasyonun yeniden oynatması
+   görselleştirmeyle (drone'un gözü istasyonun pozundan, kuş bakışında istasyonun engelleri ve yolu; gerçek yüzey
+   yok), son haritanın Gaussian splatting'i ve tur videosu. **Gizlilik:** sahibinin odası; bütün çıktılar `data\`
+   altında kalır, depoya, belgelere ve sunum PDF'ine girmez, yüklenmez.
+4. **Veri testleri A/B** (`data\araclar\simulasyon\yeniden_kosu_gece.sh`): saatler sürer, en sona; bitince
+   `tasima_veri_karsilastir.py` ile karşılaştırma ve soru 11'in gerçek veri sonucu.
+
+Ekran kartında aynı anda tek ağır iş: önce 1–3 (Nested ve Gaussian splatting sırayla), sonra 4.
+
 ## Akşam çalışması (2026-12-16)
 
 Görselleştirme ve Gaussian splatting ([GORSEL](bilesenler/GORSEL.md)). Bütün kareler simülasyondan ya da açık veri
@@ -949,6 +973,10 @@ setinden (TUM); sahibinin odası yok.
   (`kapi_gorsel3.log`). İlk kapıda simülasyon testi 3,8 cm'yle kalmıştı: aynı anda paket kuruluyordu; tek başına ve
   makine boşken geçiyor (yük altında oynak).
 - Gece kuyruğu (`yeniden_kosu_gece.sh`): iki odalı keşif çıkarıldı (yukarıda koşuldu); kalan veri testleri A ve B.
+- **İki boyutlu videolar** (`data\sunum_video\`; `data\araclar\gorsel\video.py`, H.264): ICL taraması (16 s),
+  iki odalı keşif (36 s), TUM fr3/long_office'in haritalama süreci (26 s), Gaussian splatting turu (10 s). Kareler
+  son çizimle yeniden çizildi. Özet ızgaralar `ozet.png` (`data\araclar\gorsel\ozet.py`).
+- Gaussian splatting'in son sonucu `...\splat\` (üçüncü sürüm), ilk ikisi `splat_ilk`, `splat_iki`.
 
 ## Gece çalışması (2026-12-14)
 
