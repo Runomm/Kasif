@@ -100,6 +100,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-14 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Aynı oturum sürüyor (sahibi uyurken; kullanım sınırı dolarsa yenilenince sürer) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | "Sıradaki işler" 7: Faz 7c (planlayıcı) |
 | 2026-12-14 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi uyanınca aynı oturum) | `main` = `origin/main` = `8af27cb`; 2026-12-13'ten beri bütün iş çalışma kopyasında, commit'lenmedi | Sahibinin 12 sorusu ("Gece çalışması (2026-12-14)"), sonra commit (onayla); "Sıradaki işler" 7 |
 | 2026-12-15 | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Opus 5.5) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` = `origin/main` = `8af27cb`; dalda 13 Aralık kararları, Faz 7a–7d, sahibinin 2026-12-14 kararlarının ve (11)'in (ölçek taşıma) uygulaması commit'li (dalın son commit'i: git log) | Pazartesi (2026-12-21) sunumu; sahibinin (12b) seçeneği kararı ("Sahibin kararları (2026-12-15)"); bu gece kuyruğun kalanı (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, akış `yeniden_kosu\sira.log`), bitince sonuçların incelemesi (`tasima_karsilastir.py`, `tasima_veri_karsilastir.py`); keşfin iki sorunu (Sıradaki işler 6a) |
+| 2026-12-16 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme (`kasif.sim.visual`, `--gorsel`, `--ciz KOŞU`) ve istasyonun hızlı `cells`'i bu dalda commit'li; hızlı kapı bu commit için çalıştırılmadı (ruff, mypy, test_sim_visual, test_station'ın yeni testi geçti). Yeni çizimle kareler: `data/simulasyon/kosular/20261216_171357/gorsel` (113 kare; ilk sürüm 22 kayıp kareye yol açtı, nedeni SIMULASYON.md'de) | 6d sürüyor: (1) doğrulama taramasının sonucu `data/araclar/simulasyon/gorsel_tarama3.log` (kayıp kare 0 olmalı; `kayit/meta.json` içinde `cost_ms`); (2) hızlı kapı; (3) iki odada keşif `--kesif 600 --kip curious --ideal --sahne iki_oda --gorsel` (sahibinin 10 dk'lık testi de bu); (4) veri setleri: zincir ve harita anlık görüntüleri (`datasets.chains`'e kayıt), son harita; Gaussian splatting için sahibinden indirme onayı: gsplat 1.5.3 (PyPI, py3-none-any, 6,5 MB) + ninja 0,3 + jaxtyping 0,06 + wadler-lindig 0,02 + rich 0,3 + markdown-it-py 0,1 + mdurl 0,01 MB (~7,3 MB), CUDA kodu ilk çalışmada derlenir (CUDA 12.4 + VS 2022); (5) bu gece `yeniden_kosu_gece.sh` |
 
 ## Sıradaki işler (sırayla)
 
@@ -157,7 +158,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         simülasyonda gözlem sürüyor.
      6f. [ ] Sahte yakın engeller (Nested): harita kesme payı içindeki küpleri de dolu sayıyor (`FREE_TSDF` 0,99);
         Nested'in derinliği oynadıkça pay duvarların önüne yayılıyor. Doluluğu yüzeye daha yakın bir eşikle tanımlamak
-        ölçülecek; emniyet paylarını değiştirdiği için sahibinin kararı.
+        ölçülecek; emniyet paylarını değiştirdiği için sahibinin kararı. Sahibi: "Sonraya bırak" (2026-12-16):
+        pazartesiden sonra.
      6d. [ ] Görselleştirme (onaylandı, 2026-12-16): harita, haritalama süreci, drone'un gördüğü sanal duvarlar;
         simülasyondan ve veri setlerinin kayıtlarından. Veri setlerinin son haritası gaussian splatting'le (canlıda
         değil). Video sahibinin onayı olmadan başlamaz.

@@ -51,12 +51,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kip", choices=(FULL, CURIOUS), default=FULL, help="keşfin kipi")
     parser.add_argument("--donus", type=float, default=TURN_DPS, help="otopilotun en yüksek dönüş hızı, °/s (≤ 30)")
     parser.add_argument("--analiz", nargs="*", metavar="KOŞU", help="koşuların kayıtlarını incele (verilmezse hepsi)")
+    parser.add_argument("--gorsel", action="store_true", help="taramada ya da keşifte görselleştirmeyi kaydet ve çiz")
+    parser.add_argument("--ciz", metavar="KOŞU", help="bir koşunun görselleştirme kaydından kareleri yeniden çiz")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     paths = config.load()
     data = paths.recordings.parent
     if args.analiz is not None:
         return _analyse(data / "simulasyon", args.analiz)
+    if args.ciz is not None:
+        return _draw(data / "simulasyon" / "kosular" / args.ciz)
     if args.sahne == "icl":
         prepared = data / "simulasyon" / "icl_oturma_odasi"
         model = prepared / "living-room.obj"
@@ -128,6 +132,7 @@ def _fly(
             lag_ms=args.gecikme,
             timeout_s=900.0 if duration is None else duration + 600.0,
             turn_dps=args.donus,
+            visual=args.gorsel,
         )
     finally:
         if engine is not None:
@@ -140,7 +145,21 @@ def _fly(
     (folder / "kapsama.csv").write_text("\n".join(curve) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"günlükler: {folder}")
+    if args.gorsel:
+        _draw(folder)
     return 0 if report.result is not None and report.result.startswith("bitti") else 1
+
+
+def _draw(run: Path) -> int:
+    """Koşunun görselleştirme kaydından (kayit/) iki panelli kareler (gorsel/): drone'un gözü ve kuş bakışı."""
+    from kasif.sim import visual
+
+    if not (run / "kayit" / "meta.json").exists():
+        print(f"görselleştirme kaydı yok: {run}")
+        return 1
+    count = visual.render_all(run / "kayit", run / "gorsel")
+    print(f"{count} kare: {run / 'gorsel'}")
+    return 0 if count else 1
 
 
 def _analyse(folder: Path, names: list[str]) -> int:

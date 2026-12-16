@@ -30,6 +30,7 @@ from kasif.sim.bridge import CAMERA, SimBridge
 from kasif.sim.drone import Floats
 from kasif.sim.scene import MeshScene
 from kasif.sim.truth import TruthEngine
+from kasif.sim.visual import Recorder
 from kasif.source import Frame
 from kasif.station import Runner, Settings, Station
 from kasif.sweep import DONE, Sweep
@@ -98,7 +99,7 @@ class Sim:
     def journal(self, name: str) -> Path | None:
         return None if self.folder is None else self.folder / name
 
-    def _offset(self) -> Floats | None:
+    def offset(self) -> Floats | None:
         """İstasyonun dünyasından sahneye kayma (eksenler ikisinde de KDA): ilk anahtar karenin gerçek yeri eksi poz
         grafiğindeki yeri (kasif.sim.analysis gibi). Başlangıç yeri değil: drone ilk kareye dek birkaç cm kayabilir."""
         poses = {} if self.station.loops is None else self.station.loops.poses
@@ -132,7 +133,7 @@ class Sim:
         status = self.station.status()
         area = self.area()
         points = self.station.atlas.points()
-        offset = self._offset()
+        offset = self.offset()
         error = None
         if len(points) and offset is not None:
             gap = 100.0 * self.scene.distance(points + offset)
@@ -221,10 +222,11 @@ def fly(
     lag_ms: float = 120.0,
     timeout_s: float = 900.0,
     turn_dps: float = TURN_DPS,
+    visual: bool = False,
 ) -> Report:
     """Otopilotla uçuş (session'ın ayarları): duration_s verilirse keşif (mode: 360 ya da curious), verilmezse
     başlangıçta bir 360 tarama. Günlüklere otopilotunki ve anahtar karelerin kaydı (kareler.csv) eklenir; dronun
-    gerçek yolu 0,5 s'de bir ölçülür."""
+    gerçek yolu 0,5 s'de bir ölçülür. visual: görselleştirmenin kaydı (folder/kayit; kasif.sim.visual)."""
     with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms) as sim:
         began = time.monotonic()
         pilot = Autopilot(
@@ -239,7 +241,15 @@ def fly(
         ).start()
         path_m, last = 0.0, sim.bridge.drone.position.copy()
         coverage: list[tuple[float, float]] = []
+        recorder = None
+        if visual and folder is not None:
+            record = folder / "kayit"
+            recorder = Recorder(
+                record, sim.station, scene, CAMERA, sim.bridge.truth, lambda: _describe(sim, pilot), began
+            )
         while not pilot.done.wait(0.5):
+            if recorder is not None:
+                recorder.capture(time.monotonic())
             now = sim.bridge.drone.position.copy()
             path_m, last = path_m + float(np.linalg.norm(now - last)), now
             elapsed = time.monotonic() - began
@@ -252,10 +262,24 @@ def fly(
         path_m += float(np.linalg.norm(now - last))
         seconds = time.monotonic() - began
         report = sim.report(pilot, seconds, path_m, tuple(coverage))
+        if recorder is not None:
+            recorder.finish(sim.offset(), float(start[2]))
         if folder is not None:
             sim.runner.stop()  # harita durur; kareler yarışsız okunur
             analysis.write(sim.samples(), folder / "kareler.csv")
         return report
+
+
+def _describe(sim: Sim, pilot: Autopilot) -> tuple[str, ...]:
+    """Görselleştirmenin durum satırları: otopilot, emniyet, zincir."""
+    status = sim.station.status()
+    latest = sim.watch.latest
+    safety = "bilinmiyor"
+    if latest is not None:
+        verdict = latest[1]
+        codes = ", ".join(sorted({f.code for f in verdict.findings if f.level != "tamam"}))
+        safety = verdict.level + (f" ({codes})" if codes else "")
+    return (f"otopilot: {pilot.state}", f"emniyet: {safety}", f"zincir: {status.segments} parça, {status.loops} döngü")
 
 
 def scan(scene: MeshScene, start: Floats, engine: Engine | None = None, **settings: Any) -> Report:

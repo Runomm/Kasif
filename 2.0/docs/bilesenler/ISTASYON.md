@@ -62,7 +62,9 @@ flowchart LR
 - `Station.request_keyframe`: seçiciden anahtar kare ister (otopilot planlı bir bakışta; [SECICI](SECICI.md)).
 - `Status.pitch_deg`: son bilinen anahtar karenin eğimi (otopilotun geri bakışı için); `Status.key_view`: son seçilen
   anahtar karenin bakışı (otopilot, planlı bakışta kare alınıp alınmadığını buna bakarak anlar).
-- `Station.overview`: engeller 10 cm'lik küplere seyreltilir; harita değişmedikçe önbellekten.
+- `Station.overview`: engeller 10 cm'lik küplere seyreltilir (`cells`); harita değişmedikçe önbellekten. Küplerin
+  tekilleştirilmesi üç sırayı tek tamsayıya paketleyip sıralar: `np.unique(axis=0)` 600 bin noktada ~1 s sürüyor ve bu
+  sürede istasyonun kilidini tutuyordu (canlı pencere de bunu çağırır); paketli hâli ~0,15 s, sonuç aynı (2026-12-16).
 - `Runner`: iki iş parçacığı ve izleme günlüğü. `Pace`: kaydı gerçek hızda oynatır. `RecordedTelemetry`: kayıtta
   "son telemetri".
 - `summarize`: günlükten özet. Gecikme, yeni anahtar kare haritaya girince okunur (karenin o anki yaşı). Haritanın yaşı
@@ -82,7 +84,7 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 
 ## Testler
 
-`tests/unit/test_station.py` (10 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+`tests/unit/test_station.py` (13 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
 - hat kaydı 40 kat hızda haritalar: bütün anahtar kareler işlenir, sıra boşalır, günlük yazılır, özet okunur;
 - yaşlar saatle birlikte: sıradaki bekleyiş, son karenin ve telemetrinin yaşı, işlenince haritanın yaşı;
 - konum, bakış yönü ve uzaklık doğu-kuzey-yukarıda: kameranın gördüğü boşlukta uzaklık var; yukarı ekseni ters
@@ -90,7 +92,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 - motor hatası kareyi atlar ve sayar; beklenmeyen hata hattı durdurur ve bildirir;
 - `Pace` kareleri anlarına kadar tutar; `RecordedTelemetry` oynatmanın saatini izler;
 - zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler; bakış yönü pusula açısı;
-- art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir.
+- art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir;
+- üstten görünüşün küpleri `np.unique(axis=0)` ile aynı küpler, aynı sırada (eksi yerler de).
 
 ## 25010
 

@@ -55,6 +55,8 @@ class MeshScene:
     def __init__(
         self, vertices: Floats, triangles: Ints, uvs: Floats, materials: Ints, textures: list[Image | None]
     ) -> None:
+        corners = np.asarray(vertices, np.float64) @ TO_NED.T
+        self.bounds = (corners.min(axis=0), corners.max(axis=0))  # sahnenin köşeleri, KDA (görselleştirme)
         mesh = o3d.t.geometry.TriangleMesh()
         mesh.vertex.positions = o3d.core.Tensor(np.asarray(vertices, np.float32))
         mesh.triangle.indices = o3d.core.Tensor(np.asarray(triangles, np.int32))

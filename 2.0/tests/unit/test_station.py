@@ -218,6 +218,15 @@ def test_heading_is_a_compass_angle() -> None:
     assert station.heading(np.array([0.0, -1.0, 0.0])) == pytest.approx(270.0)  # batı
 
 
+def test_cells_match_unique_rows() -> None:
+    """Üstten görünüşün küpleri: np.unique(axis=0) ile aynı küpler, aynı sırada (eksi yerler de)."""
+    points = np.random.default_rng(0).uniform(-30.0, 30.0, (5000, 3))
+    points = np.vstack([points, points[:100] + 0.01])  # aynı küpe düşen kopyalar
+    expected = np.unique(np.round(points / 0.1), axis=0) * 0.1
+    assert np.allclose(station.cells(points, 0.1), expected)
+    assert station.cells(np.zeros((0, 3)), 0.1).shape == (0, 3)
+
+
 def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recording) -> None:
     """Uzun oynatma: kayıt art arda verilir; her turda karelerin anı bir tur, numaraları paket sayısı kadar ileri
     kayar. Telemetri şimdiki turun örneğini, anı o tura kaydırılmış olarak verir."""

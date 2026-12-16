@@ -148,6 +148,36 @@ kayıtları birleştirilir; sonuç ekrana ve `data/simulasyon/analiz.md`'ye yaz�
 Hız ve dönüş için denetimli koşular: `--donus` otopilotun en yüksek dönüş hızını sahibinin 30°/s sınırı içinde
 değiştirir.
 
+### Görselleştirme (`kasif.sim.visual`; sahibinin isteği, soru 9 ve 2026-12-16)
+
+Koşuda drone'un nasıl hareket ettiği ve istasyonun ne "gördüğü". İki adım; çizim koşuyu yavaşlatmasın diye koşudan
+sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çizilir.
+
+- **Kayıt** (`Recorder`; `--gorsel`): yarım saniyede bir anlık görüntü (`kosular/<an>/kayit/`):
+  - drone'un son karesi (JPEG), o karenin gerçek kamera pozu ve gerçek derinliği (160 × 90);
+  - istasyonun engelleri (üstten görünüş, 10 cm'lik hücreler; yalnız harita değişince) ve bildiği yol, istasyonun
+    bildiği son yer;
+  - otopilotun, emniyetin ve zincirin durumu.
+
+  Sonunda istasyonun dünyasını sahneye oturtan kayma (ilk anahtar karenin gerçek yeri), gerçek duvarların uçuş
+  yüksekliğindeki kesiti (±0,3 m bant) ve kaydın yükü (`meta.json`, `cost_ms`) yazılır.
+
+  Kaydın koşuyu bozmaması gerekir: sanal köprü kareleri aynı süreçte çizer, ağır bir iş kare akışını geciktirirse kayıp
+  kare koruması kareleri atar. İlk sürümde bir ICL taramasında 22 kayıp kare oldu (kayıtsız 0): istasyonun üstten
+  görünüşü harita her değişince ~1 s sürüyordu (küplerin `np.unique(axis=0)` ile tekilleştirilmesi; düzeltildi, bkz.
+  [ISTASYON](ISTASYON.md)) ve engeller her anlık görüntüde sıkıştırılarak yazılıyordu (artık yalnız değişince,
+  sıkıştırmasız).
+- **Çizim** (`render_all`; `--gorsel` koşudan sonra, `--ciz KOŞU` var olan bir koşu için): her anlık görüntüden iki
+  panelli bir kare (`kosular/<an>/gorsel/00000.png` …):
+  - solda drone'un gözü; üstünde istasyonun haritasındaki engeller ("sanal duvarlar") gerçek kameradan izdüşürülmüş
+    noktalar: renk uzaklığı gösterir (0,5 m kırmızı … 5 m mavi), yakın nokta büyük ve uzaktakinin üstünde. Harita
+    doğruysa noktalar gerçek yüzeylerin üstüne düşer, kayıksa yanına. Gerçek yüzeyin 0,3 m'den çok arkasında kalanlar
+    çizilmez. (Hücre boyunda yarı saydam kareler de denendi: yakın duvarda bütün görüntüyü tek renge boyadı.)
+  - sağda kuş bakışı: gerçek duvarlar ve eşyalar (gri), istasyonun engelleri (kırmızı; ikisi de uçuş yüksekliğinin
+    bandında), gerçek yol (yeşil), istasyonun bildiği yol (mavi), drone ve kameranın görüş açısı.
+
+  Kareler sırayla izlenince haritanın oluşması görülür. Videoya çevirmek sahibinin onayıyla.
+
 ## Önemli işlevler
 
 - `SimBridge(scene, start, key=..., ports=..., fps=..., lag_ms=..., log=...)`: yayını başlatır; `drone`, `collisions`,
@@ -240,6 +270,9 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   - 60 anahtar kare, motor hatası yok, zincir bir kez koptu.
   - Haritanın gerçek yüzeye uzaklığı ortanca 8,3 cm (%90'ı 24,5 cm); gerçek ICL-NUIM görüntülerinde 9–10 cm. Yalnız
     fikir verir.
+- `tests/unit/test_sim_visual.py`: önündeki nokta görüntünün ortasına düşer; istasyonun noktası sahneye (eksenler ve
+  kayma); iki panelli kare (sanal duvar, istasyonun engeli, gerçek duvar); gerçek yüzeyin arkasındaki sanal duvar
+  çizilmez; kayıt yarım saniyede bir yazar, sonunda meta ve duvarlar, her anlık görüntüden bir kare.
 
 ## 25010
 

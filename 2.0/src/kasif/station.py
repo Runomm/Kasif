@@ -45,6 +45,8 @@ TRUSTED = frozenset({"güvenilir", "yeniden ölçüldü"})  # konumu bilinen hü
 DOUBTFUL = frozenset({"şüpheli", "atlandı"})  # haritaya güvenilir giremeyen bakış: yeniden bakılmalı
 REVISIT_DEG = 20.0  # sonraki güvenilir kare bu kadar yakın bir yöne bakınca yeniden bakılacak yön silinir
 OVERVIEW_CELL_M = 0.1  # üstten görünüşün engel noktaları bu boyda küplere seyreltilir
+PACK_BITS = 21  # cells: küpün her sırası 21 bit (±1 milyon küp; 10 cm'de ±100 km)
+PACK_HALF = 1 << (PACK_BITS - 1)
 JOURNAL_PERIOD_S = 0.5  # izleme günlüğüne bu aralıkla bir satır
 
 
@@ -300,8 +302,7 @@ class Station:
                 points = np.zeros((0, 3))
                 path = np.zeros((0, 3))
                 if self.placements and self.loops is not None:
-                    found = self.atlas.obstacles(shore=False) @ NED_TO_UP
-                    points = np.unique(np.round(found / OVERVIEW_CELL_M), axis=0) * OVERVIEW_CELL_M
+                    points = cells(self.atlas.obstacles(shore=False) @ NED_TO_UP, OVERVIEW_CELL_M)
                     poses = self.loops.poses
                     seen = [NED_TO_UP @ poses[p.id][:3, 3] for p in self.placements if known(p, poses)]
                     path = np.array(seen).reshape(-1, 3)
@@ -330,6 +331,17 @@ class Station:
                 pitch = math.degrees(math.asin(max(-1.0, min(1.0, -float(forward[2])))))
                 return (east, north, up), heading, pitch
         return None, None, None
+
+
+def cells(points: Floats, size: float) -> Floats:
+    """Noktaların düştüğü size boyundaki küplerin merkezleri, her küp bir kez (np.unique(axis=0) ile aynı sıra).
+    Küpün üç sırası tek bir tamsayıya paketlenir: tek boyutlu sıralama, satır sıralamasından ~7 kat hızlı (600 bin
+    noktada 1 s yerine 0,15 s; harita her değiştiğinde istasyonun kilidi bu kadar tutulur)."""
+    index = np.round(np.asarray(points, np.float64).reshape(-1, 3) / size).astype(np.int64) + PACK_HALF
+    key = (index[:, 0] << (2 * PACK_BITS)) | (index[:, 1] << PACK_BITS) | index[:, 2]
+    _, first = np.unique(key, return_index=True)
+    out: Floats = (index[first] - PACK_HALF).astype(np.float64) * size
+    return out
 
 
 def known(placement: Placement, poses: dict[int, Floats]) -> bool:
