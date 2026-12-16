@@ -932,6 +932,14 @@ libx264'ü, Open3D'nin ekransız çizicisi (Filament, ekran kartında çalışı
 4. **Veri testleri A/B** (`data\araclar\simulasyon\yeniden_kosu_gece.sh`): saatler sürer, en sona; bitince
    `tasima_veri_karsilastir.py` ile karşılaştırma ve soru 11'in gerçek veri sonucu.
 
+5. **Çevrimdışı Gaussian splatting görüntüleyicisi** (sahibinin onayıyla indirildi, 2026-12-16 gece; antimatter15/splat,
+   GitHub `raw.githubusercontent.com/antimatter15/splat/main/`, MIT, 4 dosya 69 KB): `data\araclar\splat_goruntuleyici\`.
+   `index.html` tarayıcıda açılır, `.ply`/`.splat` sürükle-bırakla yüklenir (internet gerekmez). Denendi: TUM'un
+   `splat.ply`'si (386 bin leke, 91 MB, kopyası `tum_long_office.ply`) saniyede 53 karede. Yapılacak: görüntüleyici
+   y'si aşağı eksenler bekliyor ve açılış kamerası kendi örnek sahnesine göre; haritayı onun eksenlerine çevirip
+   (merkez, yukarı −y) güzel bir açılış bakışı hazırlamak (sunumda canlı döndürmek için). Not: `?url=` göreli adı
+   huggingface'e yönlendirir; yerelde tam adres ya da sürükle-bırak kullanılır.
+
 Ekran kartında aynı anda tek ağır iş: önce 1–3 (Nested ve Gaussian splatting sırayla), sonra 4.
 
 ## Akşam çalışması (2026-12-16)
