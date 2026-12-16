@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kâşif 2.0 · Proje sunumu</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #2c2c2a; margin: 0; }
+  h1 { font-size: 26pt; font-weight: 600; margin: 0 0 4px; color: #26215c; }
+  h2 { font-size: 15pt; font-weight: 600; margin: 22px 0 8px; color: #26215c; border-bottom: 2px solid #cecbf6; padding-bottom: 3px; }
+  h3 { font-size: 11.5pt; font-weight: 600; margin: 14px 0 4px; color: #3c3489; }
+  p { margin: 5px 0; }
+  .sayfa { break-before: page; }
+  .alt { color: #5f5e5a; font-size: 11pt; margin-bottom: 18px; }
+  .kutu { border-radius: 8px; padding: 9px 13px; margin: 9px 0; break-inside: avoid; }
+  .ozet { background: #eeedfe; border: 1px solid #afa9ec; }
+  .basit { background: #e1f5ee; border-left: 4px solid #1d9e75; border-radius: 0; }
+  .ornek { background: #faeeda; border-left: 4px solid #ba7517; border-radius: 0; }
+  .uyari { background: #fbeaea; border-left: 4px solid #b03a2e; border-radius: 0; }
+  .basit b, .ornek b, .uyari b { color: #444441; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d3d1c7; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f1efe8; font-weight: 600; }
+  td.s, th.s { text-align: right; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1efe8; padding: 0 3px; border-radius: 3px; }
+  svg { width: 100%; height: auto; display: block; margin: 6px 0; break-inside: avoid; }
+  figure { margin: 8px 0; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #d3d1c7; border-radius: 4px; display: block; }
+  figcaption { font-size: 9pt; color: #5f5e5a; margin-top: 3px; }
+  .t { font-size: 13px; font-weight: 600; }
+  .xs { font-size: 10px; }
+  .gecti { color: #27500a; font-weight: 600; }
+  ol li, ul li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+</svg>
+
+<h1>Kâşif 2.0</h1>
+<div class="alt">Bir DJI Mini 3'ün kamerasından derinlik, konum ve harita çıkaran yer istasyonu · Proje sunumu ·
+21 Aralık 2026 · Ayrıntılı faz raporları: <code>2.0/docs/raporlar/</code> · Bileşen belgeleri:
+<code>2.0/docs/bilesenler/</code></div>
+
+<div class="kutu ozet">
+  <b>Kısaca.</b> Kâşif, sıradan bir drone'un görüntüsünü bir PC'ye aktarır ve oradan üç şey çıkarır: her pikselin
+  uzaklığı (derinlik), drone'un nerede olduğu (konum) ve odanın üç boyutlu haritası. Derinliği bir yapay zekâ modeli
+  (Depth Anything 3, "Nested") verir; drone'un yerden yüksekliğini ölçen ToF algılayıcısı ölçeği düzeltir. Harita
+  küçük küplerden kurulur; her küp boş, dolu ya da bilinmiyor olarak işaretlenir. Canlı istasyon bir anahtar kareyi
+  ortancada 1,4 saniyede haritaya ekliyor. Bir emniyet bekçisi saniyede 10 kez tehlike arıyor. Yedi fazın altısı bitti.
+  Yedincisi (otonom tarama) simülasyonda sürüyor: drone iki odayı kendi başına 5,2 dakikada keşfedip başlangıca döndü.
+  Gerçek uçuştan önce çözülmesi gereken bir sorun da bulundu (bölüm 8).
+  <span class="gecti">Kalite kapısı geçti: 644 test, kapsam %94.</span>
+</div>
+
+<h2>1. Ne yapıyor?</h2>
+<svg viewBox="0 0 680 210" role="img" aria-label="Kâşif'in akışı">
+  <rect x="10" y="30" width="110" height="60" rx="8" fill="#f1efe8" stroke="#73726c"/>
+  <text class="t" x="65" y="55" text-anchor="middle">DJI Mini 3</text>
+  <text class="xs" x="65" y="72" text-anchor="middle">kamera, telemetri, ToF</text>
+  <rect x="150" y="30" width="110" height="60" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text class="t" x="205" y="55" text-anchor="middle" fill="#26215c">Köprü</text>
+  <text class="xs" x="205" y="72" text-anchor="middle" fill="#3c3489">telefon; imzalı akış</text>
+  <rect x="290" y="10" width="380" height="120" rx="10" fill="#e1f5ee" stroke="#1d9e75"/>
+  <text class="t" x="480" y="30" text-anchor="middle" fill="#04342c">Yer istasyonu (PC, ekran kartı)</text>
+  <rect x="305" y="42" width="80" height="34" rx="6" fill="#ffffff" stroke="#1d9e75"/>
+  <text class="xs" x="345" y="63" text-anchor="middle">kare seçici</text>
+  <rect x="395" y="42" width="80" height="34" rx="6" fill="#ffffff" stroke="#1d9e75"/>
+  <text class="xs" x="435" y="57" text-anchor="middle">Nested:</text>
+  <text class="xs" x="435" y="69" text-anchor="middle">derinlik + poz</text>
+  <rect x="485" y="42" width="80" height="34" rx="6" fill="#ffffff" stroke="#1d9e75"/>
+  <text class="xs" x="525" y="57" text-anchor="middle">zincir, ölçek,</text>
+  <text class="xs" x="525" y="69" text-anchor="middle">döngü kapama</text>
+  <rect x="575" y="42" width="80" height="34" rx="6" fill="#ffffff" stroke="#1d9e75"/>
+  <text class="xs" x="615" y="57" text-anchor="middle">harita (TSDF,</text>
+  <text class="xs" x="615" y="69" text-anchor="middle">alt haritalar)</text>
+  <rect x="305" y="86" width="170" height="34" rx="6" fill="#fbeaea" stroke="#b03a2e"/>
+  <text class="xs" x="390" y="107" text-anchor="middle" fill="#5c1a14">emniyet bekçisi (10 Hz)</text>
+  <rect x="485" y="86" width="170" height="34" rx="6" fill="#faeeda" stroke="#ba7517"/>
+  <text class="xs" x="570" y="107" text-anchor="middle" fill="#633806">otopilot (simülasyonda)</text>
+  <line x1="120" y1="60" x2="148" y2="60" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="260" y1="60" x2="303" y2="60" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="385" y1="59" x2="393" y2="59" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="475" y1="59" x2="483" y2="59" stroke="#73726c" marker-end="url(#ok)"/>
+  <line x1="565" y1="59" x2="573" y2="59" stroke="#73726c" marker-end="url(#ok)"/>
+  <rect x="290" y="150" width="380" height="50" rx="8" fill="#eeedfe" stroke="#534ab7"/>
+  <text class="t" x="480" y="171" text-anchor="middle" fill="#26215c">Pilotun ekranı</text>
+  <text class="xs" x="480" y="188" text-anchor="middle" fill="#3c3489">görüntü · üstten harita · renkli uyarı şeridi · öğütler</text>
+  <line x1="480" y1="130" x2="480" y2="148" stroke="#73726c" marker-end="url(#ok)"/>
+</svg>
+<div class="kutu basit"><b>Basitçe.</b> Gözünü kapatıp bir odada yürüdüğünü düşün; arada bir gözünü açıp bakıyorsun.
+Her bakışta eşyaların ne kadar uzakta olduğunu tahmin ediyorsun (derinlik), iki bakış arasında ne kadar yürüdüğünü
+çıkarıyorsun (konum), gördüklerini kafandaki krokiye işliyorsun (harita). Kâşif bunu drone'un kamerasıyla, saniyede
+birkaç kez yapıyor. Adım sayar gibi çalışan ToF (yere uzaklık) ise "gözün yanılmasın" diye ölçeği düzeltiyor.</div>
+<ul>
+  <li><b>Neden kamera:</b> Mini 3 hafif ve ucuz bir drone; lazer tarayıcısı (LiDAR) yok. Harita esas olarak
+    görüntüden; ToF gerektiğinde ölçek, yükseklik ve emniyet için.</li>
+  <li><b>Neden yer istasyonu:</b> derinlik modeli büyük (3,5 GB); drone'da değil PC'nin ekran kartında çalışıyor.</li>
+  <li><b>Okul projesi:</b> ticari hedef yok; kod Apache 2.0, model ağırlıkları CC BY-NC.</li>
+</ul>
+
+<h2 class="sayfa">2. Nasıl çalışıyor?</h2>
+<table>
+  <tr><th>Parça</th><th>Ne yapar</th><th>Benzetme</th></tr>
+  <tr><td>Kare seçici</td><td>Bulanık, karanlık ya da gereksiz kareleri ayıklar; yeni bir şey gösteren "anahtar
+    kareleri" seçer.</td><td>Fotoğraf albümüne yalnız net ve farklı fotoğrafları koymak.</td></tr>
+  <tr><td>Nested (Depth Anything 3)</td><td>Üç anahtar karelik pencereden her pikselin derinliğini ve kameraların
+    birbirine göre yerini çıkarır.</td><td>İki gözle bakınca uzaklığı sezmek; burada birkaç bakışla.</td></tr>
+  <tr><td>Pencere zinciri</td><td>Pencereleri halka halka birbirine ekleyip uçuşun bütün yolunu çıkarır; tutmayan
+    halkayı reddeder.</td><td>Zincir: her halka bir öncekine takılı.</td></tr>
+  <tr><td>Ölçek (ToF)</td><td>Nested'in cetveli esnektir; ToF'un ölçtüğü yere uzaklıkla düzeltilir; düzeltme
+    pencereden pencereye taşınır.</td><td>Haritadaki ölçek çubuğu.</td></tr>
+  <tr><td>Döngü kapama</td><td>Drone eski bir yeri tanıyınca biriken kaymayı bütün yola dağıtır.</td><td>Yürüyüşün
+    sonunda kapının önüne döndüğünü fark edip krokiyi düzeltmek.</td></tr>
+  <tr><td>Harita (TSDF, alt haritalar)</td><td>Uzayı 4 cm'lik küplere böler; her bakış "burada yüzey var / burası boş"
+    diye oy verir. Parçalı tutulur: döngü kapanınca parçalar yalnız kaydırılır.</td><td>Birçok kişinin oyuyla
+    karar vermek: tek bir yanlış bakış sonucu bozmaz.</td></tr>
+  <tr><td>Emniyet bekçisi</td><td>Saniyede 10 kez: harita güncel mi, zincir sağlam mı, önünde engel var mı; gerekirse
+    "yavaşla" ya da "dur".</td><td>Kapıdaki güvenlik görevlisi: mutfakta ne olursa olsun bakmayı sürdürür.</td></tr>
+  <tr><td>Otopilot ve planlayıcı</td><td>Her durakta etrafına bakar, haritada bilinmeyen yerlerin kıyısını bulur,
+    en kazançlı sonraki durağa güvenli yoldan gider (FUEL'in yöntemi).</td><td>Karanlık bir evde el feneriyle,
+    hep "henüz görmediğim kapıya" yürümek.</td></tr>
+</table>
+
+<h2>3. Fazlar ve sonuçları</h2>
+<table>
+  <tr><th>Faz</th><th>Ne yapıldı</th><th>Anahtar sonuç</th><th class="s">Kapı</th></tr>
+  <tr><td>0. Temel</td><td>Yazılım ortamı, doğrulanmış model, kalite kapısı, belgeler</td><td>devir düzeni: her
+    oturum depodan devam eder</td><td class="s">11 test</td></tr>
+  <tr><td>1. Kaynak ve kayıt</td><td>Köprü, kare akışı, gecikme ölçümü, kalibrasyon</td><td>canlı ve kayıttan aynı,
+    zamanı doğru kare akışı</td><td class="s">249 test</td></tr>
+  <tr><td>2. Nested motoru</td><td>Derinlik modeli ayrı süreçte; seçimi veriyle</td><td>çökerse 6,5 s'de yeniden
+    başlıyor</td><td class="s">319 test</td></tr>
+  <tr><td>3. Konum</td><td>Pencere zinciri, kare seçici, denetimler; 35 veri seti dizisinde ölçüm</td><td>TUM'da yol
+    hatası 7,1 cm (ölçek düzeltilince 4,8 cm)</td><td class="s">397 test</td></tr>
+  <tr><td>4. Harita</td><td>TSDF; ToF'la ölçek; boş, dolu, bilinmiyor; "çevremde ne kadar boşluk var?"</td><td>haritanın
+    gerçeğe uzaklığı TUM 9, ICL 10 cm; "boş" dediğinin %94–97'si doğru</td><td class="s">433 test</td></tr>
+  <tr><td>5. Döngü kapama</td><td>Alt haritalar, yer tanıma, poz grafiği</td><td>EuRoC'ta yol hatası 45,6 → 23,9 cm;
+    oda uçuşunda çift duvar 16,5 → 12,1 cm</td><td class="s">471 test</td></tr>
+  <tr><td>6A. Canlı sistem</td><td>Yer istasyonu, emniyet bekçisi, arayüz, imzalı köprü</td><td>anahtar kare ortancada
+    1,4 s'de haritada; 2 saatlik kayıt tek oturumda</td><td class="s">551 test</td></tr>
+  <tr><td>7. Otonom tarama</td><td>Simülasyon, otopilot (360 ve curious), planlayıcı, görselleştirme (sürüyor)</td>
+    <td>iki odalı keşif 5,2 dk, çarpışma 0 (simülasyon: yalnız fikir verir)</td><td class="s">644 test</td></tr>
+</table>
+<div class="kutu ornek"><b>Örnek.</b> Faz 5'in döngü kapaması drone uçuşlarında yolun hatasını yarıya indirdi:
+EuRoC'un drone dizilerinde 45,6 cm'den 23,9 cm'ye. Kendi oda uçuşumuzda aynı duvarın iki kez çizilmesi ("çift
+duvar") 16,5 cm'den 12,1 cm'ye indi.</div>
+
+<h2 class="sayfa">4. Veride ölçüler (bu hafta)</h2>
+<p><b>TUM fr3/long_office</b> (açık veri seti; bir ofiste masaların çevresinde tam tur): 75 anahtar kare, zincir tek
+parça, 6 döngü kapandı. Yolun hatası döngüyle 15,4 cm'den 11,8 cm'ye indi (Nested'in ölçeği düzeltilince 6,9 cm).</p>
+<p><b>Ölçeğin taşınması</b> (bu haftanın kararı; soru 11): ToF'la düzeltilen ölçek pencereden pencereye taşınıyor.
+Gerçek veride iki koşu karşılaştırıldı (A: taşımasız, B: taşımalı; yalnız zincir):</p>
+<table>
+  <tr><th>EuRoC dizisi (ToF'lu, drone)</th><th class="s">A: yol hatası</th><th class="s">B: yol hatası</th></tr>
+  <tr><td>V1_01 kolay</td><td class="s">34,4 cm</td><td class="s">18,6 cm</td></tr>
+  <tr><td>V1_02 orta</td><td class="s">44,4 cm</td><td class="s">29,8 cm</td></tr>
+  <tr><td>V1_03 zor</td><td class="s">34,8 cm</td><td class="s">29,3 cm</td></tr>
+  <tr><td>V2_01 kolay</td><td class="s">44,9 cm</td><td class="s">24,7 cm</td></tr>
+  <tr><td>V2_02 orta</td><td class="s">58,7 cm</td><td class="s">23,6 cm</td></tr>
+  <tr><td>V2_03 zor</td><td class="s">116,5 cm</td><td class="s">80,7 cm</td></tr>
+</table>
+<p>ToF'lu altı dizinin altısında iyileşiyor. ToF'suz dizilerde (TUM, ETH3D, ICL) sonuç karışık; 39 dizinin 25'inde
+yolun biçimi düzeliyor. Gerçek uçuşta açılıp açılmayacağı bu sunumdan sonra karara bağlanacak.</p>
+
+<h2>5. Haritayı görmek: drone'un gözü ve kuş bakışı</h2>
+<figure><img src="gorsel/tum_haritalama.jpg" alt="TUM ofisinde haritalama">
+  <figcaption>TUM fr3/long_office, son anahtar kare. Solda kamera: istasyonun haritasındaki engeller ("sanal
+  duvarlar") görüntüye izdüşürülmüş noktalar; renk uzaklık (kırmızı yakın, mavi uzak). Noktalar raftaki eşyaların
+  üstüne düşüyor: harita yerinde. Sağda kuş bakışı, kameranın yüksekliğinde ±0,3 m: koyu gri gerçek yüzey (Kinect),
+  kırmızı istasyonun engelleri, yeşil gerçek yol, mavi istasyonun bildiği yol. İki yol neredeyse üst üste.</figcaption>
+</figure>
+<div class="kutu basit"><b>Basitçe.</b> Sol taraf, istasyonun kafasındaki haritanın gerçek görüntünün üstüne
+çizilmesi: harita doğruysa noktalar eşyaların üstüne oturur, yanlışsa havada kalır. Sağ taraf aynı haritanın
+yukarıdan, drone'un uçtuğu yükseklikte bir dilimi.</div>
+
+<h2 class="sayfa">6. Simülasyonda otonom keşif</h2>
+<p>Gerçek odada otonom keşif çalıştırılmıyor (kural). Önce simülasyon: sanal bir drone, sanal bir köprü ve gerçek
+istasyon. Drone iki odalı bir sahnede kendi kararıyla gezdi (ideal algı: derinlik ve konum kusursuz; mantık
+sınanıyor).</p>
+<figure><img src="gorsel/sim_kesif_3b.jpg" alt="İki odalı keşfin sonu">
+  <figcaption>Keşfin sonu (312. saniye): yarı saydam gri gerçek sahne, renkli küpler istasyonun haritası (yüksekliğe
+  göre), siyah çizgi drone'un yolu, kırmızı koni kameranın görüşü. İki oda, aradaki geçiş, masa ve dolap haritada.
+  Yol iki odayı dolaşıp başlangıca dönüyor.</figcaption>
+</figure>
+<table>
+  <tr><th>Ölçü (iki oda, curious kipi, ideal algı)</th><th class="s">Değer</th></tr>
+  <tr><td>Süre (10 dakikalık bütçe)</td><td class="s">5,2 dk; başlangıca döndü</td></tr>
+  <tr><td>Durak, yol, bilinen alan</td><td class="s">8 durak, 13,5 m, 51 m²</td></tr>
+  <tr><td>Anahtar kare, zincir, döngü</td><td class="s">180; tek parça; 10 döngü</td></tr>
+  <tr><td>Çarpışma, dur komutu, kayıp kare</td><td class="s">0, 0, 0</td></tr>
+</table>
+<figure><img src="gorsel/sim_icl_tarama_3b.jpg" alt="ICL oturma odasında tarama">
+  <figcaption>ICL oturma odasında yerinde 360 tarama, bu kez Nested'in kendi derinliğiyle: koltuklar, masa ve duvarlar
+  haritada. Haritanın gerçek yüzeye uzaklığı ortanca 6–8 cm (simülasyon: yalnız fikir verir).</figcaption>
+</figure>
+
+<h2 class="sayfa">7. Son harita: Gaussian splatting</h2>
+<p>Küplü harita (TSDF) uçuş için doğru araç: boş mu, dolu mu? Ama göze kaba görünür. Uçuştan sonra, canlıda değil,
+aynı anahtar karelerden bir de Gaussian splatting haritası öğreniliyor: binlerce yarı saydam, renkli, yumuşak kenarlı
+leke; bakış açısına göre rengi değişebiliyor.</p>
+<figure><img src="gorsel/tum_gaussian_sinama.jpg" alt="Gerçek, Gaussian splatting, ağ">
+  <figcaption>Öğrenmeye girmeyen bir sınama karesi: gerçek görüntü, Gaussian splatting, küplü haritanın ağı (aynı
+  bakıştan).</figcaption>
+</figure>
+<table>
+  <tr><th>TUM fr3/long_office, 9 sınama karesi</th><th class="s">Gaussian splatting</th><th class="s">Küplü haritanın ağı</th></tr>
+  <tr><td>Benzerlik (PSNR; yüksek iyi)</td><td class="s">19,4 dB</td><td class="s">13,8 dB</td></tr>
+</table>
+<figure><img src="gorsel/tum_gaussian_tur.jpg" alt="Gaussian splatting turu">
+  <figcaption>Kameraların hiç bakmadığı bir açıdan (masanın üstünden): solda Gaussian splatting, sağda ağ.</figcaption>
+</figure>
+<div class="kutu basit"><b>Basitçe.</b> Küplü harita bir yap-boz maketi gibi: nerede duvar var, nerede yol var,
+kesin. Gaussian splatting ise o maketin üstüne sürülmüş binlerce boya lekesi: fotoğraf gibi görünür. İstasyonun
+pozları birkaç cm ve derece hatalı olduğundan öğrenme pozları da birlikte inceltiyor (ortanca 2,7 cm, 0,6°).</div>
+
+<h2 class="sayfa">8. Açık sorun: gerçek veride sahte engeller</h2>
+<div class="kutu uyari"><b>Bulgu.</b> Görselleştirme gerçek veride önemli bir sorunu gösterdi. Kameranın
+yüksekliğindeki bantta istasyonun engel hücrelerinin %75'i gerçek yüzeye 30 cm'den uzak; kameranın fiilen geçtiği
+yolun yakınında bile 554 "engel" var. Simülasyonda aynı oran %23'tü. Bu hâliyle otonom uçuşta planlayıcı odayı dolu
+sanar.</div>
+<p><b>Neden:</b> harita yalnız ölçülen yüzeyin hemen yakınını günceller. Tek bir kötü derinlik ölçümünün bıraktığı
+sahte yüzeyi sonraki bakışlar silemiyor.</p>
+<p><b>Çözüm yolu</b> (gerçek uçuştan önce, ikisi birlikte): doluluk eşiği (yalnız yüzeye çok yakın küpler dolu
+sayılsın) ve ışın boyunca boşluk oyma (kameradan yüzeye uzanan her ışın yolundaki küpleri "boş" oylasın).</p>
+
+<h2>9. Sıradaki adımlar</h2>
+<ol>
+  <li>Sahte engellerin çözümü ve simülasyonda yeniden sınama.</li>
+  <li>Ölçek taşımasının gerçek uçuşta açılması (veri sonucu olumlu; karar bekliyor).</li>
+  <li>İlk gerçek otonom uçuş: odada yerinde 360 tarama (keşif değil); kararı sahibinin.</li>
+  <li>Faz 7'nin raporu ve kalite kapısı; tam kapı, inceleme ve ana dala birleştirme.</li>
+</ol>
+
+<h2>10. Kalite</h2>
+<ul>
+  <li><b>ISO/IEC 25010:2023</b> hedefleriyle (işlevsel uygunluk, performans, güvenilirlik, emniyet …) her faz bir
+    kalite kapısından geçti: biçim, tip denetimi, testler, kapsam.</li>
+  <li><b>Bugün:</b> 644 test geçiyor, kapsam %94 (ekran kartı testleri ayrıca).</li>
+  <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
+  <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan
+    ve açık veri setinden (TUM).</li>
+</ul>
+<p class="alt">Videolar (ayrı dosyalar): simülasyonda iki odalı keşif (üç boyutlu ve iki boyutlu), ICL taraması,
+TUM'da haritalama süreci, Gaussian splatting turu.</p>
+
+</body>
+</html>

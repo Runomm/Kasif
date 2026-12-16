@@ -116,9 +116,10 @@ ama geçmişte duruyor).
   git push https://github.com/Runomm/Kasif.git main
   ```
 
-  Görsel listesinde yalnız `2.0/docs/sunum/gorsel/` altındaki iki veri seti görseli olmalı. Süzgeç aynı kaldıkça
-  aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse süzgeç ya da geçmiş değişmiştir:
-  zorlama, nedenini bul.
+  Görsel listesinde yalnız `2.0/docs/sunum/gorsel/` altındaki görseller olmalı: simülasyondan ve açık veri
+  setlerinden (TUM, EuRoC, ICL-NUIM); sahibinin odası hiçbirinde yok (2026-12-17'de proje sunumunun görselleri
+  eklendi). Süzgeç aynı kaldıkça aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse
+  süzgeç ya da geçmiş değişmiştir: zorlama, nedenini bul.
 - Köke yeni bir dosya eklenirse `KEEP` listesine de eklenir; yoksa public kopyaya girmez.
 
 ## Oturumlar ve hesaplar arası geçiş
