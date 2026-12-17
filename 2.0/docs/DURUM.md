@@ -978,18 +978,22 @@ Simülasyonun sayıları yalnız fikir verir.
   kalma oda görüntüleri var: bu depodan çalıştırılmaz. Ayrıca dalın farkı 90 dosya, ~10.500 satır; ultrareview'un
   varsayılan sınırı 500 dosya ve 8.000 satır. Yollar: yerel `/code-review` (bulut yok) ya da public kopyanın süzgeciyle
   ayrı bir kopyada, fark iki parçaya bölünerek ultrareview.
-  - **Sahibinin kararı:** "1.0'a codereview atmaya gerek [yok], sadece 2.0'ın olduğu bir kopya hazırla." Kopya:
-    `C:\Projects\Kasif_inceleme` (depo dışında, kendi başına bir klon; uzak deposu yok). Yapılışı AGENTS'ta ("Bulutta
-    kod incelemesi"). Denetim: 86 commit, tek kök (2.0'ın ilk commit'i), 1.0 dosyası 0, eski nesneler silindi, görseller
-    yalnız `2.0/docs/sunum/gorsel/`'deki 7 görsel (simülasyon, TUM, EuRoC, ICL), gizli dosya yok, 5,3 MB.
-  - **Parçalar** (yalnız `main`'e son birleştirmeden, 13 Aralık, bu yana değişenler): dal `inceleme-1` = `92a808a`
-    (Faz 7b–7d'ye dek; `main`'e göre 58 dosya, 6.237 satır), dal `inceleme-2` = dalın 17 Aralık'taki ucu
-    (`inceleme-1`'e göre 62 dosya, 4.666 satır). Kopyada `main` = `8054b4e` (asıl depoda `8af27cb`).
-  - **Çalıştırma (sahibi):** uygulamada `C:\Projects\Kasif_inceleme` klasöründe yeni bir oturum; açık dal `inceleme-1`:
-    `/code-review ultra main`. Sonra `git -C C:\Projects\Kasif_inceleme switch inceleme-2` ve
-    `/code-review ultra inceleme-1`. Taban `origin`'den aranıp bulunamazsa commit kimliğiyle:
-    `8054b4e02b1205b7798eae994c43f97dfa5323d3` ve `92a808a546cdb703cb0f4d320d8fd93d56ee4177`. Bulgular bu çalışma
-    kopyasında düzeltilir; kopyada iş yapılmaz, inceleme bitince silinebilir.
+  - **Sahibinin kararları:** "1.0'a codereview atmaya gerek [yok], sadece 2.0'ın olduğu bir kopya hazırla." Sonra
+    (Faz 0–6 neden dışarıda diye sorunca): "sadece bugünkü halini inceleyelim şuan çalışan code-base'de ne varsa o
+    review edilir eski halini review etmenin bir anlamı yok." Bu yüzden ilk hazırlanan kopya (süzülmüş geçmişle, yalnız
+    13 Aralık'tan beri değişenler) silindi.
+  - **Kopya:** `C:\Projects\Kasif_inceleme\grup1`, `grup2`, `grup3`; her biri geçmişsiz, iki commit'lik ayrı bir depo
+    (yapılışı AGENTS'ta, "Bulutta kod incelemesi"; betik `data\araclar\hali_yolu_20261217\grup_kur.sh`). Ağaç dalın
+    `1e2850f` hâli. Denetim: kodun 94 dosyasının (src, scripts, köprü) her biri tam bir grupta; görseller yalnız
+    `2.0/docs/sunum/gorsel/`'deki 7 görsel (simülasyon, TUM, EuRoC, ICL); gizli dosya ve 1.0 yok; uzak depo yok; yazar
+    yapay.
+  - **Gruplar:** 1, algılama ve konum (motor, Nested, kare seçici, zincir, ölçek, döngü kapama, harita, kayıt): 21
+    dosya, 5.125 satır. 2, istasyon, emniyet, otopilot, planlayıcı, köprü (Kotlin dahil): 35 dosya, 6.560 satır. 3, veri
+    setleri, ölçüm, kalibrasyon, simülasyon, görselleştirme, betikler: 38 dosya, 6.560 satır. Testler (~11.600 satır)
+    ve belgeler dışarıda; testler istenirse iki grup daha (ücretli).
+  - **Çalıştırma (sahibi):** her klasörde ayrı bir oturum; `grupN` klasöründe `/code-review ultra taban-N`. Üç koşu,
+    3 ücretsiz hakkın hepsi. Bulgular bu çalışma kopyasında düzeltilir; kopyalarda iş yapılmaz, inceleme bitince
+    silinebilir.
 
 ## Gece günlüğü (2026-12-16/17)
 

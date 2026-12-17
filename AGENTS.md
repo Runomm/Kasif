@@ -125,16 +125,16 @@ ama geçmişte duruyor).
 ### Bulutta kod incelemesi (ultrareview)
 
 Bulutta inceleme (`/code-review ultra`) asıl depodan çalıştırılmaz: yerel depo buluta bütün dallarıyla ve geçmişiyle
-yüklenir, geçmişte 1.0'ın oda görüntüleri var (2026-12-17'de Claude Code'un belgesinden doğrulandı). Sahibi isterse
-yukarıdaki süzgeçle depo dışında ayrı bir kopya hazırlanır (sahibinin kararı, 2026-12-17; kopyanın yeri DURUM'da):
+yüklenir, geçmişte 1.0'ın oda görüntüleri var (2026-12-17'de Claude Code'un belgesinden doğrulandı). İncelenen,
+kodun bugünkü hâlidir; eski hâlleri incelenmez (sahibinin kararı, 2026-12-17). Kopyanın yeri ve parçaları DURUM'da.
 
-- Klon `--no-tags --single-branch --branch main`, sonra `git fetch --no-tags origin <dal>:<ad>`; `git remote remove
-  origin` (taban `origin`'den aranırsa süzülmemiş geçmiş gelmesin). Süzgeç iki dala birlikte: `-- main <ad>`.
-- Süzgecin yedeği silinir: `refs/original/` altındaki refler (`git update-ref -d`), `git reflog expire --expire=now
-  --all`, `git gc --prune=now`. Denetim: 1.0 dosyası geçen commit 0, eski 6a87c9e nesnesi yok, görsel listesi
-  yukarıdaki gibi, gizli dosya (`*.local.toml`, `local.properties`, `.env`) yok.
-- Ultrareview'un varsayılan sınırı 500 dosya ve 8.000 değişen satır: fark büyükse ara commit'lerde dallara bölünür;
-  taban komutta açıkça verilir (`/code-review ultra <dal ya da commit>`). Bulgular asıl çalışma kopyasında düzeltilir.
+- Bugünkü ağaç, yukarıdaki `KEEP` yollarıyla dışarı alınır (`git -c core.autocrlf=false archive <dal> 2.0 README.md
+  AGENTS.md CLAUDE.md .gitignore LICENSE`); geçmiş hiç taşınmaz. Denetim: görsel listesi yukarıdaki gibi, gizli dosya
+  (`*.local.toml`, `local.properties`, `.env`) ve 1.0 yok.
+- Ultrareview'un varsayılan sınırı 500 dosya ve 8.000 değişen satır: kod gruplara bölünür. Her grup için depo dışında
+  geçmişsiz, iki commit'lik ayrı bir depo: taban (grubun dosyaları yok) ve uç (ağacın tamamı); yazar yapay
+  (`inceleme`), uzak depo yok. Komut tabanı açıkça verir (`/code-review ultra taban-N`); inceleme yalnız grubun
+  dosyalarını inceler, deponun geri kalanı bağlamdır. Bulgular asıl çalışma kopyasında düzeltilir.
 
 ## Oturumlar ve hesaplar arası geçiş
 
