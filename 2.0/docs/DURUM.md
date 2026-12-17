@@ -977,7 +977,19 @@ Simülasyonun sayıları yalnız fikir verir.
   your repository history across all branches" (code.claude.com, claude-code-on-the-web). Asıl deponun geçmişinde 1.0'dan
   kalma oda görüntüleri var: bu depodan çalıştırılmaz. Ayrıca dalın farkı 90 dosya, ~10.500 satır; ultrareview'un
   varsayılan sınırı 500 dosya ve 8.000 satır. Yollar: yerel `/code-review` (bulut yok) ya da public kopyanın süzgeciyle
-  ayrı bir kopyada, fark iki parçaya bölünerek ultrareview (sahibinin kararı).
+  ayrı bir kopyada, fark iki parçaya bölünerek ultrareview.
+  - **Sahibinin kararı:** "1.0'a codereview atmaya gerek [yok], sadece 2.0'ın olduğu bir kopya hazırla." Kopya:
+    `C:\Projects\Kasif_inceleme` (depo dışında, kendi başına bir klon; uzak deposu yok). Yapılışı AGENTS'ta ("Bulutta
+    kod incelemesi"). Denetim: 86 commit, tek kök (2.0'ın ilk commit'i), 1.0 dosyası 0, eski nesneler silindi, görseller
+    yalnız `2.0/docs/sunum/gorsel/`'deki 7 görsel (simülasyon, TUM, EuRoC, ICL), gizli dosya yok, 5,3 MB.
+  - **Parçalar** (yalnız `main`'e son birleştirmeden, 13 Aralık, bu yana değişenler): dal `inceleme-1` = `92a808a`
+    (Faz 7b–7d'ye dek; `main`'e göre 58 dosya, 6.237 satır), dal `inceleme-2` = dalın 17 Aralık'taki ucu
+    (`inceleme-1`'e göre 62 dosya, 4.666 satır). Kopyada `main` = `8054b4e` (asıl depoda `8af27cb`).
+  - **Çalıştırma (sahibi):** uygulamada `C:\Projects\Kasif_inceleme` klasöründe yeni bir oturum; açık dal `inceleme-1`:
+    `/code-review ultra main`. Sonra `git -C C:\Projects\Kasif_inceleme switch inceleme-2` ve
+    `/code-review ultra inceleme-1`. Taban `origin`'den aranıp bulunamazsa commit kimliğiyle:
+    `8054b4e02b1205b7798eae994c43f97dfa5323d3` ve `92a808a546cdb703cb0f4d320d8fd93d56ee4177`. Bulgular bu çalışma
+    kopyasında düzeltilir; kopyada iş yapılmaz, inceleme bitince silinebilir.
 
 ## Gece günlüğü (2026-12-16/17)
 

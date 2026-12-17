@@ -122,6 +122,20 @@ ama geçmişte duruyor).
   süzgeç ya da geçmiş değişmiştir: zorlama, nedenini bul.
 - Köke yeni bir dosya eklenirse `KEEP` listesine de eklenir; yoksa public kopyaya girmez.
 
+### Bulutta kod incelemesi (ultrareview)
+
+Bulutta inceleme (`/code-review ultra`) asıl depodan çalıştırılmaz: yerel depo buluta bütün dallarıyla ve geçmişiyle
+yüklenir, geçmişte 1.0'ın oda görüntüleri var (2026-12-17'de Claude Code'un belgesinden doğrulandı). Sahibi isterse
+yukarıdaki süzgeçle depo dışında ayrı bir kopya hazırlanır (sahibinin kararı, 2026-12-17; kopyanın yeri DURUM'da):
+
+- Klon `--no-tags --single-branch --branch main`, sonra `git fetch --no-tags origin <dal>:<ad>`; `git remote remove
+  origin` (taban `origin`'den aranırsa süzülmemiş geçmiş gelmesin). Süzgeç iki dala birlikte: `-- main <ad>`.
+- Süzgecin yedeği silinir: `refs/original/` altındaki refler (`git update-ref -d`), `git reflog expire --expire=now
+  --all`, `git gc --prune=now`. Denetim: 1.0 dosyası geçen commit 0, eski 6a87c9e nesnesi yok, görsel listesi
+  yukarıdaki gibi, gizli dosya (`*.local.toml`, `local.properties`, `.env`) yok.
+- Ultrareview'un varsayılan sınırı 500 dosya ve 8.000 değişen satır: fark büyükse ara commit'lerde dallara bölünür;
+  taban komutta açıkça verilir (`/code-review ultra <dal ya da commit>`). Bulgular asıl çalışma kopyasında düzeltilir.
+
 ## Oturumlar ve hesaplar arası geçiş
 
 İş birden çok Claude hesabı ve oturumu arasında sırayla sürer (sahibinin kararı, 2026-12-05); aynı anda tek oturum
