@@ -184,8 +184,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         algıdaki ölçek kaymasının nedeni. Düzeltme `a728edf`: gimbal 5°/s'den hızlı eğilirken zemin ölçülmüyor
         (`chain.TILT_DPS`). [x] Sahibinin kararı (2026-12-17): kuralın yerine zemin yüksekliği düzleme uzaklıkla
         ("halı yolu"), pazartesiyi beklemeden. [x] Uygulama (`d6f46e9`; "Gündüz çalışması (2026-12-17)").
-     7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla. Önce inceleme:
-        yerel `/code-review` ya da süzülmüş kopyada ultrareview ("Gündüz çalışması (2026-12-17)"; sahibinin kararı).
+     7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla. [x] İnceleme
+        (2026-12-17): yerel `/code-review high`, altı bulgu düzeltildi ("Gündüz çalışması (2026-12-17)"). Sırada:
+        sahibinin onayıyla birleştirme.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
      2. 7c'nin kalanı: iki kipin birkaç sahnede karşılaştırılması (rastgele yerleşimli iki ve üç oda). Taramanın
@@ -994,6 +995,31 @@ Simülasyonun sayıları yalnız fikir verir.
   - **Çalıştırma (sahibi):** her klasörde ayrı bir oturum; `grupN` klasöründe `/code-review ultra taban-N`. Üç koşu,
     3 ücretsiz hakkın hepsi. Bulgular bu çalışma kopyasında düzeltilir; kopyalarda iş yapılmaz, inceleme bitince
     silinebilir.
+  - **Sahibi ultrareview'dan vazgeçti:** "ultrareviewdan vazgeçtim sen buradan high review den devam et". Kopyalar
+    silindi; `C:\Projects\Kasif_inceleme` boş klasör olarak kaldı (başka bir süreç tutuyordu), elle silinebilir.
+    Gerekirse `grup_kur.sh` yeniden kurar.
+- **Yerel inceleme** (`/code-review high`; dalın `main`'e göre farkı, güvenlikle ilgili dosyalar satır satır; büyük
+  simülasyon, görselleştirme ve Gaussian splatting dosyalarına yalnız göz atıldı). Altı bulgu, sahibinin onayıyla
+  ("evet, altısını da düzelt") hepsi düzeltildi:
+  1. Planlayıcı: başlangıç kesitin (8 m) dışındaysa kenara kırpılıyordu; dönüş süresi kenardan ölçülüyor, dönüş yolu
+     kenarda bitiyordu. `survey(..., reach=home)`: kesit başlangıcı 1 m payla kapsar.
+  2. İlk bayrak: ToF okuyup ölçek hiç doğrulanmazsa harita hiç çizilmiyor, otopilot haritasız taramayı sürdürüyordu.
+     Doğrulanmamış ölçekle çizmek yerine (sahibinin ilk bayrak kuralı): bir turluk ölçek bakışından sonra ToF okuyor
+     ama ölçek doğrulanmadıysa otopilot görevi başlatmaz, "ölçek doğrulanamadı" deyip bırakır. ToF yoksa tarama sürer.
+     Elle uçuşta öğüt "kamerayı yere eğ" der (harita yine çizilmez).
+  3. Barometre tanığı: zemin görünmeyen okumalar hafızayı değiştiriyordu (ilk okuma "zemin" oluyordu), kabul edilen
+     ilk fark iki kez sayılıyordu. Zemin görünmeyen okuma artık tanığa gelmez; ölçüm bir kez girer; bekleyen uzun okuma
+     yalnız uzun okumaların listesinde (masadan kalkışta sıfırlama ve yükseklik çapasının "unut"u korunuyor).
+  4. Otopilot: dönüşte zaman sınırı yoktu. Kalan açının en yüksek hızla süresinin 2 katı + 5 s etkin sürede bitmezse
+     `StuckError`: otopilot nedeniyle bırakır ("dur"da beklenen süre sayılmaz). Yolda ilerleme (`_go`) harita geride
+     kalınca bilerek bekliyor; ona aynı sınır konmadı.
+  5. Öğüt: otonom kipte de "kamerayı yere eğ" diyordu. Bekçi kipi öğüde verir; otonomda "otopilot yere bakıyor",
+     tazeleme öğüdü yok.
+  6. Ölçüm kipi: ToF'suz eski kayıtlarda ilk 10 anahtar kare çizilmiyordu. Kayıtta ToF yoksa (`recorded_tof`) ölçek ve
+     ilk bayrak kullanılmaz.
+  Birim testleri ve belgeler (PLANLAYICI, OTOPILOT, OLCEK, UYARI, ISTASYON) güncellendi. Tam kapı
+  (`data\araclar\hali_yolu_20261217\kapi_tam_inceleme.log`): 689 testin 688'i geçti, kapsam %96,06; kalan tek test
+  ortama bağlı yeniden başlama süresi (11,0 s; kurulum 8,9 s).
 
 ## Gece günlüğü (2026-12-16/17)
 
