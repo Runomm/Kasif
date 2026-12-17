@@ -81,7 +81,14 @@ class Advisor:
             who = "otopilot yere bakıyor" if autonomous else "kamerayı yere eğ"
             out.append(Advice("ölçek", f"Ölçek bekleniyor: {who}; harita, ToF ölçeği doğrulayınca çizilir."))
         elif not autonomous and SCALE_STALE_MS < status.scale_age_ms < math.inf and tof:  # hiç ölçülmediyse ToF'suz
-            out.append(Advice("ölçek eski", "Ölçek tazelenmeli: zemini gören bir yerde kamerayı bir an yere eğ."))
+            age = status.scale_age_ms / 1000.0
+            out.append(
+                Advice(
+                    "ölçek eski",
+                    f"Bir an yere bak: ölçek {age:.0f} s'dir ToF'la doğrulanmadı. Zemini gören bir yerde kamerayı yere "
+                    "eğ, harita doğru boyda kalsın.",
+                )
+            )
         return out
 
     def _rate(self, sample: protocol.Telemetry | None) -> float:

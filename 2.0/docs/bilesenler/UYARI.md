@@ -19,7 +19,8 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
   2. **harita geride:** "Harita geride: yavaşla, yetişmesini bekle."
   3. **yeniden bak:** "Kuzeydoğu yönüne (45°) yavaşça yeniden bak."
   4. **ölçek:** "Ölçek bekleniyor: kamerayı yere eğ; harita, ToF ölçeği doğrulayınca çizilir." ya da **ölçek eski:**
-     "Ölçek tazelenmeli: zemini gören bir yerde kamerayı bir an yere eğ."
+     "Bir an yere bak: ölçek 75 s'dir ToF'la doğrulanmadı. Zemini gören bir yerde kamerayı yere eğ, harita doğru boyda
+     kalsın." (sahibinin isteği, 2026-12-17: ne yapılacağı, neden ve ne zamandır)
 - `Advisor.turn_dps`: son ölçülen bakış dönüş hızı (arayüz gösterir).
 
 ## Nasıl çalışır

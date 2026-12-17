@@ -43,7 +43,11 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 - **DJI ve köprü anahtarı:** `android_bridge/local.properties` (1.0 ve 2.0) içindeki DJI uygulama anahtarı ve köprü
   anahtarı (`BRIDGE_KEY`), `2.0\kasif.local.toml`'daki `[bridge] key` asla commit'lenmez, yazdırılmaz. DJI Fly
   decompile edilmez.
-- **Uçuş:** uçuş kararı sahibinindir. Gerçek odada otonom keşif çalıştırılmaz.
+- **Uçuş:** uçuş kararı sahibinindir. Ajanlar gerçek uçuşu kendileri başlatmaz; otopilotu (tarama ya da keşif)
+  sahibi başlatır. Yazılımda kip kilidi yoktur; kumandanın çubuğuna dokununca kontrol pilota geçer (sahibinin kararı,
+  2026-12-17: "otonom keşfi ben istersem yaparım … drone'a herhangi bir kilit koyma").
+- **Kalite önce:** tarih hedefi kaliteden ödün verdirmez; her zaman tam ve doğru çözüm uygulanır, kısa yola sapılmaz
+  (sahibinin sözü, 2026-12-17).
 - **Simülasyon:** otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta. Simülasyonun hata oranları yalnız
   fikir verir; sahibi aksini söylemedikçe kararlarda dikkate alınmaz, ama kayıtları tutulur ve analiz edilir: hata
   neye göre artıyor, neye göre azalıyor (sahibinin kuralı, 2026-12-13).

@@ -102,7 +102,9 @@ def test_scale_asks_to_look_down() -> None:
     advisor = Advisor()
     assert codes(advisor.advise(status(scale_ready=False))) == ["ölçek"]
     assert advisor.advise(status(telemetry=tof, scale_age_ms=30_000.0)) == []
-    assert codes(advisor.advise(status(telemetry=tof, scale_age_ms=61_000.0))) == ["ölçek eski"]
+    stale = advisor.advise(status(telemetry=tof, scale_age_ms=61_000.0))
+    assert codes(stale) == ["ölçek eski"]
+    assert stale[0].text.startswith("Bir an yere bak: ölçek 61 s'dir ToF'la doğrulanmadı.")  # ne, neden, ne zamandır
     assert advisor.advise(status(telemetry=telem(T, 0.0), scale_age_ms=61_000.0)) == []  # ToF yok
     assert advisor.advise(status(telemetry=tof)) == []  # hiç ölçülmedi
 

@@ -112,13 +112,16 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 
 **Şimdi sıradaki (2026-12-17 akşam; sahibinin istekleri, "Sahibin kararları (2026-12-17 akşam)"; hedef: pazartesiden
 önce simülasyonda eğitim ve ilk gerçek uçuş):**
-1. [ ] **Simülasyonlu istasyon:** sim kipi (sol üstte; açılınca kapanmaz; uçuşta açılamaz), 5 test odası ve kalkış
-   noktası seçimi, simde elle uçuş, otopilot düğmesi (tarama ve keşif), haritanın durumunu gösteren pencere.
+1. [ ] **Simülasyonlu istasyon** (sahibinin onayı: "evet başla"): sim kipi (sol üstte; açılınca kapanmaz; uçuşta
+   açılamaz), 5 test odası ve kalkış noktası seçimi, klavyeyle uçuş (simde ve gerçek uçuşta), otopilot düğmesi (tarama ve
+   keşif), haritanın durumunu gösteren pencere. Köprüye USB'den bağlanma.
 2. [ ] **Yarı otonom elle uçuş:** istasyon pilota nereye gideceğini söyler; pilot gider, bakışları (aşağı, ileri,
    yukarı, sağa sola dönüş) drone kendisi yapar; öğütler (yavaşla, yavaş dön, zincir koptu: son konuma dön).
 3. [ ] **Sahte engeller** (6f doluluk eşiği, soru 9 ışın boyunca boşluk oyma, 6g gerçek veri) simülasyonla.
-4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (2026-12-17). [ ] Hotspot'la masada el sıkışma; drone ve kumandayla
-   görüntü, telemetri, gimbal komutu.
+4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (2026-12-17). [ ] USB'den bağlanma (G1 değişikliği; sahibinin kararı), yeni
+   sürümün kurulumu ve USB'den el sıkışma; drone ve kumandayla görüntü, telemetri, gimbal komutu.
+4a. [ ] **Eksik inceleme** (sahibinin isteği): simülasyon, görselleştirme, Gaussian splatting ve testler ayrıntılı.
+4b. [ ] **DURUM'un temizliği:** yapılmış maddeler silinmez, "[x] (kim, tarih)" diye işaretlenir.
 5. [ ] Sahibinin simülasyonda eğitimi; ilk gerçek otonom uçuş (yerinde 360 tarama; sahibinin kararı).
 6. [ ] **Faz 7'nin kalanı:** iki kipin farklı sahnelerde karşılaştırması, doğal dokulu çok odalı sahne, hızın hataya
    etkisi; Faz 7'nin raporu, PDF sunumu ve kalite kapısı.
@@ -1066,13 +1069,39 @@ Simülasyonun sayıları yalnız fikir verir.
   reddedildi ("yerel ağdan gelmeyen bağlantı"; bilerek, gevşetilmedi). Telefon ve bilgisayar ayrı ağlardaydı
   (10.190.153.x ve 10.196.72.x): el sıkışma, bilgisayar telefonun hotspot'una bağlanınca denenecek; drone ve kumanda
   açıkken görüntü, telemetri ve gimbal komutu da. Betik: `data\araclar\hali_yolu_20261217\masa_testi.py`.
-- **İlk gerçek otonom uçuş pazartesiden önce** (sahibinin isteği), simülasyonda eğitimden sonra. AGENTS'a göre gerçek
-  odada otonom keşif yapılmaz: ilk uçuş yerinde 360 taramadır (sahibinin kararı).
+- **İlk gerçek otonom uçuş pazartesiden önce** (sahibinin isteği), simülasyonda eğitimden sonra. Claude'un önerisi: ilk
+  uçuş yerinde 360 tarama (simde en çok sınanan iş). Sahibinin sonraki kararı: otonom keşfi de isterse yapar, yazılımda
+  kilit yok (aşağıda, "ikinci tur"; AGENTS, "Uçuş").
 - **Küçük kararlar** (poz grafiğinin döngüsüz çözülmesi, "ölçek tazelenmeli"nin 60 s'si, kalkış tahtasının ilk
   bayrağa tanıklığı) ve "dürüst not": sahibi basitçe açıklanmasını istedi (yanıt yazışmada).
 - **İstasyonun bugünkü hâli gösterildi** (sahibinin isteği): simülasyonla açılıp iki ekran görüntüsü yollandı (iki oda,
   otopilot 360; Nested'le zincir bir kez koptu, bekçi "dur" dedi, otopilot bilinen bakışlara döndü). Araç
   `data\araclar\hali_yolu_20261217\istasyon_goster.py`.
+
+## Sahibin kararları (2026-12-17 akşam, ikinci tur)
+
+- **İstasyonu kendisi açacak** ("ben görmedim? nasıl açacağımı gösterirsen sen çalışırken ben arka planda kendim onunla
+  uğraşabilirim"): komutlar yazışmada (`scripts\simulasyon.py --sahne iki_oda`, sonra `scripts\istasyon.py --canli
+  127.0.0.1`; asıl klasörün 2.0'ında). İstasyon açıkken ekran kartı onda: Claude bu sırada Nested'li test koşmaz.
+- **Simülasyonun yakaladığı hatanın açıklaması:** onaylandı.
+- **Klavyeyle komut gerçek uçuşta da:** "gerçek uçuşta da klavyeden komut verilebilmeli 1.0'da olduğu gibi".
+- **Köprü USB'den de bağlansın:** "usb üzerinden bağlanmayı kabul etsin o kadarına gerek yok". G1 değişti: özel ağdaki
+  aynı alt ağın yanında telefonun içinden (127/8, `adb forward`) gelen bağlantı da kabul edilir; kimlik doğrulaması her
+  durumda gerekir ([KOPRU](bilesenler/KOPRU.md)).
+- **Sahte engeller:** "hem veri sıkıntılı hem de harita da bir sorun var gibi gözüküyor" (gerçek veride %75, simde %23).
+  Önce haritanın kuralı simle düzeltilir, sonra hem veri setiyle hem gerçek uçuş verisiyle sınanır.
+- **Kalite önce:** "pazartesiden önce bitirme hedefi seni kaliteden ödün vermeye itmesin her zaman tam ve doğru çözümü
+  uygula kısa yola sapıp kaliteden ödün verme" (AGENTS, "Kalite önce").
+- **Otonom keşif için kilit yok:** "otonom keşfi ben istersem yaparım ancak yarı-otonomda da belirttiğin gibi çubuklara
+  dokunulduğunda kontrol bana geçer. drone'a herhangi bir kilit koyma" (AGENTS, "Uçuş" güncellendi).
+- **Poz grafiğinin döngü beklemeden çözülmesi:** Claude'un önerisi onaylandı: yeni simle denenip karar verilecek.
+- **"Ölçek tazelenmeli" 60 s:** "tamam", ama ileti daha bilgilendirici olacak ("bir an yere bak, ölçek tazelenmeli"
+  gibi).
+- **Eksik inceleme:** göz atılan yerler (simülasyon, görselleştirme, Gaussian splatting, testler) de ayrıntılı
+  incelenecek, "eksik bir yer kalmasın".
+- **DURUM'un temizliği:** "yapılmış olanları silme ama yapıldı diye işaretle … kim tarafından ne zaman yapıldı
+  şeklinde"; daha iyi öneriye açık.
+- **Simülasyonlu istasyon:** "evet başla" (klavyeyle elle uçuş, 5 oda).
 
 ## Gece günlüğü (2026-12-16/17)
 
