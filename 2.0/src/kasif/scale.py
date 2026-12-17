@@ -6,7 +6,11 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
 
 - Nested'in yüksekliği (floor_height): karenin derinliğinden noktalar çıkarılır, gimbalin yönüyle dünyaya döndürülür
   (kamera merkezde kalır). Yukarı bakan ve ufkun en az MIN_FLOOR_DEG altında görülen yüzeyler arasında en alçak
-  kalabalık düzey zemindir; kameranın yüksekliği o düzeye uzaklıktır. Zemin yeterince görünmüyorsa ölçüm yok.
+  kalabalık düzey zemindir. O düzeyin noktalarına bir düzlem uydurulur; kameranın yüksekliği düzleme dik uzaklıktır
+  ("halı yolu"; sahibinin kararı, 2026-12-17). Gimbalin eğimi yalnız noktaları seçer: birkaç derece kayık olsa da
+  uzaklık değişmez. Eskiden yükseklik gimbalin yukarısına izdüşümdü; video ile telemetri arasındaki farkın payı
+  bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin 1,2 m'de ~5 cm kısa çıkıyordu (simülasyon, 2026-12-17). Zemin
+  yeterince görünmüyorsa ölçüm yok.
 - ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
 - Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
@@ -44,7 +48,9 @@ from kasif.engine import Floats, Floats32, Result
 FLAT_DEG = 15.0  # normali yukarıyla bundan küçük açı yapan yüzey yatay sayılır
 BIN_M = 0.02  # yükseklik dağılımının dilimi
 FLOOR_SHARE = 0.05  # zemin düzeyi, derinliği geçerli noktaların en az bu kadarını toplamalı
-FLOOR_BAND_M = 0.05  # zeminin yüksekliği, bulunan düzeyin bu kadar çevresindeki noktaların ortancası
+WIDE_M = 0.15  # zemin düzlemi önce bulunan düzeyin bu kadar çevresindeki noktalarla kurulur: eğim kayıkken uzaktaki
+# zemin düzeyden ayrılır, dar bant onu keserdi
+TIGHT_M = 0.03  # ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyanın kenarı ve gürültü dışarıda)
 MIN_BELOW_M = 0.2  # zemin kameradan en az bu kadar aşağıda aranır
 MIN_FLOOR_DEG = 20.0  # zemin noktası ufkun en az bu kadar altında görülmeli: D uçuşunda kamera 2,2 m'de ileri
 # bakarken zemin 6 m'den ötede yatık görünüyordu, Nested onu kısa buldu, ölçek 1,42 çıktı (doğrusu ~1,08); aşağı bakışta
@@ -74,9 +80,9 @@ CARRY_STEP = 0.20  # ... bir ölçümde en çok bu oranda: yanlış bulunmuş bi
 
 
 def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floats) -> float | None:
-    """Kameranın zemine yüksekliği (derinliğin biriminde) ya da zemin yeterince görünmüyorsa None. depth: (h, w),
-    optik eksen boyunca; intrinsics: 3 × 3, derinliğin boyunda; attitude: kameradan dünyaya dönme (gimbal); up:
-    dünyada yukarı (birim vektör)."""
+    """Kameranın zemin düzlemine dik uzaklığı (derinliğin biriminde) ya da zemin yeterince görünmüyorsa None. depth:
+    (h, w), optik eksen boyunca; intrinsics: 3 × 3, derinliğin boyunda; attitude: kameradan dünyaya dönme (gimbal;
+    yalnız zemin noktalarını seçer); up: dünyada yukarı (birim vektör)."""
     h, w = depth.shape
     v, u = np.mgrid[0:h, 0:w]
     z = depth.astype(np.float64)
@@ -97,9 +103,10 @@ def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floa
     heights = floor @ world_up  # kameraya göre, yukarı artı
     across_m = np.linalg.norm(floor - heights[:, None] * world_up, axis=1)  # yatay uzaklık
     steep = np.degrees(np.arctan2(-heights, across_m)) >= MIN_FLOOR_DEG  # yatık bakılan zemine güvenilmez
-    heights = heights[(heights < -MIN_BELOW_M) & steep]
-    need = FLOOR_SHARE * int(valid.sum())
-    if heights.size < max(need, 1):
+    keep = (heights < -MIN_BELOW_M) & steep
+    floor, heights = floor[keep], heights[keep]
+    need = max(FLOOR_SHARE * int(valid.sum()), 3)  # düzlem en az üç noktayla
+    if heights.size < need:
         return None
     edges = np.arange(heights.min(), -MIN_BELOW_M + 2 * BIN_M, BIN_M)
     counts = np.convolve(np.histogram(heights, edges)[0], np.ones(3), "same")  # üç dilimlik kayan toplam
@@ -110,8 +117,22 @@ def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floa
     while peak + 1 < counts.size and counts[peak + 1] >= counts[peak]:  # en alçak kalabalık düzeyin tepesine çık
         peak += 1
     level = (edges[peak] + edges[peak + 1]) / 2
-    band = heights[np.abs(heights - level) <= FLOOR_BAND_M]
-    return float(-np.median(band))
+    chosen = floor[np.abs(heights - level) <= WIDE_M]
+    for _ in range(2):  # düzlemi uydur, ona yakın noktalarla yeniden: uzaklık artık gimbalin eğimine bağlı değil
+        center, normal = _plane(chosen)
+        chosen = floor[np.abs((floor - center) @ normal) <= TIGHT_M]
+        if chosen.shape[0] < need:
+            return None
+    center, normal = _plane(chosen)
+    if abs(normal @ world_up) < np.cos(np.radians(FLAT_DEG)):  # düzlem yatay değil: zemin değil
+        return None
+    return float(abs(center @ normal))  # kameranın (merkez) düzleme dik uzaklığı
+
+
+def _plane(points: Floats) -> tuple[Floats, Floats]:
+    """Noktalara en küçük kareler düzlemi: üstündeki bir nokta (ağırlık merkezi) ve birim normali."""
+    center = points.mean(axis=0)
+    return center, np.linalg.svd(points - center, full_matrices=False)[2][2]
 
 
 class Scale:

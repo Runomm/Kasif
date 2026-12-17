@@ -415,29 +415,40 @@ def test_tof_error_ignores_the_step() -> None:
     assert scale.tof_error(1.2, 1.5) == pytest.approx(height / 1.5)
 
 
-@pytest.mark.parametrize("tilt_dps", [0.0, 30.0])
-def test_floor_is_not_measured_while_the_gimbal_tilts(tilt_dps: float) -> None:
-    """Simülasyon (2026-12-17): video ile telemetri arasındaki fark yanlış bilinirken (uçuşun ilk dönüşüne dek) gimbal
-    eğilirken karenin eğimi birkaç derece kayık alınır. Aşağı bakışa inen karede (5) eğim 3° kayıkken zemin 1,2 m yerine
-    ~1,14 m bulunur; o ölçüm alınırsa taşınan ölçek ~%3 kayar ve ToF'un adımı içinde kaldığı için geri dönmez. Gimbal
-    TILT_DPS'ten hızlı eğilirken zemin ölçülmez, ölçek doğru kalır."""
+def turned(axis: list[float], degrees: float) -> np.ndarray:
+    """axis çevresinde degrees kadar dönme (Rodrigues)."""
+    k = np.array(axis) / np.linalg.norm(axis)
+    cross = np.array([[0.0, -k[2], k[1]], [k[2], 0.0, -k[0]], [-k[1], k[0], 0.0]])
+    angle = np.radians(degrees)
+    return np.eye(3) + np.sin(angle) * cross + (1 - np.cos(angle)) * cross @ cross
+
+
+@pytest.mark.parametrize("degrees", [0.0, 1.0, 3.0])
+def test_floor_ignores_a_wrong_attitude(degrees: float) -> None:
+    """Halı yolu (2026-12-17): yükseklik zemin düzlemine dik uzaklık, gimbalin eğimi yalnız noktaları seçer. Eğim
+    birkaç derece kayık da olsa (video ile telemetri arasındaki farkın payı bilinmezken gimbal eğilince) zemin aynı.
+    Eskiden gimbalin yukarısına izdüşümle 1,2 m'deki zemin 1°'de ~2 cm, 3°'de ~6 cm kısa çıkıyordu."""
     intrinsics, size = camera()
-    tilt = np.radians(3.0)
-    wrong = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(tilt), -np.sin(tilt)], [0.0, np.sin(tilt), np.cos(tilt)]])
+    truth = scan_pose(0)  # 1,2 m'de, 35° aşağı
+    depth = Room().depth(truth, intrinsics, size)
+    attitude = truth[:3, :3] @ turned([1.0, 0.0, 0.3], degrees)  # kamerada: çoğu eğim, biraz yuvarlanma
+    assert scale.floor_height(depth, intrinsics, attitude, UP) == pytest.approx(1.2, abs=0.002)
+
+
+def test_a_wrong_attitude_does_not_move_the_carried_scale() -> None:
+    """Gecenin hatası (simülasyon, 2026-12-17): aşağı bakışa inen karede (5) eğim 3° kayık. İzdüşümle zemin 1,2 m yerine
+    ~1,14 m çıkıyor, taşınan ölçek ~%3 kayıyor ve ToF'un adımı içinde kaldığı için geri dönmüyordu. Düzleme uzaklıkla
+    zemin doğru: ölçek kaymaz."""
+    intrinsics, size = camera()
     links = chain.Chain(FakeEngine(scan_pose), up=UP, scale=scale.Scale(carry=True))
     for i in range(12):
         truth = scan_pose(i)
         height = float(truth[2, 3])
-        moving = i == 5
-        attitude = truth[:3, :3] @ wrong if moving else truth[:3, :3]
-        tof = height - scale.TOF_OFFSET_M
-        placement = links.add(i, IMAGE, chain.Clues(attitude, None, height, tof, tilt_dps=tilt_dps if moving else 0.0))
+        attitude = truth[:3, :3] @ turned([1.0, 0.0, 0.0], 3.0) if i == 5 else truth[:3, :3]
+        placement = links.add(i, IMAGE, chain.Clues(attitude, None, height, height - scale.TOF_OFFSET_M))
     assert placement.result is not None
     share = float(np.median(placement.result.depth[-1] / Room().depth(truth, intrinsics, size)))
-    if tilt_dps > chain.TILT_DPS:
-        assert share == pytest.approx(1.0, abs=0.002)
-    else:
-        assert share > 1.02  # kayık zeminle ölçülseydi
+    assert share == pytest.approx(1.0, abs=0.002)
 
 
 @pytest.mark.parametrize("carry", [False, True])

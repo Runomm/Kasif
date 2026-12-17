@@ -73,9 +73,6 @@ UP_NED = (0.0, 0.0, -1.0)  # KDA'da yukarı
 HOLD_M = 0.4  # DJI konum tutarken drone bu çemberin dışına çıkmaz (karar 0011; ±0,3 m'si OPTI denemesiyle ölçülecek)
 CAMERA_ARM_M = 0.08  # kamera gövdenin dönme ekseninden bu kadar önde: yerinde dönüşte en çok iki katı kadar kayar
 SPEED_FACTOR, SPEED_MARGIN_M = 1.5, 0.3  # Nested'in yatay yolu DJI'ınkinin 1,5 katı + 0,3 m'yi aşamaz (hız denetimi)
-TILT_DPS = 5.0  # gimbal bundan hızlı eğilirken zemin ölçülmez: video ile telemetri arasındaki farkın bilinmeyen payı
-# (ilk dönüşe dek 185 ms sayılır, gerçekte 95–190 ms) karenin eğimini kaydırır. 30°/s'de 65 ms'lik pay ~2°: 1,2 m'deki
-# zemin ~5 cm kısa bulunur (simülasyon, 2026-12-17). 5°/s'de 100 ms'lik pay 0,5° (~1 cm).
 
 
 @dataclass(frozen=True)
@@ -89,7 +86,6 @@ class Clues:
     t: float = math.nan  # karenin anı (köprü saati, ms)
     steady_since: float = math.inf  # DJI'ın konum kaynağı ne zamandan beri güvenilir (hız denetimi; kasif.selector)
     held_since: float = math.inf  # ... ne zamandan beri konum tutuyor: çubuk ortada (yatay denetim)
-    tilt_dps: float = 0.0  # karenin ±0,15 s çevresinde gimbalin en hızlı eğilmesi, °/s (kasif.selector; zemin ölçümü)
 
 
 @dataclass(frozen=True)
@@ -200,16 +196,15 @@ class Chain:
         return placement
 
     def _measure(self, placement: Placement, clues: Clues) -> Placement:
-        """ToF'la ölçeğin ölçümü (zemin görünüyorsa ve gimbal eğilmiyorsa: TILT_DPS) ve yükseklik çapası (ölçüm kabul
-        edildiyse). Sonuç: kare, çapa uygulandıysa yüksekliği düzeltilmiş."""
+        """ToF'la ölçeğin ölçümü (zemin görünüyorsa) ve yükseklik çapası (ölçüm kabul edildiyse). Sonuç: kare, çapa
+        uygulandıysa yüksekliği düzeltilmiş."""
         result = placement.result  # yeni kare pencerenin sonuncusu; derinliği pencerenin çarpanıyla çarpılmış
         if self.scale is None or result is None:
             return placement
         if self.up is None:  # zemin aranamaz: ölçek yalnız taşınır
             self.scale.keep(result)
             return placement
-        tilting = clues.tilt_dps > TILT_DPS  # karenin eğimi güvenilmez: zemin kayık bulunur
-        floor = None if tilting else floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
+        floor = floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
         raw = None if floor is None else floor / placement.factor
         accepted = self.scale.add(clues.tof, clues.altitude, raw, self._pitch(clues))
         tof = clues.tof
@@ -343,20 +338,13 @@ class Chain:
 
 def clues(keyframe: Keyframe) -> Clues:
     """Kare seçicinin anahtar karesinden zincirin telemetrisi: gimbalin yönü, kaba yer değişimi (KDA), barometre,
-    ToF, karenin anı, DJI'ın konum tutması ve gimbalin eğilme hızı."""
+    ToF, karenin anı ve DJI'ın konum tutması."""
     gimbal = keyframe.frame.gimbal
     assert gimbal is not None  # seçici açıları bilinmeyen kareyi almaz
     frame = keyframe.frame
     rotation = camera_rotation(gimbal[1], gimbal[2])
     return Clues(
-        rotation,
-        keyframe.moved,
-        frame.altitude,
-        frame.tof,
-        frame.t,
-        keyframe.steady_since,
-        keyframe.held_since,
-        keyframe.tilt_dps,
+        rotation, keyframe.moved, frame.altitude, frame.tof, frame.t, keyframe.steady_since, keyframe.held_since
     )
 
 

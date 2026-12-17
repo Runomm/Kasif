@@ -43,7 +43,8 @@ flowchart LR
   30 kez fizik adımı atar, 10 kez telemetri yollar, 10 kez görüntü çizer. Görüntü telemetriden 120 ms geç varır:
   gerçek uçuşta 95–190 ms, fark tahmincisi bunu bulmalı ([FARK](FARK.md)). Tahminci ilk dönüşe dek 185 ms sayar;
   o arada gimbal eğilirken karenin eğimi ~2° kayık alınıyor ve ideal algıda bile ölçek ara sıra %3–4 kayıyordu.
-  Simülasyonun yakaladığı bu hata düzeltildi: zincir gimbal eğilirken zemini ölçmez (2026-12-17; [OLCEK](OLCEK.md)).
+  Simülasyonun yakaladığı bu hata düzeltildi: zemin yüksekliği düzleme uzaklıkla ölçülüyor, eğimden etkilenmiyor
+  (2026-12-17; [OLCEK](OLCEK.md)).
 - **Sanal drone** (`kasif.sim.drone.Drone`):
   - Hız komutu gövde ekseninde gelir (ileri, sağ, yukarı, dönüş hızı) ve köprünün sınırlarıyla kırpılır (3 m/s, 2 m/s,
     60°/s).

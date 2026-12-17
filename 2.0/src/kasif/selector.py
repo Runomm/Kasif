@@ -86,7 +86,6 @@ class Keyframe:
     moved: Floats  # m, KDA: başlangıçtan beri kaba yer değişimi; yatayı hızın tümlevi, dikeyi barometreden (yoksa 0)
     steady_since: float = math.inf  # DJI'ın konum kaynağı ne zamandan beri güvenilir (köprü saati, ms); değilse sonsuz
     held_since: float = math.inf  # ... ne zamandan beri konum tutuyor: güvenilir ve sağ çubuk (yatay) ortada
-    tilt_dps: float = 0.0  # çekildiği anın ±0,15 s çevresinde gimbalin en hızlı eğilmesi (aşağı-yukarı), °/s
 
 
 @dataclass
@@ -97,9 +96,7 @@ class _Entry:
     moved: Floats  # başlangıçtan beri yatay yer değiştirme (hızın tümlevi), m
     steady_since: float = math.inf  # Keyframe.steady_since
     held_since: float = math.inf  # Keyframe.held_since
-    tilt_speed: float | None = None  # önceki kareden bu kareye gimbalin eğilme hızı, °/s
     turn: float = math.nan  # ±0,15 s'deki en hızlı dönüş; karar anında doldurulur
-    tilt: float = math.nan  # ±0,15 s'deki en hızlı eğilme; karar anında doldurulur
     sharpness: float = math.nan
 
 
@@ -157,13 +154,11 @@ class Selector:
     def push(self, frame: Frame) -> list[Keyframe]:
         view = None if frame.gimbal is None else camera_rotation(frame.gimbal[1], frame.gimbal[2])[:, 2]
         previous = self._window[-1] if self._window else None
-        speed = tilt = moved = None
+        speed = moved = None
         if previous is not None:
             seconds = (frame.t - previous.frame.t) / 1000
             if view is not None and previous.view is not None and seconds > 0:
                 speed = _angle(previous.view, view) / seconds
-            if frame.gimbal is not None and previous.frame.gimbal is not None and seconds > 0:
-                tilt = abs(frame.gimbal[1] - previous.frame.gimbal[1]) / seconds
             velocity = frame.velocity
             step = np.zeros(2) if velocity is None or seconds <= 0 else np.array(velocity[:2]) * seconds
             moved = previous.moved + step
@@ -173,7 +168,7 @@ class Selector:
         since = (math.inf, math.inf) if previous is None else (previous.steady_since, previous.held_since)
         steady_since = (since[0] if math.isfinite(since[0]) else frame.t) if steady else math.inf
         held_since = (since[1] if math.isfinite(since[1]) else frame.t) if held else math.inf
-        entry = _Entry(frame, view, speed, np.zeros(2) if moved is None else moved, steady_since, held_since, tilt)
+        entry = _Entry(frame, view, speed, np.zeros(2) if moved is None else moved, steady_since, held_since)
         if self._altitude is None:
             self._altitude = frame.altitude
         self._window.append(entry)
@@ -204,7 +199,6 @@ class Selector:
             self.rejected["telemetri yok"] += 1  # dönüş hızı bilinmiyor: şüpheli
             return []
         entry.turn = max((e.speed for e in span if e.speed is not None), default=0.0)
-        entry.tilt = max((e.tilt_speed for e in span if e.tilt_speed is not None), default=0.0)
         out: list[Keyframe] = []
         if self._candidates:
             first = self._candidates[0]
@@ -302,7 +296,6 @@ class Selector:
             moved,
             entry.steady_since,
             entry.held_since,
-            entry.tilt,
         )
         self._last, self._last_moved = keyframe, entry.moved
         if not weak:

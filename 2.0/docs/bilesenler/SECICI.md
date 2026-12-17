@@ -30,8 +30,6 @@ flowchart LR
   - kare;
   - bakış yönü (birim vektör, kuzey-doğu-aşağı);
   - dönüş hızı: çekildiği anın ±0,15 s çevresindeki en yüksek değer, °/s;
-  - eğilme hızı: aynı aralıkta gimbalin eğiminin en hızlı değişimi, °/s (zincir, gimbal 5°/s'den hızlı eğilirken
-    zemini ölçmez: [OLCEK](OLCEK.md));
   - netlik;
   - zayıf mı: iyi kare gelmedi, eldekilerin en iyisi alındı (karar 0011: bağlantı karesi olamaz);
   - adım: önceki anahtar kareye bakış açısı, ° (bakış sıçraması; pencere kurulurken kullanılır);
@@ -167,14 +165,13 @@ görmüyor (k50–k54'teki 0,26–0,30 m'lik tırmanışta hız 0 okundu); barom
 
 ## Testler
 
-`tests/unit/test_selector.py`, 18 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
+`tests/unit/test_selector.py`, 17 test, ~1 s. Sentetik kareler: 30 kare/s; görüntü dokulu (net), bulanık, düz ya da
 karanlık.
 
 - 10°/s'lik yavaş dönüş: her 15°'de bir anahtar kare, hiçbiri zayıf değil, hiçbir kare reddedilmiyor.
 - İstek: kımıldamayan kamerada istenince sıradaki iyi kare anahtar kare olur ("istek"), istek bir kez karşılanır.
 - 60°/s'lik dönüş: dönüşteki kareler reddediliyor; yerine dönüş bitip 0,15 s geçince gelen ilk iyi kare alınıyor; adım
   (90°) bildiriliyor.
-- Eğilme hızı yalnız gimbalin eğiminden: 20°/s'lik inişte seçilen anahtar karede 20°/s, bakış dönerken 0.
 - Hiç bitmeyen hızlı dönüş: 2 s sonra zayıf anahtar kare; zayıf olmayanların hepsi 30°/s'den yavaş.
 - Açıları bilinmeyen ve kullanılamayan kareler hiç seçilmiyor.
 - Düz duvar (netlik ~0) kabul ediliyor; bulanık kare 0,3 m'de ("yakın") ve 1 m'de 1 m/s ile ("yakında hızlı")

@@ -34,8 +34,19 @@ flowchart LR
    döndürülür (kamera merkezde kalır). Her noktanın yüzey yönü komşu noktalardan bulunur; yönü yukarıyla 15°'den küçük
    açı yapanlar yatay yüzeydir (zemin, masanın üstü). Yalnız ufkun en az 20° altında görülen noktalar sayılır: yatık
    görülen zemini Nested kısa buluyor (D uçuşu, aşağıda). Yatay noktaların yükseklik dağılımında en alçak kalabalık
-   düzey (noktaların en az %5'i, 6 cm'lik dilimde) zemindir; kameranın yüksekliği o düzeydeki noktaların ortancasıdır.
-   Masa da yataydır ama zeminden yüksektir; en alçağı seçmek onu ayırır.
+   düzey (noktaların en az %5'i, 6 cm'lik dilimde) zemindir. Masa da yataydır ama zeminden yüksektir; en alçağı seçmek
+   onu ayırır.
+   - **Halı yolu** (sahibinin kararı, 2026-12-17): o düzeyin ±15 cm'sindeki noktalara bir düzlem uydurulur, sonra
+     düzleme 3 cm'den yakın noktalarla iki kez yeniden. Kameranın yüksekliği düzleme dik uzaklıktır. Benzetme: yeri düz
+     bir halı gibi görüp gözden halıya en kısa mesafeyi ölçmek; başın eğimini birkaç derece yanlış bilsen de mesafe
+     değişmez. Gimbalin eğimi yalnız noktaları seçer (yatay mı, ufkun altında mı). Düzlem yatay çıkmazsa (yukarıyla
+     15°'den büyük açı) ölçüm yok.
+   - Neden: eskiden yükseklik, noktaların gimbalin yukarısına izdüşümünün ortancasıydı. Eğim 1° kayıkken 1,2 m'deki zemin
+     ~2 cm kısa çıkıyordu. Video ile telemetri arasındaki farkın payı uçuşun ilk dönüşüne dek bilinmez (185 ms sayılır,
+     gerçekte 95–190 ms); gimbal o arada eğilirse karenin eğimi ~2° kayar. Simülasyonda (2026-12-17 gecesi) bu, bir
+     ölçümde taşınan ölçeği ~%3–4 kaydırdı; fark ToF'un adımı içinde kaldığı için geri dönmedi. İlk düzeltme gimbal
+     eğilirken zemini ölçmemekti (`a728edf`); ölçümlerin %15–25'ini atıyordu, halı yolu onun yerine geçti. İdeal algıda
+     curious keşfi 3/3 temiz; 31 Ekim'de ToF'la biraz daha tutarlı (ToF/yükseklik MAD 0,065'e karşı 0,073).
 2. **ToF'un yüksekliği:** ToF + 2,3 cm. Algılayıcı kameradan biraz aşağıda: C kaydında ToF, tahtaya göre ölçülen
    yükseklikten 2,3 cm az okudu ([TAHTA](TAHTA.md)).
 3. **Altta eşya var mı:** ToF eşyanın üstünde eşyayı ölçer. İki tanık bakar:
@@ -108,7 +119,8 @@ sabit kalır ([HARITA](HARITA.md)).
 
 ## Önemli işlevler
 
-- `scale.floor_height(depth, intrinsics, attitude, up)`: kameranın zemine yüksekliği ya da None (zemin görünmüyor).
+- `scale.floor_height(depth, intrinsics, attitude, up)`: kameranın zemin düzlemine dik uzaklığı ya da None (zemin
+  görünmüyor).
 - `scale.Scale.add(tof, altitude, floor)`: bir ölçüm; alındıysa True. `value`: ölçeğin kestirimi (ortanca);
   `factor`: zincire uygulanan çarpan; `count`: ortancadaki ölçüm.
 - `scale.Anchor.correct(segment, height, measured)`: yükseklik çapasının düzeltmesi.
@@ -126,6 +138,8 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `FLAT_DEG` | 15° | yatay sayılan yüzeyin yukarıyla en büyük açısı |
 | `FLOOR_SHARE` | %5 | zemin düzeyinin geçerli noktalar içindeki en küçük payı |
 | `MIN_BELOW_M` | 0,2 m | zemin kameradan en az bu kadar aşağıda aranır |
+| `WIDE_M` | 15 cm | zemin düzlemi önce düzeyin bu kadar çevresindeki noktalarla (eğim kayıkken uzaktaki zemin düzeyden ayrılır) |
+| `TIGHT_M` | 3 cm | ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyanın kenarı ve gürültü dışarıda) |
 | `TOF_RANGE_M` | 8 m | ToF'un menzili |
 | `TOF_OFFSET_M` | 2,3 cm | kameranın ToF algılayıcısından yüksekliği (C kaydı) |
 | `JUMP_M` | 15 cm | tanıkların ToF'u tutma payı (dikey denetimdeki `CLIMB_M` gibi) |
@@ -150,11 +164,6 @@ açık; veri testinde `--tasima`.
 ## Hata durumları
 
 - Zemin görünmüyorsa (yukarı ya da ufka bakış, zemin payı az) ölçüm yok; ölçek eskisi gibi kalır.
-- Gimbal eğilirken (karenin ±0,15 s çevresinde 5°/s'den hızlı; `chain.TILT_DPS`) ölçüm yok: karenin eğimi, video ile
-  telemetri arasındaki farkın bilinmeyen payı kadar kayık olabilir (fark ilk dönüşe dek 185 ms sayılır, gerçekte
-  95–190 ms). 1,2 m'de −35° bakışta her 1° kayma zemini ~2 cm kısa buldurur. Simülasyonda (2026-12-17) gimbal 30°/s
-  eğilirken 65 ms'lik pay tek bir yanlış düzeltmeyle taşınan ölçeği %4 kaydırıyordu; ToF'un adımı içinde kaldığı için
-  geri dönmüyordu.
 - ToF yoksa (DJI kullanmıyor), sıfırsa (drone yerde) ya da 8 m'den uzaksa ölçüm yok.
 - Hiç ölçüm yoksa ölçek 1: zincir Nested'in ölçeğiyle çalışır (ToF'suz platform, menzil dışı).
 
@@ -166,6 +175,9 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   dümdüz aşağı bakışta da doğru.
 - `test_floor_is_the_lowest_crowded_level_not_a_table`: odanın ortasında 0,7 m'lik masa varken zemin seçilir.
 - `test_no_floor_when_looking_up`: yukarı bakışta None.
+- `test_floor_ignores_a_wrong_attitude` (0°, 1°, 3°): eğim kayıkken de zemin 1,2 m (±2 mm); eski izdüşüm 1,177,
+  1,156, 1,140 m buluyordu. `test_a_wrong_attitude_does_not_move_the_carried_scale`: gecenin hatası; aşağı bakışa inen
+  karede eğim 3° kayık, taşınan ölçek kaymıyor (izdüşümle ~%3 kayıyordu).
 - `test_scale_is_the_median_of_trusted_ratios`: ortanca; ToF yokken, menzil dışında, zemin yokken ölçüm alınmaz.
 - `test_furniture_below_is_rejected`: masanın üstünde ToF 0,7 m azalınca ölçüm alınmaz; barometre kayınca Nested ToF'u
   doğrular, ölçüm alınır.
@@ -192,8 +204,7 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_half_of_the_carried_error` (hatanın yarısı, en
   çok %20; hatasız ölçüm değiştirmez); `test_tof_heals_a_bad_window` (bir pencerede yeni kare %30 kısa: hata taşınır,
   aşağı bakışların ToF'u düzeltir, 8 kare sonra her bakış ToF'un adımı içinde, aşmaz); `test_tof_error_ignores_the_step`
-  (okumanın ±5 cm'si içinde hata yok); `test_floor_is_not_measured_while_the_gimbal_tilts` (eğimi 3° kayık karenin
-  ölçümü alınsa ölçek ~%3 kayar; gimbal eğilirken alınmaz);
+  (okumanın ±5 cm'si içinde hata yok);
   `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
   taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
   kopmuyor, şüpheli kare yok).
