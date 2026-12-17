@@ -110,7 +110,20 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
 
-**Şimdi sıradaki (2026-12-13):**
+**Şimdi sıradaki (2026-12-17 akşam; sahibinin istekleri, "Sahibin kararları (2026-12-17 akşam)"; hedef: pazartesiden
+önce simülasyonda eğitim ve ilk gerçek uçuş):**
+1. [ ] **Simülasyonlu istasyon:** sim kipi (sol üstte; açılınca kapanmaz; uçuşta açılamaz), 5 test odası ve kalkış
+   noktası seçimi, simde elle uçuş, otopilot düğmesi (tarama ve keşif), haritanın durumunu gösteren pencere.
+2. [ ] **Yarı otonom elle uçuş:** istasyon pilota nereye gideceğini söyler; pilot gider, bakışları (aşağı, ileri,
+   yukarı, sağa sola dönüş) drone kendisi yapar; öğütler (yavaşla, yavaş dön, zincir koptu: son konuma dön).
+3. [ ] **Sahte engeller** (6f doluluk eşiği, soru 9 ışın boyunca boşluk oyma, 6g gerçek veri) simülasyonla.
+4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (2026-12-17). [ ] Hotspot'la masada el sıkışma; drone ve kumandayla
+   görüntü, telemetri, gimbal komutu.
+5. [ ] Sahibinin simülasyonda eğitimi; ilk gerçek otonom uçuş (yerinde 360 tarama; sahibinin kararı).
+6. [ ] **Faz 7'nin kalanı:** iki kipin farklı sahnelerde karşılaştırması, doğal dokulu çok odalı sahne, hızın hataya
+   etkisi; Faz 7'nin raporu, PDF sunumu ve kalite kapısı.
+
+**Önceki liste (2026-12-13):**
 1. [x] Sahibinin kararları (2026-12-13): çoğu verildi; açıklama istenenler ve kalanlar "Sahibin kararları
    (2026-12-13)"de.
 2. [x] Commit, `main`'e birleştirme ve GitHub'a gönderim (sahibinin onayı, 2026-12-13).
@@ -1025,6 +1038,41 @@ Simülasyonun sayıları yalnız fikir verir.
   Birim testleri ve belgeler (PLANLAYICI, OTOPILOT, OLCEK, UYARI, ISTASYON) güncellendi. Tam kapı
   (`data\araclar\hali_yolu_20261217\kapi_tam_inceleme.log`): 689 testin 688'i geçti, kapsam %96,06; kalan tek test
   ortama bağlı yeniden başlama süresi (11,0 s; kurulum 8,9 s).
+
+## Sahibin kararları (2026-12-17 akşam)
+
+- **Sunuma "simülasyonun yakaladığı hata" kutusu:** "gerek yok" (hatanın ne olduğu yazışmada açıklandı).
+- **Simülasyonlu istasyon (yeni iş, en önce):** sahibi simülasyonda kendisi uçup sistemi öğrenmek istiyor ("nasıl ki
+  f-16, f-15, f35 pilotları ayrı ayrı eğitimden geçiyorsa benimde sistemi kullanmayı öğrenmem lazım"). İstekler:
+  1. 5 test odası; oyun gibi oda seçilir, kalkış noktasını sahibi seçer.
+  2. Elle uçuş ve otopilot arasında geçiş; otopilotun iki kipi: tarama (`6_sim_icl_tarama_3b.mp4` gibi) ve keşif
+     (`5_sim_iki_oda_kesif_3b.mp4` gibi). Gerçek uçuştaymış gibi haritalama.
+  3. Mevcut istasyonun üstüne kurulur (2.0'ın istasyonu, `kasif.panel`); elle ya da otonom, haritanın durumunu
+     gösteren bir pencere eklenir (`5_sim_iki_oda_kesif_3b.mp4`'teki gibi).
+  4. Simülasyon istasyona tümleşik: istasyon açılınca sol üst köşede "sim kipi" (DJI'ın kendi simülatöründen
+     bağımsız). Açılınca görüntü penceresine simülasyonun görüntüsü gelir; açıldıktan sonra istasyon kapatılıp açılana
+     dek kapatılamaz; uçuş sırasında sim kipine geçmek kesinlikle yasak.
+- **Sahte engeller (6f, soru 9, 6g):** "kesinlikle hemen yeni sim istasyonu oluşturulduktan sonra sim yardımıyla
+  çözülmesi gerekiyor". Sahibinin görüşü: nedeninin çoğu verinin istasyonun beklediği gibi gelmemesi (ani dönüşler,
+  yalnız yere bakarak hareket vb.); bunu sınamak için yakında bir test uçuşu yapacak.
+- **Yarı otonom elle uçuş:** istasyon gerçek uçuşa hazır olmalı ve pilotu yönlendirmeli ("yavaşla", "yavaş dön",
+  "zincir koptu, son konuma dön" …). Daha iyisi: "drone bana nereye gitmemi istediğini söyleyecek ve ben (manuel pilot)
+  gideceğim ardından drone kendisi aşağı, ileri ve yukarı bakma sağa sola dönme işlevlerini kendisi gerçekleştirecek
+  (yani manuel mod bile yarı otonom olmalı çünkü verinin kalitesi bizim için çok kritik)".
+- **Faz 7'nin kalanı:** "kesinlikle katılıyorum bunu da yapılacaklarda ekle" (iki kipin karşılaştırması, doğal dokulu
+  çok odalı sahne, hızın etkisi, rapor, sunum ve kapı).
+- **Köprü:** "poco laptopa bağlı kurulumu gerçekleştir ve gerekli testleri yap." Köprü 3.0.0 POCO X3 Pro'ya kuruldu
+  (2026-12-17 20:15; 2.0.1'in üstüne, `adb install -r`). USB üzerinden el sıkışma (`adb forward`) köprünün G1 kuralıyla
+  reddedildi ("yerel ağdan gelmeyen bağlantı"; bilerek, gevşetilmedi). Telefon ve bilgisayar ayrı ağlardaydı
+  (10.190.153.x ve 10.196.72.x): el sıkışma, bilgisayar telefonun hotspot'una bağlanınca denenecek; drone ve kumanda
+  açıkken görüntü, telemetri ve gimbal komutu da. Betik: `data\araclar\hali_yolu_20261217\masa_testi.py`.
+- **İlk gerçek otonom uçuş pazartesiden önce** (sahibinin isteği), simülasyonda eğitimden sonra. AGENTS'a göre gerçek
+  odada otonom keşif yapılmaz: ilk uçuş yerinde 360 taramadır (sahibinin kararı).
+- **Küçük kararlar** (poz grafiğinin döngüsüz çözülmesi, "ölçek tazelenmeli"nin 60 s'si, kalkış tahtasının ilk
+  bayrağa tanıklığı) ve "dürüst not": sahibi basitçe açıklanmasını istedi (yanıt yazışmada).
+- **İstasyonun bugünkü hâli gösterildi** (sahibinin isteği): simülasyonla açılıp iki ekran görüntüsü yollandı (iki oda,
+  otopilot 360; Nested'le zincir bir kez koptu, bekçi "dur" dedi, otopilot bilinen bakışlara döndü). Araç
+  `data\araclar\hali_yolu_20261217\istasyon_goster.py`.
 
 ## Gece günlüğü (2026-12-16/17)
 
