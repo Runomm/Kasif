@@ -77,6 +77,8 @@ def test_curious_exploration_looks_at_a_frontier_and_returns(tmp_path: Path) -> 
     assert report.collisions == 0
     journal = (tmp_path / "otopilot.jsonl").read_text(encoding="utf-8").splitlines()
     events = [json.loads(line) for line in journal]
-    assert events[0]["mode"] == "curious"
+    assert [event["event"] for event in events[:2]] == ["ölçek bakışı", "ölçek"]  # ilk bayrak (kasif.autopilot._settle)
+    assert events[1]["ready"]
+    assert next(event for event in events if event["event"] == "keşif")["mode"] == "curious"
     looks = [event for event in events if event["event"] == "bakış noktası"]
     assert report.places == 1 + len(looks)

@@ -166,7 +166,8 @@ Gerçek veride iki koşu karşılaştırıldı (A: taşımasız, B: taşımalı;
   <tr><td>V2_03 zor</td><td class="s">116,5 cm</td><td class="s">80,7 cm</td></tr>
 </table>
 <p>ToF'lu altı dizinin altısında iyileşiyor. ToF'suz dizilerde (TUM, ETH3D, ICL) sonuç karışık; 39 dizinin 25'inde
-yolun biçimi düzeliyor. Gerçek uçuşta açılıp açılmayacağı bu sunumdan sonra karara bağlanacak.</p>
+yolun biçimi düzeliyor. Sahibinin kararıyla (17 Aralık) gerçek uçuşta da açık: uçuşun başında ölçek ToF'la
+doğrulanmadan harita çizilmiyor, otopilot kalkışta önce yere bakıyor.</p>
 
 <h2>5. Haritayı görmek: drone'un gözü ve kuş bakışı</h2>
 <figure><img src="gorsel/tum_haritalama.jpg" alt="TUM ofisinde haritalama">
@@ -232,7 +233,7 @@ sayılsın) ve ışın boyunca boşluk oyma (kameradan yüzeye uzanan her ışı
 <h2>9. Sıradaki adımlar</h2>
 <ol>
   <li>Sahte engellerin çözümü ve simülasyonda yeniden sınama.</li>
-  <li>Ölçek taşımasının gerçek uçuşta açılması (veri sonucu olumlu; karar bekliyor).</li>
+  <li>Uçuşsuz masa testi: kameranın gimbale göre eğimi (eğim çapasının kararı).</li>
   <li>İlk gerçek otonom uçuş: odada yerinde 360 tarama (keşif değil); kararı sahibinin.</li>
   <li>Faz 7'nin raporu ve kalite kapısı; tam kapı, inceleme ve ana dala birleştirme.</li>
 </ol>
@@ -241,7 +242,8 @@ sayılsın) ve ışın boyunca boşluk oyma (kameradan yüzeye uzanan her ışı
 <ul>
   <li><b>ISO/IEC 25010:2023</b> hedefleriyle (işlevsel uygunluk, performans, güvenilirlik, emniyet …) her faz bir
     kalite kapısından geçti: biçim, tip denetimi, testler, kapsam.</li>
-  <li><b>Bugün:</b> 644 test geçiyor, kapsam %94 (ekran kartı testleri ayrıca).</li>
+  <li><b>Bugün:</b> 680 test (ekran kartı testleri dahil), 679'u geçiyor; kapsam %96. Kalan tek test makineye bağlı
+    bir süre: motorun yeniden başlaması 10,7 s, eşik 10 s.</li>
   <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
   <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan
     ve açık veri setinden (TUM).</li>
