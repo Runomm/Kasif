@@ -149,6 +149,15 @@ class MeshScene:
     def clearance(self, position: Floats) -> float:
         return float(self.distance(np.asarray(position, np.float64)[None, :])[0])
 
+    def cast(self, origins: Floats, directions: Floats) -> Floats:
+        """Işınların ilk yüzeye uzaklığı, m (çarpmayanınki sonsuz). origins ve directions KDA, (n, 3); yönler birim
+        (odaların planı ve kalkış noktasının denetimi, kasif.sim.rooms)."""
+        inside = np.concatenate(
+            [np.asarray(origins, np.float64) @ TO_NED, np.asarray(directions, np.float64) @ TO_NED], axis=1
+        )  # KDA → sahne (TO_NED dikgen)
+        hit = self._rays.cast_rays(o3d.core.Tensor(np.ascontiguousarray(inside, np.float32)))
+        return np.asarray(hit["t_hit"].numpy(), np.float64)
+
     def distance(self, points: Floats) -> Floats:
         """Noktaların (KDA, (n, 3)) en yakın yüzeye uzaklığı, m (çarpışma ve haritanın doğruluğu)."""
         inside = (np.asarray(points, np.float64) @ TO_NED).astype(np.float32)  # KDA → sahne (TO_NED dikgen)

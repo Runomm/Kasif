@@ -28,19 +28,16 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # kasif paketi kurulu değil; src'den okunur
 from kasif import config, protocol
 from kasif.autopilot import CURIOUS, FULL, HEADINGS, TURN_DPS
-from kasif.sim import analysis, icl, run
+from kasif.sim import analysis, rooms, run
 from kasif.sim.bridge import SimBridge
 from kasif.sim.scene import MeshScene
 
-ICL_START = (-1.9, 0.0, -1.33)  # KDA: odanın açık yeri, yerden 1,2 m, engelden ≥ 1 m (2026-12-14'te ızgarayla bulundu)
-BOX_START = (0.0, 0.0, -1.2)
-TWO_ROOMS_START = (-2.5, -1.0, -1.2)  # KDA: güneydeki odanın ortasına yakın, masadan 1,8 m
 REPORT_S = 5.0  # durum satırının aralığı
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Sanal köprü: simülasyondaki drone'u köprü gibi yayınlar.")
-    parser.add_argument("--sahne", choices=("icl", "kutu", "iki_oda"), default="icl", help="çizilen sahne")
+    parser.add_argument("--sahne", choices=[room.key for room in rooms.ROOMS], default="icl", help="çizilen sahne")
     parser.add_argument("--fps", type=int, default=10, help="video, kare/s")
     parser.add_argument("--gecikme", type=float, default=120.0, help="görüntünün telemetriden gecikmesi, ms")
     parser.add_argument("--adres", default="127.0.0.1", help="dinlenen adres")
@@ -64,16 +61,13 @@ def main(argv: list[str] | None = None) -> int:
         return _analyse(data / "simulasyon", args.analiz)
     if args.ciz is not None:
         return _draw(data / "simulasyon" / "kosular" / args.ciz)
-    if args.sahne == "icl":
-        prepared = data / "simulasyon" / "icl_oturma_odasi"
-        model = prepared / "living-room.obj"
-        if not model.exists():
-            model = icl.prepare(data / "veri_setleri" / "icl" / "living_room_model", prepared)
-        scene, start = MeshScene.load(model), ICL_START
-    elif args.sahne == "iki_oda":
-        scene, start = MeshScene.two_rooms(), TWO_ROOMS_START
-    else:
-        scene, start = MeshScene.box(), BOX_START
+    room = rooms.find(args.sahne)
+    try:
+        scene = rooms.Site.open(room, data).scene
+    except ValueError as error:
+        print(f"sahne kurulamadı: {error}")
+        return 1
+    start = room.start  # havada, odanın önerilen noktasında
     if args.ciz3b is not None:
         return _draw3d(data / "simulasyon" / "kosular" / args.ciz3b, scene)
     folder = data / "simulasyon" / "kosular" / datetime.now().strftime("%Y%m%d_%H%M%S")

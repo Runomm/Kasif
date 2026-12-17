@@ -34,6 +34,7 @@ TELEMETRY_HZ = 10  # DJI'ın telemetrisi
 SIZE = (1280, 720)  # Mini 3'ün yayını
 CAMERA = np.array([[962.962, 0.0, 642.418], [0.0, 961.113, 370.713], [0.0, 0.0, 1.0]])  # kalibrasyon/mini3-01
 DRONE_RADIUS_M = 0.15  # yüzeye bundan yaklaşan drone çarpmış sayılır
+LIFT_M = 0.001  # kalkışta ve inişte gövde alttaki yüzeyin DRONE_RADIUS_M'den bu kadar üstünde denetlenir
 RELEASE_S = 1.0  # yer istasyonu koptuktan bu kadar sonra sanal çubuk bırakılır (köprünün bekçisi)
 COMMANDS = frozenset({"gimbal", "stop", "vs_enable", "vs_disable", "takeoff", "land", "land_confirm"})
 
@@ -55,11 +56,13 @@ class SimBridge(BridgeServer):
         render_scale: float = 0.5,
         log: Path | None = None,
         offset_ms: float = 0.0,
+        flying: bool = True,
     ) -> None:
         """scene: çizilen ve ışınla sorgulanan sahne; start: kalkış noktası (KDA, m); fps: video; lag_ms: görüntünün
-        telemetriden gecikmesi; log: gerçek değerlerin günlüğü (JSONL)."""
+        telemetriden gecikmesi; log: gerçek değerlerin günlüğü (JSONL); flying: drone havada başlar (koşular) ya da
+        yerde, motorları kapalı (istasyonun sim kipi; kalkış takeoff komutuyla)."""
         self.scene = scene
-        self.drone = Drone(np.asarray(start, np.float64), yaw_deg=yaw_deg)
+        self.drone = Drone(np.asarray(start, np.float64), yaw_deg=yaw_deg, flying=flying)
         self.collisions = 0  # çarpışma: drone durduruldu
         self.frames = 0  # yollanan kare
         self.truth: dict[int, Floats] = {}  # karenin köprüye varış anı (ms; başlıktaki) → gerçek kamera pozu (KDA)
@@ -121,7 +124,7 @@ class SimBridge(BridgeServer):
                 below = self.scene.below(self.drone.position)
                 before = self.drone.position.copy()
                 self.drone.step(period, now / 1000.0, below)
-                if self.scene.clearance(self.drone.position) < DRONE_RADIUS_M:
+                if self._hits():
                     self.drone.position = before
                     self.drone.velocity[:] = 0.0
                     self.drone.hover()
@@ -148,6 +151,20 @@ class SimBridge(BridgeServer):
             wake += period
             if self._closed.wait(max(0.0, wake - time.monotonic())):
                 return
+
+    def _hits(self) -> bool:
+        """Drone bir yüzeye DRONE_RADIUS_M'den yakın mı (çarpma)? Yerde duran drone çarpmaz. Kalkışta ve inişte alttaki
+        yüzeye yakın olmak olağandır: alçaktaki drone, gövdesi alttaki yüzeyin DRONE_RADIUS_M üstüne kaldırılarak
+        denetlenir; yandaki duvar ve eşya yine çarpmadır. Öteki uçuşta zemine bu kadar inmek de çarpmadır."""
+        drone = self.drone
+        if not drone.flying:
+            return False
+        probe = drone.position
+        if drone.climb_to is not None:
+            below = self.scene.below(probe)
+            if below is not None and below < DRONE_RADIUS_M:
+                probe = probe - np.array([0.0, 0.0, DRONE_RADIUS_M - below + LIFT_M])  # KDA: yukarı eksi
+        return self.scene.clearance(probe) < DRONE_RADIUS_M
 
     def _render(self, pose: Floats) -> Image:
         """Sahneden görüntü: render_scale boyunda çizilir, yayının boyuna büyütülür."""

@@ -31,6 +31,7 @@ GIMBAL_MIN_DEG, GIMBAL_MAX_DEG = -90.0, 20.0  # köprünün sınırı (DroneLink
 CLIMB_MPS = 0.5  # kalkış ve inişte dikey hız
 TAKEOFF_M = 1.2  # kalkıştan sonra yerden yükseklik
 LANDED_M = 0.05  # yere bu kadar yaklaşınca indi
+PARKED_M = 0.04  # yerde duran drone'un kamerası yerden bu kadar yukarıda (LANDED_M'nin altında: inmiş sayılır)
 BATTERY_S = 30 * 60.0  # dolu pil bu kadar uçuşta biter
 TOF_MAX_M = 8.0  # ToF'un menzili (bundan uzaksa ölçüm yok)
 SENSOR_STEP = 0.1  # DJI hızı, yüksekliği ve ToF'u 0,1'lik adımla verir

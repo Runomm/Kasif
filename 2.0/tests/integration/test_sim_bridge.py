@@ -15,6 +15,7 @@ import pytest
 from kasif import calibration
 from kasif.live import LiveSource
 from kasif.sim.bridge import CAMERA, SimBridge
+from kasif.sim.drone import PARKED_M, TAKEOFF_M
 from kasif.sim.scene import MeshScene
 
 START = np.array([0.0, 0.0, -1.2])  # KDA: kutu odanın ortası, yerden 1,2 m
@@ -100,6 +101,27 @@ def test_watchdog_releases_the_virtual_stick_when_the_station_is_gone(room: Mesh
             source.command("vs_enable", {})
             wait_for(lambda: bridge.drone.virtual_stick)
         wait_for(lambda: not bridge.drone.virtual_stick, timeout=4.0)
+
+
+def test_drone_on_the_ground_takes_off_and_lands_without_collision(room: MeshScene) -> None:
+    """İstasyonun sim kipindeki gibi yerde başlayan drone: çubukla kalkmaz; kalkış komutuyla 1,2 m'ye çıkar, iniş
+    komutuyla iner. Kalkışta ve inişte alttaki zemin çarpma sayılmaz."""
+    with (
+        SimBridge(room, np.array([0.0, 0.0, -PARKED_M]), flying=False) as bridge,
+        LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source,
+    ):
+        assert source.wait_connected(5.0)
+        source.command("vs_enable", {})
+        wait_for(lambda: bridge.drone.virtual_stick)
+        fly(source, (0.0, 0.0, 1.0, 0.0), 0.5)
+        assert bridge.drone.position[2] == pytest.approx(-PARKED_M)
+        wait_for(lambda: source.last_telemetry is not None and source.last_telemetry.flying is False)
+        source.command("takeoff", {})
+        wait_for(lambda: bridge.drone.flying and bridge.drone.climb_to is None, timeout=12.0)
+        assert -bridge.drone.position[2] == pytest.approx(TAKEOFF_M, abs=0.05)
+        source.command("land", {})
+        wait_for(lambda: not bridge.drone.flying, timeout=12.0)
+        assert bridge.collisions == 0
 
 
 def test_drone_stops_at_a_wall(room: MeshScene) -> None:

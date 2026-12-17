@@ -1,0 +1,262 @@
+"""Simülasyonun test odaları (docs/SIM_ISTASYONU.md, "Odalar"): kurulumu, üstten planı, kalkış noktasının denetimi.
+
+İstasyonun sim kipinde sahibi bir oda seçer (oyunda bölüm seçer gibi) ve planda kalkış noktasını tıklar. Nokta
+denetlenir (Site.check): odanın içinde, zeminde (eşyanın üstü değil), üstünde en az HEADROOM_M tavan, çevresinde en
+az CLEAR_M boşluk. Drone orada yerde, motorları kapalı başlar (kasif.sim.bridge, flying=False). Koşular
+(scripts/simulasyon.py) aynı odaları kullanır; onlar havada, odanın önerilen noktasında başlar.
+
+Dünya KDA (kuzey, doğu, aşağı), metre; plan kuzey yukarıda, doğu sağda."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+import numpy.typing as npt
+
+from kasif.sim import icl
+from kasif.sim.drone import PARKED_M, TAKEOFF_M
+from kasif.sim.scene import MeshScene
+
+Floats = npt.NDArray[np.float64]
+Image = npt.NDArray[np.uint8]
+
+CLEAR_M = 0.5  # kalkış noktasının çevresinde duvar ve eşyaya en az bu kadar boşluk
+HEADROOM_M = 2.0  # kalkış noktasının üstünde en az bu kadar boşluk (tavan)
+FLOOR_TOL_M = 0.03  # zeminden bu kadar yüksek yüzey eşya sayılır
+CEILING_GAP_M = 0.03  # planın ışınları tavanın bu kadar altından atılır
+PLAN_CELL_M = 0.05  # planın çözünürlüğü
+EDGE_M = 0.04  # WALL_HEIGHTS'te yüzeye bu kadar yakın plan hücresi duvar (ya da uzun eşyanın kenarı) çizilir
+WALL_HEIGHTS = (1.2, 2.0)  # planda duvarların arandığı yükseklikler (yerden), m
+STEP_M = 0.1  # komşu hücreyle yüksekliği bu kadar farklı hücre eşyanın kenarı çizilir
+SIDE_HEIGHTS = (0.1, 0.3, 0.6, 0.9, 1.2, 1.5)  # çevredeki boşluğun denetlendiği yükseklikler (yerden), m
+SIDE_RAYS = 24  # her yükseklikte yatay ışın
+OUTSIDE, FLOOR, EDGE = (48, 48, 48), (226, 230, 232), (30, 30, 30)  # planın renkleri (BGR)
+FURNITURE_LOW, FURNITURE_HIGH = (150, 175, 196), (60, 80, 110)  # eşya: alçaktan yükseğe (BGR)
+GRID = (200, 204, 206)  # 1 m'lik ızgara
+
+
+@dataclass(frozen=True)
+class Room:
+    """Bir test odası. start: odanın içinde, önerilen kalkış noktasının üstünde havada bir nokta (KDA, m); koşular
+    orada başlar, istasyon odanın zeminini ve tavanını oradan bulur. yaw_deg: önerilen yön."""
+
+    key: str
+    name: str
+    size: str
+    purpose: str
+    start: tuple[float, float, float]
+    make: Callable[[Path], MeshScene]  # veri klasörü (data) → sahne
+    missing: Callable[[Path], str | None] = lambda data: None  # sahne kurulamıyorsa nedeni
+    yaw_deg: float = 0.0
+
+
+def _icl_model(data: Path) -> Path:
+    """ICL-NUIM oturma odasının hazır modeli; ilk kullanımda veri setinden hazırlanır (kasif.sim.icl)."""
+    prepared = data / "simulasyon" / "icl_oturma_odasi"
+    model = prepared / "living-room.obj"
+    if not model.exists():
+        model = icl.prepare(data / "veri_setleri" / "icl" / "living_room_model", prepared)
+    return model
+
+
+def _icl_missing(data: Path) -> str | None:
+    if (data / "simulasyon" / "icl_oturma_odasi" / "living-room.obj").exists():
+        return None
+    if (data / "veri_setleri" / "icl" / "living_room_model" / "living-room.obj").exists():
+        return None
+    return "ICL-NUIM'in modeli yok (data/veri_setleri/icl/living_room_model)"
+
+
+ROOMS = (
+    Room(
+        "kutu",
+        "Kutu oda",
+        "4 × 5 m, tavan 2,6 m",
+        "İlk deneme: boş, desenli duvarlar.",
+        (0.0, 0.0, -1.2),
+        lambda data: MeshScene.box(),
+    ),
+    Room(
+        "iki_oda",
+        "İki oda",
+        "5 × 9 m, tavan 2,6 m; bölmede 2,2 m'lik geçiş",
+        "Çok duraklı keşif, kapıdan geçiş; masa ve dolap.",
+        (-2.5, -1.0, -1.2),  # güneydeki odanın ortasına yakın, masadan 1,8 m
+        lambda data: MeshScene.two_rooms(),
+    ),
+    Room(
+        "icl",
+        "ICL oturma odası",
+        "~9 × 5,5 m (modelin sınırları), tavan ~2,8 m",
+        "Gerçekçi doku ve eşya (ICL-NUIM veri seti).",
+        (-1.9, 0.0, -1.33),  # odanın açık yeri, yerden 1,2 m, engelden ≥ 1 m (2026-12-14'te ızgarayla bulundu)
+        lambda data: MeshScene.load(_icl_model(data)),
+        _icl_missing,
+    ),
+)
+
+
+def find(key: str) -> Room:
+    for room in ROOMS:
+        if room.key == key:
+            return room
+    raise KeyError(f"böyle bir oda yok: {key}")
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Odanın üstten planı (BGR). Pikselin dünyadaki yeri: kuzey = north0 − y / scale, doğu = east0 + x / scale."""
+
+    image: Image
+    north0: float
+    east0: float
+    scale: float  # piksel / m
+
+    def pixel(self, north: float, east: float) -> tuple[int, int]:
+        return round((east - self.east0) * self.scale), round((self.north0 - north) * self.scale)
+
+    def world(self, x: float, y: float) -> tuple[float, float]:
+        return self.north0 - y / self.scale, self.east0 + x / self.scale
+
+
+@dataclass
+class Site:
+    """Kurulmuş bir oda: sahnesi, zemininin ve tavanının yüksekliği (KDA z'si; önerilen noktada ölçülür)."""
+
+    room: Room
+    scene: MeshScene
+    floor_z: float
+    ceiling_z: float
+
+    @classmethod
+    def open(cls, room: Room, data: Path) -> Site:
+        """Odayı kurar (ICL ilk kullanımda birkaç saniye hazırlanır). Kurulamıyorsa ValueError."""
+        reason = room.missing(data)
+        if reason is not None:
+            raise ValueError(reason)
+        scene = room.make(data)
+        point = np.asarray(room.start, np.float64)
+        down, up = scene.cast(np.stack([point, point]), np.array([[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]]))
+        if not (math.isfinite(down) and math.isfinite(up)):
+            raise ValueError(f"{room.name}: önerilen nokta odanın içinde değil")
+        return cls(room, scene, float(point[2] + down), float(point[2] - up))
+
+    def parked(self, north: float, east: float) -> Floats:
+        """Yerde duran drone'un yeri (KDA): zeminin PARKED_M üstü."""
+        return np.array([north, east, self.floor_z - PARKED_M])
+
+    def airborne(self, north: float, east: float) -> Floats:
+        """Kalkıştan sonraki yer (KDA): zeminin TAKEOFF_M üstü."""
+        return np.array([north, east, self.floor_z - TAKEOFF_M])
+
+    def check(self, north: float, east: float) -> str | None:
+        """Kalkış noktasının sorunu (sahibine gösterilen kısa bir cümle) ya da uygunsa None."""
+        top = np.array([[north, east, self.ceiling_z + CEILING_GAP_M]])
+        fall = float(self.scene.cast(top, np.array([[0.0, 0.0, 1.0]]))[0])
+        if not math.isfinite(fall):
+            return "Odanın dışı: odanın içinde bir yere tıkla."
+        height = self.floor_z - (self.ceiling_z + CEILING_GAP_M + fall)  # vuran yüzeyin zeminden yüksekliği
+        if height > FLOOR_TOL_M:
+            return f"Eşyanın üstü ({_m(height)} m): drone yerden kalkar, zemine tıkla."
+        if height < -FLOOR_TOL_M:
+            return "Zemin odanınkinden alçak: odanın zeminine tıkla."
+        ground = np.array([[north, east, self.floor_z - FLOOR_TOL_M]])
+        room = float(self.scene.cast(ground, np.array([[0.0, 0.0, -1.0]]))[0])
+        if not (math.isfinite(room) and room >= HEADROOM_M):  # sonsuz: üstü açık
+            return f"Tavan yok ya da alçak: üstünde en az {_m(HEADROOM_M)} m boşluk olmalı."
+        gap = self.side_gap(north, east)
+        if gap < CLEAR_M:
+            return f"Duvara ya da eşyaya {_m(gap)} m: çevresinde en az {_m(CLEAR_M)} m boşluk olmalı."
+        return None
+
+    def side_gap(self, north: float, east: float) -> float:
+        """Noktanın çevresindeki en yakın duvar ya da eşya, m: SIDE_HEIGHTS'te yatay ışınlar."""
+        angles = np.arange(SIDE_RAYS) * 2.0 * math.pi / SIDE_RAYS
+        directions = np.stack([np.cos(angles), np.sin(angles), np.zeros(SIDE_RAYS)], axis=1)
+        origins = np.array([[north, east, self.floor_z - h] for h in SIDE_HEIGHTS for _ in angles])
+        hits = self.scene.cast(origins, np.tile(directions, (len(SIDE_HEIGHTS), 1)))
+        return float(hits.min())
+
+    def plan(self, size: tuple[int, int]) -> Plan:
+        """Üstten plan, verilen boya sığacak ölçekte: zemin açık, eşya yüksekliğine göre koyu, duvarların ve eşyaların
+        kenarı siyah, odanın dışı koyu gri; 1 m'lik ızgara."""
+        low, high = self.scene.bounds
+        rows, columns = (math.ceil((high[k] - low[k]) / PLAN_CELL_M) for k in (0, 1))
+        north = high[0] - (np.arange(rows) + 0.5) * PLAN_CELL_M  # hücrelerin ortası; satır kuzeyden güneye
+        east = low[1] + (np.arange(columns) + 0.5) * PLAN_CELL_M
+        grid_n, grid_e = np.meshgrid(north, east, indexing="ij")
+        flat = np.stack([grid_n.ravel(), grid_e.ravel()], axis=1)
+        top = np.column_stack([flat, np.full(len(flat), self.ceiling_z + CEILING_GAP_M)])
+        fall = self.scene.cast(top, np.tile([0.0, 0.0, 1.0], (len(flat), 1)))
+        height = self.floor_z - (self.ceiling_z + CEILING_GAP_M + fall)
+        span = max(self.floor_z - self.ceiling_z, 1e-6)
+        share = np.clip(height / span, 0.0, 1.0)[:, None]
+        low_color, high_color = np.array(FURNITURE_LOW, np.float64), np.array(FURNITURE_HIGH, np.float64)
+        colors = np.where(
+            (height > FLOOR_TOL_M)[:, None], low_color + (high_color - low_color) * share, np.array(FLOOR, np.float64)
+        )
+        colors[~np.isfinite(fall)] = OUTSIDE
+        walls = np.zeros(len(flat), bool)
+        for h in WALL_HEIGHTS:
+            walls |= self.scene.distance(np.column_stack([flat, np.full(len(flat), self.floor_z - h)])) <= EDGE_M
+        # kapama: ince bir duvarın (ör. 15 cm'lik bölme) iki yüzü arasındaki hücre de dolu çizilir
+        kernel = np.ones((3, 3), np.uint8)
+        edges = cv2.morphologyEx(walls.reshape(rows, columns).astype(np.uint8), cv2.MORPH_CLOSE, kernel) > 0
+        # alçak eşyanın kenarı: komşu hücreyle yükseklik sıçrar
+        steps = np.nan_to_num(height.reshape(rows, columns), nan=0.0, posinf=0.0, neginf=0.0)
+        edges[:-1] |= np.abs(np.diff(steps, axis=0)) > STEP_M
+        edges[:, :-1] |= np.abs(np.diff(steps, axis=1)) > STEP_M
+        colors[edges.ravel() & np.isfinite(fall)] = EDGE
+        image = colors.reshape(rows, columns, 3).astype(np.uint8)
+        scale = min(size[0] / columns, size[1] / rows)  # piksel / hücre
+        shown = cv2.resize(image, (round(columns * scale), round(rows * scale)), interpolation=cv2.INTER_NEAREST)
+        plan = Plan(np.ascontiguousarray(shown), float(high[0]), float(low[1]), scale / PLAN_CELL_M)
+        _grid(plan, low, high)
+        return plan
+
+
+def mark(plan: Plan, north: float, east: float, yaw_deg: float, ok: bool) -> Image:
+    """Planın kalkış noktalı kopyası: uygunsa yeşil drone (burnu yaw_deg yönünde), değilse kırmızı çarpı."""
+    image = plan.image.copy()
+    x, y = plan.pixel(north, east)
+    radius = max(6, round(0.25 * plan.scale))
+    if ok:
+        yaw = math.radians(yaw_deg)
+        nose = (x + round(radius * 1.6 * math.sin(yaw)), y - round(radius * 1.6 * math.cos(yaw)))
+        cv2.circle(image, (x, y), radius, (60, 160, 60), -1, cv2.LINE_AA)
+        cv2.arrowedLine(image, (x, y), nose, (20, 90, 20), 3, cv2.LINE_AA, tipLength=0.45)
+    else:
+        for a, b in (((-1, -1), (1, 1)), ((-1, 1), (1, -1))):
+            start = (x + a[0] * radius, y + a[1] * radius)
+            end = (x + b[0] * radius, y + b[1] * radius)
+            cv2.line(image, start, end, (40, 40, 210), 3, cv2.LINE_AA)
+    return image
+
+
+def _grid(plan: Plan, low: Floats, high: Floats) -> None:
+    """1 m'lik ızgara (yalnız odanın içinde, zeminin üstünde) ve köşede kuzey oku."""
+    image = plan.image
+    floor = np.all(image == np.array(FLOOR, np.uint8), axis=2)
+    lines = np.zeros(floor.shape, bool)
+    for north in np.arange(math.ceil(low[0]), math.floor(high[0]) + 1):
+        y = plan.pixel(float(north), 0.0)[1]
+        if 0 <= y < image.shape[0]:
+            lines[y, :] = True
+    for east in np.arange(math.ceil(low[1]), math.floor(high[1]) + 1):
+        x = plan.pixel(0.0, float(east))[0]
+        if 0 <= x < image.shape[1]:
+            lines[:, x] = True
+    image[lines & floor] = GRID
+    cv2.circle(image, (24, 26), 18, EDGE, -1, cv2.LINE_AA)
+    cv2.arrowedLine(image, (18, 38), (18, 12), (240, 240, 240), 2, cv2.LINE_AA, tipLength=0.35)
+    cv2.putText(image, "K", (25, 31), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (240, 240, 240), 1, cv2.LINE_AA)
+
+
+def _m(value: float) -> str:
+    """Metre, Türkçe ondalıkla."""
+    return f"{value:.1f}".replace(".", ",")
