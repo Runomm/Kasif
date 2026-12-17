@@ -74,7 +74,9 @@ flowchart LR
   "son telemetri".
 - `summarize`: günlükten özet. Gecikme, yeni anahtar kare haritaya girince okunur (karenin o anki yaşı). Haritanın yaşı
   tek başına gecikme değildir: dron havada dururken yeni anahtar kare gelmez, harita eskimeden yaşlanır.
-- `measure`: ölçüm kipi (`scripts/istasyon.py <kayıt> --olc`); `--tekrar N`: kayıt tek oturumda N kez art arda
+- `measure`: ölçüm kipi (`scripts/istasyon.py <kayıt> --olc`). Kayıtta ToF yoksa (`recorded_tof`; eski kayıtlar)
+  ölçek ve ilk bayrak kullanılmaz: ilk anahtar kareler de haritaya girer (2026-12-17'deki incelemede bulundu: ilk 10
+  anahtar kare çizilmiyordu). `--tekrar N`: kayıt tek oturumda N kez art arda
   (uzun oynatma, `repeated` ve `period`; güvenilirliğin ölçümü, aşağıda). `--gorsel`: haritalama sürecinin kaydı
   (`Station.watch`, `kasif.visual.DataRecorder`; harita renkli kurulur, `Settings.colors`): her işlenen anahtar karede
   kare, istasyonun pozu ve haritası; sonunda kareler çizilir ([GORSEL](GORSEL.md)). Çıktı depo dışında
@@ -93,7 +95,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 
 ## Testler
 
-`tests/unit/test_station.py` (15 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+`tests/unit/test_station.py` (16 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+- ölçüm kipi ölçeği yalnız ToF'lu kayıtta kullanır (yerdeki 0 okuma ToF sayılmaz);
 - ölçeğin taşınması kendiliğinden açık, ayarla kapanır; ilk bayrak doğrulanmadan harita çizilmez (zincir sürer), sonra
   çizilir, önceki kareler hiç çizilmez (yapay kayıtta ToF yok: ilk bayrağın konusu olmayan testler taşımasız);
 - hat kaydı 40 kat hızda haritalar: bütün anahtar kareler işlenir, sıra boşalır, günlük yazılır, özet okunur;

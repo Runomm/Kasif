@@ -350,7 +350,7 @@ class Watch:
             finding = Finding("dur", "denetçi", f"Emniyet denetçisi bakamıyor ({self.error}).")
             stop = "stop" if self.supervisor.mode == AUTONOMOUS else None
             verdict = Verdict("dur", (finding,), stop, None, self.supervisor.mode != AUTONOMOUS)
-        advice = self.advisor.advise(status)
+        advice = self.advisor.advise(status, autonomous=self.supervisor.mode == AUTONOMOUS)
         for helper in self._helpers:
             advice += helper(status)
         if verdict.command != "stop":

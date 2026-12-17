@@ -38,7 +38,9 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
 - **Ölçek** (sahibinin kararı, 2026-12-17): uçuşun başında ölçek ToF'la doğrulanana dek harita çizilmez (ilk bayrak;
   [OLCEK](OLCEK.md), [ISTASYON](ISTASYON.md)): öğüt "kamerayı yere eğ" der. Doğrulandıktan sonra ToF'un son kabul
   edilen ölçümü 60 s'den eskiyse ve ToF zemini görüyorsa "ölçek tazelenmeli" der: ölçek taşınırken arada bir yere
-  bakılmalı, ama sık değil (sahibinin isteği). ToF yoksa ya da hiç ölçülmediyse (ToF'suz çalışma) söylemez.
+  bakılmalı, ama sık değil (sahibinin isteği). ToF yoksa ya da hiç ölçülmediyse (ToF'suz çalışma) söylemez. Otonom
+  kipte (emniyet bekçisi kipi söyler) pilot kameraya dokunmamalı: öğüt "otopilot yere bakıyor" der, tazeleme öğüdü
+  vermez; her durağın aşağı bakışları tazeler (2026-12-17'deki incelemede bulundu).
 
 Seçilmeyen: sesli uyarı (köprünün `beep` komutu). Pilotun kumandası ve telefonu zaten sesli uyarı veriyor; karışmasın
 diye öğütler şimdilik yalnız ekranda. Uçuşta gerekirse eklenir.
@@ -63,11 +65,12 @@ Telemetri yoksa ya da gimbal açısı gelmiyorsa dönüş hızı ölçülmez; ya
 
 ## Testler
 
-`tests/unit/test_advisor.py` (8 test): 50°/s'de öğüt, 20°/s'de yok (cümlede hız); aşağı bakarken bakışın daha az
+`tests/unit/test_advisor.py` (9 test): 50°/s'de öğüt, 20°/s'de yok (cümlede hız); aşağı bakarken bakışın daha az
 dönmesi; gimbalin pitch'i de dönüş sayılır; dönüş yüzünden reddedilen kare öğüdü 2 s tutar; sıra birikince harita
 geride; yeniden bakılacak yönün adı; ölçek doğrulanmadıysa "yere eğ", 60 s'den eski ölçümde "tazelenmeli" (ToF yoksa
-ya da hiç ölçülmediyse değil); sekiz yön. `tests/unit/test_station.py`: zayıf ve işlenemeyen bakışın yönü tutulur,
-yakın bir güvenilir bakış onu siler.
+ya da hiç ölçülmediyse değil); otonom kipte "otopilot yere bakıyor", tazeleme yok; sekiz yön.
+`tests/unit/test_safety.py`: bekçi kipi öğüde verir (`test_watch_tells_the_advisor_the_mode`).
+`tests/unit/test_station.py`: zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler.
 
 ## 25010
 

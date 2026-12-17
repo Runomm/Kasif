@@ -56,7 +56,9 @@ flowchart LR
      - İlk ölçüm zemindir.
      - Hafızaya yalnız kabul edilen ölçümler girer. Önceden reddedilenler de giriyordu; drone eşyanın üstünde uzun
        bekleyince (bir 360 tarama, ~30 ölçüm) hafıza eşyaya kayıyor, eşya "zemin" diye kabul ediliyordu (ICL'de
-       keşif: yükseklik 34,5 cm kaydı).
+       keşif: yükseklik 34,5 cm kaydı). Zemin görünmeyen okuma (Nested'in zemini yok) tanığa hiç gelmez; kabul edilen
+       ölçüm hafızaya bir kez girer, bekleyen uzun okuma yalnız uzun okumaların listesine (2026-12-17'deki incelemede
+       bulundu: zemin görünmeyen ilk okuma "zemin" diye yazılıyor, kabul edilince bir kez daha ekleniyordu).
      - Eşya hep zeminin üstündedir. ToF birden kısalırsa altta eşya var: tanık "eşya" der, hafıza değişmez.
      - ToF birden uzarsa ve bu `RESET_SAMPLES` (3) ölçüm sürerse önceki "zemin" eşyaymış (ör. drone bir masanın
        üstünden kalktı): hafıza yeni düzeye döner (`Scale.resets`), zincir yükseklik çapasının zeminini unutur ve
@@ -203,6 +205,8 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_takeoff_over_furniture_heals_when_the_floor_shows_up`: uçuş masanın üstünde başlar, ölçek yanlış öğrenilir;
   zemine geçince iki ölçüm reddedilir, üçüncüde zemin yeni düzeye döner ve doğru ölçümler alınır.
 - `test_one_long_reading_does_not_move_the_floor`: tek bir hatalı uzun ToF okuması zemini değiştirmez.
+- `test_barometer_remembers_only_accepted_measurements`: zemin görünmeyen okumalar (masanın ve zeminin üstünde)
+  hafızaya girmez, sıfırlama sayılmaz; kabul edilen ilk ölçüm hafızaya bir kez girer.
 - `test_anchor_forgets_its_floor`: yükseklik çapası zeminin düzeyini unutup sonraki ölçümle yeniden kurar.
 - `test_chain_takes_its_scale_from_tof`: motor yolu %20 uzun buluyor; ToF'la zincirin adımları gerçeğin %1 içinde
   (çarpan yavaşça yaklaşır, zincir tek parça, şüpheli kare yok), ToF'suz %20 uzun.

@@ -39,6 +39,8 @@ boşalması dahil).
 ## Nasıl çalışır
 
 **1. Kesit** (`survey`): harita, drone'un yüksekliğinde, her yönde 8 m'lik bir alanda 0,2 m'lik hücrelerle okunur.
+Keşifte kesit başlangıcı da 1 m payla kapsar (`reach`; 2026-12-17'deki incelemede bulundu): başlangıç kesitin
+dışındaysa `cell_of` onu kenara kırpıyordu; dönüşün süresi kenardan ölçülüyor, dönüş yolu kenarda bitiyordu.
 Kesit sabit bir kafese oturur (köşesi hücre boyunun katında); böylece bir hücre duraktan durağa aynı adı (`key`) taşır.
 Her hücrede:
 
@@ -99,8 +101,8 @@ hedef sınıra bakılır.
 
 ## Önemli işlevler
 
-- `survey(state, clearance, here)`: kesit (`Grid`: durum, yatayda engel, 3B engel, bilinmeyene uzaklık; `safe`,
-  `cell_of`, `center`, `key`).
+- `survey(state, clearance, here, reach=None)`: kesit (`Grid`: durum, yatayda engel, 3B engel, bilinmeyene uzaklık;
+  `safe`, `cell_of`, `center`, `key`); `reach` (keşifte başlangıç) verilirse kesit onu da kapsar.
 - `passable(grid, *anchors)`: geçilebilir hücreler.
 - `distances(grid, start, mask)`, `path_to`, `shorten`: en kısa yol ve kısaltılması.
 - `visible(grid, cell)`: hücreden görülecek bilinmeyen hücreler (kafesteki adlarıyla).
@@ -129,6 +131,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `MIN_GAIN_M2` | 1 m² | Bundan az yer gösterecek durağa ya da bakışa gidilmez |
 | `HOPELESS_LOOKS` | 2 | Bu kadar bakışta görülüp bilinmeyen kalan hücre umutsuz |
 | `REVISIT_M` | 1 m | Önceki durakların bu kadar yakınına durak konmaz |
+| `REACH_MARGIN_M` | 1 m | Kesit başlangıcı bu payla kapsar: 0,8 m kuralı kesitin içinde ölçülsün |
 | `VIEW_MIN_M`, `VIEW_MAX_M`, `VIEW_STRIDE` | 1–3 m, 3 | Curious: bakış noktası kümeye bu aralıkta; adaylar 0,6 m arayla |
 | `CLUSTER_M`, `MIN_CLUSTER` | 2 m, 3 hücre | Curious: geniş küme bölünür; küçük küme sayılmaz |
 | `VIEWPOINTS`, `REFINE`, `EXACT_TOUR` | 3, 3, 8 | Curious: kümenin bakışı, inceltilen küme, tam çözülen tur |
@@ -156,6 +159,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 - Yol bölme duvarını geçişten dolanır. Hedef köşede, duvarlara 0,3 m ise yol hedefe en yakın güvenli hücrede biter
   (`test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall`).
 - Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı.
+- Başlangıç kesitin dışındaysa yol kenarda biter; `reach` verilince kesit onu kapsar, yol başlangıca varır
+  (`test_the_slice_reaches_a_far_home`; kesit burada 3 m).
 - Aynı yere yeniden durak konmaz.
 - Curious: sınır kümeleri geçişin önünde, umutsuzlar sayılmaz; geniş küme bölünür; tur 8 düğümde tam (bütün sıralarla
   karşılaştırıldı), 12 düğümde sezgisel; sonraki bakış bilinmeyen odaya döner, yolu geçilebilir hücrelerden, süre

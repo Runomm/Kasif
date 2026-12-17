@@ -107,6 +107,18 @@ def test_scale_asks_to_look_down() -> None:
     assert advisor.advise(status(telemetry=tof)) == []  # hiç ölçülmedi
 
 
+def test_scale_advice_leaves_the_camera_to_the_autopilot() -> None:
+    """Otonom kipte pilot kameraya dokunmamalı: öğüt otopilotun yere baktığını söyler; tazeleme öğüdü yok (her
+    durağın aşağı bakışları tazeler)."""
+    tof = dataclasses.replace(telem(T, 0.0), tof=1.2)
+    advisor = Advisor()
+    waiting = advisor.advise(status(scale_ready=False), autonomous=True)
+    assert codes(waiting) == ["ölçek"]
+    assert "otopilot yere bakıyor" in waiting[0].text
+    assert "kamerayı" not in waiting[0].text
+    assert advisor.advise(status(telemetry=tof, scale_age_ms=61_000.0), autonomous=True) == []
+
+
 def test_compass_names() -> None:
     assert [compass(d) for d in (0.0, 44.0, 90.0, 180.0, 225.0, 315.0, 359.0, -90.0)] == [
         "kuzey",

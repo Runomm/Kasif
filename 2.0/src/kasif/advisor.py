@@ -12,7 +12,8 @@ Emniyet denetçisinden (kasif.safety) farkı: tehlike değil, haritanın kalites
   bakılınca silinir (kasif.station.REVISIT_DEG).
 - **Ölçek** (sahibinin kararı, 2026-12-17): ölçek ToF'la doğrulanmadıysa harita çizilmez (ilk bayrak, kasif.scale):
   "kamerayı yere eğ". Doğrulandıktan sonra SCALE_STALE_MS boyunca ToF ölçümü kabul edilmediyse "ölçek tazelenmeli";
-  ToF yoksa (menzil dışı) söylenmez."""
+  ToF yoksa (menzil dışı) söylenmez. Otonom kipte pilot kameraya dokunmamalı: otopilot yere kendisi bakar, öğüt yalnız
+  bunu söyler; tazeleme öğüdü yok (her durağın aşağı bakışları tazeler)."""
 
 from __future__ import annotations
 
@@ -53,7 +54,8 @@ class Advisor:
         self._turns = (0, -math.inf)  # (dönüş yüzünden reddedilen kare sayacı, son artışın anı)
         self.turn_dps = math.nan  # son ölçülen bakış dönüş hızı, °/s (arayüz gösterir)
 
-    def advise(self, status: Status) -> list[Advice]:
+    def advise(self, status: Status, autonomous: bool = False) -> list[Advice]:
+        """Durumun öğütleri; autonomous: otopilot uçuruyor (ölçek öğüdü pilota iş vermez)."""
         out = []
         turned = status.rejected.get("dönüş", 0)
         if turned > self._turns[0]:
@@ -76,8 +78,9 @@ class Advisor:
         sample = status.telemetry
         tof = sample is not None and sample.tof is not None and 0.0 < sample.tof <= TOF_RANGE_M
         if not status.scale_ready:
-            out.append(Advice("ölçek", "Ölçek bekleniyor: kamerayı yere eğ; harita, ToF ölçeği doğrulayınca çizilir."))
-        elif SCALE_STALE_MS < status.scale_age_ms < math.inf and tof:  # hiç ölçülmediyse ToF'suz çalışıyor
+            who = "otopilot yere bakıyor" if autonomous else "kamerayı yere eğ"
+            out.append(Advice("ölçek", f"Ölçek bekleniyor: {who}; harita, ToF ölçeği doğrulayınca çizilir."))
+        elif not autonomous and SCALE_STALE_MS < status.scale_age_ms < math.inf and tof:  # hiç ölçülmediyse ToF'suz
             out.append(Advice("ölçek eski", "Ölçek tazelenmeli: zemini gören bir yerde kamerayı bir an yere eğ."))
         return out
 

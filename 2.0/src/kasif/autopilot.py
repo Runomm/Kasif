@@ -37,12 +37,13 @@ import math
 import threading
 import time
 from collections import Counter, deque
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
 from kasif import planner, protocol
 from kasif.safety import AUTONOMOUS, MANUAL, Verdict, Watch
+from kasif.scale import TOF_RANGE_M
 from kasif.station import Station, Status
 
 PITCHES = (-35.0, 0.0, 20.0)  # aşağı (−30…−45°), düz, yukarı (sahibinin kararı: +20°, pervane görüntüye girmiyor)
@@ -51,6 +52,8 @@ TURN_DPS = 20.0  # dönüş hızı; seçici 30°/s'den hızlı dönerken kare al
 TURN_LIMIT_DPS = 30.0  # sahibinin sınırı
 TURN_GAIN = 2.0  # dönüş hızı = kalan açı × bu (1/s): yöne yaklaşınca yavaşlar, aşmadan durur
 HEADING_TOL_DEG = 2.0  # yöne bu kadar yaklaşınca varılmış sayılır
+TURN_SLACK_S = 5.0  # dönüş, kalan açının en yüksek hızla süresinin 2 katı ("yavaşla" yarı hız) + bu kadar etkin sürede
+# bitmezse drone dönmüyor sayılır (StuckError): otopilot bırakır. "Dur"da beklenen süre sayılmaz
 PITCH_TOL_DEG = 2.0
 AIM_S = 3.0  # gimbal bu sürede açıya varmazsa beklenmez (komut yollanamamış olabilir)
 DWELL_S = 1.0  # her bakışta bekleme: görüntünün gecikmesi (~0,1 s) + seçicinin en net kareyi seçmesi (0,4 s) + pay
@@ -78,6 +81,10 @@ HOLD = (0.0, 0.0, 0.0, 0.0)
 Sticks = tuple[float, float, float, float]  # ileri, sağ, yukarı (m/s), dönüş (°/s); gövde ekseninde
 
 log = logging.getLogger(__name__)
+
+
+class StuckError(Exception):
+    """Drone komuta uymuyor (ör. dönüş bitmedi): otopilot nedeniyle bırakır, kumanda yönetir."""
 
 
 class Link(Protocol):
@@ -159,6 +166,8 @@ class Autopilot:
     def _run(self) -> None:
         try:
             self._fly()
+        except StuckError as error:  # drone komuta uymuyor: bırak, kumanda yönetsin
+            self._finish(f"bırakıldı: {error}")
         except Exception as error:  # otopilotun kendi hatası: bırak, kumanda yönetsin
             log.exception("otopilot hata verdi")
             self._finish(f"hata: {type(error).__name__}: {error}")
@@ -179,8 +188,7 @@ class Autopilot:
         self.watch.supervisor.mode = AUTONOMOUS
         plan = views(sample.attitude[2], self._headings)
         self._first = plan[0]
-        task = self._scan(plan) if self._duration is None else self._explore(plan, self._duration)
-        task = itertools.chain(self._settle(plan[0][0]), task)  # önce ilk bayrak: ölçek doğrulanmadan harita çizilmez
+        task = self._mission(plan)
         relink: Iterator[Sticks] | None = None
         stopped: float | None = None  # zincir dışı "dur"un başladığı an (monotonic)
         probe: Iterator[Sticks] | None = None  # IMU sınaması (12b)
@@ -248,14 +256,23 @@ class Autopilot:
             time.sleep(0.05)
         return False
 
-    def _settle(self, start_deg: float) -> Iterator[Sticks]:
+    def _mission(self, plan: list[tuple[float, float]]) -> Iterator[Sticks]:
+        """Önce ölçek bakışı, sonra görev (tek durakta tarama ya da keşif). Ölçek doğrulanamazsa görev başlamaz."""
+        if not (yield from self._settle(plan[0][0])):
+            self._outcome = "ölçek doğrulanamadı: ToF zemini görüyor ama ölçüm tutmadı, harita çizilmedi"
+            return
+        yield from (self._scan(plan) if self._duration is None else self._explore(plan, self._duration))
+
+    def _settle(self, start_deg: float) -> Generator[Sticks, None, bool]:
         """Ölçek bakışı (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden gelen
         her önlemi almalıyız"). Ölçek ToF'la doğrulanana dek istasyon haritayı çizmez (kasif.scale, ilk bayrak). Drone
         aşağı bakar (PITCHES[0]) ve 45°'de bir döner (HEADINGS; tek yönlü taramada da): her bakışta bir anahtar kare,
-        her karede bir ToF ölçümü. Ölçek hazırsa (ya da ToF yoksa) hiç bakılmaz; bir turda doğrulanmazsa tarama yine
-        başlar (aşağı bakışları da doğrulayabilir), harita o ana dek çizilmez."""
+        her karede bir ToF ölçümü. Ölçek hazırsa hiç bakılmaz. Sonuç: görev başlasın mı. Bir turda doğrulanmazsa ve ToF
+        okuyorsa hayır: taramanın aşağı bakışları da aynı yerlere bakar, harita çizilmeden görev anlamsız; otopilot
+        nedeniyle bırakır (pilot zemini gören bir yere götürüp yeniden başlatır). ToF yoksa evet: ölçek ToF'suz hazır
+        olur (kasif.scale.ABSENT_SAMPLES)."""
         if self.station.status().scale_ready:
-            return
+            return True
         self._note("ölçek bakışı")
         self.state = "ölçek bakışı: yere bakılıyor"
         yield from self._aim(PITCHES[0])
@@ -265,7 +282,11 @@ class Autopilot:
             self.scale_looks += 1
             while self.station.status().queue > 0:  # ölçüm, kare haritaya işlenince
                 yield HOLD
-        self._note("ölçek", ready=self.station.status().scale_ready, looks=self.scale_looks)
+        ready = self.station.status().scale_ready
+        self._note("ölçek", ready=ready, looks=self.scale_looks)
+        sample = self.link.last_telemetry
+        tof = None if sample is None else sample.tof
+        return ready or tof is None or not 0.0 < tof <= TOF_RANGE_M
 
     def _scan(self, plan: list[tuple[float, float]]) -> Iterator[Sticks]:
         self._note("tarama", views=len(plan), start=round(plan[0][0], 1))
@@ -303,7 +324,7 @@ class Autopilot:
             if here is None or home is None:
                 self._outcome = "bitti: konum bilinmiyor, dönülemedi"
                 return
-            grid = planner.survey(self.station.state, self.station.clearance, here)
+            grid = planner.survey(self.station.state, self.station.clearance, here, reach=home[:2])
             cell = grid.cell_of(here[:2])
             if looked is None:
                 attempts.update(planner.visible(grid, cell))
@@ -351,7 +372,7 @@ class Autopilot:
             self.stops += 1
         self.state = "başlangıca dönülüyor"
         here = self._where()
-        grid = planner.survey(self.station.state, self.station.clearance, here or home)
+        grid = planner.survey(self.station.state, self.station.clearance, here or home, reach=home[:2])
         if here is None:
             self._outcome = "bitti: konum bilinmiyor, dönülemedi"
             return
@@ -435,8 +456,11 @@ class Autopilot:
             self._odometry.popleft()
 
     def _turn(self, heading: float, limit: float | None = None) -> Iterator[Sticks]:
-        """Yöne dön: hız kalan açıyla orantılı, en çok limit (verilmezse turn_dps)."""
+        """Yöne dön: hız kalan açıyla orantılı, en çok limit (verilmezse turn_dps). Etkin süre (dönüş komutu yollanan
+        adımlar; "dur"da üreteç ilerlemez) TURN_SLACK_S'lik payı aşarsa StuckError: drone komuta uymuyor."""
         limit = self._turn_dps if limit is None else limit
+        budget: float | None = None  # izin verilen adım sayısı
+        steps = 0
         while True:
             sample = self.link.last_telemetry
             if sample is None or sample.attitude is None:
@@ -445,6 +469,11 @@ class Autopilot:
             error = _wrap(heading - sample.attitude[2])
             if abs(error) <= HEADING_TOL_DEG:
                 return
+            if budget is None:
+                budget = (abs(error) / limit * 2.0 + TURN_SLACK_S) / self._period_s
+            steps += 1
+            if steps > budget:
+                raise StuckError(f"dönüş bitmedi ({heading:.0f}°'ye {abs(error):.0f}° kaldı)")
             yield (0.0, 0.0, 0.0, max(-limit, min(limit, TURN_GAIN * error)))
 
     def _aim(self, pitch: float) -> Iterator[Sticks]:

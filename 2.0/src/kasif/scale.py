@@ -248,11 +248,12 @@ class Scale:
     def _take(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None) -> bool:
         if tof is None or not 0 < tof <= TOF_RANGE_M:
             return False
+        if floor is None or floor <= 0:  # zemin görünmüyor: ölçüm yok, tanıkların hafızası da değişmez
+            return False
         height = tof + TOF_OFFSET_M
         gap = None if altitude is None else tof - altitude
+        resets = self.resets
         barometer = None if gap is None else self._barometer(gap)
-        if floor is None or floor <= 0:
-            return False
         near = self.value_at(pitch)
         nested = None if near is None else abs(floor * near - height) <= JUMP_M
         if (barometer is False and nested is not True) or (nested is False and barometer is not True):
@@ -261,16 +262,18 @@ class Scale:
         if self._other_views_disagree(pitch, ratio):
             return False
         self._ratios.append((pitch, ratio))
-        if gap is not None:
-            self._gaps.append(gap)
+        if gap is not None and barometer is not None and self.resets == resets:
+            self._gaps.append(gap)  # bekleyen uzun okuma _longer'da; sıfırlamanınki hafızaya orada girdi
         return True
 
     def _barometer(self, gap: float) -> bool | None:
         """Barometre tanığı: ToF'un barometreye göre farkı zeminin farkını tutuyor mu. Hafıza boşsa bu ilk ölçümdür ve
         zemin sayılır. Fark birden küçülürse (ToF kısa) altta eşya: False. Birden büyürse (ToF uzun) RESET_SAMPLES
-        ölçüm boyunca tanık susar (None); sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner, True."""
+        ölçüm boyunca tanık susar (None); sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner (uzun
+        okumalarla), True. Yalnız zemin görünen okumalar gelir (_take). Hafızaya kabul edilen ölçüm bir kez girer: ilk
+        ölçüm ve olağan ölçüm _take'te, bekleyen uzun okuma yalnız _longer'da (ortancayı sıfırlamadan önce
+        kaydırmasın)."""
         if not self._gaps:
-            self._gaps.append(gap)
             return True
         jump = gap - float(np.median(self._gaps))
         if jump <= JUMP_M:

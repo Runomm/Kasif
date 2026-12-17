@@ -284,6 +284,14 @@ def test_watch_adds_the_helpers_advice() -> None:
     assert [a.code for a in watch.check()[2]] == ["fark"]
 
 
+def test_watch_tells_the_advisor_the_mode() -> None:
+    """Otonom kipte ölçek öğüdü pilota kamerayı eğdirmez (otopilot yere kendisi bakar)."""
+    watch = Watch(Line(status(scale_ready=False)))  # type: ignore[arg-type]
+    assert "kamerayı yere eğ" in watch.check()[2][0].text
+    watch.supervisor.mode = AUTONOMOUS
+    assert "otopilot yere bakıyor" in watch.check()[2][0].text
+
+
 def test_watch_retries_a_stop_the_bridge_could_not_take(monkeypatch: pytest.MonkeyPatch) -> None:
     """Köprü bağlı değilken dur komutu yollanamaz (LiveSource.command None döndürür). Tehlike sürerken bağlantı dönünce
     yeniden denenir; bir kez gidince tehlike sürdükçe yinelenmez."""

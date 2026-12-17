@@ -103,6 +103,19 @@ def test_route_goes_through_the_opening() -> None:
     assert math.dist(path[-1], (2.5, -1.5)) < planner.CELL_M
 
 
+def test_the_slice_reaches_a_far_home() -> None:
+    """Başlangıç kesitin dışındaysa cell_of onu kenara kırpar: dönüş yolu kenarda biter, dönüşün süresi kenardan
+    ölçülür. reach verilince kesit başlangıcı da kapsar, yol başlangıca varır (kesit burada 3 m: odada 8 m'yi aşan
+    uzaklığın yerine)."""
+    world = World(known_east=5.0)
+    here, home = (2.5, -1.5, 0.0), (-2.5, -1.5)
+    short = planner.survey(world.state, world.clearance, here, radius=3.0)
+    assert math.dist(planner.route(short, here[:2], home)[-1], home) > 1.0
+    grid = planner.survey(world.state, world.clearance, here, radius=3.0, reach=home)
+    assert math.dist(grid.center(grid.cell_of(home)), home) < planner.CELL_M
+    assert math.dist(planner.route(grid, here[:2], home)[-1], home) < planner.CELL_M
+
+
 def test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall() -> None:
     """Hedef köşede, duvarlara 0,3 m (0,8 m kuralını tutmuyor): yol hedefe en yakın güvenli yerde biter, kurala
     uyarak. Başlangıca dönüşte görüldü: başlangıcın hücresi haritada kuralı tutmuyordu, dönüş yolu bulunamıyordu."""

@@ -278,6 +278,16 @@ def test_scale_is_carried_unless_turned_off() -> None:
     assert not plain.scale.carry
 
 
+def test_replay_uses_the_scale_only_with_tof(flight: recording.Recording) -> None:
+    """Ölçüm kipi ToF'suz eski kayıtta ölçeği (ve ilk bayrağı) kullanmaz: ilk anahtar kareler de haritaya girer."""
+    assert not station.recorded_tof(flight)  # yapay kayıtta ToF yok
+    sample = next(iter(flight.telemetry))
+    with_tof = SimpleNamespace(telemetry=[dataclasses.replace(sample, tof=0.0), dataclasses.replace(sample, tof=1.2)])
+    assert station.recorded_tof(with_tof)  # type: ignore[arg-type]
+    on_ground = SimpleNamespace(telemetry=[dataclasses.replace(sample, tof=0.0)])
+    assert not station.recorded_tof(on_ground)  # type: ignore[arg-type]
+
+
 def test_map_waits_for_the_scale(flight: recording.Recording) -> None:
     """İlk bayrak (sahibinin kararı, 2026-12-17): taşınan ölçek ToF'la doğrulanmadan harita çizilmez; zincir ve konum
     sürer. Doğrulanınca sonraki kareler çizilir, öncekiler hiç çizilmez (yanlış boyda olabilirlerdi)."""

@@ -129,6 +129,21 @@ def test_one_long_reading_does_not_move_the_floor() -> None:
     assert estimate.resets == 0
 
 
+def test_barometer_remembers_only_accepted_measurements() -> None:
+    """Barometre tanığının hafızasına yalnız kabul edilen ölçümler girer (sahibinin kuralı, 2026-12-14). Zemin
+    görünmeyen okumalar (Nested'in zemini yok) hafızayı değiştirmez: masanın üstünde kalkıp zemine geçen drone düz
+    bakarken masanın farkı "zemin" olmaz, sıfırlama da sayılmaz. Kabul edilen ilk ölçüm hafızaya bir kez girer."""
+    estimate = scale.Scale()
+    for _ in range(2):
+        estimate.add(0.5, 0.0, None)  # masanın üstü, zemin görünmüyor
+    for _ in range(scale.RESET_SAMPLES):
+        estimate.add(1.2, 0.0, None)  # zeminin üstü, yine görünmüyor
+    assert estimate.resets == 0
+    assert len(estimate._gaps) == 0
+    assert estimate.add(1.2, 0.0, (1.2 + scale.TOF_OFFSET_M) / 0.9)  # ilk ölçüm: zemin
+    assert list(estimate._gaps) == [pytest.approx(1.2)]
+
+
 def test_anchor_forgets_its_floor() -> None:
     """Yükseklik çapası zeminin düzeyini ilk güvenilir ölçümle kurar; ölçek önceki "zemin"in eşya olduğunu anlayınca
     (Scale.resets) zincir çapaya unutturur ve düzey sonraki ölçümle yeniden kurulur."""

@@ -63,8 +63,11 @@ Toplam 25 bakış; simülasyonda bir durak ~63 s sürüyor.
 gelen her önlemi almalıyız"): ölçek ToF'la doğrulanana dek istasyon haritayı çizmez (ilk bayrak; [OLCEK](OLCEK.md),
 [ISTASYON](ISTASYON.md)). Bu yüzden ilk taramadan önce, ölçek hazır değilse drone aşağı bakar (−35°) ve taramanın
 yönlerinde 45°'de bir döner; her bakışta bir anahtar kare, her karede bir ToF ölçümü. Ölçek hazır olunca (üç ölçüm
-tutunca; ilk karenin ölçümü yok, en az dört bakış) tarama başlar. Bir turda olmazsa tarama yine başlar: aşağı
-bakışlar doğrulayabilir, harita o ana dek çizilmez. ToF yoksa ölçek doğrulanmadan hazır sayılır, bakılmaz.
+tutunca; ilk karenin ölçümü yok, en az dört bakış) tarama başlar. Bir turda olmazsa ve ToF okuyorsa görev başlamaz,
+otopilot nedeniyle bırakır ("ölçek doğrulanamadı"): taramanın aşağı bakışları aynı yerlere bakar, harita çizilmeden
+görev anlamsız (2026-12-17'deki incelemede bulundu: tarama haritasız sürüyor, planlayıcı durak bulamayıp dönüyordu).
+Pilot drone'u zemini gören bir yere götürüp otopilotu yeniden başlatır. ToF yoksa tarama başlar: ölçek ToF'suz hazır
+olur.
 Sonraki yere bakışlar ayrıca planlanmaz: her duraktaki taramanın aşağı bakışları ölçeği tazeler (sahibinin isteği:
 yere bakışlar sık olmasın, vakit kaybettirmesin).
 
@@ -183,6 +186,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `STOP_S` | 30 s | Zincir dışı "dur" bu kadar sürerse otopilot bırakır; geçici nedenler (telemetri, engel) bundan kısa sürer |
 | `TURN_GAIN` | 2 1/s | Dönüş hızı = kalan açı × 2: yaklaşınca yavaşlar |
 | `HEADING_TOL_DEG`, `PITCH_TOL_DEG` | 2° | Varıldı sayılır |
+| `TURN_SLACK_S` | 5 s | Dönüş, kalan açının en yüksek hızla süresinin 2 katı + bu kadar etkin sürede bitmezse drone komuta uymuyor (`StuckError`): otopilot bırakır. "Dur"da beklenen süre sayılmaz |
 | `AIM_S` | 3 s | Gimbal varmazsa beklenmez |
 | `DWELL_S` | 1 s | Seçici o bakışın karesini alsın |
 | `KEYFRAME_S`, `KEY_TOL_DEG` | 2 s, 5° | Son anahtar kare bu bakıştan değilse (5°'den uzak) seçiciden istenir, en çok 2 s beklenir |
@@ -221,7 +225,11 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - düzelmeyen "dur" (engel) süre dolunca otopilotu bırakır: çubuk hep sıfır, sonunda sanal çubuk kapanır;
   - ölçek bakışı (`test_scale_look_comes_before_the_scan`): ölçek doğrulanmadıysa sanal çubuktan sonraki ilk iş
     gimbali −35°'ye indirmek; ölçek üçüncü anahtar karede hazır olunca üç bakışla biter, tarama 25 bakışla sürer.
-    Ölçek hazırsa bakılmaz (`test_scan_flies_every_view_then_hands_back_control`);
+    Ölçek hazırsa bakılmaz (`test_scan_flies_every_view_then_hands_back_control`). Bir turda doğrulanmazsa: ToF
+    okuyorsa görev başlamaz, otopilot bırakır; ToF yoksa tarama 25 bakışla sürer
+    (`test_unconfirmed_scale_with_tof_hands_back_control`);
+  - dönüşe uymayan drone: dönüş 90°/20°/s × 2 + 5 s'lik etkin sürede bitmeyince `StuckError`; otopilot nedeniyle
+    bırakır, sanal çubuk kapanır (`test_turn_gives_up_when_the_drone_does_not_turn`, `test_stuck_hands_back_control`);
   - IMU şüphesi (12b): sınama gimbali −35°'ye indirir, yönü yarı hızda ±20° gezdirir; geçince son tavana +10°'de bir
     kez yeniden bakılır, alarmdan önceki bakışa dönülür, aynı tavanda ikinci kez bakılmaz; alarm kalkınca tarama
     sürer (25 bakış), kalkmazsa otopilot bırakır (`test_imu_probe_looks_down_and_sweeps`,

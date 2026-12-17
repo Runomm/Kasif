@@ -66,6 +66,7 @@ RESERVE_S = 30.0  # başlangıca dönüşte pay
 MIN_GAIN_M2 = 1.0  # bundan az yer gösterecek durağa gidilmez
 HOPELESS_LOOKS = 2  # bu kadar ayrı bakışta görülüp bilinmeyen kalan hücre umutsuzdur
 REVISIT_M = 1.0  # önceki durakların bu kadar yakınına durak konmaz
+REACH_MARGIN_M = 1.0  # kesit başlangıcı (reach) çevresindeki bu payla kapsar: 0,8 m kuralı kesitin içinde ölçülsün
 
 StateQuery = Callable[[Floats], npt.NDArray[np.int8]]
 
@@ -122,9 +123,14 @@ def survey(
     here: tuple[float, float, float],
     radius: float = RANGE_M,
     cell: float = CELL_M,
+    reach: Point | None = None,
 ) -> Grid:
-    """here'in (doğu, kuzey, yukarı) çevresinde, onun yüksekliğinde haritanın kesiti."""
+    """here'in (doğu, kuzey, yukarı) çevresinde, onun yüksekliğinde haritanın kesiti. reach (doğu, kuzey; keşifte
+    başlangıç) verilirse kesit onu da REACH_MARGIN_M payla kapsar: kesitin dışındaki nokta cell_of'ta kenara kırpılır,
+    dönüşün süresi kenardan ölçülür ve dönüş yolu kenarda biterdi."""
     east, north, up = here
+    if reach is not None:
+        radius = max(radius, math.dist((east, north), reach) + REACH_MARGIN_M)
     n = round(2 * radius / cell) + 1
     corner = (round((east - radius) / cell) * cell, round((north - radius) / cell) * cell)  # kafese oturur
     rows, cols = np.mgrid[0:n, 0:n]

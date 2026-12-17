@@ -361,6 +361,12 @@ def cells(points: Floats, size: float) -> Floats:
     return out
 
 
+def recorded_tof(rec: recording.Recording) -> bool:
+    """Kayıtta ToF okuması var mı (eski kayıtların bir kısmında yok). Yoksa oynatmada ölçek kullanılmaz: ilk bayrak
+    ToF'suz platformdaki gibi ABSENT_SAMPLES anahtar kareyi haritaya almadan beklerdi (kasif.scale)."""
+    return any(sample.tof is not None and sample.tof > 0 for sample in rec.telemetry)
+
+
 def known(placement: Placement, poses: dict[int, Floats]) -> bool:
     """Karenin haritadaki yeri biliniyor mu: poz grafiğinde ilk kareye bağlı ve şüpheli değil. Zincirin ilk karesi
     ("yeni parça") grafiğin köküdür; sonraki bir "yeni parça" ancak parça köprüsü ya da döngüyle bağlanınca bilinir."""
@@ -593,7 +599,9 @@ def measure(
     engine.start()
     try:
         telemetry = RecordedTelemetry(rec, pace.now, turn if repeat > 1 else None)
-        station = Station(engine, pace.now, telemetry, camera, settings=Settings(colors=watch is not None))
+        # ToF'suz eski kayıtta ölçek ve ilk bayrak yok: ilk anahtar kareler haritaya girsin (eski oynatmalar gibi)
+        settings = Settings(tof=recorded_tof(rec), colors=watch is not None)
+        station = Station(engine, pace.now, telemetry, camera, settings=settings)
         if watch is not None:
             if camera is None:
                 raise ValueError(f"{name}: kamera bilgisi yok (kalibrasyon); görselleştirme çizilemez")

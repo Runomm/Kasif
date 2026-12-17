@@ -101,6 +101,14 @@ class FakeStation:
         )
 
 
+class Stubborn(FakeDrone):
+    """Dönüş komutuna uymayan sahte drone: çubuğu kaydeder, yönü değişmez."""
+
+    def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
+        self.sticks.append((forward, right, up, yaw_rate))
+        return True
+
+
 class MovingDrone(FakeDrone):
     """Yer de değiştiren sahte drone: gövde ekseninde ileri ve sağ hız, STEP_S'lik adımlarla; istasyon yerini anında
     bilir (station.position)."""
@@ -254,6 +262,57 @@ def test_scale_look_comes_before_the_scan(quick: None) -> None:
     assert pilot.views_done == 25
     assert drone.commands[1] == ("gimbal", {"pitch": -35.0})  # sanal çubuktan sonra ilk iş: yere bak
     assert station.requests >= 3
+
+
+@pytest.mark.parametrize("tof", [1.2, None])
+def test_unconfirmed_scale_with_tof_hands_back_control(quick: None, tof: float | None) -> None:
+    """Ölçek bir turda doğrulanmazsa: ToF zemini okuyorsa görev başlamaz, otopilot nedeniyle bırakır (harita
+    çizilmeden tarama anlamsız); ToF yoksa tarama başlar (ölçek ToF'suz hazır olur)."""
+    drone, watch = FakeDrone(), FakeWatch()
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, tof=tof)
+    station = FakeStation(ready_at=1000)  # ölçek hiç doğrulanmaz
+    pilot = Autopilot(station, watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(20.0)
+    assert pilot.scale_looks == autopilot.HEADINGS
+    if tof is None:
+        assert pilot.result == "bitti"
+        assert pilot.views_done == 25
+    else:
+        assert pilot.result is not None
+        assert pilot.result.startswith("ölçek doğrulanamadı")
+        assert pilot.views_done == 0
+        assert drone.names()[-1] == "vs_disable"
+
+
+def test_turn_gives_up_when_the_drone_does_not_turn() -> None:
+    """Drone dönüş komutuna uymuyor: dönüş, kalan açının en yüksek hızla süresinin 2 katı + TURN_SLACK_S'lik etkin
+    sürede bitmezse StuckError; otopilot nedeniyle bırakır, sanal çubuk kapanır."""
+    drone = Stubborn()
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone, period_s=1.0)  # type: ignore[arg-type]
+
+    def turn() -> None:
+        for sticks in pilot._turn(90.0):
+            drone.stick(*sticks)
+
+    with pytest.raises(autopilot.StuckError, match="dönüş bitmedi"):
+        turn()
+    assert len(drone.sticks) == math.floor(90.0 / TURN_DPS * 2.0 + autopilot.TURN_SLACK_S)  # adım 1 s
+
+
+def test_stuck_hands_back_control(monkeypatch: pytest.MonkeyPatch) -> None:
+    drone = FakeDrone()
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone)  # type: ignore[arg-type]
+
+    def stuck(self: Autopilot) -> None:
+        raise autopilot.StuckError("dönüş bitmedi")
+
+    monkeypatch.setattr(Autopilot, "_fly", stuck)
+    pilot.start()
+    assert pilot.done.wait(5.0)
+    assert pilot.result == "bırakıldı: dönüş bitmedi"
+    assert drone.names()[-1] == "vs_disable"
 
 
 def test_danger_and_stale_telemetry_hold_the_drone(quick: None) -> None:
