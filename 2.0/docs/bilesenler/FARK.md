@@ -75,6 +75,8 @@ flowchart LR
 - **Her kalkışta yeniden:** drone havalanınca eski ölçümler bırakılır; fark o uçuş için yeniden öğrenilir. İlk ölçüme
   kadar son bilinen değer, ilk uçuşta 185 ms kullanılır: köprü 2.0.1'in (K1) masa testlerinde fark 180–188 ms,
   köprü yeniden başlatılsa da aynı. O arada durum satırı "ölçülmedi: gimbali bir kez aşağı yukarı oynatın" der.
+  O arada karelerin açıları farkın yanlış bilinen payı kadar kayıktır: gimbal 30°/s eğilirken 65 ms ~2° eder. Zincir
+  bu yüzden gimbal eğilirken zemini ölçmez (simülasyonda bulundu, 2026-12-17; [OLCEK](OLCEK.md), "Hata durumları").
 - **60 s kuralı:** uçarken son ölçüm 60 s'den eskiyse `stale` olur; durum satırı "dönüş gerekli" der. Tahminci
   dönüşü kendisi yaptıramaz. Faz 6'da kalkıştan sonra gimbal taraması komutla yapılıyor ve fark eskiyince pilota
   öğüt veriliyor (aşağıda, "Faz 6: otomatik tarama"); sanal çubukla gövde dönüşü sahibinin kararını bekliyor. Kayıtlarda fark uçuş içinde kaymıyor (12 ve 13 dakikalık iki uçuşta dakikada ±2 ms); kural
