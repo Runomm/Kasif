@@ -951,6 +951,7 @@ Sahibinin talimatı (2026-12-16, 23:2x): "gece, sabaha kadar sürecek olan işle
 - 02:51 **Soru 3, oda zemini** (31 Ekim, Nested; `data\araclar\soru3\oda_zemin.py`, özet `oda_zemin_31ekim_ozet.txt`): 58 zemin ölçümü, gimbal −48…−59°, 12 farklı 30°'lik yön dilimi; Nested'in zemini düz (düzlem std 0,3 cm). Zemin normali ile gimbalin yukarısı arasında ortanca 1,6°. Kameraya bağlı ve dünyaya bağlı diye ayrılınca: kamerada x (eğim yönü) +0,9°, y +0,9°; kalan saçılma x'te 1,9°, y'de 0,5°. x yönle ve uçuşun yarısına göre oynuyor (−0,2° / +1,0°): Nested'in bakışa göre yanılgısı. y tutarlı (~+0,7°) ama tahtadakiyle ters işaretli (−0,5°). **Sonuç:** tahtanın 2°'lik x farkı odada doğrulanmadı; büyük ihtimalle dış mekân zemininin eğimi (C ve D aynı yerde, aynı yönde). Gimbal ile kamera arasında 1°'den büyük sabit fark görünmüyor; daha küçüğünü Nested'le ayırmak mümkün değil. Düzeltme sabiti önermiyorum; eğim çapası kapalı kalsın. Kesin ölçüm uçuşsuz yapılabilir: drone masanın kenarında, gimbal −90°, tahta altında yerde; drone elle 4 yöne çevrilip her yönde birkaç saniye kayıt. `egim_farki.py` montajı zemin eğiminden ayırır. **Yan bulgu:** zemin yüksekliği düzleme uzaklıkla ölçülünce ToF'la biraz daha tutarlı: ToF/yükseklik MAD 0,065, gimbalin yukarısına izdüşümle 0,073; iki yöntemin oranı ortanca 1,007. Düzleme uzaklık eğim hatasından etkilenmez (sentetik denemede 2°'lik hatada da 1,199 m): eğilme kuralının yerine geçebilir, eğilirken çekilen kareler de ölçülür. Öneri; sahibinin kararı.
 - 02:56 Düzeltmeyle Nested'li üç simülasyon koşusu (`gece\sim\*_duz.log`; yalnız fikir verir). Tarama 20°/s: 5,9 → 7,9 cm (zincir 1 → 2 parça). ICL 360: 4,6 → 7,5 cm (öncekinde de 2 parça). Curious: 7,4 → 7,5 cm. İki keşif de öncekiler gibi tek durakta bitti (Nested'in sahte yakın engelleri, 6f/6g). Anahtar karelerin derinlik oranı (istasyon/gerçek; aşağı, düz, yukarı bakış): tarama 0,94/0,96/0,97 → 0,91/0,85/0,96; ICL 360 0,96/0,98/0,99 → 0,92/0,95/0,95; curious değişmedi. **Yan etki doğrulanıyor gibi:** eğilme kuralı aşağı bakışın gimbal varır varmaz çekilen tek anahtar karesini ölçmüyor, taşıma daha az ToF düzeltmesi alıyor ve Nested'in ölçek hatası kalıyor.
 - 04:51 Oturum 02:56–04:51 arası durmuş (kullanım sınırı); sürdü. Karşılaştırma başladı (`gece\uc_yol.sh`, günlükler `gece\uc_yol_*.log`): A kural açık, B kural kapalı, C kural kapalı ve zemin yüksekliği düzleme uzaklıkla (`kesif_teshis.py`'ye `egilmesiz`, `duzlem` seçenekleri). Önce C ideal algıyla (curious ×3), sonra ICL 360 Nested'le A, B, C ×2.
+- 05:10 **Karşılaştırma** (`gece\uc_yol_ozet.txt`; yalnız fikir verir). İdeal algıda C (kural kapalı, zemin yüksekliği düzleme uzaklıkla) curious 3/3 temiz: yanlış düzeltme 0, zeminli ölçüm 14–30. Yani düzleme uzaklık gecikme hatasını kural olmadan da gideriyor ve ölçüm kaybetmiyor. ICL 360 Nested ×2: A (kural açık) 7,7 / 6,5 cm, zeminli ölçüm 13 / 12. B (kural kapalı) 6,5 / 7,0 cm, zeminli 17 / 14, ikisinde de zincir 2 parça. C 8,4 / 7,7 cm, zeminli 15 / 15. Aşağı bakışın derinlik oranı üçünde de 0,91–0,94. Nested'de üç yol koşudan koşuya oynamanın içinde; 02:56'daki "yan etki" de bu oynamanın içinde kaldı. Kuralın bedeli zeminli ölçümlerin ~%15–25'i. Veri testlerini etkilemiyor: orada ipuçları doğrudan kuruluyor (`datasets.py`), eğilme hızı 0; eğim gerçek pozdan, gecikme yok.
 
 ## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
 
@@ -1692,9 +1693,12 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 ## Sahibin kararını bekleyenler
 
 - **Gece bulguları (2026-12-17; "Gece günlüğü"):**
-  1. Gimbal eğilirken zemin ölçülmesin (6h; dalda `a728edf`, istenirse geri alınır). Önerim: kalsın.
-  2. Otopilot, bakışın anahtar karesi eğilirken çekildiyse duruşta yeni kare istesin (6h). Önerim: evet; önce
-     simülasyonda ölçülür.
+  1. Gimbal eğilirken zemin ölçülmesin (6h; dalda `a728edf`, istenirse geri alınır). Önerim: şimdilik kalsın.
+  2. Kuralın yerine (ya da yanına) iki seçenek; ikisi de kuralın attığı ölçümleri (~%15–25) geri getirir:
+     (a) otopilot, bakışın anahtar karesi eğilirken çekildiyse duruşta yeni kare ister;
+     (b) zemin yüksekliği düzleme uzaklıkla ölçülür: eğim hatasından etkilenmez, gecikme hatasını kural olmadan
+     da gideriyor (ideal 3/3 temiz), 31 Ekim'de ToF'la biraz daha tutarlı (MAD 0,065'e karşı 0,073). Önerim (b),
+     pazartesiden sonra testleriyle; Nested'li simülasyonda üç yol ayırt edilemedi ("Gece günlüğü" 05:10).
   3. Taşıma gerçek uçuşta ToF'la açılsın mı (3b). Önerim: evet; bu gecenin hatası düzeltildi.
   4. Soru 3: gimbal ile kamera arasında ~2°'lik eğim farkı olabilir (tahtayla; oda zemininde doğrulanacak). Fark
      kameradaysa kalibrasyon sabiti olarak düzeltilmesini önereceğim: 1,2 m'de ToF ölçeğini ~%3–4 kaydırır.
