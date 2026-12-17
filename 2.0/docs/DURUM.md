@@ -118,8 +118,10 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 2. [ ] **Yarı otonom elle uçuş:** istasyon pilota nereye gideceğini söyler; pilot gider, bakışları (aşağı, ileri,
    yukarı, sağa sola dönüş) drone kendisi yapar; öğütler (yavaşla, yavaş dön, zincir koptu: son konuma dön).
 3. [ ] **Sahte engeller** (6f doluluk eşiği, soru 9 ışın boyunca boşluk oyma, 6g gerçek veri) simülasyonla.
-4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (2026-12-17). [ ] USB'den bağlanma (G1 değişikliği; sahibinin kararı), yeni
-   sürümün kurulumu ve USB'den el sıkışma; drone ve kumandayla görüntü, telemetri, gimbal komutu.
+4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (Claude, 2026-12-17). [x] USB'den bağlanma (G1; sahibinin kararı): köprü
+   3.0.1 derlendi (Kotlin testleri 13/13), kuruldu; USB'den el sıkışma geçti, drone kapalıyken 20 s'de 200 telemetri
+   (Claude, 2026-12-17; [KOPRU](bilesenler/KOPRU.md)). [ ] Drone ve kumandayla görüntü, telemetri, gimbal komutu
+   (sahibi drone'u açınca).
 4a. [ ] **Eksik inceleme** (sahibinin isteği): simülasyon, görselleştirme, Gaussian splatting ve testler ayrıntılı.
 4b. [ ] **DURUM'un temizliği:** yapılmış maddeler silinmez, "[x] (kim, tarih)" diye işaretlenir.
 5. [ ] Sahibinin simülasyonda eğitimi; ilk gerçek otonom uçuş (yerinde 360 tarama; sahibinin kararı).

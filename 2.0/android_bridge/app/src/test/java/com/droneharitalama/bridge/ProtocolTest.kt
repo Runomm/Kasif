@@ -138,6 +138,16 @@ class ProtocolTest {
     }
 
     @Test
+    fun usbIsServed() {
+        // adb forward: PC'nin bağlantısı telefonun içinden gelir, iki uç da 127/8 (maske ne olursa olsun)
+        assertTrue(Protocol.fromLocalNetwork(ip(127, 0, 0, 1), ip(127, 0, 0, 1), 8))
+        assertTrue(Protocol.fromLocalNetwork(ip(127, 0, 0, 1), ip(127, 0, 0, 1), 32))
+        // yalnız bir ucu 127/8 olan bağlantı yerel sayılmaz
+        assertFalse(Protocol.fromLocalNetwork(ip(127, 0, 0, 1), ip(192, 168, 43, 20), 8))
+        assertFalse(Protocol.fromLocalNetwork(ip(192, 168, 43, 1), ip(127, 0, 0, 1), 24))
+    }
+
+    @Test
     fun linesAreReadWithALimit() {
         val input = ByteArrayInputStream("{\"a\":1}\n\nşey".toByteArray(Charsets.UTF_8))
         assertEquals("{\"a\":1}", Protocol.readLine(input))

@@ -306,7 +306,7 @@ telemetri, kayıp ve sıra boşluğu yok; köprüden PC'ye gecikme medyan 5 ms, 
 
 | No | Ne yapıldı |
 |---|---|
-| G1 | Sorgu-yanıtla kimlik doğrulama; köprü de kanıtlar. Yalnız yerel ağdan bağlantı. Doğrulanmamış bağlantı yer tutamaz. |
+| G1 | Sorgu-yanıtla kimlik doğrulama; köprü de kanıtlar. Yalnız yerel ağdan bağlantı (3.0.1'den beri USB de: `adb forward`, 127/8; sahibinin kararı, 2026-12-17). Doğrulanmamış bağlantı yer tutamaz. |
 | G2 | Video yalnız kimliği kanıtlanmış yer istasyonunun adresine; o koparsa video da biter. |
 | G3 | RTSP kaldırıldı: düğme, ayarlar, sabit kullanıcı ve şifre. |
 | K2 | JSON olmayan satır atlanır, sayılır, `log` ile bildirilir. |
@@ -396,9 +396,16 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 - **Mesajlar imzalı ama şifrelenmiyor** (sözleşme 3, 2026-12-11). Trafiğin arasına girebilen biri görüntüyü
   izleyebilir, ama mesajları değiştiremez ve araya mesaj sokamaz. Bunun için de önce hotspot'un Wi-Fi şifresini bilmesi
   gerekir; bu şifre güçlü tutulmalı.
-- **Sözleşme 3'ün köprüsü telefona kurulmadı** (2026-12-11 gece): Kotlin birim testleri geçti (12/12), PC tarafı sahte
-  köprüyle uçtan uca sınandı. Kurulum ve telefonda el sıkışma sahibiyle (Faz 6'nın uçuş planı). Eski köprü (2.0.1)
-  yeni PC'yle bağlanmaz: sürümler uyuşmaz, PC "köprü güncellenmeli" der.
+- [x] **Sözleşme 3'ün köprüsü telefona kuruldu** (Claude, 2026-12-17; sahibinin isteğiyle): önce 3.0.0, sonra 3.0.1
+  (`adb install -r`, POCO X3 Pro). Eski köprü (2.0.1) yeni PC'yle bağlanmazdı: sürümler uyuşmaz, PC "köprü
+  güncellenmeli" der.
+- **USB'den bağlantı** (3.0.1; sahibinin kararı, 2026-12-17: "usb üzerinden bağlanmayı kabul etsin"): G1 genişledi;
+  özel ağdaki aynı alt ağın yanında iki ucu da 127/8 olan bağlantı (PC'nin `adb forward`ı telefonun içinden bağlanır)
+  kabul edilir. Kimlik doğrulaması her durumda gerekir. Telefondaki başka bir uygulama da 127/8'den bağlanabilir, ama
+  anahtarı bilmeden kimliğini kanıtlayamaz. Kullanım: `adb forward tcp:9000 tcp:9000`, `adb forward tcp:9001 tcp:9001`,
+  sonra `scripts\istasyon.py --canli 127.0.0.1` (simülasyon da 127.0.0.1:9000'ü kullandığı için ikisi aynı anda olmaz).
+  Masada (drone kapalı, 2026-12-17): el sıkışma iki yönde geçti, 20 s'de 200 telemetri, atlanan satır 0; görüntü yok
+  (drone kapalı). Drone ve kumandayla görüntü, telemetri ve gimbal komutu sırada. Kotlin testleri 13/13.
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`

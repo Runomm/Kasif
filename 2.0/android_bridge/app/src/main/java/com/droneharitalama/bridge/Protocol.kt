@@ -173,10 +173,15 @@ object Protocol {
     /**
      * Bağlantı telefonun kendi yerel ağından mı (Wi-Fi ya da hotspot)? Yerel adres özel bir adres olmalı ve karşı taraf
      * aynı alt ağda olmalı. Mobil veri arayüzünün maskesi genellikle /32'dir; oradan gelen bağlantı geçemez.
+     * USB de kabul edilir (sahibinin kararı, 2026-12-17): PC'nin `adb forward`ı telefonun içinden bağlanır, iki uç da
+     * 127/8'dir. Kimlik doğrulaması her durumda ayrıca gerekir.
      * Adresler IPv4, 4 bayt; prefix: ağ maskesinin bit sayısı (ör. 24).
      */
     fun fromLocalNetwork(local: ByteArray, remote: ByteArray, prefix: Int): Boolean =
-        isPrivate(local) && sameSubnet(local, remote, prefix)
+        (isPrivate(local) && sameSubnet(local, remote, prefix)) || (isLoopback(local) && isLoopback(remote))
+
+    /** 127.0.0.0/8: telefonun kendi içi (USB'den adb forward ile gelen bağlantı böyle görünür). */
+    fun isLoopback(address: ByteArray): Boolean = address.size == 4 && (address[0].toInt() and 0xFF) == 127
 
     /** RFC 1918 özel IPv4 adresi mi (10/8, 172.16/12, 192.168/16)? Hotspot ve ev ağları bunları kullanır. */
     fun isPrivate(address: ByteArray): Boolean {

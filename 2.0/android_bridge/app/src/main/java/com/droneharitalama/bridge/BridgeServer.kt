@@ -70,15 +70,16 @@ object BridgeServer {
         }, 0, Protocol.TELEMETRY_PERIOD_MS, TimeUnit.MILLISECONDS)
     }
 
-    /** Bağlantı telefonun yerel ağından mı (G1)? Yerel adresin ağ maskesi telefonun ağ arayüzünden okunur. */
+    /** Bağlantı telefonun yerel ağından ya da USB'den mi (G1)? Yerel adresin ağ maskesi telefonun ağ arayüzünden okunur;
+     *  okunamazsa /32 sayılır (yalnız aynı adres; USB'nin 127/8'i maskeye bakmaz). */
     fun fromLocalNetwork(sock: Socket): Boolean {
         val local = sock.localAddress as? Inet4Address ?: return false
         val remote = sock.inetAddress as? Inet4Address ?: return false
         val prefix = runCatching {
             NetworkInterface.getByInetAddress(local)?.interfaceAddresses
                 ?.firstOrNull { it.address == local }?.networkPrefixLength
-        }.getOrNull() ?: return false
-        return Protocol.fromLocalNetwork(local.address, remote.address, prefix.toInt())
+        }.getOrNull()?.toInt() ?: 32
+        return Protocol.fromLocalNetwork(local.address, remote.address, prefix)
     }
 
     private fun acceptLoop() {
