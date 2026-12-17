@@ -151,8 +151,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
      5. [x] Soru 7 (ToF'un adımı; 2026-12-17 gecesi): gerçek drone'un 17 kaydında adım 0,1 m. [ ] Soru 3 (gimbal
-        ile kamera arasındaki eğim farkı): ilk ölçüm tahtayla ~2° (C ve D; montaj mı zeminin eğimi mi ayrılamadı);
-        sırada düz oda zemininde (31 Ekim) Nested'le. Ayrıntı "Gece günlüğü".
+        ile kamera arasındaki eğim farkı): tahtayla ~2° (C ve D; montaj mı zeminin eğimi mi ayrılamadı); düz oda
+        zemininde (31 Ekim, Nested) 1°'den büyük sabit fark yok. Önerim: düzeltme sabiti yok, eğim çapası kapalı.
+        Sahibinin onayını ve istenirse uçuşsuz kesin ölçümü (masa ve tahta, 4 yön) bekliyor; "Gece günlüğü" 02:51.
      6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [x] (b) önerildiği gibi reddedildi, değiştirilerek onaylandı ve
         uygulandı (2026-12-16; 6c).
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
@@ -1714,8 +1715,9 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
      da gideriyor (ideal 3/3 temiz), 31 Ekim'de ToF'la biraz daha tutarlı (MAD 0,065'e karşı 0,073). Önerim (b),
      pazartesiden sonra testleriyle; Nested'li simülasyonda üç yol ayırt edilemedi ("Gece günlüğü" 05:10).
   3. Taşıma gerçek uçuşta ToF'la açılsın mı (3b). Önerim: evet; bu gecenin hatası düzeltildi.
-  4. Soru 3: gimbal ile kamera arasında ~2°'lik eğim farkı olabilir (tahtayla; oda zemininde doğrulanacak). Fark
-     kameradaysa kalibrasyon sabiti olarak düzeltilmesini önereceğim: 1,2 m'de ToF ölçeğini ~%3–4 kaydırır.
+  4. Soru 3: tahtadaki ~2°'lik eğim farkı düz oda zemininde (31 Ekim, Nested) doğrulanmadı; 1°'den büyük sabit fark
+     yok, tahtadaki büyük ihtimalle dış zeminin eğimi. Önerim: düzeltme sabiti yok, eğim çapası kapalı kalsın. Kesin
+     ölçüm istenirse uçuşsuz: drone masa kenarında, gimbal −90°, tahta altında yerde, drone elle 4 yöne çevrilir.
 - **Faz 4'ün kalan kararları** ([FAZ4A.md](raporlar/FAZ4A.md), [FAZ4C.md](raporlar/FAZ4C.md); verilenler yukarıda,
   "Sahibin kararları (2026-12-09, öğleden sonra)"). Yükseklik çapası, karşılaştırma bitene dek kodda kapalı.
   1. Yükseklik çapası: 31 Ekim'de açık ve kapalı karşılaştırıldı (sahibinin onayıyla, 2026-12-09; OLCEK, "Ölçüm"):
