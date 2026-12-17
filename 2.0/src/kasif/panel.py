@@ -1,21 +1,27 @@
-"""Sade arayüz (Faz 6d; docs/bilesenler/ARAYUZ.md): yer istasyonunun penceresi ve komut satırı.
+"""Sade arayüz (Faz 6d; docs/bilesenler/ARAYUZ.md; sim kipi ve klavye: docs/SIM_ISTASYONU.md): yer istasyonunun
+penceresi ve komut satırı.
 
-Tek bakışta dört şey: kamera görüntüsü, üstten harita, emniyet şeridi (düzey ve gerekçeler) ile pilot öğütleri, durum
-satırları. Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları; ayrıntı yok, okunması kolay.
+Tek bakışta: kamera görüntüsü, üstten harita, emniyet şeridi (düzey ve gerekçeler) ile pilot öğütleri, durum satırları;
+altında otopilotun ve klavyenin satırları. Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları; ayrıntı yok,
+okunması kolay.
 
-Pencere Tkinter'dır (Türkçe yazı için; çekim penceresiyle aynı); görüntü ve harita OpenCV'yle çizilir. 100 ms'de bir
-yenilenir. Emniyet denetçisi pencerede değil, hattın kendi iş parçacığında çalışır (kasif.safety.Watch): pencere donsa
-ya da kapansa da emniyet sürer.
+Pencere bağlantıdan önce açılır; Nested arka planda yüklenir (kasif.session.Console). Sol üstte sim kipi (açılınca
+kapanmaz), yanında gerçek köprünün bağlantısı (USB ya da Wi-Fi). Pencere Tkinter'dır (Türkçe yazı için); görüntü ve
+harita OpenCV'yle çizilir, 100 ms'de bir yenilenir. Emniyet denetçisi pencerede değil, hattın kendi iş parçacığında
+çalışır (kasif.safety.Watch): pencere donsa ya da kapansa da emniyet sürer. Klavyenin çubuğunu da kendi iş parçacığı
+yollar (kasif.manual); pencere donarsa tuşlar bırakılmış sayılır.
 
+python scripts/istasyon.py                              # pencere: sim kipi ya da köprüye bağlan (USB, Wi-Fi)
+python scripts/istasyon.py --canli 192.168.43.1         # açılınca köprüye bağlanır (--kaydet: uçuşu kaydeder)
 python scripts/istasyon.py 20261031_000429_514          # kayıt gerçek hızda, pencereyle (drone'suz deneme)
-python scripts/istasyon.py 20261031_000429_514 --olc    # ölçüm: pencere yok, izleme günlüğü ve özet
-python scripts/istasyon.py --canli 192.168.43.1         # canlı: köprüye bağlanır (--kaydet: uçuşu kaydeder)"""
+python scripts/istasyon.py 20261031_000429_514 --olc    # ölçüm: pencere yok, izleme günlüğü ve özet"""
 
 from __future__ import annotations
 
 import argparse
 import base64
 import contextlib
+import functools
 import itertools
 import json
 import logging
@@ -26,18 +32,20 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from tkinter import messagebox
 from typing import Any
 
 import cv2
 import numpy as np
 import numpy.typing as npt
 
-from kasif import calibration, config, live, protocol, recording, station
+from kasif import config, recording, station
 from kasif.advisor import Advice
-from kasif.autopilot import CURIOUS, FULL, Autopilot, Link
-from kasif.safety import Verdict, Watch
-from kasif.source import RecordingSource
-from kasif.sweep import Sweep
+from kasif.autopilot import CURIOUS, FULL
+from kasif.engine import Engine
+from kasif.manual import GIMBAL_STEP_DEG, MOVES, Manual, key_name
+from kasif.safety import Verdict
+from kasif.session import PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session
 
 Image = npt.NDArray[np.uint8]
 Floats = npt.NDArray[np.float64]
@@ -47,10 +55,17 @@ MAP_SIZE = (432, 432)  # üstten harita, piksel
 MAP_SPAN_M = 6.0  # haritanın merkezden kenara gösterdiği uzaklık
 LAYER_M = 0.5  # drone'un yüksekliğinin bu kadar altı ve üstündeki engeller parlak çizilir (o katmanda çarpılır)
 REFRESH_MS = 100
-CONNECT_S = 120.0  # canlı kipte köprünün bağlanması için beklenen süre: kamera bilgisi hello'dan gelir
-PILOT_MINUTES = 5.0  # pencerede keşfin varsayılan süresi
-PILOT_RANGE = (0.5, 30.0)  # keşfin süresi bu aralıkta, dakika (30 dk'lık uçuş bile uç bir senaryo: sahibinin sözü)
+PLAN_SIZE = (560, 560)  # oda seçiminde planın en büyük boyu, piksel
+DRAG_PX = 10  # planda bundan uzun sürükleme drone'un burnunu çevirir
+WIFI_IP = "192.168.43.1"  # Wi-Fi'de varsayılan adres: hotspot'ta telefon
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
+IDLE_COLOR = "#546e7a"  # bağlı değilken şeridin rengi
+SIM_COLOR = "#6a1b9a"  # sim kipinin rengi (mor): bağlantı satırı ve görüntünün etiketi
+TITLE = "Kâşif · yer istasyonu"
+KEYS_HELP = (
+    "Klavye (kumanda Mod 2): ↑/↓ ileri-geri · ←/→ yana · W/S yüksel-alçal · A/D dön · R/F gimbal · T kalkış · "
+    "L iniş · Boşluk DUR (otopilot ve klavye bırakır)"
+)
 
 
 def overview(
@@ -183,81 +198,63 @@ class View:
     map: Image
 
 
-class Pilot:
-    """Pencereden otopilot (yalnız canlıda; [OTOPILOT](docs/bilesenler/OTOPILOT.md)): kip ve süreyle keşfi başlatır,
-    bırakır, durumunu söyler. Uçuş kararı pilotundur (AGENTS, "Uçuş"): düğmeye o basar; kumandanın çubuğuna dokununca
-    ya da "Bırak"a basınca otopilot bırakır, kumanda drone'u yeniden yönetir."""
+def sim_tag(image: Image) -> Image:
+    """Görüntünün sol üstüne mor "SİMÜLASYON" etiketi: sahibi gerçek uçuşla karıştırmasın."""
+    from kasif.visual import text
 
-    def __init__(self, line: station.Station, watch: Watch, link: Link | None, journal: Path | None = None) -> None:
-        self.station, self.watch, self.link, self.journal = line, watch, link, journal
-        self.current: Autopilot | None = None
-
-    @property
-    def flying(self) -> bool:
-        return self.current is not None and not self.current.done.is_set()
-
-    def start(self, mode: str, minutes: float) -> str:
-        """Keşfi başlatır; sonucu bir cümleyle söyler."""
-        if self.link is None:
-            return "Otopilot yalnız canlıda."
-        if self.flying:
-            return "Otopilot zaten uçuyor."
-        low, high = PILOT_RANGE
-        if not low <= minutes <= high:
-            return f"Süre {low:g}–{high:g} dakika olmalı."
-        self.current = Autopilot(
-            self.station, self.watch, self.link, duration_s=minutes * 60.0, mode=mode, journal=self.journal
-        ).start()
-        return f"Keşif başladı: {mode} kipi, {minutes:g} dakika."
-
-    def stop(self) -> str:
-        """Otopilotu bırakır (çubuk sıfır, sanal çubuk kapalı)."""
-        if not self.flying or self.current is None:
-            return "Otopilot uçmuyor."
-        self.current.stop()
-        return "Otopilot bırakıldı: kumanda yönetiyor."
-
-    def summary(self) -> str:
-        if self.current is None:
-            return "Otopilot: kapalı"
-        return f"Otopilot: {self.current.state if self.flying else self.current.result}"
+    out = image.copy()
+    cv2.rectangle(out, (0, 0), (172, 34), (154, 27, 106), -1)  # SIM_COLOR (BGR)
+    text(out, "SİMÜLASYON", (12, 25), (255, 255, 255), 20)
+    return out
 
 
 class Dashboard:
     """Pencerenin içeriğini hazırlar (Tk'den bağımsız; testler doğrudan çağırır)."""
 
-    def __init__(self, line: station.Station, watch: Watch, pilot: Pilot | None = None) -> None:
-        self.station = line
-        self.watch = watch
-        self.pilot = pilot
+    def __init__(self, console: Console) -> None:
+        self.console = console
 
     def view(self) -> View:
-        latest = self.watch.latest or self.watch.check()
+        session = self.console.session
+        if session is None:
+            return self._idle()
+        latest = session.watch.latest or session.watch.check()
         status, verdict, advice = latest
-        points, path = self.station.overview()
+        points, path = session.station.overview()
         drawn = overview(points, path, status.position, status.heading_deg, status.revisit)
-        return View(
-            banner=banner(verdict),
-            notes=notes(verdict, advice),
-            lines=([self.pilot.summary()] if self.pilot is not None else [])
-            + status_lines(status, self.watch.advisor.turn_dps),
-            preview=preview(self.station.preview()),
-            map=drawn,
-        )
+        lines = status_lines(status, session.watch.advisor.turn_dps)
+        if session.manual is not None:
+            lines.insert(0, session.manual.summary())
+        if session.pilot is not None:
+            lines.insert(0, session.pilot.summary())
+        shown = preview(session.station.preview())
+        if shown is not None and session.sim is not None:
+            shown = sim_tag(shown)
+        return View(banner(verdict), notes(verdict, advice), lines, shown, drawn)
+
+    def _idle(self) -> View:
+        console = self.console
+        text = console.busy or console.said or "Bağlı değil: sol üstten sim kipini seç ya da köprüye bağlan."
+        empty = np.zeros((0, 3))
+        return View(("BAĞLI DEĞİL", IDLE_COLOR), text, [console.engine_state], None, overview(empty, empty, None, None))
 
 
 @dataclass(frozen=True)
 class Controls:
-    """Pencerenin göstergeleri (testler okur)."""
+    """Pencerenin göstergeleri ve düğmeleri (testler okur ve basar)."""
 
     preview: tk.Label
     map: tk.Label
     banner: tk.Label
     notes: tk.Label
     status: tk.Label
-    start: tk.Button | None = None  # otopilot düğmeleri ve iletisi (yalnız canlıda)
-    release: tk.Button | None = None
-    said: tk.Label | None = None
+    sim: tk.Checkbutton  # sol üstte sim kipi
+    connect: tk.Button
+    message: tk.Label  # bağlantı satırının iletisi
+    scan: tk.Button
+    explore: tk.Button
+    release: tk.Button
+    said: tk.Label  # otopilotun ve klavyenin iletisi
 
 
 def _photo(image: Image) -> tk.PhotoImage:
@@ -267,12 +264,19 @@ def _photo(image: Image) -> tk.PhotoImage:
     return tk.PhotoImage(data=base64.b64encode(png.tobytes()))
 
 
-def build(root: tk.Tk, dashboard: Dashboard) -> Controls:
-    """Pencereyi kurar: üstte görüntü ve harita, altında emniyet şeridi, öğütler ve durum satırları; 100 ms'de
-    yenilenir."""
-    root.title("Kâşif · yer istasyonu")
+def _confirm(root: tk.Misc, title: str, question: str) -> bool:
+    """Varsayılanı "Hayır" olan onay penceresi."""
+    return bool(messagebox.askyesno(title, question, default="no", parent=root))
+
+
+def build(root: tk.Tk, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, str], bool] = _confirm) -> Controls:
+    """Pencereyi kurar: üstte bağlantı satırı (sol başta sim kipi), görüntü ve harita, emniyet şeridi, öğütler, durum
+    satırları, otopilotun satırı ve klavyenin yardımı; 100 ms'de yenilenir. confirm: kalkış ve inişin onayı."""
+    console = dashboard.console
+    root.title(TITLE)
+    sim, connect, message, refresh_bar = _connection_bar(root, console)
     top = tk.Frame(root)
-    top.pack(padx=10, pady=(10, 0), anchor="w")
+    top.pack(padx=10, pady=(8, 0), anchor="w")
     images: dict[str, tk.PhotoImage] = {
         "preview": tk.PhotoImage(width=PREVIEW[0], height=PREVIEW[1]),
         "map": tk.PhotoImage(width=MAP_SIZE[0], height=MAP_SIZE[1]),
@@ -286,8 +290,12 @@ def build(root: tk.Tk, dashboard: Dashboard) -> Controls:
     text = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 11), wraplength=PREVIEW[0] + MAP_SIZE[0])
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
-    lines.pack(fill="x", padx=10, pady=(4, 10))
-    buttons = _pilot_row(root, dashboard.pilot) if dashboard.pilot is not None else (None, None, None)
+    lines.pack(fill="x", padx=10, pady=(4, 6))
+    scan, explore, release, said = _pilot_row(root, console)
+    tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
+    _bind_keys(root, console, said, confirm)
+    for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
+        widget.bind("<Button-1>", lambda event: root.focus_set())
 
     def tick() -> None:
         view = dashboard.view()
@@ -299,38 +307,296 @@ def build(root: tk.Tk, dashboard: Dashboard) -> Controls:
         strip.config(text=view.banner[0], bg=view.banner[1])
         text.config(text=view.notes)
         lines.config(text="\n".join(view.lines))
+        refresh_bar()
+        session = console.session
+        if session is not None and session.manual is not None:
+            session.manual.beat()  # pencere yaşıyor: basılı tuşlar geçerli
+        root.title(TITLE if session is None else f"{TITLE} · {session.title}")
         root.after(REFRESH_MS, tick)
 
     tick()
-    return Controls(shown, drawn, strip, text, lines, *buttons)
+    return Controls(shown, drawn, strip, text, lines, sim, connect, message, scan, explore, release, said)
 
 
-def _pilot_row(root: tk.Tk, pilot: Pilot) -> tuple[tk.Button, tk.Button, tk.Label]:
-    """Otopilotun satırı: kip, süre (dakika), "Keşfi başlat", "Bırak" ve ileti."""
+def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], None], **options: Any) -> tk.Button:
+    """Odak almayan düğme: Boşluk (DUR) hiçbir düğmeye basmasın; basınca odak pencereye döner (tuşlar uçursun)."""
+
+    def pressed() -> None:
+        root.focus_set()
+        command()
+
+    return tk.Button(parent, text=text, command=pressed, takefocus=0, **options)
+
+
+def _connection_bar(root: tk.Tk, console: Console) -> tuple[tk.Checkbutton, tk.Button, tk.Label, Callable[[], None]]:
+    """Sol üstte sim kipi; yanında gerçek köprü: USB ya da Wi-Fi (IP), kaydet, bağlan; sonda ileti. Sim kipinde gerçek
+    köprünün düğmeleri kapanır, "Odayı değiştir" gelir. Gerçek köprüye bağlanılınca sim kipi kapanır."""
     row = tk.Frame(root)
-    row.pack(fill="x", padx=10, pady=(0, 10))
-    mode = tk.StringVar(value=FULL)
-    for value in (FULL, CURIOUS):
-        tk.Radiobutton(row, text=value, variable=mode, value=value).pack(side="left")
-    minutes = tk.StringVar(value=f"{PILOT_MINUTES:g}")
-    tk.Spinbox(row, from_=PILOT_RANGE[0], to=PILOT_RANGE[1], width=4, textvariable=minutes).pack(side="left")
-    tk.Label(row, text="dk").pack(side="left", padx=(2, 8))
-    said = tk.Label(row, anchor="w")
+    row.pack(fill="x", padx=10, pady=(8, 0))
+    data = console.paths.recordings.parent
+    on = tk.BooleanVar(value=False)
 
-    def begin() -> None:
+    def toggle() -> None:
+        root.focus_set()
+        if console.sim_on:  # kilitli: açıldıktan sonra kapanmaz (yenileme yeniden işaretler)
+            on.set(True)
+            return
+        on.set(False)  # oda seçilip başlatılınca işaretlenir
+        reason = console.sim_refusal()
+        if reason is not None:
+            console.said = reason
+            return
+        choose_room(root, console, data)
+
+    sim = tk.Checkbutton(row, text="Sim modu", variable=on, command=toggle, takefocus=0, font=("Segoe UI", 10, "bold"))
+    sim.pack(side="left")
+    room = tk.Label(row, text="", fg="white", bg=SIM_COLOR, padx=8)
+
+    def change_room() -> None:
+        choose_room(root, console, data)
+
+    change = _button(root, row, "Odayı değiştir", change_room)
+    real = tk.Frame(row)
+    real.pack(side="left", padx=(14, 0))
+    way = tk.StringVar(value="usb")
+    usb = tk.Radiobutton(real, text="USB", variable=way, value="usb", takefocus=0)
+    wifi = tk.Radiobutton(real, text="Wi-Fi", variable=way, value="wifi", takefocus=0)
+    address = tk.Entry(real, width=15)
+    address.insert(0, WIFI_IP)
+    keep = tk.BooleanVar(value=True)
+    record = tk.Checkbutton(real, text="Kaydet", variable=keep, takefocus=0)
+
+    def link() -> None:
+        host = None if way.get() == "usb" else address.get().strip()
+        console.said = console.connect(host, keep.get()) if host != "" else "Wi-Fi için telefonun IP'sini yaz."
+
+    connect = _button(root, real, "Bağlan", link)
+    for widget in (usb, wifi, address, record, connect):
+        widget.pack(side="left", padx=(0, 4))
+    message = tk.Label(row, anchor="w", fg="#37474f")
+    message.pack(side="left", padx=(10, 0), fill="x", expand=True)
+
+    def refresh() -> None:
+        session = console.session
+        if console.sim_on:
+            on.set(True)
+            sim.config(state="disabled")
+            room.config(text=session.title if session is not None else "SİMÜLASYON: kuruluyor…")
+            if not room.winfo_ismapped():
+                real.pack_forget()
+                room.pack(side="left", padx=(10, 0), before=message)
+                change.pack(side="left", padx=(6, 0), before=message)
+            change.config(state="disabled" if console.working else "normal")
+        else:
+            sim.config(state="disabled" if console.real_used or console.working else "normal")
+            idle = not (console.working or session is not None)
+            for widget in (usb, wifi, address, record, connect):
+                widget.config(state="normal" if idle else "disabled")
+        message.config(text=console.busy or console.said)
+
+    return sim, connect, message, refresh
+
+
+def _pilot(console: Console) -> Pilot | None:
+    session = console.session
+    return None if session is None else session.pilot
+
+
+def _pilot_row(root: tk.Tk, console: Console) -> tuple[tk.Button, tk.Button, tk.Button, tk.Label]:
+    """Otopilotun satırı: "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak" ve ileti."""
+    row = tk.Frame(root)
+    row.pack(fill="x", padx=10, pady=(0, 4))
+    said = tk.Label(row, anchor="w")
+    mode = tk.StringVar(value=FULL)
+    minutes = tk.StringVar(value=f"{PILOT_MINUTES:g}")
+
+    def tell(action: Callable[[Pilot], str]) -> None:
+        pilot = _pilot(console)
+        said.config(text="Otopilot yalnız canlıda ve simde." if pilot is None else action(pilot))
+
+    def explore() -> None:
         try:
             amount = float(minutes.get().replace(",", "."))
         except ValueError:
             said.config(text="Süreyi sayı olarak yaz.")
             return
-        said.config(text=pilot.start(mode.get(), amount))
+        tell(lambda pilot: pilot.explore(mode.get(), amount))
 
-    start = tk.Button(row, text="Keşfi başlat", command=begin)
+    scan = _button(root, row, "Tarama", lambda: tell(Pilot.scan))
+    scan.pack(side="left")
+    tk.Label(row, text="  ").pack(side="left")
+    start = _button(root, row, "Keşif", explore)
     start.pack(side="left")
-    release = tk.Button(row, text="Bırak", command=lambda: said.config(text=pilot.stop()), bg="#c62828", fg="white")
-    release.pack(side="left", padx=8)
+    for value in (FULL, CURIOUS):
+        tk.Radiobutton(row, text=value, variable=mode, value=value, takefocus=0).pack(side="left")
+    tk.Spinbox(row, from_=PILOT_RANGE[0], to=PILOT_RANGE[1], width=4, textvariable=minutes).pack(side="left")
+    tk.Label(row, text="dk").pack(side="left", padx=(2, 8))
+    release = _button(root, row, "Bırak", lambda: tell(Pilot.stop), bg="#c62828", fg="white")
+    release.pack(side="left", padx=(0, 8))
     said.pack(side="left")
-    return start, release, said
+    return scan, start, release, said
+
+
+def _bind_keys(root: tk.Tk, console: Console, said: tk.Label, confirm: Callable[[tk.Misc, str, str], bool]) -> None:
+    """Klavyeyle uçuş (kasif.manual). Yazı alanındayken (IP, süre) uçuş tuşları yazıya gider; Boşluk her yerde DUR.
+    Tuş basılı tutulunca gelen tekrarlar eylemi (gimbal, kalkış, iniş) yinelemez. Pencerenin odağı gidince basılı
+    tuşlar unutulur."""
+    down: set[str] = set()
+
+    def manual() -> Manual | None:
+        session: Session | None = console.session
+        return None if session is None else session.manual
+
+    def press(event: tk.Event) -> str | None:
+        key = key_name(event.keysym)
+        hand = manual()
+        if key == "space":  # DUR
+            if hand is not None:
+                said.config(text=hand.stop())
+            elif (pilot := _pilot(console)) is not None:
+                said.config(text=pilot.stop())
+            return "break"
+        if _typing(root):
+            if key == "Escape":
+                root.focus_set()
+            return None
+        repeat = key in down
+        down.add(key)
+        if hand is None:
+            return None
+        if key in MOVES:
+            hand.press(key)
+        elif key in ("r", "f"):
+            if not repeat:
+                hand.gimbal(GIMBAL_STEP_DEG if key == "r" else -GIMBAL_STEP_DEG)
+        elif key == "t":
+            if not repeat and confirm(root, "Kalkış", "Kalkış yapılsın mı?"):
+                hand.takeoff()
+        elif key == "l":
+            if not repeat and confirm(root, "İniş", "İniş yapılsın mı?"):
+                hand.land()
+        else:
+            return None
+        return "break"
+
+    def release(event: tk.Event) -> None:
+        key = key_name(event.keysym)
+        down.discard(key)
+        hand = manual()
+        if hand is not None:
+            hand.release(key)
+
+    def forget(event: tk.Event) -> None:
+        down.clear()
+        hand = manual()
+        if hand is not None:
+            hand.clear()
+
+    root.bind("<KeyPress>", press)
+    root.bind("<KeyRelease>", release)
+    root.bind("<FocusOut>", forget)
+
+
+def _typing(root: tk.Tk) -> bool:
+    """Odak bir yazı alanında mı (IP, süre)? Tk odağı bir açılır listedeyken KeyError verebilir: yazı sayılmaz."""
+    try:
+        return isinstance(root.focus_get(), tk.Entry | tk.Spinbox)
+    except KeyError:
+        return False
+
+
+def choose_room(root: tk.Tk, console: Console, data: Path) -> tk.Toplevel:
+    """Oda seçimi (oyunda bölüm seçer gibi): solda odalar, sağda seçilenin planı. Planda tıklanan yer kalkış noktası,
+    sürüklenen yön drone'un burnu; nokta denetlenir (kasif.sim.rooms.Site.check), uygunsa "Başla" açılır."""
+    from kasif.sim import rooms
+
+    dialog = tk.Toplevel(root)
+    dialog.title("Simülasyon: oda ve kalkış noktası")
+    dialog.transient(root)
+    left = tk.Frame(dialog)
+    left.pack(side="left", fill="y", padx=10, pady=10)
+    right = tk.Frame(dialog)
+    right.pack(side="left", padx=(0, 10), pady=10)
+    canvas = tk.Canvas(right, width=PLAN_SIZE[0], height=PLAN_SIZE[1], bg="#303030", highlightthickness=0)
+    canvas.pack()
+    info = tk.Label(right, anchor="w", justify="left", wraplength=PLAN_SIZE[0], text="Soldan bir oda seç.")
+    info.pack(fill="x", pady=(6, 0))
+    buttons = tk.Frame(right)
+    buttons.pack(fill="x", pady=(6, 0))
+    state: dict[str, Any] = {"site": None, "plan": None, "point": None, "yaw": 0.0, "photo": None, "anchor": None}
+
+    def redraw() -> None:
+        site, plan, point = state["site"], state["plan"], state["point"]
+        if site is None or plan is None or point is None:
+            return
+        reason = site.check(*point)
+        state["photo"] = _photo(rooms.mark(plan, point[0], point[1], state["yaw"], reason is None))
+        canvas.delete("all")
+        canvas.config(width=plan.image.shape[1], height=plan.image.shape[0])
+        canvas.create_image(0, 0, anchor="nw", image=state["photo"])
+        place = f"kuzey {point[0]:.1f} m, doğu {point[1]:.1f} m; burun {state['yaw'] % 360:.0f}°".replace(".", ",")
+        info.config(
+            text=(reason or f"Kalkış: {place}. Başka bir yere tıklayabilir, sürükleyerek burnu çevirebilirsin."),
+            fg="#c62828" if reason else "#2e7d32",
+        )
+        begin.config(state="disabled" if reason else "normal")
+
+    def pick(room: rooms.Room) -> None:
+        info.config(text=f"{room.name} hazırlanıyor…", fg="#37474f")
+        dialog.update_idletasks()
+        try:
+            site = rooms.Site.open(room, data)
+        except (ValueError, OSError) as error:
+            info.config(text=f"Kurulamadı: {error}", fg="#c62828")
+            return
+        north, east, _ = room.start
+        state.update(site=site, plan=site.plan(PLAN_SIZE), point=(north, east), yaw=room.yaw_deg)
+        redraw()
+
+    def click(event: tk.Event) -> None:
+        if state["plan"] is not None:
+            state["point"] = state["plan"].world(event.x, event.y)
+            state["anchor"] = (event.x, event.y)
+            redraw()
+
+    def drag(event: tk.Event) -> None:
+        anchor = state["anchor"]
+        if anchor is None or math.hypot(event.x - anchor[0], event.y - anchor[1]) < DRAG_PX:
+            return
+        state["yaw"] = math.degrees(math.atan2(event.x - anchor[0], anchor[1] - event.y))  # kuzey yukarı, doğu sağ
+        redraw()
+
+    def start() -> None:
+        site, point = state["site"], state["point"]
+        if site is None or point is None or site.check(*point) is not None:
+            return
+        console.said = console.start_sim(site, point[0], point[1], state["yaw"] % 360.0)
+        dialog.destroy()
+        root.focus_set()
+
+    for room in rooms.ROOMS:
+        missing = room.missing(data)
+        card = tk.Button(
+            left,
+            text=f"{room.name}\n{room.size}",
+            justify="left",
+            anchor="w",
+            width=36,
+            takefocus=0,
+            state="disabled" if missing else "normal",
+            command=functools.partial(pick, room),
+        )
+        card.pack(fill="x", pady=(0, 2))
+        tk.Label(left, text=missing or room.purpose, anchor="w", justify="left", wraplength=300, fg="#546e7a").pack(
+            fill="x", pady=(0, 8)
+        )
+    canvas.bind("<Button-1>", click)
+    canvas.bind("<B1-Motion>", drag)
+    begin = tk.Button(buttons, text="Başla", state="disabled", command=start, takefocus=0, width=12)
+    begin.pack(side="right")
+    tk.Button(buttons, text="Vazgeç", command=dialog.destroy, takefocus=0, width=12).pack(side="right", padx=6)
+    dialog.grab_set()
+    return dialog
 
 
 def window(dashboard: Dashboard, on_close: Callable[[], None], root_factory: Callable[[], Any] = tk.Tk) -> None:
@@ -353,22 +619,23 @@ def window(dashboard: Dashboard, on_close: Callable[[], None], root_factory: Cal
 
 
 def main(argv: list[str] | None = None) -> int:
-    """scripts/istasyon.py'nin komut satırı: kayıt gerçek hızda (pencereli ya da ölçüm) ya da canlı köprü."""
+    """scripts/istasyon.py'nin komut satırı: pencere (bağlantısız, köprüye bağlanarak ya da kayıtla) ya da kayıttan
+    ölçüm ve özet."""
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(prog="scripts/istasyon.py", description="Yer istasyonu: canlı hat ve arayüz")
     parser.add_argument("kayit", nargs="?", help="kaydın adı (data/kayitlar altındaki klasör)")
-    parser.add_argument("--canli", metavar="IP", help="köprünün (telefonun) IP adresi: canlı")
+    parser.add_argument("--canli", metavar="IP", help="açılınca köprüye (telefona) bağlan; USB'de 127.0.0.1")
     parser.add_argument("--hiz", type=float, default=1.0, help="kaydın oynatma hızı (1: gerçek hız)")
     parser.add_argument("--olc", action="store_true", help="ölçüm: pencere yok; izleme günlüğü ve özet")
-    parser.add_argument("--kaydet", action="store_true", help="canlıda köprüden geleni kaydet (data/kayitlar)")
+    parser.add_argument("--kaydet", action="store_true", help="--canli'de köprüden geleni kaydet (data/kayitlar)")
     parser.add_argument("--ozet", action="store_true", help="canlı uçuştan sonra kaydın günlüklerinin özeti")
     parser.add_argument("--tekrar", type=int, default=1, help="ölçümde kayıt art arda kaç kez oynatılır (uzun oynatma)")
     parser.add_argument(
         "--gorsel", action="store_true", help="--olc'ta haritalama sürecini kaydet ve çiz (kasif.visual; renkli harita)"
     )
     args = parser.parse_args(argv)
-    if (args.kayit is None) == (args.canli is None):
-        parser.error("bir kayıt adı ya da --canli IP gerekli (ikisi birden değil)")
+    if args.kayit is not None and args.canli is not None:
+        parser.error("bir kayıt adı ya da --canli IP (ikisi birden değil)")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.ozet:
         if args.kayit is None:
@@ -391,6 +658,33 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{visual.render_data(folder, folder / 'kareler', args.kayit)} kare: {folder / 'kareler'}")
         return 0
     return run(args.kayit, args.canli, args.hiz, args.kaydet)
+
+
+def run(
+    name: str | None,
+    host: str | None,
+    speed: float,
+    keep: bool,
+    open_window: Callable[..., None] = window,
+    engine: Engine | None = None,
+) -> int:
+    """Pencereyi açar; Nested arka planda yüklenir. name verilirse kayıt gerçek hızda (speed katı), host verilirse
+    köprüye bağlanılır (keep: kaydet); ikisi de yoksa pencereden seçilir (sim kipi ya da köprü). engine: testlerde
+    sahte motor (başlamış sayılır)."""
+    paths = config.load()
+    start = None
+    if engine is None:
+        from kasif.engine_process import EngineProcess, NestedSpec  # ekran kartı süreci yalnız burada açılır
+
+        process = EngineProcess(NestedSpec(paths.models))
+        engine, start = process, process.start
+    console = Console(engine, paths, start=start)
+    if name is not None:
+        console.said = console.play(name, speed)
+    elif host is not None:
+        console.said = console.connect(host, keep)
+    open_window(Dashboard(console), console.close)
+    return 0
 
 
 def review(folder: Path) -> dict[str, Any]:
@@ -434,78 +728,3 @@ def review(folder: Path) -> dict[str, Any]:
 
 def _rows(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def run(name: str | None, host: str | None, speed: float, keep: bool, open_window: Callable[..., None] = window) -> int:
-    """Kayıttan (gerçek hızda) ya da canlı köprüden hattı kurar, emniyet bekçisini başlatır, pencereyi açar."""
-    from kasif.engine_process import EngineProcess, NestedSpec  # ekran kartı süreci yalnız burada açılır
-    from kasif.recorder import Recorder
-    from kasif.replay import recorded_camera
-
-    paths = config.load()
-    engine = EngineProcess(NestedSpec(paths.models))
-    engine.start()
-    source: live.LiveSource | None = None
-    recorder: Recorder | None = None
-    try:
-        if host is not None:
-            try:
-                key = config.bridge_key()
-            except ValueError as error:
-                print(f"bağlanılmadı: {error}")
-                return 1
-            if keep:
-                recorder = Recorder(paths.recordings, {"host": host})
-            source = live.LiveSource(host, protocol.CONTROL_PORT, key=key, recorder=recorder)
-            clock = source.clock
-
-            def now() -> float:
-                offset = clock.offset_ms
-                return live.now_ms() + (offset if offset is not None else 0.0)
-
-            bridge = source
-
-            def telemetry() -> protocol.Telemetry | None:
-                return bridge.last_telemetry
-
-            print(f"köprü bekleniyor: {host}")
-            if not source.wait_connected(CONNECT_S):
-                print(f"köprüye {CONNECT_S:.0f} s'de bağlanılamadı")
-                return 1
-            camera, found = calibration.for_hello(source.hello)
-            print(f"kalibrasyon: {found.name}" if found else "kalibrasyon yok: Nested kamerayı kendisi kestirir")
-            line = station.Station(engine, now, telemetry, camera)
-            frames: Any = source
-            command = source.command
-        else:
-            assert name is not None
-            rec = recording.load(paths.recordings / name)
-            camera, _ = recorded_camera(rec)
-            pace = station.Pace(speed)
-            line = station.Station(engine, pace.now, station.RecordedTelemetry(rec, pace.now), camera)
-            frames = pace.frames(RecordingSource(rec))
-            command = None
-        folder = None if recorder is None else recorder.path  # kayıtla birlikte durum ve karar günlükleri
-        runner = station.Runner(line, frames, None if folder is None else folder / "izleme.jsonl").start()
-        helpers = [] if source is None else [Sweep(source.command, lambda: source.lag if source else None)]
-        journal = None if folder is None else folder / "emniyet.jsonl"
-        watch = Watch(line, command=command, helpers=helpers, journal=journal).start()
-        flights = None if folder is None else folder / "otopilot.jsonl"
-        pilot = None if source is None else Pilot(line, watch, source, flights)
-
-        def close() -> None:
-            if pilot is not None:
-                pilot.stop()
-            watch.stop()
-            if source is not None:
-                source.close()  # okuyan taraf gelmiş kareleri bitirince durur; hat ardından kapanır
-            runner.stop()
-
-        open_window(Dashboard(line, watch, pilot), close)
-    finally:
-        if source is not None:
-            source.close()
-        if recorder is not None:
-            recorder.close()
-        engine.close()
-    return 0

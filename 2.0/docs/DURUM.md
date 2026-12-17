@@ -104,6 +104,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-16 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme ve Gaussian splatting dalda commit'li (dalın son commit'i: git log); hızlı kapı geçti (`kapi_gorsel3.log`). gsplat sanal ortamda, CUDA kodu derlenmiş (`.venv\Lib\site-packages\gsplat\csrc.pyd`) | Bu gece veri testleri A/B (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, ilerleme `yeniden_kosu\sira.log`); bitince `tasima_veri_karsilastir.py` ile karşılaştırma ve sahibine soru 11'in gerçek veri sonucu. Sonra sunum (6b), videonun onayı (6d), 6g/6f/soru 9 pazartesiden sonra, perşembe tam kapı ve `main`'e birleştirme |
 | 2026-12-17 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; gece çalışması) | Sıradaki oturum | `main` hâlâ `8af27cb`; bütün iş dalda commit'li (dalın son commit'i: git log); tam kapı `a728edf` için geçti sayılır (673/674; kalan ortama bağlı yeniden başlama süresi) | Sahibinin kararları: "Sahibin kararını bekleyenler"in ilk maddesi (eğilme kuralı ve seçenekleri, taşıma gerçek uçuşta, soru 3). Sonra 6b (pazartesi sunumu), 6g/6f/soru 9 pazartesiden sonra, perşembe tam kapı ve `main`'e birleştirme (onayla) |
 | 2026-12-17 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` hâlâ `8af27cb`; kararlar uygulandı ve dalda commit'li (dalın son commit'i: git log); tam kapı `84873cf` için 678/680 (kalanlar: ortama bağlı yeniden başlama süresi; sim testinin düzeltmesi tek başına geçti) | Sahibinin seçimi: inceleme yolu (yerel `/code-review` ya da süzülmüş kopyada ultrareview; "Gündüz çalışması (2026-12-17)"), sonra `main`'e birleştirme ve gönderim (onayla), pazartesi sunumu |
+| 2026-12-17 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (aynı dalda devam) | `main` = `origin/main` = `54c6a08`; dal ondan ileride, her şey dalda commit'li (son commit: git log). Simülasyonlu istasyon yarıda: panel testleri eski yapıda, kapı geçmez | "Şimdi sıradaki" 1'in "Sıradaki adım"ı: panel testleri, uçtan uca deneme, sonra 3B pencere, yeni odalar, belgeler, tam kapı |
 | 2026-12-17 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (`main`'in son hâlinden) | `main` = `origin/main` = dalın son commit'i (ileri sarma; sahibinin onayıyla birleştirildi ve gönderildi). Yerel inceleme ve altı düzeltme dahil; tam kapı 688/689 (kalan ortama bağlı yeniden başlama süresi) | Public kopyanın güncellenmesi (sahibinin onayıyla), pazartesi (2026-12-21) sunumu, sonra 6f/6g/soru 9 (sahte engeller), Faz 7'nin kalanı ve raporu |
 
 ## Sıradaki işler (sırayla)
@@ -115,6 +116,28 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 1. [ ] **Simülasyonlu istasyon** (sahibinin onayı: "evet başla"): sim kipi (sol üstte; açılınca kapanmaz; uçuşta
    açılamaz), 5 test odası ve kalkış noktası seçimi, klavyeyle uçuş (simde ve gerçek uçuşta), otopilot düğmesi (tarama ve
    keşif), haritanın durumunu gösteren pencere. Köprüye USB'den bağlanma.
+   **Yarıda kaldı** (Claude, 2026-12-17 gece; sahibi "durabileceğin en yakın noktada dur" dedi). Tasarım
+   [SIM_ISTASYONU](SIM_ISTASYONU.md). Yapılanlar:
+   - [x] oda kataloğu (`kasif.sim.rooms`: kutu, iki oda, ICL; plan, kalkış denetimi); sanal drone yerde başlar
+     (`0a09ff4`);
+   - [x] köprü 3.0.1 USB (`78a0b1f`);
+   - [~] commit'li ama sınanmamış (dalın son commit'i):
+     - `kasif.manual` (klavye);
+     - `kasif.session` (Console, Session, Pilot; USB'de adb forward);
+     - `kasif.sim.run.station_session`;
+     - yeni `kasif.panel` (bağlantı satırı, sim kipi, oda seçimi, klavye, Tarama/Keşif düğmeleri).
+   Sim testleri yeni kurulumla geçti (9/9); ruff ve mypy temiz.
+
+   **Sıradaki adım:**
+   1. `tests/unit/test_panel.py`'yi yeni yapıya göre yeniden yaz (Pilot artık `kasif.session`'da; Dashboard(console);
+      `start` → `scan`/`explore`). `test_manual.py` ve `test_session.py`'yi yaz.
+   2. Uçtan uca dene: `data\araclar\sim_istasyonu_20261217\sim_istasyon_dene.py`
+      (çalışma kopyasının 2.0 yolu ve çıktı klasörü argüman). İlk deneme sahibinin isteğiyle durduruldu; sonucu yok.
+   3. Kalanlar:
+      - 3B harita penceresi (`kasif.view3d`) ve simde karne;
+      - yeni iki oda (doğal dokulu ev, eşyalı büyük oda);
+      - belgeler: ARAYUZ, SIMULASYON, yeni ELLE_UCUS;
+      - tam kapı.
 2. [ ] **Yarı otonom elle uçuş:** istasyon pilota nereye gideceğini söyler; pilot gider, bakışları (aşağı, ileri,
    yukarı, sağa sola dönüş) drone kendisi yapar; öğütler (yavaşla, yavaş dön, zincir koptu: son konuma dön).
 3. [ ] **Sahte engeller** (6f doluluk eşiği, soru 9 ışın boyunca boşluk oyma, 6g gerçek veri) simülasyonla.
@@ -2169,3 +2192,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-16/17 gece | Claude (Opus 5.5), ikinci hesap | Sahibinin gece talimatıyla (zamanlanmış sürdürme; 02:56–04:51 arası kullanım sınırı): üç boyutlu çizim ve videolar, video aracı, Gaussian splatting turu ve çevrimdışı görüntüleyici, 31 Ekim'in oynatması ve Gaussian splatting'i (depo dışında), A/B veri testleri (EuRoC'ta taşıma 6/6 iyi), pazartesi sunumu (`raporlar\PROJE.pdf`), simülasyon testleri baştan. İdeal algıdaki ölçek kaymasının kök nedeni (gimbal eğilirken eğimin gecikme payı kadar kayık alınması) bulundu ve düzeltildi (`a728edf`, iki test); tam kapı 673/674 (%96,08). Soru 7 kapandı (ToF adımı 0,1 m); soru 3 ölçüldü (1°'den büyük sabit fark yok). Eğilme kuralının seçenekleri karşılaştırıldı (önerim: zemin yüksekliği düzleme uzaklıkla). Ayrıntı "Gece günlüğü (2026-12-16/17)". Push yok. |
 | 2026-12-17 | Claude (Opus 5.5), ikinci hesap | Sahibinin kararları uygulandı: zemin yüksekliği düzleme uzaklıkla, eğilme kuralı kalktı (`d6f46e9`); taşıma gerçek uçuşta açık, ilk bayrak ToF'la doğrulanmadan harita çizilmez, otopilot önce yere bakar, pilot öğüdü (`84873cf`); soru 3 onaylandı, masa testi açık işlere. Sınama: simülasyon temiz, 31 Ekim'de ToF ile derinliğin uyumu iki kat sıkı (MAD 0,066 → 0,032). Tam kapı 678/680 (biri ortama bağlı süre, biri düzeltilen sim testi). Pazartesi sunumu güncellendi. Ultrareview incelendi: bu depodan çalıştırılmaz (geçmiş buluta gider, fark sınırı aşıyor). |
 | 2026-12-17 akşam | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle yerel inceleme (`/code-review high`; ultrareview'dan vazgeçildi), altı bulgu düzeltildi (kesit başlangıcı kapsar, doğrulanmayan ölçekte otopilot bırakır, barometre hafızası, dönüş sınırı, otonom öğüt, ToF'suz kayıt); tam kapı 688/689. Sahibinin onayıyla `main`'e birleştirildi (ileri sarma) ve asıl depoya gönderildi; public kopya güncellenmedi. |
+| 2026-12-17 gece | Claude (Opus 5.5), ikinci hesap | Sahibinin ikinci tur kararları AGENTS'a ve DURUM'a yazıldı (kilit yok, kalite önce); ölçek öğüdü bilgilendirici. Köprü 3.0.1: USB'den bağlantı, POCO'ya kuruldu, USB'den el sıkışma geçti. Simülasyonlu istasyon: tasarım belgesi, oda kataloğu, klavye, oturum ve yeni pencere yazıldı; sahibinin isteğiyle yarıda durduruldu (panel testleri ve uçtan uca deneme sırada). |

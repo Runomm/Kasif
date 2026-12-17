@@ -98,6 +98,23 @@ class Link(Protocol):
     def command(self, name: str, args: dict[str, Any]) -> int | None: ...
 
 
+def touched(sample: protocol.Telemetry | None) -> bool:
+    """Pilot kumandanın çubuğuna dokundu mu (|çubuk| > PILOT_STICK)? Otopilot da klavye de (manual) o an bırakır."""
+    return sample is not None and sample.sticks is not None and max(map(abs, sample.sticks)) > PILOT_STICK
+
+
+def enable(link: Link) -> bool:
+    """Sanal çubuğu açar; köprünün yanıtını ENABLE_S bekler (otopilot ve klavye)."""
+    number = link.command("vs_enable", {})
+    end = time.monotonic() + ENABLE_S
+    while number is not None and time.monotonic() < end:
+        ack = link.acks.get(number)
+        if ack is not None:
+            return bool(ack.get("ok"))
+        time.sleep(0.05)
+    return False
+
+
 def views(start_deg: float, headings: int = HEADINGS, pitches: Sequence[float] = PITCHES) -> list[tuple[float, float]]:
     """Bir duraktaki bakışlar, sırasıyla: (yön, gimbal eğimi). Yılan düzeni; son bakış ilk bakışın tekrarı (döngü)."""
     out: list[tuple[float, float]] = []
@@ -182,7 +199,7 @@ class Autopilot:
         if sample is None or sample.attitude is None or sample.flying is not True:
             self._finish("drone uçmuyor ya da telemetri yok")
             return
-        if not self._enable():
+        if not enable(self.link):
             self._finish("sanal çubuk açılamadı")
             return
         self.watch.supervisor.mode = AUTONOMOUS
@@ -197,7 +214,7 @@ class Autopilot:
         while not self._halt.wait(self._period_s):
             sample, status = self.link.last_telemetry, self.station.status()
             self._remember(sample)
-            if sample is not None and sample.sticks is not None and max(map(abs, sample.sticks)) > PILOT_STICK:
+            if touched(sample):
                 self._finish("pilot çubuklara dokundu")
                 return
             latest = self.watch.latest
@@ -245,16 +262,6 @@ class Autopilot:
                 sticks = _slow(step, verdict)
             self.link.stick(*sticks)
         self._finish("durduruldu")
-
-    def _enable(self) -> bool:
-        number = self.link.command("vs_enable", {})
-        end = time.monotonic() + ENABLE_S
-        while number is not None and time.monotonic() < end:
-            ack = self.link.acks.get(number)
-            if ack is not None:
-                return bool(ack.get("ok"))
-            time.sleep(0.05)
-        return False
 
     def _mission(self, plan: list[tuple[float, float]]) -> Iterator[Sticks]:
         """Önce ölçek bakışı, sonra görev (tek durakta tarama ya da keşif). Ölçek doğrulanamazsa görev başlamaz."""

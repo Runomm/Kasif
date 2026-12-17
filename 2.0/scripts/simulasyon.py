@@ -53,8 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ciz3b", metavar="KOŞU", help="bir koşunun kaydından üç boyutlu kareler (sahnesi --sahne'yle)"
     )
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # --help de Türkçe yazar (boruya da)
     args = parser.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     paths = config.load()
     data = paths.recordings.parent
     if args.analiz is not None:

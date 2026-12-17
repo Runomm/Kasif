@@ -25,15 +25,17 @@ from kasif.autopilot import FULL, HEADINGS, TURN_DPS, Autopilot
 from kasif.engine import Engine
 from kasif.mapping import UNKNOWN
 from kasif.safety import Watch
+from kasif.session import Session, assemble, bridge_clock
 from kasif.sim import analysis
 from kasif.sim.bridge import CAMERA, SimBridge
 from kasif.sim.drone import Floats
+from kasif.sim.rooms import Site
 from kasif.sim.scene import MeshScene
 from kasif.sim.truth import TruthEngine
 from kasif.sim.visual import Recorder
 from kasif.source import Frame
-from kasif.station import Runner, Settings, Station
-from kasif.sweep import DONE, Sweep
+from kasif.station import Runner, Station
+from kasif.sweep import DONE
 
 CONNECT_S = 10.0
 SWEEP_S = 15.0  # kalkıştan sonraki fark taraması (kasif.sweep) en geç bu sürede biter
@@ -174,39 +176,68 @@ def session(
     """Başlangıç yerinde (KDA, havada) sanal köprü, istasyon ve bekçi kurulur; kalkıştan sonraki fark taraması
     beklenir. engine None ise ideal algı. folder: günlüklerin klasörü (gerçek değerler, izleme, emniyet)."""
     start = np.asarray(start, np.float64)
-
-    def journal(name: str) -> Path | None:
-        return None if folder is None else folder / name
-
-    with (
-        SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=journal("gercek.jsonl")) as bridge,
-        live.LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source,
-    ):
-        if not source.wait_connected(CONNECT_S):
-            raise RuntimeError("sanal köprüye bağlanılamadı")
-        camera, _ = calibration.for_hello(source.hello)
-        times: dict[int, int] = {}
-        frames = _timed(source, times)
+    log = None if folder is None else folder / "gercek.jsonl"
+    with SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=log) as bridge:
+        source, camera, times = _connect(bridge)
         if engine is None:
             engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA)
-        clock = source.clock
-
-        def now() -> float:
-            offset = clock.offset_ms
-            return live.now_ms() + (offset if offset is not None else 0.0)
-
-        line = Station(engine, now, lambda: source.last_telemetry, camera, settings=Settings(carry=True))
-        runner = Runner(line, frames, journal("izleme.jsonl")).start()
-        sweep = Sweep(source.command, lambda: source.lag)
-        watch = Watch(line, command=source.command, helpers=[sweep], journal=journal("emniyet.jsonl")).start()
+        now = bridge_clock(source)
+        line = assemble(
+            engine,
+            _timed(source, times),
+            now,
+            lambda: source.last_telemetry,
+            camera,
+            link=source,
+            folder=folder,
+            controls=False,
+        )
         try:
-            _wait(lambda: sweep.state == DONE, SWEEP_S)
-            _wait(lambda: line.status().queue == 0, 60.0)
-            yield Sim(scene, bridge, source, line, runner, watch, folder, times)
+            sweep = line.sweep
+            _wait(lambda: sweep is not None and sweep.state == DONE, SWEEP_S)
+            _wait(lambda: line.station.status().queue == 0, 60.0)
+            yield Sim(scene, bridge, source, line.station, line.runner, line.watch, folder, times)
         finally:
-            watch.stop()
-            source.close()
-            runner.stop()
+            line.close()
+
+
+def station_session(engine: Engine, site: Site, north: float, east: float, yaw_deg: float, folder: Path) -> Session:
+    """İstasyonun sim kipi (docs/SIM_ISTASYONU.md): drone odanın seçilen noktasında yerde, motorları kapalı; sanal
+    köprü aynı süreçte, işletim sisteminin verdiği boş kapılarda (USB'nin adb forward'ıyla çakışmaz). Oturumun kaynağı
+    ona gerçek köprüye bağlanır gibi bağlanır. Günlükler folder'da; oturum kapanınca anahtar karelerin hataları
+    (kareler.csv) yazılır ve sanal köprü kapanır."""
+    folder.mkdir(parents=True, exist_ok=True)
+    bridge = SimBridge(site.scene, site.parked(north, east), yaw_deg=yaw_deg, flying=False, log=folder / "gercek.jsonl")
+    try:
+        source, camera, times = _connect(bridge)
+    except Exception:
+        bridge.close()
+        raise
+    now = bridge_clock(source)
+    line = assemble(
+        engine, _timed(source, times), now, lambda: source.last_telemetry, camera, link=source, folder=folder
+    )
+    sim = Sim(site.scene, bridge, source, line.station, line.runner, line.watch, folder, times)
+
+    def finish() -> None:
+        try:
+            analysis.write(sim.samples(), folder / "kareler.csv")  # hat durdu (Session.close): kareler yarışsız okunur
+        finally:
+            bridge.close()
+
+    line.sim, line.title = sim, f"SİMÜLASYON: {site.room.name}"
+    line.closers.append(finish)
+    return line
+
+
+def _connect(bridge: SimBridge) -> tuple[live.LiveSource, Floats | None, dict[int, int]]:
+    """Sanal köprüye bağlanır: kaynak, kamera (hello'dan) ve paketlerin köprüdeki anı (gerçek değerler için)."""
+    source = live.LiveSource("127.0.0.1", bridge.control_port, key=bridge.key)
+    if not source.wait_connected(CONNECT_S):
+        source.close()
+        raise RuntimeError("sanal köprüye bağlanılamadı")
+    camera, _ = calibration.for_hello(source.hello)
+    return source, camera, {}
 
 
 def fly(
