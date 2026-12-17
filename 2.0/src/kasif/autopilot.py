@@ -9,6 +9,8 @@ Benzetme: karanlık bir odada durup el feneriyle dört bir yana bakmak; feneri b
 yukarıdan aşağı gezdirmek.
 
 Nasıl uçar:
+- Önce ölçek bakışı (_settle; sahibinin kararı, 2026-12-17): ölçek ToF'la doğrulanmadıysa harita çizilmez; drone
+  aşağı bakıp taramanın yönlerinde döner, doğrulanınca tarama başlar.
 - Sanal çubuk (kasif.live.LiveSource.stick) saniyede 10 kez yollanır: yalnız dönüş hızı; yatay ve dikey hız sıfır.
   Durağı drone'un kendi konum tutması tutar (DJI'ın görsel konumlama sistemi). Köprünün bekçisi 0,5 s çubuk gelmezse
   drone'u durdurur.
@@ -137,6 +139,7 @@ class Autopilot:
         self.views_done = 0
         self.relinks = 0  # zincir koptuğu için yapılan geri bakış
         self.probes = 0  # IMU şüphesi için yapılan sınama
+        self.scale_looks = 0  # ölçek bakışında (ilk bayrak) aşağı bakılan yön
         self._ceiling: tuple[float, float] | None = None  # son tavan bakışı (yön, eğim): IMU alarmında yeniden bakılır
         self._relooked: set[tuple[float, float]] = set()  # yeniden bakılmış tavanlar: alarm yinelenirse atlanır
         self.stops = 0  # taranan durak
@@ -177,6 +180,7 @@ class Autopilot:
         plan = views(sample.attitude[2], self._headings)
         self._first = plan[0]
         task = self._scan(plan) if self._duration is None else self._explore(plan, self._duration)
+        task = itertools.chain(self._settle(plan[0][0]), task)  # önce ilk bayrak: ölçek doğrulanmadan harita çizilmez
         relink: Iterator[Sticks] | None = None
         stopped: float | None = None  # zincir dışı "dur"un başladığı an (monotonic)
         probe: Iterator[Sticks] | None = None  # IMU sınaması (12b)
@@ -243,6 +247,25 @@ class Autopilot:
                 return bool(ack.get("ok"))
             time.sleep(0.05)
         return False
+
+    def _settle(self, start_deg: float) -> Iterator[Sticks]:
+        """Ölçek bakışı (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden gelen
+        her önlemi almalıyız"). Ölçek ToF'la doğrulanana dek istasyon haritayı çizmez (kasif.scale, ilk bayrak). Drone
+        aşağı bakar (PITCHES[0]) ve 45°'de bir döner (HEADINGS; tek yönlü taramada da): her bakışta bir anahtar kare,
+        her karede bir ToF ölçümü. Ölçek hazırsa (ya da ToF yoksa) hiç bakılmaz; bir turda doğrulanmazsa tarama yine
+        başlar (aşağı bakışları da doğrulayabilir), harita o ana dek çizilmez."""
+        if self.station.status().scale_ready:
+            return
+        self._note("ölçek bakışı")
+        self.state = "ölçek bakışı: yere bakılıyor"
+        yield from self._aim(PITCHES[0])
+        while self.scale_looks < HEADINGS and not self.station.status().scale_ready:
+            yield from self._turn(start_deg + self.scale_looks * 360.0 / HEADINGS)
+            yield from self._look()
+            self.scale_looks += 1
+            while self.station.status().queue > 0:  # ölçüm, kare haritaya işlenince
+                yield HOLD
+        self._note("ölçek", ready=self.station.status().scale_ready, looks=self.scale_looks)
 
     def _scan(self, plan: list[tuple[float, float]]) -> Iterator[Sticks]:
         self._note("tarama", views=len(plan), start=round(plan[0][0], 1))

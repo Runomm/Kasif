@@ -78,6 +78,7 @@ class FakeStation:
     requests: int = 0  # seçiciden istenen anahtar kare (istek hemen karşılanır: drone'un o anki bakışından)
     key_view: tuple[float, float, float] | None = None
     link: Any = None  # isteğin bakışı bu sahte köprünün telemetrisinden
+    ready_at: int = 0  # ölçek bu kadar anahtar karede doğrulanır (ilk bayrak; kasif.scale)
 
     def request_keyframe(self) -> None:
         self.requests += 1
@@ -96,6 +97,7 @@ class FakeStation:
             key_view=self.key_view,
             position=self.position,
             lost_ms=self.lost_ms,
+            scale_ready=self.keyframes >= self.ready_at,
         )
 
 
@@ -236,6 +238,22 @@ def test_scan_flies_every_view_then_hands_back_control(quick: None) -> None:
     assert all(sticks[:3] == (0.0, 0.0, 0.0) for sticks in drone.sticks)  # yalnız dönüş: durak yerinde
     assert drone.sticks[-1] == HOLD
     assert watch.supervisor.mode == MANUAL
+    assert pilot.scale_looks == 0  # ölçek zaten doğrulanmış: ölçek bakışı yok
+
+
+def test_scale_look_comes_before_the_scan(quick: None) -> None:
+    """İlk bayrak (sahibinin kararı, 2026-12-17): ölçek ToF'la doğrulanmadıysa harita çizilmez. Otopilot önce aşağı
+    bakıp taramanın yönlerinde döner; ölçek hazır olunca (burada üçüncü anahtar karede) taramaya geçer."""
+    drone, watch = FakeDrone(), FakeWatch()
+    station = FakeStation(ready_at=3)  # her bakışta bir anahtar kare
+    pilot = Autopilot(station, watch, drone, period_s=0.001)  # type: ignore[arg-type]
+    pilot.start()
+    assert pilot.done.wait(20.0)
+    assert pilot.result == "bitti"
+    assert pilot.scale_looks == 3
+    assert pilot.views_done == 25
+    assert drone.commands[1] == ("gimbal", {"pitch": -35.0})  # sanal çubuktan sonra ilk iş: yere bak
+    assert station.requests >= 3
 
 
 def test_danger_and_stale_telemetry_hold_the_drone(quick: None) -> None:

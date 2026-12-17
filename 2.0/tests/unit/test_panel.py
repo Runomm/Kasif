@@ -145,7 +145,8 @@ def test_banner_and_notes() -> None:
 def running(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> Any:  # type: ignore[no-untyped-def]
     rec = recording.load(make_flight(tmp_path / "kayit", texture_frames, encode_frames, recording_maker))
     pace = station.Pace(speed=40.0)
-    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(rec, pace.now))
+    plain = station.Settings(carry=False)  # sentetik kayıtta ToF yok: ilk bayrağı beklemeden çizilsin
+    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(rec, pace.now), settings=plain)
     runner = station.Runner(line, pace.frames(RecordingSource(rec))).start()
     assert runner.wait(timeout_s=60.0)
     watch = Watch(line)

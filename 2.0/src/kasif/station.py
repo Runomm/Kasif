@@ -61,9 +61,9 @@ class Settings:
 
     limits: Limits = LIVE  # kare seçicinin kipi: canlıda titiz (karar 0011)
     tof: bool = True  # ToF'la ölçek ve yükseklik çapası
-    # Ölçeği çapalardan taşımak (kasif.scale): sahibinin kararı (2026-12-15) şimdilik yalnız simülasyonda açık; gerçek
-    # veride sınanınca yeniden değerlendirilir.
-    carry: bool = False
+    # Ölçeği çapalardan taşımak (kasif.scale): simülasyonda 2026-12-15'ten, gerçek uçuşta 2026-12-17'den açık (sahibinin
+    # kararları; gerçek veride EuRoC'un 6 dizisinde de iyileştirdi). Harita, ölçek ToF'la doğrulanınca çizilir.
+    carry: bool = True
     # Poz grafiği ve döngü kapama (Faz 5). Canlı motorda kopan zincir yamanmaz: parça köprüsü yok, yeni parça bir
     # döngüyle bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
     loops: LoopSettings = field(default_factory=lambda: LoopSettings(bridge=False))
@@ -104,6 +104,8 @@ class Status:
     paused: bool = False  # zincir koptu: son anahtar kare ilk kareye bağlı değil; haritalama bağlanana kadar durur
     pitch_deg: float | None = None  # son bilinen yerde kameranın eğimi, yukarı artı (otopilot oraya geri bakar)
     key_view: tuple[float, float, float] | None = None  # son seçilen anahtar karenin bakışı (birim vektör, KDA)
+    scale_ready: bool = True  # ölçek ToF'la doğrulandı (ya da ToF yok): harita çiziliyor (kasif.scale, ilk bayrak)
+    scale_age_ms: float = math.inf  # ToF'un son kabul edilen ölçümünden beri geçen süre (hiç yoksa sonsuz)
 
     def as_dict(self) -> dict[str, Any]:
         """İzleme günlüğünün satırı: JSON'a yazılabilir (sonsuz ve nan yerine None; telemetriden yalnız zamanı)."""
@@ -146,7 +148,7 @@ class Station:
         self._pending: deque[float] = deque()  # sıradaki anahtar karelerin zamanları, eskiden yeniye
         self._revisit: list[float] = []  # zayıf, şüpheli ya da işlenemeyen bakışların yönü
         self._frames = self._keyframes = self._weak = self._bridges = self._engine_errors = 0
-        self._last_frame_t = self._mapped_t = self._trusted_t = -math.inf
+        self._last_frame_t = self._mapped_t = self._trusted_t = self._scaled_t = -math.inf
         self._work_ms = math.nan
         self._parts_ms = (math.nan, math.nan, math.nan)
         self._finished = False
@@ -211,7 +213,10 @@ class Station:
             poses = self.loops.poses
             if moved:
                 self.atlas.move(poses)
-            self.atlas.add(placement, poses, picture, weak=key.weak, draw=not bridge)
+            if self.scale is None or self.scale.ready:  # ilk bayrak doğrulanmadan çizilen harita yanlış boyda olurdu
+                self.atlas.add(placement, poses, picture, weak=key.weak, draw=not bridge)
+            if placement.floor:
+                self._scaled_t = key.frame.t
             self._version += 1
             self.placements.append(placement)
             self._pending.popleft()
@@ -284,6 +289,8 @@ class Station:
                 paused=self._paused,
                 pitch_deg=pitch,
                 key_view=None if (view := self.selector.last_view) is None else (view[0], view[1], view[2]),
+                scale_ready=self.scale is None or self.scale.ready,
+                scale_age_ms=now - self._scaled_t,
             )
 
     def request_keyframe(self) -> None:

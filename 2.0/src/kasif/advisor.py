@@ -9,7 +9,10 @@ Emniyet denetçisinden (kasif.safety) farkı: tehlike değil, haritanın kalites
 - **Harita geride:** sırada 2'den çok anahtar kare var ya da en eskisi 1,5 s bekliyor: yavaşla, haritanın yetişmesini
   bekle. Emniyet denetçisi 2 s'de "yavaşla" der; bu öğüt ondan önce gelir.
 - **Bu yöne yeniden bak:** zayıf, şüpheli ya da işlenemeyen bakışların yönü (Status.revisit): o yöne yavaşça yeniden
-  bakılınca silinir (kasif.station.REVISIT_DEG)."""
+  bakılınca silinir (kasif.station.REVISIT_DEG).
+- **Ölçek** (sahibinin kararı, 2026-12-17): ölçek ToF'la doğrulanmadıysa harita çizilmez (ilk bayrak, kasif.scale):
+  "kamerayı yere eğ". Doğrulandıktan sonra SCALE_STALE_MS boyunca ToF ölçümü kabul edilmediyse "ölçek tazelenmeli";
+  ToF yoksa (menzil dışı) söylenmez."""
 
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ import numpy as np
 
 from kasif import protocol
 from kasif.evaluation import camera_rotation
+from kasif.scale import TOF_RANGE_M
 from kasif.selector import TURN_DPS
 from kasif.station import Status
 
@@ -28,6 +32,8 @@ BACKLOG_MS = 1500.0  # ... ya da en eskisi bu kadar bekliyorsa
 RECENT_MS = 2000.0  # dönüş yüzünden reddedilen kare bu kadar süre "yavaş dön" dedirtir
 MIN_GAP_MS = 50.0  # iki telemetri bundan yakınsa dönüş hızı ölçülmez (bölme gürültüsü)
 MAX_GAP_MS = 500.0  # ... bundan uzaksa da (arada ne olduğu bilinmez)
+SCALE_STALE_MS = 60000.0  # ölçek bu kadar süredir ToF'la tazelenmediyse "yere eğ" (sahibinin isteği, 2026-12-17:
+# yere bakışlar çok sık olmasın; başlangıç değeri, veriyle iyileştirilir)
 DIRECTIONS = ("kuzey", "kuzeydoğu", "doğu", "güneydoğu", "güney", "güneybatı", "batı", "kuzeybatı")
 
 
@@ -35,7 +41,7 @@ DIRECTIONS = ("kuzey", "kuzeydoğu", "doğu", "güneydoğu", "güney", "güneyba
 class Advice:
     """Tek bir öğüt."""
 
-    code: str  # "yavaş dön", "harita geride" ya da "yeniden bak"
+    code: str  # "yavaş dön", "harita geride", "yeniden bak", "ölçek" ya da "ölçek eski"
     text: str  # pilota gösterilen cümle
 
 
@@ -67,6 +73,12 @@ class Advisor:
             out.append(
                 Advice("yeniden bak", f"{compass(where).capitalize()} yönüne ({where:.0f}°) yavaşça yeniden bak.")
             )
+        sample = status.telemetry
+        tof = sample is not None and sample.tof is not None and 0.0 < sample.tof <= TOF_RANGE_M
+        if not status.scale_ready:
+            out.append(Advice("ölçek", "Ölçek bekleniyor: kamerayı yere eğ; harita, ToF ölçeği doğrulayınca çizilir."))
+        elif SCALE_STALE_MS < status.scale_age_ms < math.inf and tof:  # hiç ölçülmediyse ToF'suz çalışıyor
+            out.append(Advice("ölçek eski", "Ölçek tazelenmeli: zemini gören bir yerde kamerayı bir an yere eğ."))
         return out
 
     def _rate(self, sample: protocol.Telemetry | None) -> float:

@@ -12,12 +12,14 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
 
 ## Girdi ve çıktı
 
-- **Girdi:** `kasif.station.Status`: son telemetri (gimbalin açıları ve anı), seçicinin ret sayaçları, sıradaki anahtar
-  kareler, yeniden bakılacak yönler.
+- **Girdi:** `kasif.station.Status`: son telemetri (gimbalin açıları ve anı, ToF), seçicinin ret sayaçları, sıradaki
+  anahtar kareler, yeniden bakılacak yönler, ölçeğin durumu (`scale_ready`, `scale_age_ms`).
 - **Çıktı:** öğüt listesi (`Advice`: kısa ad ve cümle), önem sırasıyla:
   1. **yavaş dön:** "Yavaş dön (43°/s): kamera 30°/s'den yavaş dönmeli, görüntü bulanıklaşıyor."
   2. **harita geride:** "Harita geride: yavaşla, yetişmesini bekle."
   3. **yeniden bak:** "Kuzeydoğu yönüne (45°) yavaşça yeniden bak."
+  4. **ölçek:** "Ölçek bekleniyor: kamerayı yere eğ; harita, ToF ölçeği doğrulayınca çizilir." ya da **ölçek eski:**
+     "Ölçek tazelenmeli: zemini gören bir yerde kamerayı bir an yere eğ."
 - `Advisor.turn_dps`: son ölçülen bakış dönüş hızı (arayüz gösterir).
 
 ## Nasıl çalışır
@@ -33,6 +35,10 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
 - **Yeniden bak:** canlı hat zayıf, şüpheli ya da motorun işleyemediği bakışların yönünü tutar (`Status.revisit`);
   sonra o yöne güvenilir bir anahtar kare bakınca (20° içinde) silinir. Öğüt en son kalanı söyler; yön sekiz ana yönle
   ve derecesiyle.
+- **Ölçek** (sahibinin kararı, 2026-12-17): uçuşun başında ölçek ToF'la doğrulanana dek harita çizilmez (ilk bayrak;
+  [OLCEK](OLCEK.md), [ISTASYON](ISTASYON.md)): öğüt "kamerayı yere eğ" der. Doğrulandıktan sonra ToF'un son kabul
+  edilen ölçümü 60 s'den eskiyse ve ToF zemini görüyorsa "ölçek tazelenmeli" der: ölçek taşınırken arada bir yere
+  bakılmalı, ama sık değil (sahibinin isteği). ToF yoksa ya da hiç ölçülmediyse (ToF'suz çalışma) söylemez.
 
 Seçilmeyen: sesli uyarı (köprünün `beep` komutu). Pilotun kumandası ve telefonu zaten sesli uyarı veriyor; karışmasın
 diye öğütler şimdilik yalnız ekranda. Uçuşta gerekirse eklenir.
@@ -47,7 +53,8 @@ diye öğütler şimdilik yalnız ekranda. Uçuşta gerekirse eklenir.
 
 ## Ayarlar
 
-`BACKLOG` (2 kare), `BACKLOG_MS` (1,5 s), `RECENT_MS` (2 s), `station.REVISIT_DEG` (20°). Dönüş sınırı seçicinin
+`BACKLOG` (2 kare), `BACKLOG_MS` (1,5 s), `RECENT_MS` (2 s), `station.REVISIT_DEG` (20°), `SCALE_STALE_MS` (60 s;
+başlangıç değeri, veriyle iyileşir). Dönüş sınırı seçicinin
 `TURN_DPS`'i (30°/s): iki bileşen aynı sayıyı kullanır.
 
 ## Hata durumları
@@ -56,9 +63,10 @@ Telemetri yoksa ya da gimbal açısı gelmiyorsa dönüş hızı ölçülmez; ya
 
 ## Testler
 
-`tests/unit/test_advisor.py` (7 test): 50°/s'de öğüt, 20°/s'de yok (cümlede hız); aşağı bakarken bakışın daha az
+`tests/unit/test_advisor.py` (8 test): 50°/s'de öğüt, 20°/s'de yok (cümlede hız); aşağı bakarken bakışın daha az
 dönmesi; gimbalin pitch'i de dönüş sayılır; dönüş yüzünden reddedilen kare öğüdü 2 s tutar; sıra birikince harita
-geride; yeniden bakılacak yönün adı; sekiz yön. `tests/unit/test_station.py`: zayıf ve işlenemeyen bakışın yönü tutulur,
+geride; yeniden bakılacak yönün adı; ölçek doğrulanmadıysa "yere eğ", 60 s'den eski ölçümde "tazelenmeli" (ToF yoksa
+ya da hiç ölçülmediyse değil); sekiz yön. `tests/unit/test_station.py`: zayıf ve işlenemeyen bakışın yönü tutulur,
 yakın bir güvenilir bakış onu siler.
 
 ## 25010

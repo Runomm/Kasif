@@ -34,7 +34,10 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
     kare çapalarından %30 kısaydı); hata taşınır, ToF birkaç aşağı bakışta düzeltir. Bakışa göre kestirim (value_at)
     burada kullanılmaz: Nested'in ham ölçeği yalnız bakışa değil, penceredeki öbür karelere de bağlı (simülasyonda düz
     bakış aşağıdan gelince 0,91, yukarıdan gelince 0,66).
-  - Dayanak yoksa (yeni parçanın ilk penceresi) pencere factor'la."""
+  - Dayanak yoksa (yeni parçanın ilk penceresi) pencere factor'la.
+  - İlk bayrak (sahibinin kararı, 2026-12-17): uçuşun başında taşınan ölçek Nested'in ham ölçeğidir, doğrulanmamıştır.
+    ToF'un kabul edilen ölçümleri hatanın tamamını bütün dayanaklarda düzeltir; CONFIRM_SAMPLES ardışık ölçüm ToF'un
+    adımı içinde kalınca ölçek hazırdır (ready). O ana dek istasyon haritayı çizmez. ToF yoksa beklenmez."""
 
 from __future__ import annotations
 
@@ -77,6 +80,13 @@ CARRY_GAIN = 0.5  # ToF'un kabul edilen ölçümü taşınan ölçeğin hatasın
 # 0,1 m'lik adımı titremeye dönüşmesin)
 CARRY_STEP = 0.20  # ... bir ölçümde en çok bu oranda: yanlış bulunmuş bir zemin ölçeği birden kaydıramasın. %10'da
 # bozuk bir pencereden sonra ölçek 9 karede, %20'de 4 karede 0,9'a döndü (simülasyon, 30°/s, 2026-12-15)
+CONFIRM_SAMPLES = 3  # ilk bayrak: taşınan ölçek bu kadar ardışık kabul edilen ToF ölçümünde adımın içinde kalınca
+# doğrulanır; o ana dek harita çizilmez (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için
+# elimizden gelen her önlemi almalıyız")
+FIRST_STEP = 0.5  # doğrulanmadan önce ToF'un ölçümü hatanın tamamını, en çok bu oranda düzeltir: harita henüz
+# çizilmiyor, titreme zararsız. Nested'in ham ölçeği 31 Ekim'de %15 kısaydı, simülasyonda yukarı bakışta %34
+ABSENT_SAMPLES = 10  # ToF bu kadar ardışık anahtar karede yoksa (menzil dışı, ToF'suz platform) doğrulama beklenmez:
+# sistem ToF'suz da çalışır (AGENTS). Yerdeki 0 okuma "yok" sayılmaz
 
 
 def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floats) -> float | None:
@@ -154,6 +164,10 @@ class Scale:
         self.factor = 1.0  # zincire uygulanan çarpan (taşımada yalnız dayanağı olmayan pencereye)
         self.carry = carry
         self._depths: dict[int, Floats32] = {}  # kare → ölçeklenmiş, seyreltilmiş derinliği: taşımanın dayanağı
+        # Taşımada ölçek ToF'la doğrulandı ya da ToF yok: harita çizilebilir (kasif.station). Taşımasız ölçek hep hazır.
+        self.ready = not carry
+        self._agreed = 0  # taşınan ölçeği tutan ardışık ToF ölçümü (doğrulanmadan önce)
+        self._absent = 0  # ToF'un olmadığı ardışık anahtar kare
 
     @property
     def value(self) -> float:
@@ -175,7 +189,11 @@ class Scale:
     def add(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None = None) -> bool:
         """Bir anahtar karenin ölçümü: ToF (m), barometrik yükseklik (m; bilinmiyorsa None), Nested'in zeminden bulduğu
         yükseklik (Nested'in kendi ölçeğinde) ve bakışın ufka göre açısı (°). Güvenilirse ortancaya girer ve True
-        döner. Her çağrıda uygulanan çarpan bu bakışın kestirimine (yoksa 1'e) bir adım yaklaşır."""
+        döner. Her çağrıda uygulanan çarpan bu bakışın kestirimine (yoksa 1'e) bir adım yaklaşır. ToF ABSENT_SAMPLES
+        karedir yoksa taşınan ölçek doğrulanmadan hazır sayılır (ToF'suz çalışma)."""
+        self._absent = self._absent + 1 if tof is None or tof > TOF_RANGE_M else 0
+        if self._absent >= ABSENT_SAMPLES:
+            self.ready = True
         accepted = self._take(tof, altitude, floor, pitch)
         target = self.value_at(pitch)
         goal = 1.0 if target is None else target
@@ -194,13 +212,23 @@ class Scale:
         """Taşımada (yoksa bir şey yapmaz): şüphesiz yerleşen karenin (pencerenin sonuncusu) ölçeklenmiş derinliği
         dayanak olur; penceredeki dayanaksız kareler de (yeni parçanın ilk karesi) bu pencereden alır. error: ToF'un
         kabul edilen ölçümünde taşınan ölçeğin hatası (ToF'un yüksekliği / derinliğin yüksekliği); dayanak hatanın
-        CARRY_GAIN'i kadar, en çok CARRY_STEP düzeltilir."""
+        CARRY_GAIN'i kadar, en çok CARRY_STEP düzeltilir.
+        İlk bayrak (ready değilken): düzeltme hatanın tamamı, en çok FIRST_STEP, ve bütün dayanaklara uygulanır (hepsi
+        aynı doğrulanmamış ölçekte; harita henüz çizilmiyor). Taşınan ölçek CONFIRM_SAMPLES ardışık ölçümde ToF'un
+        adımı içinde kalınca (hata 1) ready olur."""
         if not self.carry:
             return
         for frame, depth in zip(result.ids[:-1], result.depth[:-1], strict=True):
             self._depths.setdefault(frame, _thin(depth))
-        fix = 1.0 if error is None else float(np.clip(error**CARRY_GAIN, 1 / (1 + CARRY_STEP), 1 + CARRY_STEP))
+        gain, step = (CARRY_GAIN, CARRY_STEP) if self.ready else (1.0, FIRST_STEP)
+        fix = 1.0 if error is None else float(np.clip(error**gain, 1 / (1 + step), 1 + step))
+        if not self.ready and fix != 1.0:
+            for frame, known in self._depths.items():
+                self._depths[frame] = known * np.float32(fix)
         self._depths[result.ids[-1]] = _thin(result.depth[-1]) * np.float32(fix)
+        if error is not None and not self.ready:
+            self._agreed = self._agreed + 1 if error == 1.0 else 0
+            self.ready = self._agreed >= CONFIRM_SAMPLES
 
     def _carried(self, result: Result) -> float | None:
         """Penceredeki dayanaklı karelerin dayanağının bu penceredeki derinliğine oranlarının ortancası; dayanak yoksa

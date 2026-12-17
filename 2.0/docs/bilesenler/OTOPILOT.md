@@ -59,6 +59,15 @@ flowchart LR
 
 Toplam 25 bakış; simülasyonda bir durak ~63 s sürüyor.
 
+**Ölçek bakışı** (`_settle`; sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden
+gelen her önlemi almalıyız"): ölçek ToF'la doğrulanana dek istasyon haritayı çizmez (ilk bayrak; [OLCEK](OLCEK.md),
+[ISTASYON](ISTASYON.md)). Bu yüzden ilk taramadan önce, ölçek hazır değilse drone aşağı bakar (−35°) ve taramanın
+yönlerinde 45°'de bir döner; her bakışta bir anahtar kare, her karede bir ToF ölçümü. Ölçek hazır olunca (üç ölçüm
+tutunca; ilk karenin ölçümü yok, en az dört bakış) tarama başlar. Bir turda olmazsa tarama yine başlar: aşağı
+bakışlar doğrulayabilir, harita o ana dek çizilmez. ToF yoksa ölçek doğrulanmadan hazır sayılır, bakılmaz.
+Sonraki yere bakışlar ayrıca planlanmaz: her duraktaki taramanın aşağı bakışları ölçeği tazeler (sahibinin isteği:
+yere bakışlar sık olmasın, vakit kaybettirmesin).
+
 **Her bakışta:**
 
 1. Yöne dön: dönüş hızı kalan açının 2 katı, en çok 20°/s (sahibinin sınırı 30°/s). Yöne yaklaştıkça yavaşlar,
@@ -210,6 +219,9 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - dönüş kısa yoldan ve sınırın içinde (170°'den −170°'ye saat yönünde);
   - dönüş hızı düşürülebilir (10°/s), sahibinin sınırını (30°/s) aşamaz;
   - düzelmeyen "dur" (engel) süre dolunca otopilotu bırakır: çubuk hep sıfır, sonunda sanal çubuk kapanır;
+  - ölçek bakışı (`test_scale_look_comes_before_the_scan`): ölçek doğrulanmadıysa sanal çubuktan sonraki ilk iş
+    gimbali −35°'ye indirmek; ölçek üçüncü anahtar karede hazır olunca üç bakışla biter, tarama 25 bakışla sürer.
+    Ölçek hazırsa bakılmaz (`test_scan_flies_every_view_then_hands_back_control`);
   - IMU şüphesi (12b): sınama gimbali −35°'ye indirir, yönü yarı hızda ±20° gezdirir; geçince son tavana +10°'de bir
     kez yeniden bakılır, alarmdan önceki bakışa dönülür, aynı tavanda ikinci kez bakılmaz; alarm kalkınca tarama
     sürer (25 bakış), kalkmazsa otopilot bırakır (`test_imu_probe_looks_down_and_sweeps`,

@@ -29,7 +29,8 @@ flowchart LR
 - **Çıktı:**
   - `Status`: her verinin yaşı (son kare, son telemetri, haritadaki son kare, sıradaki en eski kare), bir karenin
     işlenme süresi ve parçaları (zincir, döngü, harita), sıra, konumun yaşı ve son bilinen yer (doğu, kuzey, yukarı),
-    bakış yönü, zincirin parçası, kapanan döngü, seçicinin ret sayaçları, motor hataları, yeniden bakılacak yönler.
+    bakış yönü, zincirin parçası, kapanan döngü, seçicinin ret sayaçları, motor hataları, yeniden bakılacak yönler,
+    ölçeğin hazır olup olmadığı (`scale_ready`) ve ToF'un son kabul edilen ölçümünün yaşı (`scale_age_ms`).
   - Haritanın sorguları: `clearance` (en yakın engele uzaklık, m), `state` (boş, dolu, bilinmiyor), `overview`
     (üstten görünüş için engeller ve yol), `preview` (son kare).
   - İzleme günlüğü (JSONL, 0,5 s'de bir `Status`): ölçüm için.
@@ -43,6 +44,10 @@ flowchart LR
 - **Zincir koparsa** (sahibinin kararı, 2026-12-13): canlı motorda parça köprüsü yok. Yeni parça bir döngüyle eski
   haritaya bağlanana kadar haritaya girmez (`Status.paused`); konumun yaşı büyür, bekçi uyarır (otonomda durdurur).
   Eski kayıtların haritası kayıt motoruyla (`scripts/harita.py`) çıkarılır, orada köprü sürer.
+- **İlk bayrak** (sahibinin kararı, 2026-12-17): ölçek çapalardan taşınır ve uçuşun başında ToF'la doğrulanana dek
+  (`Scale.ready`; [OLCEK](OLCEK.md)) harita çizilmez. Zincir, konum ve poz grafiği sürer; yalnız kareler haritaya
+  işlenmez, sonra da işlenmez (yanlış boyda olabilirlerdi). Otopilot kalkışta yere bakarak doğrulatır
+  ([OTOPILOT](OTOPILOT.md)); elle uçuşta öğüt "kamerayı yere eğ" der ([UYARI](UYARI.md)). ToF yoksa beklenmez.
 - **Konumun yaşı:** son bilinen yerin anından beri geçen süre. Bilinen yer: poz grafiğinde ilk kareye bağlı ve şüpheli
   olmayan kare (`station.known`); zincirin ilk karesi grafiğin köküdür.
 - **Yeniden bakılacak yönler:** zayıf, şüpheli ya da motorun işleyemediği bakışların yönü; sonra 20° yakınına
@@ -77,8 +82,9 @@ flowchart LR
 
 ## Ayarlar
 
-`Settings`: seçicinin kipi (canlıda `LIVE`), ToF, ölçeğin çapalardan taşınması (`carry`; canlıda kapalı, yalnız
-simülasyon açar: sahibinin kararı, 2026-12-15; [OLCEK](OLCEK.md)), döngü kapamanın ayarları, harita renkleri.
+`Settings`: seçicinin kipi (canlıda `LIVE`), ToF, ölçeğin çapalardan taşınması (`carry`; açık: simülasyonda
+2026-12-15'ten, gerçek uçuşta 2026-12-17'den, sahibinin kararları; [OLCEK](OLCEK.md)), döngü kapamanın ayarları,
+harita renkleri.
 `JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m).
 
 ## Hata durumları
@@ -87,7 +93,9 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 
 ## Testler
 
-`tests/unit/test_station.py` (14 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+`tests/unit/test_station.py` (15 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+- ölçeğin taşınması kendiliğinden açık, ayarla kapanır; ilk bayrak doğrulanmadan harita çizilmez (zincir sürer), sonra
+  çizilir, önceki kareler hiç çizilmez (yapay kayıtta ToF yok: ilk bayrağın konusu olmayan testler taşımasız);
 - hat kaydı 40 kat hızda haritalar: bütün anahtar kareler işlenir, sıra boşalır, günlük yazılır, özet okunur;
 - yaşlar saatle birlikte: sıradaki bekleyiş, son karenin ve telemetrinin yaşı, işlenince haritanın yaşı;
 - konum, bakış yönü ve uzaklık doğu-kuzey-yukarıda: kameranın gördüğü boşlukta uzaklık var; yukarı ekseni ters

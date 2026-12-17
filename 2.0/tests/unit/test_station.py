@@ -55,7 +55,8 @@ def keyframes(rec: recording.Recording, line: station.Station) -> list[Keyframe]
 
 def test_runner_maps_a_recording_at_paced_speed(flight: recording.Recording, tmp_path: Path) -> None:
     pace = station.Pace(speed=40.0)  # 4 s'lik kayıt ~0,1 s'de
-    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(flight, pace.now))
+    plain = station.Settings(carry=False)  # sentetik kayıtta ToF yok: ilk bayrağı beklemeden çizilsin
+    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(flight, pace.now), settings=plain)
     journal = tmp_path / "izleme.jsonl"
     runner = station.Runner(line, pace.frames(RecordingSource(flight)), journal).start()
     assert runner.wait(timeout_s=60.0)
@@ -110,7 +111,7 @@ def test_status_ages_follow_the_clock(flight: recording.Recording) -> None:
 
 
 def test_position_heading_and_clearance_are_in_east_north_up(flight: recording.Recording) -> None:
-    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))  # ilk bayraksız
     assert math.isinf(float(line.clearance(np.zeros(3))[0]))  # harita boş
     for key in keyframes(flight, line):
         line.process(key)
@@ -267,14 +268,35 @@ def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recordi
     assert sample.attitude == samples[3].attitude
 
 
-def test_scale_carrying_is_off_unless_asked() -> None:
-    """Ölçeğin çapalardan taşınması canlı hatta kapalı; yalnız simülasyon açar (sahibinin kararı, 2026-12-15)."""
-    live_line = station.Station(FakeEngine(pose), lambda: 0.0)
-    sim_line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=True))
-    assert live_line.scale is not None
-    assert not live_line.scale.carry
-    assert sim_line.scale is not None
-    assert sim_line.scale.carry
+def test_scale_is_carried_unless_turned_off() -> None:
+    """Ölçeğin çapalardan taşınması canlı hatta da açık (sahibinin kararı, 2026-12-17); ayarla kapanır."""
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    plain = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    assert line.scale is not None
+    assert line.scale.carry
+    assert plain.scale is not None
+    assert not plain.scale.carry
+
+
+def test_map_waits_for_the_scale(flight: recording.Recording) -> None:
+    """İlk bayrak (sahibinin kararı, 2026-12-17): taşınan ölçek ToF'la doğrulanmadan harita çizilmez; zincir ve konum
+    sürer. Doğrulanınca sonraki kareler çizilir, öncekiler hiç çizilmez (yanlış boyda olabilirlerdi)."""
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    assert line.scale is not None
+    keys = keyframes(flight, line)
+    for key in keys[:2]:
+        line.process(key)
+    status = line.status()
+    assert not status.scale_ready
+    assert status.mapped == 2
+    assert line.atlas.frames == 0
+    line.scale.ready = True  # ToF'un üç ölçümü taşınan ölçeği tuttu (kasif.scale; burada elle)
+    for key in keys[2:]:
+        line.process(key)
+    status = line.status()
+    assert status.scale_ready
+    assert line.atlas.frames == len(keys) - 2
+    assert math.isinf(status.scale_age_ms)  # sentetik kayıtta ToF yok
 
 
 def test_live_engine_does_not_patch_a_broken_chain(flight: recording.Recording) -> None:

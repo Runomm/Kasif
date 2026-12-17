@@ -84,8 +84,8 @@ flowchart LR
    kaçıncı katta olduğuna bakmak. Zeminin düzeyi her parçada ilk kabul edilen ölçümle kurulur (o ana kadar biriken
    birkaç cm'lik kayma pay olarak kalır, sonra büyümez). Her kabul edilen ölçümde farkın yarısı düzeltilir: ToF'un
    0,1 m'lik adımları titremeye dönüşmesin.
-7. **Ölçeği çapalardan taşımak** (`Scale(carry=True)`; sahibinin kararı, 2026-12-15: şimdilik yalnız simülasyonda
-   açık). Nested'in ölçeği pencereden pencereye değişir. Simülasyonda yukarı bakışta %34 kısa; ToF o bakışta zemini
+7. **Ölçeği çapalardan taşımak** (`Scale(carry=True)`; sahibinin kararları: simülasyonda 2026-12-15'ten, gerçek
+   uçuşta 2026-12-17'den açık). Nested'in ölçeği pencereden pencereye değişir. Simülasyonda yukarı bakışta %34 kısa; ToF o bakışta zemini
    göremediği için ölçemiyor, tek çarpan da bütün bakışlara uymuyor. Gerçek görüntüde bu kısalma yok (ICL'nin kendi
    görüntüleri, TUM, ETH3D'nin tavanı; DURUM, soru 11): sorun simülasyonun çiziminde, nedeni bulunamadı.
    - **Taşıma:** şüphesiz yerleşen her karenin ölçeklenmiş derinliği "dayanak" olarak saklanır (her 4. satır ve
@@ -101,6 +101,18 @@ flowchart LR
      adımı kadar: 1,2 m'de en çok %4.
    - **Dayanak yoksa** (yeni parçanın ilk penceresi) çarpan eskisi gibi `factor`. Ölçeğin bakışa göre kestirimi
      (madde 4–5) hep öğrenilir: hem bu başlangıç hem Nested tanığı için.
+   - **İlk bayrak** (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden gelen her
+     önlemi almalıyız"): uçuşun başında dayanaklar Nested'in ham ölçeğindedir (31 Ekim'de %15 kısa). Ölçek doğrulanana
+     dek (`Scale.ready`) ToF'un kabul edilen ölçümü hatanın tamamını, en çok %50 düzeltir ve bunu bütün dayanaklara
+     uygular: hepsi aynı doğrulanmamış ölçekte, harita da henüz çizilmiyor. Taşınan ölçek art arda 3 ölçümde ToF'un
+     adımı içinde kalınca hazırdır; o ana dek istasyon haritayı çizmez ([ISTASYON](ISTASYON.md)), otopilot yere bakarak
+     doğrulatır ([OTOPILOT](OTOPILOT.md)), elle uçuşta öğüt "kamerayı yere eğ" der ([UYARI](UYARI.md)). Sonra kural
+     yukarıdaki gibi (yarısı, en çok %20). ToF 10 anahtar karedir yoksa (menzil dışı, ToF'suz platform) beklenmez:
+     sistem ToF'suz da çalışır. Yerdeki 0 okuma "yok" sayılmaz.
+   - **Aralıklı yere bakış** (sahibinin isteği: "periyotları birbirine çok yakın tutmadan"): her yere bakış, zemin ve
+     ToF birlikte görülünce taşınan ölçeği ToF'un adımı içine çeker (halı yoluyla zemin eğimden etkilenmez). Otonom
+     uçuşta her duraktaki taramanın aşağı bakışları bunu kendiliğinden yapar; elle uçuşta ToF'un son kabul edilen
+     ölçümü 60 s'den eskiyse öğüt "ölçek tazelenmeli" der.
    - **Neden böyle (2026-12-15'in sınamaları, DURUM):**
      - İlk sürümde ToF hataların ortancasıyla kare başına en çok %2 düzeltiyordu. Nested arada bir pencereyi bozuk
        veriyor (simülasyonda üç taramanın üçünde de aynı bakışta yeni kare çapalarından %30–35 kısaydı). Hata
@@ -156,10 +168,13 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `CARRY_RANGE_M` | 0,2–6 m | taşıma yalnız bu derinlikteki noktalarla (haritanınki; uzak derinlik oynak) |
 | `CARRY_GAIN` | 0,5 | ToF'un kabul edilen ölçümü taşınan ölçeğin hatasının bu kadarını düzeltir |
 | `CARRY_STEP` | %20 | ... bir ölçümde en çok (%10'da bozuk pencereden dönüş 9 kare, %20'de 4 kare) |
-| `TOF_STEP_M` | 0,1 m | ToF'un adımı: derinliğin yüksekliği okumanın ±yarısı içindeyse hata yok (soru 7: kayıtlarda ölçülecek) |
+| `TOF_STEP_M` | 0,1 m | ToF'un adımı: derinliğin yüksekliği okumanın ±yarısı içindeyse hata yok (soru 7: gerçek drone'un 17 kaydında 0,1 m) |
+| `CONFIRM_SAMPLES` | 3 | ilk bayrak: taşınan ölçek art arda bu kadar ölçümde ToF'un adımı içinde kalınca hazır |
+| `FIRST_STEP` | %50 | ... o ana dek ToF hatanın tamamını, bir ölçümde en çok bu kadar düzeltir |
+| `ABSENT_SAMPLES` | 10 | ToF bu kadar anahtar karedir yoksa doğrulama beklenmez (ToF'suz çalışma) |
 
-Taşıma (`carry`) istasyonun ayarıdır (`Settings.carry`, [ISTASYON](ISTASYON.md)): canlı hatta kapalı, simülasyonda
-açık; veri testinde `--tasima`.
+Taşıma (`carry`) istasyonun ayarıdır (`Settings.carry`, [ISTASYON](ISTASYON.md)): açık (simülasyonda ve gerçek
+uçuşta); veri testinde `--tasima`.
 
 ## Hata durumları
 
@@ -204,7 +219,9 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   alır, yeni parçanın ilk karesi de dayanak olur); `test_tof_corrects_half_of_the_carried_error` (hatanın yarısı, en
   çok %20; hatasız ölçüm değiştirmez); `test_tof_heals_a_bad_window` (bir pencerede yeni kare %30 kısa: hata taşınır,
   aşağı bakışların ToF'u düzeltir, 8 kare sonra her bakış ToF'un adımı içinde, aşmaz); `test_tof_error_ignores_the_step`
-  (okumanın ±5 cm'si içinde hata yok);
+  (okumanın ±5 cm'si içinde hata yok); `test_first_baton_is_confirmed_by_tof` (ilk bayrak: %15 kısa ölçek tek ölçümde
+  bütün dayanaklarda düzelir, üç tutan ölçümde hazır; taşımasız ölçek hep hazır); `test_scale_is_ready_without_tof`
+  (ToF 10 karedir yoksa hazır, yerdeki 0 sayılmaz);
   `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
   taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
   kopmuyor, şüpheli kare yok).
@@ -317,7 +334,8 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 - Nested zemini yanlış düzeyde bulursa (ör. zemin görünmüyor, yalnız masanın üstü görünüyor) oran yanlıştır; ortanca ve
   Nested tanığı bunu çoğunlukla ayırır, ama hepsini değil.
 - ToF'suz veri setlerinde (TUM, ETH3D, ICL-NUIM) ölçek düzeltilmez: dünyanın yukarısı ve ToF yok.
-- Taşıma (madde 7) gerçek veride henüz sınanmadı; sahibine sonuçla hatırlatılacak. Zayıf yanları:
+- Taşıma (madde 7) gerçek veride EuRoC'un 6 dizisinde iyileştirdi (ToF'suz dizilerde karışık; 2026-12-17 gecesi), kendi
+  gerçek uçuşumuzda henüz sınanmadı. Zayıf yanları:
   - Nested'in bozuk verdiği bir pencerenin hatası, ToF zemini görene dek sonraki karelere taşınır.
   - ToF zemini uzun süre görmezse (hep yukarı ya da ileri bakış) taşınan ölçeğin küçük hataları birikebilir.
     Simülasyonun kamerasında dikey görüş 41°: zemini yalnız aşağı bakış (−35°) görüyor, düz bakış görmüyor.

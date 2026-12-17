@@ -349,9 +349,11 @@ def test_carry_is_off_by_default() -> None:
 
 def test_tof_corrects_half_of_the_carried_error() -> None:
     """ToF'un kabul edilen ölçümü taşınan ölçeğin hatasını ölçer; yerleşen karenin dayanağı hatanın yarısı kadar (en
-    çok %20) düzeltilir, sonraki pencere düzeltilmiş ölçeği taşır. Hatasız ölçüm dayanağı değiştirmez."""
+    çok %20) düzeltilir, sonraki pencere düzeltilmiş ölçeği taşır. Hatasız ölçüm dayanağı değiştirmez. (Ölçek
+    doğrulanmış: ilk bayraktan sonraki kural.)"""
     engine = FakeEngine(scan_pose)
     estimate = scale.Scale(carry=True)
+    estimate.ready = True
     shares = []  # her yeni karenin derinliğinin gerçeğe oranı
     first = scale.scaled(engine.run(Window([IMAGE, IMAGE], [0, 1])), 0.6)
     estimate.keep(first, 1 / 0.6)  # %40 kısa: hatanın yarısı %29, en çok %20
@@ -367,6 +369,41 @@ def test_tof_corrects_half_of_the_carried_error() -> None:
     assert float(np.median(out.depth[-1] / engine.run(Window([IMAGE, IMAGE], [4, 5])).depth[-1])) == pytest.approx(
         shares[2], rel=1e-4
     )
+
+
+def test_first_baton_is_confirmed_by_tof() -> None:
+    """İlk bayrak (sahibinin kararı, 2026-12-17): doğrulanmadan önce ToF'un ölçümü hatanın tamamını (en çok %50) bütün
+    dayanaklarda düzeltir; taşınan ölçek CONFIRM_SAMPLES ardışık ölçümde ToF'un adımı içinde kalınca hazır olur (o ana
+    dek istasyon haritayı çizmez). Taşımasız ölçek hep hazır."""
+    assert scale.Scale().ready
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale(carry=True)
+    assert not estimate.ready
+    first = scale.scaled(engine.run(Window([IMAGE, IMAGE], [0, 1])), 0.85)  # Nested %15 kısa (31 Ekim gibi)
+    estimate.keep(first, 1 / 0.85)
+    shares = []
+    for i in (2, 3, 4):
+        assert not estimate.ready
+        window = engine.run(Window([IMAGE, IMAGE], [i - 1, i]))
+        out, _ = estimate.apply(window)
+        shares.append(float(np.median(out.depth[-1] / window.depth[-1])))
+        estimate.keep(out, 1.0)  # ToF'un adımı içinde: tutuyor
+    assert shares == pytest.approx([1.0, 1.0, 1.0], rel=1e-4)  # tek ölçümde düzeldi
+    assert estimate.ready
+
+
+def test_scale_is_ready_without_tof() -> None:
+    """ToF ABSENT_SAMPLES anahtar karedir yoksa (menzil dışı, ToF'suz platform) taşınan ölçek doğrulanmadan hazır:
+    sistem ToF'suz da çalışır. Yerdeki 0 okuma "yok" sayılmaz."""
+    estimate = scale.Scale(carry=True)
+    for _ in range(scale.ABSENT_SAMPLES):
+        estimate.add(0.0, 0.0, 1.0)  # yerde
+    assert not estimate.ready
+    for _ in range(scale.ABSENT_SAMPLES - 1):
+        estimate.add(None, 5.0, None)
+    assert not estimate.ready
+    estimate.add(9.0, 9.0, None)  # menzil dışı
+    assert estimate.ready
 
 
 class Glitch:

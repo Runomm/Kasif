@@ -1,4 +1,4 @@
-"""Pilot uyarıları (kasif.advisor): yavaş dön, harita geride, bu yöne yeniden bak."""
+"""Pilot uyarıları (kasif.advisor): yavaş dön, harita geride, bu yöne yeniden bak, ölçek (yere eğ)."""
 
 import dataclasses
 from typing import Any
@@ -92,6 +92,19 @@ def test_revisit_names_the_latest_direction() -> None:
     advice = Advisor().advise(status(revisit=(200.0, 45.0)))
     assert codes(advice) == ["yeniden bak"]
     assert advice[0].text.startswith("Kuzeydoğu yönüne (45°)")
+
+
+def test_scale_asks_to_look_down() -> None:
+    """İlk bayrak (sahibinin kararı, 2026-12-17): ölçek doğrulanmadıysa "kamerayı yere eğ". Doğrulandıktan sonra ToF'un
+    son kabul edilen ölçümü 60 s'den eskiyse ve ToF zemini görüyorsa "ölçek tazelenmeli"; ToF yoksa ya da hiç
+    ölçülmediyse (ToF'suz çalışma) söylenmez."""
+    tof = dataclasses.replace(telem(T, 0.0), tof=1.2)
+    advisor = Advisor()
+    assert codes(advisor.advise(status(scale_ready=False))) == ["ölçek"]
+    assert advisor.advise(status(telemetry=tof, scale_age_ms=30_000.0)) == []
+    assert codes(advisor.advise(status(telemetry=tof, scale_age_ms=61_000.0))) == ["ölçek eski"]
+    assert advisor.advise(status(telemetry=telem(T, 0.0), scale_age_ms=61_000.0)) == []  # ToF yok
+    assert advisor.advise(status(telemetry=tof)) == []  # hiç ölçülmedi
 
 
 def test_compass_names() -> None:
