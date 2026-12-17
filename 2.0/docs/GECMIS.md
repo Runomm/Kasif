@@ -572,7 +572,7 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
   ertelendi; gerçek bir haritalama uçuşu istendi (acil değil); testler önce açık veri setleriyle, otomatik; uçuş
   yalnız veri yetmezse. Ayrıntı: "Sahibin kararları (2026-12-03)".
 - **Sahibin kararını bekleyenler** (ayrıntı aşağıda, "Sahibin kararını bekleyenler"):
-  - veri seti paketi 1'in kalanı: TUM'un 10 dizisi (~9 GB; sahibi kütüphanede uzun vakti olunca), EuRoC sonra;
+  - veri seti paketi 1'in kalanı: TUM'un 10 dizisi (~9 GB; sahibinin uzun vakti olunca), EuRoC sonra;
   - dayanıklılık deneyinin iki önerisi;
   - köprünün gimbal sınırı: yukarı en çok +20°; yükseltilsin mi (şimdilik gerek yok).
 - **Faz 3 (konum):** başladı (2026-12-02). Kare seçici (madde 4) ve kamera kalibrasyonu (madde 1) bitti.
@@ -582,7 +582,7 @@ yeniden başlama. Hepsi tuttu; ayrıntı [FAZ2.md](raporlar/FAZ2.md).
   - Çekim penceresi testleriyle depoya alındı (`kasif.capture`, `scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)).
   - Faz 3'ün buraya kadarki işi `main`'de ve GitHub'da (`adc4edd`, 2026-12-03).
   - Veri testi hazır (`kasif.datasets`, `scripts/veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)); ETH3D'nin
-    8 ve TUM'un 4 dizisi diskte. Kalan TUM dizileri durduruldu (sahibi çıktı), sahibi kütüphanede uzun vakti olunca
+    8 ve TUM'un 4 dizisi diskte. Kalan TUM dizileri durduruldu (sahibi çıktı), sahibinin uzun vakti olunca
     indirilecek.
   - 2026-12-04 dış mekân denemeleri (C, D; sahibinin uçuşu): tahta ölçü aleti olarak iyi; ToF tahtayla ~2 cm
     içinde; Nested'e kalibrasyon verilmeli (yere dik bakışta odağı %42 yanlış buluyor), kalibrasyonla derinliği %14

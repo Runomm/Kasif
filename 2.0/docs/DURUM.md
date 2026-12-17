@@ -56,8 +56,8 @@
   (2026-12-13)".
 - **Faz 7 (2026-12-14 gece; sahibinin talimatı: "kaldığın yerden devam et"):** 7a (simülasyon), 7b (otopilot, 360
   kipinde bir durakta tarama), 7c (planlayıcı; 360 ve curious kipleriyle keşif) ilk sürümleri ve 7d'nin analiz aracı
-  hazır; ayrıntı aşağıda, "Gece çalışması (2026-12-14)". 2026-12-17'de sahibinin onayıyla `main`'e birleştirildi ve
-  asıl depoya (GitHub, özel) gönderildi; public kopya (`Runomm/Kasif`) güncellenmedi.
+  hazır; ayrıntı aşağıda, "Gece çalışması (2026-12-14)". 2026-12-17'de sahibinin onayıyla `main`'e birleştirildi,
+  asıl depoya (GitHub, özel) ve süzgeçle public kopyaya (`Runomm/Kasif`, `6cc28c8..128177c`) gönderildi.
 - **Sahibin kararını bekleyenler:** aşağıda, aynı adlı bölümde; bu gecenin soruları "Gece çalışması (2026-12-14)"de.
 - **1.0 yalnız arşiv:** 2.0 hiçbir şeyi 1.0'dan okumaz; 1.0 yalnız eski hatalardan ders çıkarmak için duruyor.
 
@@ -188,7 +188,10 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla. [x] İnceleme
         (2026-12-17): yerel `/code-review high`, altı bulgu düzeltildi ("Gündüz çalışması (2026-12-17)"). [x]
         Birleştirme ve gönderim (sahibinin onayı, 2026-12-17: "main'e birleştir ve github'a gönder"): `main` ileri
-        sarıldı, asıl depoya gönderildi. [ ] Public kopya (`Runomm/Kasif`; ayrıca onayla, AGENTS "Public kopya").
+        sarıldı, asıl depoya gönderildi. [x] Public kopya (sahibinin onayı, 2026-12-17: "Evet, güncelle"): AGENTS'taki
+        süzgeçle, ileri sarma `6cc28c8..128177c` (59 commit). Denetim: görseller yalnız `2.0/docs/sunum/gorsel/`'deki
+        7 görsel, 1.0 yok, gizli dosya yok, kişisel iz yok; yeni satırlardaki tek 64 haneli dizi köprü testinin sabit
+        test vektörü (test anahtarı 0…31 baytları), gerçek anahtarlarla eşleşmiyor.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
      2. 7c'nin kalanı: iki kipin birkaç sahnede karşılaştırılması (rastgele yerleşimli iki ve üç oda). Taramanın
@@ -1070,7 +1073,7 @@ Sahibinin talimatı (2026-12-16, 23:2x): "gece, sabaha kadar sürecek olan işle
 ## Bu gecenin işleri (2026-12-16 gece; sahibi yatarken başlatacak)
 
 Sahibinin sözü: "akşama hem bu 1-2 saatlik videoyu hem de 1-2 saatlik testi yaparız sabaha kadar". Sahibi
-başlatmadan uzun iş başlatılmaz ("saatler sürecek testi şimdi başlatma"). İndirme yok: yurtta internet güvenilmez,
+başlatmadan uzun iş başlatılmaz ("saatler sürecek testi şimdi başlatma"). İndirme yok: internet güvenilmez,
 sahibinin mobil verisi az. Gerekenlerin hepsi yerinde (2026-12-16 akşam denetlendi): derlenmiş gsplat, PyAV'ın
 libx264'ü, Open3D'nin ekransız çizicisi (Filament, ekran kartında çalışıyor), veri setleri, 31 Ekim kaydı.
 
@@ -1702,7 +1705,7 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 
 ## Sahibin kararları (2026-12-08)
 
-- **İndirme serbest** (kütüphanenin internetinde): "indirme gerektiren her şeyi yapabiliriz." İndirilenler: Open3D ve
+- **İndirme serbest** (hızlı internette): "indirme gerektiren her şeyi yapabiliriz." İndirilenler: Open3D ve
   paketleri (~111 MB'ın ~103 MB'ı; Jupyter paketleri gereksiz, kurulmadı), ICL-NUIM oturma odası (~2,2 GB).
 - **Döngü kapamanın yolu değişmiyor:** "A yolundan hiç bir değişiklik yapmadan devam edebilirsin." Faz sırası da aynı:
   önce Faz 4a.
@@ -2050,7 +2053,7 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Ekran kartı sahibinin başka işinde: sahibinin isteğiyle ekran kartı istemeyen işe geçildi. "Sıradaki işler" 3 (karanlık ve az ışık; sahibinin onayıyla): `kasif.darkness` (karanlık ve kazanç kipleri), veri testine `--karart`, TUM fr1/fr2'nin bozulmasının giderilmesi (`tum.load(undistort=True)`), seçiciye parlaklık ve "karanlık" reddi (karanlık kare zayıf kare de olmaz; onay bekliyor), testler (koşulmadı), VERI_TESTI, SECICI. ETH3D'nin altı karanlık dizisi indi (1,37 GB; betik `data\araclar\karanlik_indir.sh`). PyAV'ın YUV → gri çevirisinin siyahı 0'a açtığı denendi. Yalnız ruff (temiz). Commit yok. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Ekran kartı boşalınca: tam kapı (mypy'de bir tip hatası ve bir test düzeltildi; 366 test, %98,94), fr3'te kamera ölçümü (kırpma kararını destekliyor), 2. iş commit'lendi (`f7e964d`). Karartma ölçüldü (5 dizi, 6 kat, iki kip); ETH3D'nin karanlık dizilerinin parlaklığı tarandı; `DARK_MEAN` = 15; 3. iş bitti (VERI_TESTI, SECICI). Kullanım sınırında 3. işin kodu `d4e62da`'da commit'lenmişti. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle karanlık eşiği yeniden: gerçek loş ETH3D dizilerinde Nested (pencere parlaklığına göre; taklitle aynı: 10'un altı çöküş, 10–15 hafif, 15 üstü sağlam), gerçek karanlık karelerin gürültüsü (gürültüsüz; `karanlik` kipi tutuyor, Mini 3 için `kazanc` kipi ve loş kayıtla ayar önerisi), kendi dokuz uçuşumuzun parlaklığı (hiçbir kare 30'un altında değil). `DARK_MEAN` = 25 (sahibinin istediği pay). Karanlık-zayıf kare konusu son rötuşa (sahibinin kararı). |
-| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (kütüphaneden çıkmadan) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
+| 2026-12-05 | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle (hızlı internetteyken) indirmeler: ETH3D einstein_flashlight (584 MB) ve EuRoC. EuRoC'un eski sunucusu kapalı; ETH Research Collection'da yalnız paketler var (8 dizi için 24,7 GB). Sahibi iki Vicon odasını seçti: 12,1 GB, 6 dizi; iki kamera, IMU, Vicon'la gerçek konum, odanın lazer taraması. Betikler `data\araclar\euroc_indir.sh` ve `karanlik_indir.sh` (dizi adı argüman). SHA-256 değerleri madde 9'da. Commit yok. |
 | 2026-12-06 | Claude (Opus 5.5), öbür hesap (aynı oturum) | Sahibinin isteğiyle ("faz 3 bitene kadar durma, sorularını not et") 4. iş: pencere zinciri (`kasif.chain`: sıçrama kuralı, iki çapadan yer, ortak kare, yön ve dikey denetimleri, birini çıkar, şüpheli kare, parça köprüsü), veri testine `--zincir` (ATE, kayma, hükümler; telemetri gerçek yoldan), EuRoC okuyucusu (`kasif.euroc`; bozulma giderilince pikseller kare), seçicinin anahtar karesine kaba yer değişimi, tahta bileşeni (`kasif.board`, `scripts\tahta_olc.py`; C ve D'nin sayıları yeniden üretildi), sıçrama eşiği ve köprü karesi deneyi, D'nin başa dönüşü (36 m'de 1,86 m). Ölçümle bulunan hata düzeltildi: şüpheli kare son 3'e sayılmıyordu. 20:38'de kullanım sınırında durdu; commit yok. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | 03:00'te sürdü: son kodla bütün dizilerde zincir (taban çizgisi), belgeler (ZINCIR, TAHTA, VERI_TESTI, SOZLUK), Faz 3 raporu ve PDF sunumu, tam kapı (geçti: 397 test, kapsam %98,80). Commit: dalın son commit'i (git log). Sahibinin kararını bekleyenler: Faz 3'ün kapanışı, ertelenenler, köprü karesi, `main`. |
 | 2026-12-07 | Claude (Opus 5.5), aynı oturum | Sahibinin kararları: Faz 3 kapandı, ertelenenlerin yeri onaylandı; `main`'e birleştirmeyi bir önceki model yapacak (Devir). Sahibinin isteğiyle LingBot-Map (1.0, 2.0) ve Map2SLAM incelendi (README, kod, üç makale, 8 GB çatalı; hiçbir şey indirilmedi): `docs\inceleme\LINGBOT_MAP2SLAM.md`. Bulgu: yayımlanan 2.0'da GCR yok, döngü kapamaz; Map2SLAM 1.0'la döngü kapıyor ama Linux ve 24 GB istiyor; öneri Map2SLAM'in tasarımını Nested'le kurmak. PLAN'ın faz tablosu ertelenenlerle güncellendi. |
