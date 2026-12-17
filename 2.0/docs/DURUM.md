@@ -103,6 +103,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-16 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; kullanım sınırı) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme (`kasif.sim.visual`, `--gorsel`, `--ciz KOŞU`) ve istasyonun hızlı `cells`'i bu dalda commit'li; hızlı kapı bu commit için çalıştırılmadı (ruff, mypy, test_sim_visual, test_station'ın yeni testi geçti). Yeni çizimle kareler: `data/simulasyon/kosular/20261216_171357/gorsel` (113 kare; ilk sürüm 22 kayıp kareye yol açtı, nedeni SIMULASYON.md'de) | 6d sürüyor: (1) doğrulama taramasının sonucu `data/araclar/simulasyon/gorsel_tarama3.log` (kayıp kare 0 olmalı; `kayit/meta.json` içinde `cost_ms`); (2) hızlı kapı; (3) iki odada keşif `--kesif 600 --kip curious --ideal --sahne iki_oda --gorsel` (sahibinin 10 dk'lık testi de bu); (4) veri setleri: zincir ve harita anlık görüntüleri (`datasets.chains`'e kayıt), son harita; Gaussian splatting için sahibinden indirme onayı: gsplat 1.5.3 (PyPI, py3-none-any, 6,5 MB) + ninja 0,3 + jaxtyping 0,06 + wadler-lindig 0,02 + rich 0,3 + markdown-it-py 0,1 + mdurl 0,01 MB (~7,3 MB), CUDA kodu ilk çalışmada derlenir (CUDA 12.4 + VS 2022); (5) bu gece `yeniden_kosu_gece.sh` |
 | 2026-12-16 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum | `main` hâlâ `8af27cb`; görselleştirme ve Gaussian splatting dalda commit'li (dalın son commit'i: git log); hızlı kapı geçti (`kapi_gorsel3.log`). gsplat sanal ortamda, CUDA kodu derlenmiş (`.venv\Lib\site-packages\gsplat\csrc.pyd`) | Bu gece veri testleri A/B (`data\araclar\simulasyon\yeniden_kosu_gece.sh`, ilerleme `yeniden_kosu\sira.log`); bitince `tasima_veri_karsilastir.py` ile karşılaştırma ve sahibine soru 11'in gerçek veri sonucu. Sonra sunum (6b), videonun onayı (6d), 6g/6f/soru 9 pazartesiden sonra, perşembe tam kapı ve `main`'e birleştirme |
 | 2026-12-17 sabah | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap; gece çalışması) | Sıradaki oturum | `main` hâlâ `8af27cb`; bütün iş dalda commit'li (dalın son commit'i: git log); tam kapı `a728edf` için geçti sayılır (673/674; kalan ortama bağlı yeniden başlama süresi) | Sahibinin kararları: "Sahibin kararını bekleyenler"in ilk maddesi (eğilme kuralı ve seçenekleri, taşıma gerçek uçuşta, soru 3). Sonra 6b (pazartesi sunumu), 6g/6f/soru 9 pazartesiden sonra, perşembe tam kapı ve `main`'e birleştirme (onayla) |
+| 2026-12-17 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` hâlâ `8af27cb`; kararlar uygulandı ve dalda commit'li (dalın son commit'i: git log); tam kapı `84873cf` için 678/680 (kalanlar: ortama bağlı yeniden başlama süresi; sim testinin düzeltmesi tek başına geçti) | Sahibinin seçimi: inceleme yolu (yerel `/code-review` ya da süzülmüş kopyada ultrareview; "Gündüz çalışması (2026-12-17)"), sonra `main`'e birleştirme ve gönderim (onayla), pazartesi sunumu |
 
 ## Sıradaki işler (sırayla)
 
@@ -146,7 +147,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      3b. [x] Soru 11 onaylandı ve uygulandı (2026-12-15; "Sahibin kararları (2026-12-15)"): ölçek çapalardan
         taşınıyor, simülasyonda açık. [x] Gerçek veride sınama (2026-12-17 gecesi, A/B; "Gece günlüğü"): EuRoC'ta
         6/6 dizide iyileştiriyor, ToF'suz dizilerde karışık. [x] **Sahibinin kararı (2026-12-17):** gerçek uçuşta da
-        açık; ilk bayrak için her önlem, yere aralıklı bakış. [ ] Uygulama (sürüyor). [x] Bütün simülasyon testleri baştan (sahibinin isteği; 2026-12-17 gecesi,
+        açık; ilk bayrak için her önlem, yere aralıklı bakış. [x] Uygulama (`84873cf`; "Gündüz çalışması (2026-12-17)"):
+        31 Ekim'de ToF ile derinliğin uyumu iki kat sıkı. [x] Bütün simülasyon testleri baştan (sahibinin isteği; 2026-12-17 gecesi,
         "Gece günlüğü"): bulunan ölçek kayması düzeltildi (6h).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
@@ -181,8 +183,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      6h. [x] **Gimbal eğilirken yanlış zemin ölçümü** (2026-12-17 gecesi; "Gece günlüğü" 02:05–02:17): ideal
         algıdaki ölçek kaymasının nedeni. Düzeltme `a728edf`: gimbal 5°/s'den hızlı eğilirken zemin ölçülmüyor
         (`chain.TILT_DPS`). [x] Sahibinin kararı (2026-12-17): kuralın yerine zemin yüksekliği düzleme uzaklıkla
-        ("halı yolu"), pazartesiyi beklemeden. [ ] Uygulama (sürüyor).
-     7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
+        ("halı yolu"), pazartesiyi beklemeden. [x] Uygulama (`d6f46e9`; "Gündüz çalışması (2026-12-17)").
+     7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla. Önce inceleme:
+        yerel `/code-review` ya da süzülmüş kopyada ultrareview ("Gündüz çalışması (2026-12-17)"; sahibinin kararı).
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
      2. 7c'nin kalanı: iki kipin birkaç sahnede karşılaştırılması (rastgele yerleşimli iki ve üç oda). Taramanın
@@ -935,7 +938,46 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
   durmak çok vakit kaybettirir.) yere bakalım ve bayrağı sürekli güncelliyerek devam edelim."
 - **Soru 3 onaylandı:** düzeltme sabiti yok, eğim çapası kapalı. "masa testini de diğer yapılacaklar
   hatırlatılıcaklara ekle": "Sahibin açık işleri" 7.
-- **Sorular:** sırada kalan işler ve ultrareview'a hazırlık (yanıt yazışmada).
+- **Sorular:** sırada kalan işler ve ultrareview'a hazırlık (yanıt yazışmada; aşağıda, "Gündüz çalışması").
+
+## Gündüz çalışması (2026-12-17)
+
+Kararların uygulaması (dalda commit'li) ve sınaması. Betikler, günlükler ve kodun iki anlık kopyası
+`data\araclar\hali_yolu_20261217\` (`hali_yolu.sh`, `tasima_onlem.sh`, özetler `hali_yolu_ozet.py`, `t2_ozet.py`).
+Simülasyonun sayıları yalnız fikir verir.
+
+- **Halı yolu** (`d6f46e9`): zemin yüksekliği, en alçak kalabalık düzeyin noktalarına uydurulan düzleme dik uzaklık
+  (`scale.floor_height`, `WIDE_M` 15 cm, `TIGHT_M` 3 cm); eğilme kuralı (`a728edf`) geri alındı. Birim testte eğim 3°
+  kayıkken zemin 1,199 m (gerçek 1,2; eski izdüşüm 1,140). Simülasyon: tarama ×10 ideal temiz (gece 4/10'da hiç ToF
+  ölçümü yoktu, şimdi hepsinde 1–2); curious ×3 ideal temiz, düzeltme yok (16–17 kabul edilen ölçüm); ICL 360 Nested
+  ×2: harita 6,4 / 5,4 cm (gece kuralla 7,7 / 6,5). 31 Ekim (taşımasız): yapı aynı (101 anahtar kare, 2 parça,
+  14 döngü, ölçek 1,1728), zemin ölçümü 58 → 74, ToF/zemin MAD 0,066.
+- **Taşıma gerçek uçuşta, ilk bayrakla** (`84873cf`): `station.Settings.carry` açık. Ölçek ToF'la doğrulanana dek
+  (`Scale.ready`: art arda 3 ölçüm adımın içinde) harita çizilmez; o ana dek düzeltme hatanın tamamı (en çok %50) ve
+  bütün dayanaklara. ToF 10 anahtar karedir yoksa beklenmez. `Status.scale_ready`, `Status.scale_age_ms`. Otopilot
+  ilk taramadan önce yere bakar (`_settle`, 45°'de bir, en çok bir tur). Öğüt: "kamerayı yere eğ"; doğrulandıktan sonra
+  60 s ToF ölçümü yoksa "ölçek tazelenmeli" (`advisor.SCALE_STALE_MS`, başlangıç değeri).
+  - Simülasyon: tarama ×5 ideal temiz (5–6 ToF ölçümü); curious ×2 ideal temiz, ölçek 2 bakışta, 4. anahtar karede
+    hazır (~6 s); ICL 360 Nested ×2: 3 bakışta, 5. karede hazır (~10 s), harita 5,2 / 6,0 cm, tek parça, aşağı
+    bakışın derinlik oranı 0,95 → 0,99 (ilk bayrağın tam düzeltmesi).
+  - 31 Ekim (kendi uçuşumuzda taşımanın ilk sınaması): yapı aynı (101 anahtar kare, 2 parça, 14 döngü). ToF/zemin
+    ortanca 1,002, MAD 0,032 (taşımasız 1,009 ve 0,066: iki kat sıkı). Ölçek 8. anahtar karede hazır: ilk 7 kare
+    çizilmedi (elle uçuş; pilot başta yere bakmamıştı).
+- **Soru 3, yeni sayılar:** kuralsız ölçümle 31 Ekim'de 75 zemin ölçümü; kameraya bağlı x +1,15°, y +0,75° (gece 58
+  ölçümle +0,90°, +0,94°). x yöne göre −0,3° ile +1,8° arasında oynuyor (kalan saçılma 1,8°): sabit montaj farkı gibi
+  değil; y tutarlı ama tahtanın ters işaretinde. Karar değişmedi; masa testi ("Sahibin açık işleri" 7) kesin cevabı
+  verir.
+- **Tam kapı** (`84873cf`; `kapi_tam.log`): 680 testin 678'i geçti, kapsam %96,06. Kalanlar: motorun yeniden
+  başlaması 10,7 s (eşik 10 s; kurulum 8,7 s; önceki kapılarda kabul edilen ortama bağlı aşım) ve curious keşfinin
+  simülasyon testi: otopilot günlüğünün ilk olayını keşif sanıyordu, artık ilk olay ölçek bakışı. Test düzeltildi, tek
+  başına geçti (226 s).
+- **Pazartesi sunumu:** `sunum\PROJE.html`'de taşımanın "karar bekliyor" cümleleri ve test sayısı güncellendi, PDF
+  yeniden üretildi.
+- **Ultrareview** (sahibinin sorusu): resmi belgeye göre yerel depodan inceleme "for a full clone, the bundle includes
+  your repository history across all branches" (code.claude.com, claude-code-on-the-web). Asıl deponun geçmişinde 1.0'dan
+  kalma oda görüntüleri var: bu depodan çalıştırılmaz. Ayrıca dalın farkı 90 dosya, ~10.500 satır; ultrareview'un
+  varsayılan sınırı 500 dosya ve 8.000 satır. Yollar: yerel `/code-review` (bulut yok) ya da public kopyanın süzgeciyle
+  ayrı bir kopyada, fark iki parçaya bölünerek ultrareview (sahibinin kararı).
 
 ## Gece günlüğü (2026-12-16/17)
 
@@ -1999,3 +2041,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-15 (2) | Claude (Opus 5.5) | Sahibi 12a'yı onayladı, 12b'de tavanı atlamayı beğenmedi (seçenek soruldu); pazartesi (2026-12-21) sunumu için projenin durumunu sordu. Simülasyon koşuları ölçek taşımanın son hâliyle: taramalarda harita hatası ortanca 6,3 cm (eskisi 10–12); keşifte Nested'le ikinci durak yok, ideal algıyla dönüş yolu bulunamadı. Kuyruğun kalanı `yeniden_kosu_devam.sh`'ta. |
 | 2026-12-16 | Claude (Opus 5.5) | Keşfin iki sorunu (drone başlangıç dizisini kopyalamıyordu; başlangıca en yakın güvenli hücreye dönüş), 12b (IMU sınaması, tavana +10°'de yeniden bakış), görselleştirme (simülasyon ve veri setleri; `kasif.visual`, `kasif.sim.visual`), istasyonun üstten görünüşü 7 kat hızlı, Gaussian splatting (`kasif.splat`; gsplat derlendi; TUM fr3/long_office'te sınama PSNR'ı 19,4 dB, ağ 13,8 dB), iki odalı keşif (ideal, 5,2 dk, 8 durak, 51 m²). Bulgu: gerçek veride sahte engeller (6g). Kapı: 644 test. |
 | 2026-12-16/17 gece | Claude (Opus 5.5), ikinci hesap | Sahibinin gece talimatıyla (zamanlanmış sürdürme; 02:56–04:51 arası kullanım sınırı): üç boyutlu çizim ve videolar, video aracı, Gaussian splatting turu ve çevrimdışı görüntüleyici, 31 Ekim'in oynatması ve Gaussian splatting'i (depo dışında), A/B veri testleri (EuRoC'ta taşıma 6/6 iyi), pazartesi sunumu (`raporlar\PROJE.pdf`), simülasyon testleri baştan. İdeal algıdaki ölçek kaymasının kök nedeni (gimbal eğilirken eğimin gecikme payı kadar kayık alınması) bulundu ve düzeltildi (`a728edf`, iki test); tam kapı 673/674 (%96,08). Soru 7 kapandı (ToF adımı 0,1 m); soru 3 ölçüldü (1°'den büyük sabit fark yok). Eğilme kuralının seçenekleri karşılaştırıldı (önerim: zemin yüksekliği düzleme uzaklıkla). Ayrıntı "Gece günlüğü (2026-12-16/17)". Push yok. |
+| 2026-12-17 | Claude (Opus 5.5), ikinci hesap | Sahibinin kararları uygulandı: zemin yüksekliği düzleme uzaklıkla, eğilme kuralı kalktı (`d6f46e9`); taşıma gerçek uçuşta açık, ilk bayrak ToF'la doğrulanmadan harita çizilmez, otopilot önce yere bakar, pilot öğüdü (`84873cf`); soru 3 onaylandı, masa testi açık işlere. Sınama: simülasyon temiz, 31 Ekim'de ToF ile derinliğin uyumu iki kat sıkı (MAD 0,066 → 0,032). Tam kapı 678/680 (biri ortama bağlı süre, biri düzeltilen sim testi). Pazartesi sunumu güncellendi. Ultrareview incelendi: bu depodan çalıştırılmaz (geçmiş buluta gider, fark sınırı aşıyor). |
