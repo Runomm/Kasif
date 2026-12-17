@@ -145,15 +145,15 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         yeni kod. Kalan: Nested'le simülasyonda kopma (simülasyon düzelince).
      3b. [x] Soru 11 onaylandı ve uygulandı (2026-12-15; "Sahibin kararları (2026-12-15)"): ölçek çapalardan
         taşınıyor, simülasyonda açık. [x] Gerçek veride sınama (2026-12-17 gecesi, A/B; "Gece günlüğü"): EuRoC'ta
-        6/6 dizide iyileştiriyor, ToF'suz dizilerde karışık. [ ] **Sahibinin kararı:** taşıma gerçek uçuşta (ToF'la)
-        açılsın mı (önerim: evet). [x] Bütün simülasyon testleri baştan (sahibinin isteği; 2026-12-17 gecesi,
+        6/6 dizide iyileştiriyor, ToF'suz dizilerde karışık. [x] **Sahibinin kararı (2026-12-17):** gerçek uçuşta da
+        açık; ilk bayrak için her önlem, yere aralıklı bakış. [ ] Uygulama (sürüyor). [x] Bütün simülasyon testleri baştan (sahibinin isteği; 2026-12-17 gecesi,
         "Gece günlüğü"): bulunan ölçek kayması düzeltildi (6h).
      4. [ ] Soru 9: 6 m'den uzak ışınlar boyunca 4 m'ye kadar boşluk oyu; koşuların görselleştirmesi (kuş bakışı ve
         drone'un bakışı, duvar ve engellerle).
-     5. [x] Soru 7 (ToF'un adımı; 2026-12-17 gecesi): gerçek drone'un 17 kaydında adım 0,1 m. [ ] Soru 3 (gimbal
+     5. [x] Soru 7 (ToF'un adımı; 2026-12-17 gecesi): gerçek drone'un 17 kaydında adım 0,1 m. [x] Soru 3 (gimbal
         ile kamera arasındaki eğim farkı): tahtayla ~2° (C ve D; montaj mı zeminin eğimi mi ayrılamadı); düz oda
-        zemininde (31 Ekim, Nested) 1°'den büyük sabit fark yok. Önerim: düzeltme sabiti yok, eğim çapası kapalı.
-        Sahibinin onayını ve istenirse uçuşsuz kesin ölçümü (masa ve tahta, 4 yön) bekliyor; "Gece günlüğü" 02:51.
+        zemininde (31 Ekim, Nested) 1°'den büyük sabit fark yok ("Gece günlüğü" 02:51). Sahibinin onayı (2026-12-17):
+        düzeltme sabiti yok, eğim çapası kapalı; uçuşsuz masa testi "Sahibin açık işleri" 7'de.
      6. [x] Soru 12 (a) onaylandı (uygulanmıştı). [x] (b) önerildiği gibi reddedildi, değiştirilerek onaylandı ve
         uygulandı (2026-12-16; 6c).
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
@@ -180,9 +180,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         (ışın boyunca boşluk oyma) birlikte ele alınmalı; sahibinin kararı ("Sonraya bırak": pazartesiden sonra).
      6h. [x] **Gimbal eğilirken yanlış zemin ölçümü** (2026-12-17 gecesi; "Gece günlüğü" 02:05–02:17): ideal
         algıdaki ölçek kaymasının nedeni. Düzeltme `a728edf`: gimbal 5°/s'den hızlı eğilirken zemin ölçülmüyor
-        (`chain.TILT_DPS`). [ ] Sahibinin onayı: yeni kural ve yan etkisi (bakışa inerken çekilen anahtar kare
-        ölçülmüyor; tek yönlü taramada ToF ölçümü kalmayabiliyor). [ ] Seçenekler ("Sahibin kararını bekleyenler"):
-        otopilot duruşta yeni kare ister ya da zemin yüksekliği düzleme uzaklıkla ölçülür (önerim bu).
+        (`chain.TILT_DPS`). [x] Sahibinin kararı (2026-12-17): kuralın yerine zemin yüksekliği düzleme uzaklıkla
+        ("halı yolu"), pazartesiyi beklemeden. [ ] Uygulama (sürüyor).
      7. [ ] `main`'e birleştirme: kararlar uygulanıp tam kapı geçince; GitHub'a gönderme ayrıca onayla.
    - **Sonraki oturum için sırayla (eski liste):**
      1. [x] Sahibinin yanıtları (2026-12-14; "Sahibin kararları (2026-12-14)").
@@ -923,6 +922,20 @@ Sahibi 2, 10, 11 ve 12'yi yeniden yanıtladı:
 - **Soru:** Visual Studio'daki "agent" ve Claude'un IDE eklentisi (yanıt yazışmada).
 - **İndirme onayı:** "devam et gaussian splatting için indirme onayını veriyorum" (gsplat 1.5.3 ve yardımcıları,
   ~7,3 MB, PyPI). Sahibi bir arka plan işini (hızlı kapı) yanlışlıkla durdurdu; yeniden başlatıldı.
+
+## Sahibin kararları (2026-12-17)
+
+- **Eğilme kuralının yerine düzleme uzaklık ("halı yolu"; 6h):** "şuan yapmamız gereken başka bir iş var mı? acelesi
+  olan vs? yoksa halı yolu önerini şimdiden uygula pazartesiyi beklememizi gerektirecek bir şey var mı? yoksa şimdi
+  başla, varsa açıkla." Bekletecek bir neden yok: sunum hazır, iş dalda kalır, `main`'e kapıdan ve incelemeden sonra.
+  Zemin yüksekliği düzleme uzaklıkla ölçülür; eğilme kuralı (`a728edf`) kalkar.
+- **Taşıma gerçek uçuşta da açık (3b):** "evet gerçek uçuşta da açılsın. ama ilk bayrağın doğru olduğundan emin olmak
+  için elimizden gelen her önlemi almalıyız. eğer ki mesafe gözü yeri her gördüğünde bayrak doğru şekilde
+  hesaplanabiliyorsa, periyodik olarak (periyotları birbirine çok yakın tutmadan yapalım çünkü sürekli yere bakıp bakıp
+  durmak çok vakit kaybettirir.) yere bakalım ve bayrağı sürekli güncelliyerek devam edelim."
+- **Soru 3 onaylandı:** düzeltme sabiti yok, eğim çapası kapalı. "masa testini de diğer yapılacaklar
+  hatırlatılıcaklara ekle": "Sahibin açık işleri" 7.
+- **Sorular:** sırada kalan işler ve ultrareview'a hazırlık (yanıt yazışmada).
 
 ## Gece günlüğü (2026-12-16/17)
 
@@ -1707,17 +1720,9 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 
 ## Sahibin kararını bekleyenler
 
-- **Gece bulguları (2026-12-17; "Gece günlüğü"):**
-  1. Gimbal eğilirken zemin ölçülmesin (6h; dalda `a728edf`, istenirse geri alınır). Önerim: şimdilik kalsın.
-  2. Kuralın yerine (ya da yanına) iki seçenek; ikisi de kuralın attığı ölçümleri (~%15–25) geri getirir:
-     (a) otopilot, bakışın anahtar karesi eğilirken çekildiyse duruşta yeni kare ister;
-     (b) zemin yüksekliği düzleme uzaklıkla ölçülür: eğim hatasından etkilenmez, gecikme hatasını kural olmadan
-     da gideriyor (ideal 3/3 temiz), 31 Ekim'de ToF'la biraz daha tutarlı (MAD 0,065'e karşı 0,073). Önerim (b),
-     pazartesiden sonra testleriyle; Nested'li simülasyonda üç yol ayırt edilemedi ("Gece günlüğü" 05:10).
-  3. Taşıma gerçek uçuşta ToF'la açılsın mı (3b). Önerim: evet; bu gecenin hatası düzeltildi.
-  4. Soru 3: tahtadaki ~2°'lik eğim farkı düz oda zemininde (31 Ekim, Nested) doğrulanmadı; 1°'den büyük sabit fark
-     yok, tahtadaki büyük ihtimalle dış zeminin eğimi. Önerim: düzeltme sabiti yok, eğim çapası kapalı kalsın. Kesin
-     ölçüm istenirse uçuşsuz: drone masa kenarında, gimbal −90°, tahta altında yerde, drone elle 4 yöne çevrilir.
+- [x] **Gece bulguları (2026-12-17):** dördü de karara bağlandı ("Sahibin kararları (2026-12-17)"): düzleme uzaklık
+  (b) şimdiden, taşıma gerçek uçuşta açık, soru 3 onaylandı. (a) seçeneği (otopilot duruşta yeni kare ister)
+  gerekmedi.
 - **Faz 4'ün kalan kararları** ([FAZ4A.md](raporlar/FAZ4A.md), [FAZ4C.md](raporlar/FAZ4C.md); verilenler yukarıda,
   "Sahibin kararları (2026-12-09, öğleden sonra)"). Yükseklik çapası, karşılaştırma bitene dek kodda kapalı.
   1. Yükseklik çapası: 31 Ekim'de açık ve kapalı karşılaştırıldı (sahibinin onayıyla, 2026-12-09; OLCEK, "Ölçüm"):
@@ -1818,6 +1823,10 @@ beklemez; sahibi ilk uygun zamanında ilgilenir.
    bunu tutuyorsa ToF'la ölçek kendi uçuşumuzda da doğru. Göz denetimi yapıldı ("Sahibin kararları (2026-12-09, öğleden sonra)").
    Haritayı yeniden açmak için (`main`'e birleşene dek; öbür kip için `_kayit` yerine `_canli`):
    `& C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python.exe C:\Projects\DroneHaritalama\.claude\worktrees\sleepy-newton-1d052f\2.0\scripts\harita.py --ac C:\Projects\DroneHaritalama\2.0\data\analiz\harita\20261031_000429_514_kayit.ply`.
+7. **Masa testi (soru 3; sahibinin isteği, 2026-12-17):** uçuş gerekmez. Drone masanın kenarında, gimbal −90°, tahta
+   altında yerde; drone elle 4 yöne çevrilir, her yönde birkaç saniye kayıt. Fark drone'la dönerse kamera yamuk,
+   dönmezse zemin eğik (`data\araclar\soru3\egim_farki.py` ikisini ayırır). Sonuç eğim çapasının kararına girer
+   ("Hatırlatmalar").
 
 ## Son rötuş (6 faz bittikten sonra)
 
@@ -1835,9 +1844,11 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 ## Hatırlatmalar
 
 - **Eğim çapası** (sahibinin notu, 2026-12-14): gimbal ile kamera arasındaki sabit eğim farkı ölçülünce hatırlat;
-  fark varsa düzeltilip açılır.
-- **Yukarı bakışın ölçeği** (sahibinin notu, 2026-12-14): çapalardan ölçek taşıma gerçek veride de sınanınca
-  hatırlat; işe yararsa gerçek sistem için düşünülür.
+  fark varsa düzeltilip açılır. Oda zemininde ölçüldü (2026-12-17): 1°'den büyük fark yok, daha küçüğü Nested'le
+  ayrılamıyor; çapa kapalı (sahibinin onayı). Masa testinden ("Sahibin açık işleri" 7) sonra yeniden hatırlat. Açılırsa
+  gimbal eğilirken çekilen karelere çapa konmamalı: gecikmenin payı bilinmezken o karelerin eğimi ~2° kayık olabilir.
+- [x] **Yukarı bakışın ölçeği** (sahibinin notu, 2026-12-14): çapalardan ölçek taşıma gerçek veride sınandı (EuRoC
+  6/6) ve sahibi gerçek uçuşta açtı (2026-12-17).
 - **0,8 m kuralı** (sahibinin notu, 2026-12-14): simülasyonda güven artarsa kısaltılabilir.
 - **Pencere boyu ve haritanın ayrıntısı** (sahibinin sorusu, 2026-12-03): Faz 2'de 3, 4, 6 ve 8 karelik pencereler
   konumda neredeyse aynıydı; haritada da öyle mi, harita kare sayısıyla ayrıntılanmaz mı? Canlıda sahibinin ölçütü:
