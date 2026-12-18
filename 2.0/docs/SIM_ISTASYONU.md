@@ -3,6 +3,18 @@
 > Sahibinin istekleri (2026-12-17 akşam) ve onayı ("evet başla"). Bu belge tasarımdır; her parça bitince kendi bileşen
 > belgesine geçer ([ARAYUZ](bilesenler/ARAYUZ.md), [SIMULASYON](bilesenler/SIMULASYON.md),
 > [ELLE_UCUS](bilesenler/ELLE_UCUS.md)). Sahibinin kalıcı kuralı: kalite önce, kısa yol yok (AGENTS, "Kalite önce").
+>
+> **2026-12-18 güncellemesi** (sahibinin kararları; [DURUM](DURUM.md), "Sahibin kararları (2026-12-18)"):
+> - **Odalar:** kendi kurduğumuz sentetik odalar yanıltıcı bulundu ve kaldırılacak: kutu, iki oda, doğal dokulu ev,
+>   eşyalı büyük oda. Yalnız ICL gibi gerçekçi sahneler kalır. Aşağıdaki "Odalar" bölümü buna göre yeniden yazılacak.
+> - **Haritalama:** canlı uçuşta "Haritalamaya başla/durdur" düğmesiyle; yapıldı (`2651c63`).
+> - **Bu belgede bitenler:**
+>   - sim kipi, oda seçimi, kalkış noktası;
+>   - klavye;
+>   - otopilot düğmeleri;
+>   - 3B harita;
+>   - karne.
+> - **Kalanlar:** belgeler ve tam kapı.
 
 ## Amaç
 

@@ -1,11 +1,21 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-14, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
+> 2026-12-18 akşam, Claude (Opus 5.5; devir). Geçmiş (biten fazların işleri, eski kararlar, kapanmış hatırlatmalar, eski
 > günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
+- **Şu an (2026-12-18 akşam; devir, Claude Opus 5.5):** sahibi bir an önce gerçek uçuş testi istiyor (hava güzel).
+  - İş `claude/kasif-project-continuation-feb56e` dalında, `main`'den ileride, hepsi commit'li. `main`'e
+    birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı.
+  - Dalda olanlar:
+    - simülasyonlu istasyon: sim kipi, oda seçimi, 3B harita, karne;
+    - klavyeyle uçuş;
+    - "Haritalamaya başla/durdur" düğmesi;
+    - köprü 3.0.1 (USB).
+  - Sıradaki işler: "Sıradaki işler"in başında, "Şimdi sıradaki (2026-12-18 akşam)".
+  - Sahibinin son kararları "Sahibin kararları (2026-12-18)"de. Sonraki oturumun ilk mesajı "Devir"in altında.
 - **Fazlar:** 0, 1 ve 2 bitti; raporları ve sunumları `raporlar\` altında, hepsi `main`'de ve GitHub'da. Faz 3'ün
   (konum) bitti (2026-12-07, sahibinin onayıyla): rapor [FAZ3.md](raporlar/FAZ3.md), sunum `raporlar\FAZ3.pdf`,
   tam kapı geçti. Ertelenenler: arka plan katmanı ve ToF'la ölçek Faz 4a'ya, poz grafiği Faz 5'e, hız ve yatay denetim
@@ -76,6 +86,10 @@
 - **Public kopya:** `github.com/Runomm/Kasif`, asıl depodan süzülerek (AGENTS.md, "Public kopya"). Asıl deponun
   dallarını oraya doğrudan gönderme.
 - **Git dışı:** `2.0\.venv`, `2.0\models`, `2.0\data`, `2.0\kurulum.log`, `2.0\kasif.local.toml`.
+- **Yeni istasyon `main`'e birleşene dek** sahibi onu çalışma kopyasından açar (2026-12-18):
+  `cd C:\Projects\DroneHaritalama\.claude\worktrees\sleepy-newton-1d052f\2.0;
+  C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python scripts\istasyon.py`. `main`'deki istasyon eskisi: sim
+  kipi, klavye ve haritalama düğmesi yok.
 
 ## Devir (oturumlar ve hesaplar arası geçiş)
 
@@ -106,14 +120,137 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-17 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` hâlâ `8af27cb`; kararlar uygulandı ve dalda commit'li (dalın son commit'i: git log); tam kapı `84873cf` için 678/680 (kalanlar: ortama bağlı yeniden başlama süresi; sim testinin düzeltmesi tek başına geçti) | Sahibinin seçimi: inceleme yolu (yerel `/code-review` ya da süzülmüş kopyada ultrareview; "Gündüz çalışması (2026-12-17)"), sonra `main`'e birleştirme ve gönderim (onayla), pazartesi sunumu |
 | 2026-12-17 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (aynı dalda devam) | `main` = `origin/main` = `54c6a08`; dal ondan ileride, her şey dalda commit'li (son commit: git log). Simülasyonlu istasyon yarıda: panel testleri eski yapıda, kapı geçmez | "Şimdi sıradaki" 1'in "Sıradaki adım"ı: panel testleri, uçtan uca deneme, sonra 3B pencere, yeni odalar, belgeler, tam kapı |
 | 2026-12-17 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (`main`'in son hâlinden) | `main` = `origin/main` = dalın son commit'i (ileri sarma; sahibinin onayıyla birleştirildi ve gönderildi). Yerel inceleme ve altı düzeltme dahil; tam kapı 688/689 (kalan ortama bağlı yeniden başlama süresi) | Public kopyanın güncellenmesi (sahibinin onayıyla), pazartesi (2026-12-21) sunumu, sonra 6f/6g/soru 9 (sahte engeller), Faz 7'nin kalanı ve raporu |
+| 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı, hızlı kapı "Gündüz çalışması (2026-12-18)"de | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
+
+### Sonraki oturumun istemi (sahibi ilk mesaj olarak yapıştırır; 2026-12-18 akşam, Claude Opus 5.5 hazırladı)
+
+```text
+Kâşif projesinde (C:\Projects\DroneHaritalama) önceki oturumdan (Claude Opus 5.5, 2026-12-18 akşam) devir alıyorsun.
+
+1. Önce kök AGENTS.md'yi, sonra 2.0/docs/DURUM.md'nin şu bölümlerini oku:
+   - "Özet"in ilk maddesi;
+   - "Devir" tablosunun son satırı;
+   - "Sıradaki işler"in başındaki "Şimdi sıradaki (2026-12-18 akşam)";
+   - "Sahibin kararları (2026-12-18)";
+   - "Gündüz çalışması (2026-12-18)".
+   Kurallar AGENTS.md'de:
+   - Türkçe yaz; sahibinin söylediklerini tartış, katılmadığın yeri gerekçesiyle söyle.
+   - Commit yalnız sahibinin isteğiyle; dalda konu konu commit için sürekli onayı var. `main`'e birleştirme ve her
+     gönderim (push) için yeni onay iste.
+   - İndirme yalnız onayla: dosyayı, kaynağı ve boyutu söyleyerek sor.
+   - Gizlilik ve anahtar kuralları: oda görüntüsü depoya girmez; DJI ve köprü anahtarları yazdırılmaz, commit'lenmez.
+   - Gerçek uçuşu sen başlatmazsın; otopilotu sahibi başlatır.
+2. İş `claude/kasif-project-continuation-feb56e` dalında. Çalışma kopyası:
+   C:\Projects\DroneHaritalama\.claude\worktrees\sleepy-newton-1d052f
+   - Dal `main`'den ileride, hepsi commit'li, `main`'e birleştirilmedi.
+   - Sanal ortam, model ağırlıkları ve veriler asıl klasörde (C:\Projects\DroneHaritalama\2.0\.venv, models, data).
+     Komutları çalışma kopyasının 2.0 klasöründe şu yorumlayıcıyla çalıştır:
+     C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python
+   - Yeni bir çalışma kopyası açtıysan önce bu dalı al (AGENTS.md, "Başlarken" ve "Çalışma kopyaları").
+3. Sahibinin önceliği: bir an önce gerçek uçuş testi. Sırayla:
+   a) Tam kalite kapısı: scripts\kalite.py, ekran kartı boşken. Kalan hataları düzelt; ortama bağlı yeniden başlama
+      süresi testi bilinen istisna.
+   b) Sahibine sor: dal `main`'e birleşsin mi, GitHub'a gönderilsin mi? İkisi ayrı onay.
+   c) Masa testi, sahibiyle: drone ve kumanda açık, POCO telefon USB'de, köprü 3.0.1 kurulu.
+      - İstasyonda "USB" ile bağlan (adb forward kendiliğinden kurulur).
+      - Görüntü, telemetri, R/F ile gimbal, klavyenin sanal çubuğu (drone yerdeyken pervanesiz ya da hiç kaldırmadan,
+        sahibinin kararıyla) ve "Haritalamaya başla" düğmesini dene.
+      - Yardımcı betik: 2.0\data\araclar\hali_yolu_20261217\masa_testi.py
+   d) Uçuş planını sahibiyle netleştir (2.0/docs/UCUS_PLANI.md): hangi işlevler gerekli, nerede uçulacak.
+4. Sonra DURUM'daki sırayla:
+   - haritanın güncellenmesi: uzaktan dolu çizilen yer yakından boş görülünce silinmeli (ICL'deki kanepenin arkası);
+   - sentetik sahnelerin (kutu, iki oda, ev, büyük oda) kaldırılması;
+   - ICL gibi gerçekçi sahnelerin bulunması ya da üretilmesi;
+   - belgelerin güncellenmesi;
+   - yarı otonom elle uçuş.
+5. Her adımda DURUM.md'yi güncelle. Bitirirken AGENTS.md'deki "Bitirirken" adımlarını uygula ve "Devir" tablosuna satır
+   ekle. Her yanıtın sonunda sahibinin açık işlerini kısaca hatırlat (DURUM, "Sahibin açık işleri").
+```
 
 ## Sıradaki işler (sırayla)
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
 
+**Şimdi sıradaki (2026-12-18 akşam)** (devir, Claude Opus 5.5). Sahibinin kararları: "Sahibin kararları
+(2026-12-18)". Öncelik gerçek uçuş testi: sahibi bir an önce uçmak istiyor.
+
+1. [ ] **Gerçek uçuşa hazırlık** ("bir an önce gerekli işlevleri gerçekleştir ki gerçek uçuş testini yapabileyim"):
+   - [ ] **Tam kalite kapısı:** bu dalın son hâli için, ekran kartı boşken. Hızlı kapının sonucu "Gündüz çalışması
+     (2026-12-18)"de.
+   - [ ] **`main`'e birleştirme ve GitHub'a gönderim:** iki ayrı onay. O zamana dek sahibi istasyonu çalışma
+     kopyasından açar ("Git").
+   - [ ] **Masa testi, sahibiyle:** drone ve kumanda açık, telefon USB'de. Yardımcı betik
+     `data\araclar\hali_yolu_20261217\masa_testi.py`. Denenecekler:
+     - istasyonda "USB" ile bağlanma;
+     - görüntü ve telemetri;
+     - R/F ile gimbal;
+     - klavyenin sanal çubuğu (gerçek drone'la hiç denenmedi; ilk deneme sahibinin kararıyla güvenli biçimde);
+     - "Haritalamaya başla";
+     - "Kaydet".
+   - [ ] **Uçuş planı** ([UCUS_PLANI](UCUS_PLANI.md)): hangi işlevlerin gerektiğini ve yeri sahibine sor.
+     - "Gerekli işlevler" belirsiz; dalda hazır olanlar:
+       - USB/Wi-Fi bağlantısı;
+       - klavyeyle uçuş (Mod 2) ve Boşluk'la DUR;
+       - haritalama düğmesi;
+       - Tarama ve Keşif (360/curious);
+       - 3B harita, emniyet bekçisi, kayıt.
+     - Gerçek drone'la sınanmamış olanlar:
+       - klavye, düğme ve 3B pencere;
+       - simde bulunan zincir kopmaları (düz duvar bakışları; madde 6).
+     - Dış mekânda ToF'un menzili ~8 m; gökyüzü Nested'e derinlik vermez.
+2. [ ] **Haritanın güncellenmesi** (sahibinin kararı): uzaktan arkası dolu çizilen cisim (ICL'deki kanepe) yakından
+   yeniden tarandığında boş görülen küpler silinmeli. Bu, soru 9'daki ışın boyunca boşluk oyma.
+   - Olası neden: `kasif.submaps.Atlas.obstacles` her alt haritanın dolu küplerini birleştiriyor (`_wall`,
+     `transformed`). Yeni alt haritanın boş gözlemi eski alt haritanın dolu küpünü silemiyor olabilir. Doğrulanmadı.
+   - Başlangıç: [HARITA](bilesenler/HARITA.md), [ALT_HARITA](bilesenler/ALT_HARITA.md); simde ICL'de kanepeye uzaktan,
+     sonra yakından bakan bir koşu.
+   - Ölçü: karnedeki "sahte engel %" (`kasif.sim.run.Scorecard`) ve `--ciz3b`.
+3. [ ] **Sentetik sahnelerden kurtul** (sahibinin kararı: "şuanki oluşturduğumuz haritalardan kurtul hiçbir işe
+   yaramıyorlar"). Kutu oda, iki oda, doğal dokulu ev ve eşyalı büyük oda çıkacak:
+   - istasyonun kataloğundan (`kasif.sim.rooms.ROOMS`) ve `scripts\simulasyon.py`'den;
+   - `kasif.sim.homes` ve `kasif.sim.textures` ile testleri silinecek.
+   - ICL kalır.
+   - Sahibine sorulacak: testlerin mekanik düzeneği olarak (çarpma, kalkış, köprü) basit bir `MeshScene.box` kalabilir
+     mi? Önerim: kalsın, ama kullanıcıya görünmesin.
+   - Belgelerdeki ve Faz 7 sonuçlarındaki kutu sahne sonuçları "sentetik sahne" diye işaretlenmeli.
+4. [ ] **ICL gibi gerçekçi sahneler bul ya da üret** (sahibinin kararı: "sorun büyük oranda veride").
+   - Adaylar; her indirme onayla (dosya, kaynak, boyut):
+     - ICL-NUIM'in ofis modeli (aynı veri seti; `kasif.sim.icl` okur);
+     - Replica (Meta; gerçek odaların taranmış ağları, dokulu);
+     - Habitat-Matterport 3D (anlaşma ister);
+     - 3D-FRONT/3D-FUTURE (eşyalı evler);
+     - SceneNet RGB-D.
+   - Gerçekçilik ölçüsü: tek karede Nested'in derinliği / gerçek oranı. ICL'de ortanca 0,90, en küçük 0,65; iki
+     odada 0,63 / 0,33. Araç `data\araclar\arka_duvar_20261218\duvar_isik.py`.
+5. [ ] **Belgeler** (simülasyonlu istasyon işinin kalanı). Güncellenecekler:
+   - [ARAYUZ](bilesenler/ARAYUZ.md): bağlantı satırı, sim kipi, haritalama düğmesi, 3B harita, karne, klavye satırı;
+   - [SIMULASYON](bilesenler/SIMULASYON.md): `station_session`, odalar, karne, `kasif.view3d`;
+   - [ISTASYON](bilesenler/ISTASYON.md): `Settings.mapping` ve `airborne`, `set_mapping`, `Status.mapping`;
+   - [EMNIYET](bilesenler/EMNIYET.md): "harita kapalı" uyarısı;
+   - [UYARI](bilesenler/UYARI.md): haritalama kapalıyken öğüt yok;
+   - [GORSEL](bilesenler/GORSEL.md): `--ciz3b` artık `kasif.view3d`;
+   - [SIM_ISTASYONU](SIM_ISTASYONU.md): sahibinin 2026-12-18 kararları;
+   - `scripts\istasyon.py`'nin açıklaması.
+
+   Yeni yazılacak: [ELLE_UCUS](bilesenler/ELLE_UCUS.md) (`kasif.manual`; SIM_ISTASYONU'nda bağlantısı var).
+6. [ ] **Zincir kopmaları ve sahte engeller** (6f, soru 9, 6g):
+   - Zincir kuralı şimdilik değişmeyecek (sahibinin kararı).
+   - Önce 2 ve 4; sonra gerçekçi sahnelerde yeniden ölçülecek.
+   - Bulgu ve öneriler (a–d) "Gündüz çalışması (2026-12-18)"de.
+7. [ ] **Yarı otonom elle uçuş** (2026-12-17 isteği; aşağıdaki eski listede 2).
+8. [ ] **Eksik inceleme** (simülasyon, görselleştirme, Gaussian splatting, testler) ve **DURUM'un temizliği** (yapılan
+   maddeler silinmez, "[x] (kim, tarih)" diye işaretlenir).
+9. [ ] **Faz 7'nin kalanı:** iki kipin gerçekçi sahnelerde karşılaştırması, hızın etkisi; rapor, PDF, kapı.
+
 **Şimdi sıradaki (2026-12-17 akşam; sahibinin istekleri, "Sahibin kararları (2026-12-17 akşam)"; hedef: pazartesiden
 önce simülasyonda eğitim ve ilk gerçek uçuş):**
-1. [ ] **Simülasyonlu istasyon** (sahibinin onayı: "evet başla"): sim kipi (sol üstte; açılınca kapanmaz; uçuşta
+1. [~] **Simülasyonlu istasyon** (sahibinin onayı: "evet başla"). Kalanlar yeni listede: belgeler (5), tam kapı ve
+   birleştirme (1), sentetik odaların kaldırılması (3). 2026-12-18'de yapılanlar "Gündüz çalışması (2026-12-18)"de:
+   - [x] testler ve uçtan uca deneme (Claude, 2026-12-18);
+   - [x] 3B harita ve karne (Claude, 2026-12-18);
+   - [x] iki yeni oda (Claude, 2026-12-18; sahibinin kararıyla kaldırılacak);
+   - [x] haritalama düğmesi (Claude, 2026-12-18).
+   İlk tanım: sim kipi (sol üstte; açılınca kapanmaz; uçuşta
    açılamaz), 5 test odası ve kalkış noktası seçimi, klavyeyle uçuş (simde ve gerçek uçuşta), otopilot düğmesi (tarama ve
    keşif), haritanın durumunu gösteren pencere. Köprüye USB'den bağlanma.
    **Yarıda kaldı** (Claude, 2026-12-17 gece; sahibi "durabileceğin en yakın noktada dur" dedi). Tasarım
@@ -1143,6 +1280,108 @@ Simülasyonun sayıları yalnız fikir verir.
 - **DURUM'un temizliği:** "yapılmış olanları silme ama yapıldı diye işaretle … kim tarafından ne zaman yapıldı
   şeklinde"; daha iyi öneriye açık.
 - **Simülasyonlu istasyon:** "evet başla" (klavyeyle elle uçuş, 5 oda).
+
+## Sahibin kararları (2026-12-18)
+
+Sahibinin sözleri aynen; sonraki iş "Şimdi sıradaki (2026-12-18 akşam)"de.
+
+- **Haritalama düğmesi** (Claude'un otomatik kalkış kuralının yerine): "onun yerine istasyona haritalamaya başla diye
+  bir buton verebilirsin gerçek uçuşta da işe yarar, haritalamaya başlamak istediğim konuma gidene kadar gereksiz
+  veri kaydetmemiş olur, istediğim zaman başlatıp durdurabileceğim bir buton olsa daha iyi olur gibi".
+  - [x] Yapıldı (Claude, 2026-12-18; `2651c63`).
+  - Claude'un iki eki yanıtta açıklandı; sahibi itiraz etmedi:
+    - yerde basılınca harita kalkış bitince başlar;
+    - durdurup başka yerde başlatınca yeni kısım bilinen bir yeri görünce bağlanır.
+- **Sorun büyük oranda veride; sentetik sahnelerden kurtul; zincir kuralı değişmesin:** "ICL ile test ettim dediğin
+  gibi bu sorun yaşanmıyor, sorun büyük oranda veride, o yüzden ICL gibi başka veri setleri bul ya da üret. şuanki
+  oluşturduğumuz haritalardan kurtul hiçbir işe yaramıyorlar. zincir kuralını şidilik değiştirmeye gerek yok."
+  - "Haritalar": sentetik sahneler (kutu oda, iki oda, doğal dokulu ev, eşyalı büyük oda).
+  - Bu karar sabahki soruyu da yanıtlıyor: "kutu ve iki oda 'zor oda' olarak mı kalsın?"
+- **Haritanın güncellenmesi:** "haritanın sürekli güncellenmesi gerek veya sürekli olmasa da belli bir oranda
+  güncellenme şart çünkü uzaktan gördüğü bir cismi haritaya arkası da doluymuş gibi çizebiliyor (ICL'deki kanepenin
+  arkası) ki bu o açıdan bakıldığında doğru bir karar sorun değil ancak ardından yanına gidip tekrar taradığında
+  önceden çizdiği küpleri "aa burası boşmuş diyip güncellemiyor"." Kalıcı kural olarak AGENTS'a ("Haritalama").
+- **Gerçek uçuş:** "gerçek uçuş testi gerçekleştirmek istiyorum bir an önce bugün hava çok güzel, bir an önce gerekli
+  işlevleri gerçekleştir ki gerçek uçuş testini yapabileyim."
+- **Devir:** "kullanımın bitmek üzere artık seninle kullanımını salı yenilene kadar devam edemeyiz. DEVİR işlevi
+  gerçekleştireceğiz … DÜZGÜN ve MÜKEMMEL bir DEVİR istiyorum. yapılmış, yapılacak ve yarım kalmış vb. her işi not
+  etmeni istiyorum. bana bir de DEVİR alacak model için prompt hazırlamanı istiyorum."
+  - İstem "Devir"in altında.
+- **Daha önce, aynı gün:**
+  - Tarama, Keşif, 360 ve curious'un ne işe yaradığı soruldu (yanıtta açıklandı).
+  - Deneme hatası bildirildi (Claude'un deneme betiğinde `if __name__ == "__main__"` koruması yoktu; düzeltildi).
+  - Arka duvar gözlemi (ölçümü eski listede, 3).
+
+## Gündüz çalışması (2026-12-18)
+
+Claude Opus 5.5, ikinci hesap; dal `claude/kasif-project-continuation-feb56e`.
+
+**Yapılanlar** (commit'ler sırayla; hepsi dalda):
+- `4d520fe`: pencere, klavye ve oturum testleri (`test_panel`, `test_manual`, `test_session`). Sim oturumunun
+  entegrasyon testi (`tests\integration\test_sim_station.py`, ideal algı, ekran kartısız).
+- **Uçtan uca deneme:** `data\araclar\sim_istasyonu_20261217\sim_istasyon_dene.py`.
+  - İlk koşuda Windows'un spawn'ı betiği yeniden çalıştırdı: ikinci pencere açıldı, Nested yüklenmedi. Betiğe
+    `if __name__ == "__main__"` eklendi; `scripts\istasyon.py`'de zaten vardı.
+  - Tuşlar artık odak çalınmadan doğrudan işleyicilere gidiyor.
+- `d77d042`:
+  - **3B harita penceresi:** `kasif.view3d.Live`, kendi iş parçacığında Filament; fareyle döner. `--ciz3b` de aynı
+    çiziciyi kullanıyor (`kasif.view3d.Renderer`). Ekran kartı testi geçti.
+  - **Simde karne:** `kasif.sim.run.Scorecard` (süre, yol, alan, hücrelerin yüzeye uzaklığı, sahte engel %, çarpışma,
+    zincir kopması).
+  - **İki yeni oda:** `kasif.sim.homes`, `kasif.sim.textures`. Sahibinin kararıyla kaldırılacak.
+  - **Klavye:** gimbal komutları en az 1 s arayla. Art arda basışlar gimbali 40°/s döndürüp zinciri koparıyordu (sim
+    testinde bulundu).
+  - **Ölçek öğüdü:** "kamerayı yere eğ ve yavaşça dön". Yalnız yere bakınca yeni kare alınmıyor, ölçek
+    doğrulanmıyordu.
+- `3551813`, arka duvar ölçümü: düz duvar kadrajı doldurunca Nested yarı uzaklık görüyor. Ayrıntı eski listede, 3;
+  araçlar `data\araclar\arka_duvar_20261218\`.
+- `2651c63`, sahibinin oturumlarında zincirin her odada kopması:
+  - **Neden:** 7 oturumun 7'sinde ilk parça yerdeki (4 cm) kareyle başladı, kalkıştan sonra koptu. Bekçi "son
+    bilinen yere bak" deyip durdu; o yer zeminin dibiydi.
+  - **Çözüm:** "Haritalamaya başla/durdur" düğmesi (sahibinin önerisi). Canlı uçuşta kapalı başlar
+    (`Settings(mapping=False, airborne=True)`).
+  - **Yer koruması:** yerdeki ve kalkıştaki kareler anahtar kare olmaz. Harita yerden 0,5 m'de, dikey hız 0,15
+    m/s'nin altına inince başlar.
+  - **Kapalıyken:** bekçi tek uyarı verir ("Haritalama kapalı: konum ve engeller izlenmiyor"), öğüt yok. Otopilot
+    haritalamayı kendisi açar.
+  - Simde yerden kalkışta zincir tek parça kalıyor (entegrasyon testi).
+- **Curious keşifte iki odada 3 kopma** (sahibinin ekran görüntüsü; oturum
+  `data\simulasyon\istasyon\20261218_125719_595_iki_oda`):
+  - **Ne oldu:** kopmalar güneydoğu ve güneybatıdaki düz duvar bakışlarında (0…+20°) oldu.
+    - Zincirin "dikey" denetimi 4–6 kare üst üste tutmadı: drone yerinde dönerken Nested'in derinliği yanlış, konum
+      adımı dönüşü dikey yer değişimi sanıyor.
+    - Şüpheli kareler son üç karelik havuzu doldurup sağlam çapaları düşürdü.
+    - Yeni parça kötü bakıştan başladı.
+  - **Önerilen (a–d):**
+    - a: yer değiştirmemişken şüpheli kare çapa düşürmesin;
+    - b: duvara yakın yönlerde bakış aşağıdan;
+    - c: yeni parça yalnız zemini gören bakıştan;
+    - d: çelişen bakış engel çizmesin, boşluk oyulsun.
+  - **Sahibinin kararı:** zincir kuralı şimdilik değişmeyecek, sorun büyük oranda veride.
+- Devir notu (bu bölüm, "Sahibin kararları (2026-12-18)", yeni sıra, istem) ve AGENTS'ın "Haritalama" ve "Simülasyon"
+  kuralları.
+
+**Sınamalar:**
+- Etkilenen modüllerin birim ve entegrasyon testleri geçti: istasyon, emniyet, öğüt, seçici, pencere, oturum, klavye,
+  kaynak ve sim istasyonu (127 test). Ekran kartı testleri de geçti: canlı 3B harita, `--ciz3b`.
+- Hızlı kapı (bu dalın son hâli): devir yazılırken çalışıyordu; günlüğü
+  `data\araclar\devir_20261218\kapi_hizli.log` (sonuç aşağıdaki satırda, gelince yazılır).
+- Tam kapı çalıştırılmadı (sıradaki ilk iş).
+- Bilinen küçük konu: `tests\unit\test_station.py:207`, mypy'de "comparison-overlap". Dosya tek başına
+  denetlenince çıkıyor, önceki commit'te de vardı; kapı görmüyorsa sorun değil.
+
+**Yarım kalanlar ve bilinenler:**
+- Belgeler güncellenmedi (yeni listede, 5).
+- Gerçek drone'la denenmedi: klavye, haritalama düğmesi, USB'den görüntü ve gimbal, 3B pencere.
+- Karnenin "hücrelerin yüzeye uzaklığı" 10 cm'lik engel hücreleriyle ölçülüyor (kaba). Anahtar karelerin kesin hataları
+  oturum kapanınca `kareler.csv`'de.
+
+**Yerler:**
+- Sahibinin sim oturumları (gerçek değerler, izleme, emniyet, elle uçuş, otopilot, `kareler.csv`):
+  `data\simulasyon\istasyon\`.
+- Görseller ve geçici klasörlerden taşınanlar: `data\araclar\devir_20261218\`.
+- Arka duvar deneyleri: `data\araclar\arka_duvar_20261218\`.
+- Hızlı kapının günlüğü: `data\araclar\devir_20261218\kapi_hizli.log`.
 
 ## Gece günlüğü (2026-12-16/17)
 
@@ -2209,3 +2448,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-17 | Claude (Opus 5.5), ikinci hesap | Sahibinin kararları uygulandı: zemin yüksekliği düzleme uzaklıkla, eğilme kuralı kalktı (`d6f46e9`); taşıma gerçek uçuşta açık, ilk bayrak ToF'la doğrulanmadan harita çizilmez, otopilot önce yere bakar, pilot öğüdü (`84873cf`); soru 3 onaylandı, masa testi açık işlere. Sınama: simülasyon temiz, 31 Ekim'de ToF ile derinliğin uyumu iki kat sıkı (MAD 0,066 → 0,032). Tam kapı 678/680 (biri ortama bağlı süre, biri düzeltilen sim testi). Pazartesi sunumu güncellendi. Ultrareview incelendi: bu depodan çalıştırılmaz (geçmiş buluta gider, fark sınırı aşıyor). |
 | 2026-12-17 akşam | Claude (Opus 5.5), ikinci hesap | Sahibinin isteğiyle yerel inceleme (`/code-review high`; ultrareview'dan vazgeçildi), altı bulgu düzeltildi (kesit başlangıcı kapsar, doğrulanmayan ölçekte otopilot bırakır, barometre hafızası, dönüş sınırı, otonom öğüt, ToF'suz kayıt); tam kapı 688/689. Sahibinin onayıyla `main`'e birleştirildi (ileri sarma) ve asıl depoya gönderildi; public kopya güncellenmedi. |
 | 2026-12-17 gece | Claude (Opus 5.5), ikinci hesap | Sahibinin ikinci tur kararları AGENTS'a ve DURUM'a yazıldı (kilit yok, kalite önce); ölçek öğüdü bilgilendirici. Köprü 3.0.1: USB'den bağlantı, POCO'ya kuruldu, USB'den el sıkışma geçti. Simülasyonlu istasyon: tasarım belgesi, oda kataloğu, klavye, oturum ve yeni pencere yazıldı; sahibinin isteğiyle yarıda durduruldu (panel testleri ve uçtan uca deneme sırada). |
+| 2026-12-18 | Claude (Opus 5.5), ikinci hesap | Simülasyonlu istasyonun testleri; 3B harita (`kasif.view3d`), simde karne, iki doğal dokulu oda (sahibinin kararıyla kaldırılacak); klavyede gimbal aralığı, ölçek öğüdü; arka duvar ölçümü (düz duvar kadrajı doldurunca Nested yarı uzaklık görüyor); sahibinin oturumlarında zincirin kalkışta kopması → "Haritalamaya başla/durdur" düğmesi (sahibinin önerisi) ve yer koruması; curious keşifteki kopmaların çözümlemesi. Sahibinin kararları (sentetik sahnelerden kurtul, gerçekçi veri, haritanın güncellenmesi, gerçek uçuş) ve devir notu. `main`'e birleştirilmedi. |

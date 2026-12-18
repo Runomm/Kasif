@@ -48,7 +48,9 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   2026-12-17: "otonom keşfi ben istersem yaparım … drone'a herhangi bir kilit koyma").
 - **Kalite önce:** tarih hedefi kaliteden ödün verdirmez; her zaman tam ve doğru çözüm uygulanır, kısa yola sapılmaz
   (sahibinin sözü, 2026-12-17).
-- **Simülasyon:** otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta. Simülasyonun hata oranları yalnız
+- **Simülasyon:** otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta. Sahneler gerçekçi olmalı (ICL gibi);
+  kendi kurduğumuz sentetik sahneler (kutu oda, iki oda, doğal dokulu ev, eşyalı büyük oda) yanıltıcı, kaldırılacak
+  (sahibinin kararı, 2026-12-18: "sorun büyük oranda veride … ICL gibi başka veri setleri bul ya da üret"). Simülasyonun hata oranları yalnız
   fikir verir; sahibi aksini söylemedikçe kararlarda dikkate alınmaz, ama kayıtları tutulur ve analiz edilir: hata
   neye göre artıyor, neye göre azalıyor (sahibinin kuralı, 2026-12-13).
 - **Tanım:** Kâşif'i "tek kameralı" diye tanımlama; sahibi ikinci ve üçüncü kamera planlıyor.
@@ -58,6 +60,9 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   asıl işi ölçek düzeltmesi; yükseklik çapası ve emniyet (alttaki boşluk) için de kullanılır, çünkü yer
   yüksekliğini kaymadan ölçer. Sınırları: menzili ~8 m, tam altındaki ilk
   yüzeyi (eşyanın üstünü) ölçer. Menzil dışında ve ToF'suz platformda sistem onsuz çalışır.
+  Harita yeni gözlemle güncellenir: uzaktan dolu çizilen yer (ör. kanepenin arkası) yakından boş görülünce silinir
+  (sahibinin kararı, 2026-12-18). Canlı uçuşta haritalamayı pilot "Haritalamaya başla/durdur" düğmesiyle
+  başlatır ve durdurur (sahibinin önerisi, 2026-12-18).
 - **Açık işleri hatırlat:** DURUM'daki "Sahibin açık işleri" listesini her fırsatta, en azından her işin sonunda
   yanıtın sonunda kısaca hatırlat; sahibi ilk uygun zamanında ilgilenir (sahibinin isteği, 2026-12-07).
 - **Eşikler kalıcı değil:** sahibinin onayladığı sayısal eşikler başlangıç değeridir; iş ilerledikçe veriyle
