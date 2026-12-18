@@ -1,5 +1,6 @@
-"""Sade arayüz (kasif.panel): üstten harita çizimi, durum satırları, emniyet şeridi, pencere ve komut satırı. Canlı hat
-yapay kayıtla ve sahte motorla çalışır (test_station'daki gibi)."""
+"""Sade arayüz (kasif.panel): üstten harita çizimi, durum satırları, emniyet şeridi; pencere (bağlantı satırı, sim
+kipi, oda seçimi, otopilotun düğmeleri, klavye) ve komut satırı. Canlı hat yapay kayıtla ve sahte motorla çalışır
+(test_station'daki gibi)."""
 
 from __future__ import annotations
 
@@ -16,11 +17,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from kasif import config, engine_process, panel, protocol, recording, replay, station
+from kasif import config, panel, protocol, recording, replay, session, station
 from kasif.advisor import Advice
 from kasif.evaluation import camera_rotation
 from kasif.fake_engine import FakeEngine
 from kasif.safety import Finding, Verdict, Watch
+from kasif.sim import rooms
 from kasif.source import RecordingSource
 
 FRAMES = 120
@@ -141,69 +143,16 @@ def test_banner_and_notes() -> None:
     assert text == "• Karanlık.\n→ Yavaş dön."
 
 
-@pytest.fixture
-def running(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> Any:  # type: ignore[no-untyped-def]
-    rec = recording.load(make_flight(tmp_path / "kayit", texture_frames, encode_frames, recording_maker))
-    pace = station.Pace(speed=40.0)
-    plain = station.Settings(carry=False)  # sentetik kayıtta ToF yok: ilk bayrağı beklemeden çizilsin
-    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(rec, pace.now), settings=plain)
-    runner = station.Runner(line, pace.frames(RecordingSource(rec))).start()
-    assert runner.wait(timeout_s=60.0)
-    watch = Watch(line)
-    yield panel.Dashboard(line, watch)
-    runner.stop()
-
-
-def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None:
-    view = running.view()
-    assert view.banner[0]
-    assert len(view.lines) == 5
-    assert view.preview is not None
-    assert view.preview.shape == (panel.PREVIEW[1], panel.PREVIEW[0], 3)
-    assert view.map.shape == (panel.MAP_SIZE[1], panel.MAP_SIZE[0], 3)
-    assert int(view.map.max()) == 235  # haritada drone'un katmanında engel var
-    points, path = running.station.overview()
-    assert len(points) > 100
-    assert len(path) == running.station.status().mapped
-    again, _ = running.station.overview()
-    assert again is points  # harita değişmedi: önbellekten
-
-
-def test_window_builds_and_refreshes(running: panel.Dashboard, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pencere kurulur ve yenilenir; canlıda otopilotun satırı: düğmeler keşfi başlatır ve bırakır (sahte otopilot).
-    Modülde tek Tk penceresi: kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi bulamıyor."""
-    monkeypatch.setattr(panel, "Autopilot", FakeAutopilot)
-    running.pilot = panel.Pilot(running.station, running.watch, object())  # type: ignore[arg-type]
-    try:
-        root = tkinter.Tk()
-    except tkinter.TclError as error:
-        pytest.skip(f"pencere açılamıyor: {error}")
-    root.withdraw()
-    try:
-        controls = panel.build(root, running)
-        root.update()
-        assert str(controls.banner["text"])
-        assert str(controls.status["text"]).startswith("Otopilot: kapalı")
-        assert "anahtar kare" in str(controls.status["text"])
-        assert controls.start is not None
-        assert controls.release is not None
-        assert controls.said is not None
-        controls.start.invoke()
-        assert str(controls.said["text"]) == "Keşif başladı: 360 kipi, 5 dakika."
-        controls.release.invoke()
-        assert str(controls.said["text"]) == "Otopilot bırakıldı: kumanda yönetiyor."
-    finally:
-        root.destroy()
-        gc.collect()  # Tk görüntüleri ana iş parçacığında silinsin (başka iş parçacığında Tk hata verir)
-
-
 class FakeAutopilot:
     """Otopilotun yerine: başlatılınca bir şey uçurmaz, bırakılınca biter (pencerenin mantığı sınansın)."""
 
-    def __init__(self, station: Any, watch: Any, link: Any, *, duration_s: float, mode: str, journal: Any) -> None:
+    def __init__(
+        self, station: Any, watch: Any, link: Any, *, duration_s: float | None, mode: str, journal: Any
+    ) -> None:
         self.duration_s, self.mode, self.journal = duration_s, mode, journal
         self.done = threading.Event()
-        self.state, self.result = "tarama: bakış 1/25", None
+        self.state = "tarama: bakış 1/25"
+        self.result: str | None = None
 
     def start(self) -> FakeAutopilot:
         return self
@@ -213,62 +162,273 @@ class FakeAutopilot:
         self.done.set()
 
 
-def test_pilot_starts_and_releases_the_autopilot(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(panel, "Autopilot", FakeAutopilot)
-    assert panel.Pilot(None, None, None).start("360", 5.0) == "Otopilot yalnız canlıda."  # type: ignore[arg-type]
-    pilot = panel.Pilot(None, None, object(), tmp_path / "otopilot.jsonl")  # type: ignore[arg-type]
-    assert pilot.summary() == "Otopilot: kapalı"
-    assert pilot.stop() == "Otopilot uçmuyor."
-    assert "0,5–30" in pilot.start("360", 45.0).replace(".", ",")
-    assert pilot.start("curious", 2.5) == "Keşif başladı: curious kipi, 2.5 dakika."
-    assert pilot.current is not None
-    assert (pilot.current.duration_s, pilot.current.mode) == (150.0, "curious")  # type: ignore[attr-defined]
-    assert pilot.flying
-    assert pilot.summary() == "Otopilot: tarama: bakış 1/25"
-    assert pilot.start("360", 5.0) == "Otopilot zaten uçuyor."
-    assert pilot.stop() == "Otopilot bırakıldı: kumanda yönetiyor."
-    assert not pilot.flying
-    assert pilot.summary() == "Otopilot: durduruldu"
+class FakeManual:
+    """Klavyenin yerine: pencerenin ona ne dediğini kaydeder."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, Any]] = []
+        self.pressed: set[str] = set()
+        self.beats = 0
+
+    def press(self, key: str) -> None:
+        self.pressed.add(key)
+
+    def release(self, key: str) -> None:
+        self.pressed.discard(key)
+
+    def clear(self) -> None:
+        self.calls.append(("clear", None))
+        self.pressed.clear()
+
+    def beat(self) -> None:
+        self.beats += 1
+
+    def gimbal(self, step: float) -> None:
+        self.calls.append(("gimbal", step))
+
+    def takeoff(self) -> None:
+        self.calls.append(("takeoff", None))
+
+    def land(self) -> None:
+        self.calls.append(("land", None))
+
+    def stop(self) -> str:
+        self.calls.append(("stop", None))
+        return "DUR: otopilot ve klavye bıraktı."
+
+    def summary(self) -> str:
+        return "Klavye: serbest"
+
+
+@dataclasses.dataclass
+class Key:
+    """Tk'nin tuş olayının yerine."""
+
+    keysym: str
+
+
+class ReadyEngine(FakeEngine):
+    """Başlamış sahte motor (Console'a start verilmez)."""
+
+
+@pytest.fixture
+def running(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> Any:  # type: ignore[no-untyped-def]
+    """Yapay kayıtla çalışan bir hat; pencerenin arkasında (Console) oturumu olarak."""
+    rec = recording.load(make_flight(tmp_path / "kayit", texture_frames, encode_frames, recording_maker))
+    pace = station.Pace(speed=40.0)
+    plain = station.Settings(carry=False)  # sentetik kayıtta ToF yok: ilk bayrağı beklemeden çizilsin
+    line = station.Station(FakeEngine(pose), pace.now, station.RecordedTelemetry(rec, pace.now), settings=plain)
+    runner = station.Runner(line, pace.frames(RecordingSource(rec))).start()
+    assert runner.wait(timeout_s=60.0)
+    console = session.Console(ReadyEngine(pose), config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar"))
+    console.session = session.Session(line, runner, Watch(line), title="kayıt: deneme")
+    yield panel.Dashboard(console)
+    runner.stop()
+
+
+@pytest.fixture(scope="module")
+def tk_root() -> Any:
+    """Modülde tek Tk: kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi bulamıyor. Testler içine pencere açar."""
+    try:
+        root = tkinter.Tk()
+    except tkinter.TclError as error:
+        pytest.skip(f"pencere açılamıyor: {error}")
+    root.withdraw()
+    yield root
+    root.destroy()
+    gc.collect()  # Tk görüntüleri ana iş parçacığında silinsin (başka iş parçacığında Tk hata verir)
+
+
+def settle(widget: tkinter.Misc, seconds: float = 0.25) -> None:
+    """Pencerenin yenilenmesi (100 ms'de bir) birkaç kez çalışsın."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        widget.update()
+        time.sleep(0.02)
+
+
+def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None:
+    view = running.view()
+    assert view.banner[0]
+    assert len(view.lines) == 5  # kayıtta otopilot ve klavye yok
+    assert view.preview is not None
+    assert view.preview.shape == (panel.PREVIEW[1], panel.PREVIEW[0], 3)
+    assert view.map.shape == (panel.MAP_SIZE[1], panel.MAP_SIZE[0], 3)
+    assert int(view.map.max()) == 235  # haritada drone'un katmanında engel var
+    line = running.console.session
+    assert line is not None
+    points, path = line.station.overview()
+    assert len(points) > 100
+    assert len(path) == line.station.status().mapped
+    again, _ = line.station.overview()
+    assert again is points  # harita değişmedi: önbellekten
+
+
+def test_idle_view_tells_what_to_do(tmp_path: Path) -> None:
+    console = session.Console(ReadyEngine(pose), config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar"))
+    view = panel.Dashboard(console).view()
+    assert view.banner == ("BAĞLI DEĞİL", panel.IDLE_COLOR)
+    assert "sim kipini" in view.notes
+    assert view.lines == ["Nested hazır"]
+    assert view.preview is None
+    console.busy = "köprü bekleniyor: USB"
+    assert panel.Dashboard(console).view().notes == "köprü bekleniyor: USB"
+
+
+def test_sim_tag_marks_the_preview() -> None:
+    image = np.full((panel.PREVIEW[1], panel.PREVIEW[0], 3), 90, np.uint8)
+    tagged = panel.sim_tag(image)
+    assert tuple(tagged[30, 4]) == (154, 27, 106)  # mor köşe
+    assert int(tagged[:34, :172].max()) == 255  # beyaz yazı
+    assert np.array_equal(image[100:], tagged[100:])
+    assert int(image.max()) == 90  # asıl görüntü bozulmaz
+
+
+def test_window_builds_refreshes_and_routes_buttons_and_keys(
+    running: panel.Dashboard, tk_root: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pencere kurulur ve yenilenir; otopilotun düğmeleri (sahte otopilot); tuşlar klavyeye gider: hareket, tekrarsız
+    gimbal, onaylı kalkış ve iniş, Boşluk (DUR; yazı alanında da), odak kaybı."""
+    monkeypatch.setattr(session, "Autopilot", FakeAutopilot)
+    line = running.console.session
+    assert line is not None
+    line.pilot = session.Pilot(line.station, line.watch, object())  # type: ignore[arg-type]
+    hand = FakeManual()
+    line.manual = hand  # type: ignore[assignment]
+    answers = [False, True, True]
+    top = tkinter.Toplevel(tk_root)
+    top.withdraw()
+    try:
+        controls = panel.build(top, running, confirm=lambda root, title, question: answers.pop(0))
+        settle(top)
+        assert str(controls.banner["text"])
+        text = str(controls.status["text"])
+        assert text.startswith("Otopilot: kapalı\nKlavye: serbest")
+        assert "anahtar kare" in text
+        assert hand.beats >= 1  # pencere yaşıyor
+        controls.scan.invoke()
+        assert str(controls.said["text"]) == "Tarama başladı: bulunduğu yerde 360."
+        controls.release.invoke()
+        assert str(controls.said["text"]) == "Otopilot bırakıldı."
+        controls.explore.invoke()
+        assert str(controls.said["text"]) == "Keşif başladı: 360 kipi, 5 dakika."
+        keys = controls.keys
+        assert keys.press(Key("Up")) == "break"
+        assert hand.pressed == {"Up"}
+        keys.release(Key("Up"))
+        assert hand.pressed == set()
+        keys.press(Key("R"))  # Caps Lock'ta da aynı tuş
+        keys.press(Key("r"))  # basılı tutmanın tekrarı: gimbal bir kez
+        keys.release(Key("r"))
+        keys.press(Key("f"))
+        keys.press(Key("t"))  # onay: hayır
+        keys.release(Key("t"))
+        keys.press(Key("t"))  # onay: evet
+        keys.press(Key("l"))  # onay: evet
+        assert keys.press(Key("x")) is None  # uçuş tuşu değil
+        assert hand.calls == [("gimbal", 10.0), ("gimbal", -10.0), ("takeoff", None), ("land", None)]
+        assert keys.press(Key("space")) == "break"
+        assert hand.calls[-1] == ("stop", None)
+        assert str(controls.said["text"]).startswith("DUR")
+        keys.forget(Key("??"))
+        assert hand.calls[-1] == ("clear", None)
+        monkeypatch.setattr(panel, "_typing", lambda root: True)  # IP ya da süre yazılıyor
+        assert keys.press(Key("Up")) is None
+        assert hand.pressed == set()
+        assert keys.press(Key("space")) == "break"  # Boşluk yazı alanında da DUR
+        assert hand.calls[-1] == ("stop", None)
+        assert str(controls.sim["state"]) == "normal"
+        running.console.real_used = True  # gerçek köprüye bağlanıldı
+        settle(top)
+        assert str(controls.sim["state"]) == "disabled"
+        assert str(controls.connect["state"]) == "disabled"  # oturum var: yeniden bağlanılmaz
+    finally:
+        top.destroy()
+        gc.collect()  # Tk görüntüleri ana iş parçacığında silinsin (başka iş parçacığında Tk hata verir)
+
+
+def test_room_dialog_checks_the_point_and_starts_the_sim(
+    tk_root: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Oda seçimi: veri seti olmayan oda kapalı; seçilen odanın planı çizilir, önerilen nokta uygun; duvar dibi
+    reddedilir ("Başla" kapanır); sürükleyince burun döner; "Başla" simi seçilen yerde ve yönde açar."""
+    console = session.Console(ReadyEngine(pose), config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar"))
+    started: list[tuple[Any, ...]] = []
+
+    def start_sim(site: rooms.Site, north: float, east: float, yaw: float) -> str:
+        started.append((site, north, east, yaw))
+        return ""
+
+    monkeypatch.setattr(console, "start_sim", start_sim)
+    chooser = panel.choose_room(tk_root, console, Path("yok"))
+    try:
+        assert str(chooser.cards["icl"]["state"]) == "disabled"  # veri seti yok
+        assert str(chooser.begin["state"]) == "disabled"
+        chooser.cards["kutu"].invoke()
+        chooser.window.update()
+        assert str(chooser.begin["state"]) == "normal"  # önerilen nokta uygun
+        plan = rooms.Site.open(rooms.find("kutu"), Path("yok")).plan(panel.PLAN_SIZE)
+        chooser.click(*plan.pixel(0.0, 1.9))  # doğu duvarının dibi
+        assert str(chooser.begin["state"]) == "disabled"
+        assert str(chooser.info["text"]).startswith("Duvara ya da eşyaya")
+        x, y = plan.pixel(0.5, 0.0)
+        chooser.click(x, y)
+        chooser.drag(x + 5, y)  # kısa sürükleme: burun dönmez
+        assert "burun 0°" in str(chooser.info["text"])
+        chooser.drag(x + 40, y)  # doğuya sürükle: burun doğuda
+        assert str(chooser.begin["state"]) == "normal"
+        assert "burun 90°" in str(chooser.info["text"])
+        chooser.begin.invoke()
+        assert len(started) == 1
+        chosen, north, east, yaw = started[0]
+        assert chosen.room.key == "kutu"
+        assert north == pytest.approx(0.5, abs=0.05)
+        assert east == pytest.approx(0.0, abs=0.05)
+        assert yaw == pytest.approx(90.0)
+        assert not chooser.window.winfo_exists()
+    finally:
+        if chooser.window.winfo_exists():
+            chooser.window.destroy()
+        gc.collect()
 
 
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
-        ([], "bir kayıt adı ya da --canli"),
         (["kayit", "--canli", "1.2.3.4"], "ikisi birden değil"),
-        (["--canli", "1.2.3.4", "--olc"], "--olc yalnız kayıtla"),
+        (["--olc"], "--olc yalnız kayıtla"),
         (["--canli", "1.2.3.4", "--ozet"], "--ozet yalnız kayıtla"),
     ],
 )
-def test_command_line_needs_exactly_one_source(argv: list[str], message: str, capsys: Any) -> None:
+def test_command_line_refuses_mixed_sources(argv: list[str], message: str, capsys: Any) -> None:
     with pytest.raises(SystemExit):
         panel.main(argv)
     assert message in capsys.readouterr().err
 
 
-class StartedEngine(FakeEngine):
-    def start(self) -> None:
-        pass
-
-
-def test_run_wires_recording_station_watch_and_window(
+def test_run_opens_the_window_and_plays_a_recording(
     tmp_path: Path, texture_frames: Any, encode_frames: Any, recording_maker: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     make_flight(tmp_path / "kayitlar" / "ucus", texture_frames, encode_frames, recording_maker)
     paths = config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar")
     monkeypatch.setattr(config, "load", lambda *args: paths)
-    monkeypatch.setattr(engine_process, "EngineProcess", lambda spec: StartedEngine(pose))
     seen: dict[str, Any] = {}
 
     def fake_window(dashboard: panel.Dashboard, close: Any) -> None:
         deadline = time.monotonic() + 30.0
-        while dashboard.station.status().mapped < 2 and time.monotonic() < deadline:
+        while time.monotonic() < deadline:
+            line = dashboard.console.session
+            if line is not None and line.station.status().mapped >= 2:
+                break
             time.sleep(0.05)
         seen["view"] = dashboard.view()
+        seen["title"] = None if dashboard.console.session is None else dashboard.console.session.title
         close()
 
-    assert panel.run("ucus", None, 40.0, False, open_window=fake_window) == 0
+    assert panel.run("ucus", None, 40.0, False, open_window=fake_window, engine=ReadyEngine(pose)) == 0
+    assert seen["title"] == "kayıt: ucus"
     assert seen["view"].map.shape == (panel.MAP_SIZE[1], panel.MAP_SIZE[0], 3)
+    assert seen["view"].banner[0] != "BAĞLI DEĞİL"
 
 
 def test_review_sums_up_a_live_flight(

@@ -201,11 +201,13 @@ def session(
             line.close()
 
 
-def station_session(engine: Engine, site: Site, north: float, east: float, yaw_deg: float, folder: Path) -> Session:
+def station_session(
+    engine: Engine | None, site: Site, north: float, east: float, yaw_deg: float, folder: Path
+) -> Session:
     """İstasyonun sim kipi (docs/SIM_ISTASYONU.md): drone odanın seçilen noktasında yerde, motorları kapalı; sanal
     köprü aynı süreçte, işletim sisteminin verdiği boş kapılarda (USB'nin adb forward'ıyla çakışmaz). Oturumun kaynağı
-    ona gerçek köprüye bağlanır gibi bağlanır. Günlükler folder'da; oturum kapanınca anahtar karelerin hataları
-    (kareler.csv) yazılır ve sanal köprü kapanır."""
+    ona gerçek köprüye bağlanır gibi bağlanır. engine None ise ideal algı (testler). Günlükler folder'da; oturum
+    kapanınca anahtar karelerin hataları (kareler.csv) yazılır ve sanal köprü kapanır."""
     folder.mkdir(parents=True, exist_ok=True)
     bridge = SimBridge(site.scene, site.parked(north, east), yaw_deg=yaw_deg, flying=False, log=folder / "gercek.jsonl")
     try:
@@ -213,6 +215,8 @@ def station_session(engine: Engine, site: Site, north: float, east: float, yaw_d
     except Exception:
         bridge.close()
         raise
+    if engine is None:
+        engine = TruthEngine(site.scene, lambda index: bridge.truth[times[index]], CAMERA)
     now = bridge_clock(source)
     line = assemble(
         engine, _timed(source, times), now, lambda: source.last_telemetry, camera, link=source, folder=folder

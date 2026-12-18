@@ -181,11 +181,12 @@ def connect(
     recordings: Path | None,
     wait_s: float = CONNECT_S,
     cancelled: Callable[[], bool] = lambda: False,
+    port: int = protocol.CONTROL_PORT,
 ) -> Session:
     """Gerçek köprüye bağlanır (host: telefonun adresi; USB'de 127.0.0.1). recordings verilirse köprüden gelen
     kaydedilir; günlükler kaydın klasörüne. Bağlanılamazsa (ya da cancelled) ConnectionError."""
     recorder = None if recordings is None else Recorder(recordings, {"host": host})
-    source = live.LiveSource(host, protocol.CONTROL_PORT, key=key, recorder=recorder)
+    source = live.LiveSource(host, port, key=key, recorder=recorder)
     deadline = time.monotonic() + wait_s
     while not source.wait_connected(WAIT_STEP_S) and time.monotonic() < deadline and not cancelled():
         pass
@@ -290,7 +291,8 @@ class Console:
         if reason is not None:
             return reason
         self.sim_on = True
-        name = f"{datetime.now():%Y%m%d_%H%M%S}_{site.room.key}"
+        moment = datetime.now()  # kayıtların adı gibi, milisaniyesiyle: art arda iki oda aynı klasöre düşmesin
+        name = f"{moment:%Y%m%d_%H%M%S}_{moment.microsecond // 1000:03d}_{site.room.key}"
         folder = self.paths.recordings.parent / "simulasyon" / "istasyon" / name
 
         def build() -> Session:

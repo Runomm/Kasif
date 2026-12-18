@@ -240,6 +240,28 @@ class Dashboard:
 
 
 @dataclass(frozen=True)
+class RoomChooser:
+    """Oda seçimi penceresi: kartlar (oda anahtarıyla), ileti, "Başla" ve planın tıklama ve sürükleme işleyicileri
+    (planın pikseli; testler doğrudan çağırır: gizli pencereye fare olayı gitmiyor)."""
+
+    window: tk.Toplevel
+    cards: dict[str, tk.Button]
+    info: tk.Label
+    begin: tk.Button
+    click: Callable[[int, int], None]
+    drag: Callable[[int, int], None]
+
+
+@dataclass(frozen=True)
+class Keys:
+    """Klavyenin pencere işleyicileri: tuş basıldı, bırakıldı, pencerenin odağı gitti."""
+
+    press: Callable[[Any], str | None]
+    release: Callable[[Any], None]
+    forget: Callable[[Any], None]
+
+
+@dataclass(frozen=True)
 class Controls:
     """Pencerenin göstergeleri ve düğmeleri (testler okur ve basar)."""
 
@@ -255,6 +277,7 @@ class Controls:
     explore: tk.Button
     release: tk.Button
     said: tk.Label  # otopilotun ve klavyenin iletisi
+    keys: Keys  # klavyenin işleyicileri (testler olay vererek çağırır)
 
 
 def _photo(image: Image) -> tk.PhotoImage:
@@ -269,7 +292,9 @@ def _confirm(root: tk.Misc, title: str, question: str) -> bool:
     return bool(messagebox.askyesno(title, question, default="no", parent=root))
 
 
-def build(root: tk.Tk, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, str], bool] = _confirm) -> Controls:
+def build(
+    root: tk.Tk | tk.Toplevel, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, str], bool] = _confirm
+) -> Controls:
     """Pencereyi kurar: üstte bağlantı satırı (sol başta sim kipi), görüntü ve harita, emniyet şeridi, öğütler, durum
     satırları, otopilotun satırı ve klavyenin yardımı; 100 ms'de yenilenir. confirm: kalkış ve inişin onayı."""
     console = dashboard.console
@@ -293,11 +318,13 @@ def build(root: tk.Tk, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, st
     lines.pack(fill="x", padx=10, pady=(4, 6))
     scan, explore, release, said = _pilot_row(root, console)
     tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
-    _bind_keys(root, console, said, confirm)
+    keys = _bind_keys(root, console, said, confirm)
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
         widget.bind("<Button-1>", lambda event: root.focus_set())
 
     def tick() -> None:
+        if not root.winfo_exists():  # pencere kapandı
+            return
         view = dashboard.view()
         if view.preview is not None:
             images["preview"] = _photo(view.preview)
@@ -315,7 +342,7 @@ def build(root: tk.Tk, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, st
         root.after(REFRESH_MS, tick)
 
     tick()
-    return Controls(shown, drawn, strip, text, lines, sim, connect, message, scan, explore, release, said)
+    return Controls(shown, drawn, strip, text, lines, sim, connect, message, scan, explore, release, said, keys)
 
 
 def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], None], **options: Any) -> tk.Button:
@@ -328,7 +355,9 @@ def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], Non
     return tk.Button(parent, text=text, command=pressed, takefocus=0, **options)
 
 
-def _connection_bar(root: tk.Tk, console: Console) -> tuple[tk.Checkbutton, tk.Button, tk.Label, Callable[[], None]]:
+def _connection_bar(
+    root: tk.Tk | tk.Toplevel, console: Console
+) -> tuple[tk.Checkbutton, tk.Button, tk.Label, Callable[[], None]]:
     """Sol üstte sim kipi; yanında gerçek köprü: USB ya da Wi-Fi (IP), kaydet, bağlan; sonda ileti. Sim kipinde gerçek
     köprünün düğmeleri kapanır, "Odayı değiştir" gelir. Gerçek köprüye bağlanılınca sim kipi kapanır."""
     row = tk.Frame(root)
@@ -402,7 +431,7 @@ def _pilot(console: Console) -> Pilot | None:
     return None if session is None else session.pilot
 
 
-def _pilot_row(root: tk.Tk, console: Console) -> tuple[tk.Button, tk.Button, tk.Button, tk.Label]:
+def _pilot_row(root: tk.Tk | tk.Toplevel, console: Console) -> tuple[tk.Button, tk.Button, tk.Button, tk.Label]:
     """Otopilotun satırı: "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak" ve ileti."""
     row = tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
@@ -437,7 +466,9 @@ def _pilot_row(root: tk.Tk, console: Console) -> tuple[tk.Button, tk.Button, tk.
     return scan, start, release, said
 
 
-def _bind_keys(root: tk.Tk, console: Console, said: tk.Label, confirm: Callable[[tk.Misc, str, str], bool]) -> None:
+def _bind_keys(
+    root: tk.Tk | tk.Toplevel, console: Console, said: tk.Label, confirm: Callable[[tk.Misc, str, str], bool]
+) -> Keys:
     """Klavyeyle uçuş (kasif.manual). Yazı alanındayken (IP, süre) uçuş tuşları yazıya gider; Boşluk her yerde DUR.
     Tuş basılı tutulunca gelen tekrarlar eylemi (gimbal, kalkış, iniş) yinelemez. Pencerenin odağı gidince basılı
     tuşlar unutulur."""
@@ -495,9 +526,10 @@ def _bind_keys(root: tk.Tk, console: Console, said: tk.Label, confirm: Callable[
     root.bind("<KeyPress>", press)
     root.bind("<KeyRelease>", release)
     root.bind("<FocusOut>", forget)
+    return Keys(press, release, forget)
 
 
-def _typing(root: tk.Tk) -> bool:
+def _typing(root: tk.Tk | tk.Toplevel) -> bool:
     """Odak bir yazı alanında mı (IP, süre)? Tk odağı bir açılır listedeyken KeyError verebilir: yazı sayılmaz."""
     try:
         return isinstance(root.focus_get(), tk.Entry | tk.Spinbox)
@@ -505,7 +537,7 @@ def _typing(root: tk.Tk) -> bool:
         return False
 
 
-def choose_room(root: tk.Tk, console: Console, data: Path) -> tk.Toplevel:
+def choose_room(root: tk.Tk | tk.Toplevel, console: Console, data: Path) -> RoomChooser:
     """Oda seçimi (oyunda bölüm seçer gibi): solda odalar, sağda seçilenin planı. Planda tıklanan yer kalkış noktası,
     sürüklenen yön drone'un burnu; nokta denetlenir (kasif.sim.rooms.Site.check), uygunsa "Başla" açılır."""
     from kasif.sim import rooms
@@ -553,17 +585,17 @@ def choose_room(root: tk.Tk, console: Console, data: Path) -> tk.Toplevel:
         state.update(site=site, plan=site.plan(PLAN_SIZE), point=(north, east), yaw=room.yaw_deg)
         redraw()
 
-    def click(event: tk.Event) -> None:
+    def click(x: int, y: int) -> None:
         if state["plan"] is not None:
-            state["point"] = state["plan"].world(event.x, event.y)
-            state["anchor"] = (event.x, event.y)
+            state["point"] = state["plan"].world(x, y)
+            state["anchor"] = (x, y)
             redraw()
 
-    def drag(event: tk.Event) -> None:
+    def drag(x: int, y: int) -> None:
         anchor = state["anchor"]
-        if anchor is None or math.hypot(event.x - anchor[0], event.y - anchor[1]) < DRAG_PX:
+        if anchor is None or math.hypot(x - anchor[0], y - anchor[1]) < DRAG_PX:
             return
-        state["yaw"] = math.degrees(math.atan2(event.x - anchor[0], anchor[1] - event.y))  # kuzey yukarı, doğu sağ
+        state["yaw"] = math.degrees(math.atan2(x - anchor[0], anchor[1] - y))  # kuzey yukarı, doğu sağ
         redraw()
 
     def start() -> None:
@@ -574,9 +606,10 @@ def choose_room(root: tk.Tk, console: Console, data: Path) -> tk.Toplevel:
         dialog.destroy()
         root.focus_set()
 
+    cards: dict[str, tk.Button] = {}
     for room in rooms.ROOMS:
         missing = room.missing(data)
-        card = tk.Button(
+        card = cards[room.key] = tk.Button(
             left,
             text=f"{room.name}\n{room.size}",
             justify="left",
@@ -590,13 +623,18 @@ def choose_room(root: tk.Tk, console: Console, data: Path) -> tk.Toplevel:
         tk.Label(left, text=missing or room.purpose, anchor="w", justify="left", wraplength=300, fg="#546e7a").pack(
             fill="x", pady=(0, 8)
         )
-    canvas.bind("<Button-1>", click)
-    canvas.bind("<B1-Motion>", drag)
+    canvas.bind("<Button-1>", lambda event: click(event.x, event.y))
+    canvas.bind("<B1-Motion>", lambda event: drag(event.x, event.y))
     begin = tk.Button(buttons, text="Başla", state="disabled", command=start, takefocus=0, width=12)
     begin.pack(side="right")
     tk.Button(buttons, text="Vazgeç", command=dialog.destroy, takefocus=0, width=12).pack(side="right", padx=6)
-    dialog.grab_set()
-    return dialog
+
+    def hold() -> None:  # oda seçilirken ana pencere beklesin (ikinci bir seçim penceresi açılmasın)
+        with contextlib.suppress(tk.TclError):  # pencere görünmüyorsa (ör. testte) tutmadan geçer
+            dialog.grab_set()
+
+    dialog.after(100, hold)
+    return RoomChooser(dialog, cards, info, begin, click, drag)
 
 
 def window(dashboard: Dashboard, on_close: Callable[[], None], root_factory: Callable[[], Any] = tk.Tk) -> None:
