@@ -141,6 +141,22 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 2. [ ] **Yarı otonom elle uçuş:** istasyon pilota nereye gideceğini söyler; pilot gider, bakışları (aşağı, ileri,
    yukarı, sağa sola dönüş) drone kendisi yapar; öğütler (yavaşla, yavaş dön, zincir koptu: son konuma dön).
 3. [ ] **Sahte engeller** (6f doluluk eşiği, soru 9 ışın boyunca boşluk oyma, 6g gerçek veri) simülasyonla.
+   **Sahibinin gözlemi ve ölçüm** (2026-12-18; araçlar ve görüntüler `data\araclar\arka_duvar_20261218\`):
+   - Gözlem: iki odanın başlangıcında arkadaki duvar "insana bile çok yakın" görünüyor; istasyon "engel 0,42–0,50
+     m'de" dedi.
+   - Ölçüm: duvar gerçekte 2,0 m, en yakın duvar 1,5 m. Sahnenin geometrisi doğru.
+   - Neden: arkaya bakışta kadrajı yalnız düz duvar dolduruyor (dikey görüş 41°: 2 m'de zemin ve tavan görünmez).
+     Tek karede Nested güneye bakışta oranı 0,33 buluyor (2 m'yi 0,66 m sanıyor).
+   - Sınanan iki olası neden bunu açıklamıyor:
+     - Doku ölçeği: gerilmiş ortanca 0,63, dünyaya göre 0,60.
+     - Basit ışık: ortanca 0,63 → 0,79, ama güney yine 0,35.
+   - ICL'de aynı bakışlar bağlamlı (perde, pencere, köşe); ortanca 0,90, en küçük 0,65.
+   - Yere bakışlarda (−35°) oran 0,74–0,96: zemin görünür. İstasyonun ToF'la düzeltilmiş haritasında anahtar
+     karelerin ortancası 1,01. Engelleri yakına çizen, yalnız bağlamsız düz duvar bakışları (oran 0,44–0,45).
+   - Gerçek uçuşta da aynısı olur (gerçek veride sahte engel %75). Bu yüzden 6f'nin düzeltmesi bu durumu kapsamalı:
+     - bakışın ölçeği öteki bakışların haritasıyla çelişiyorsa engel çizilmez;
+     - sonraki bakışlar boşluğu oyar (soru 9).
+   - Simin gerçekçiliği ayrı bir iş: sahibinin kararı bekleniyor (yanıtta).
 4. [ ] **Köprü:** [x] 3.0.0 POCO'ya kuruldu (Claude, 2026-12-17). [x] USB'den bağlanma (G1; sahibinin kararı): köprü
    3.0.1 derlendi (Kotlin testleri 13/13), kuruldu; USB'den el sıkışma geçti, drone kapalıyken 20 s'de 200 telemetri
    (Claude, 2026-12-17; [KOPRU](bilesenler/KOPRU.md)). [ ] Drone ve kumandayla görüntü, telemetri, gimbal komutu
