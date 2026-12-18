@@ -120,7 +120,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-17 öğleden sonra | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (ya da sahibi yanıtlayınca aynı oturum) | `main` hâlâ `8af27cb`; kararlar uygulandı ve dalda commit'li (dalın son commit'i: git log); tam kapı `84873cf` için 678/680 (kalanlar: ortama bağlı yeniden başlama süresi; sim testinin düzeltmesi tek başına geçti) | Sahibinin seçimi: inceleme yolu (yerel `/code-review` ya da süzülmüş kopyada ultrareview; "Gündüz çalışması (2026-12-17)"), sonra `main`'e birleştirme ve gönderim (onayla), pazartesi sunumu |
 | 2026-12-17 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (aynı dalda devam) | `main` = `origin/main` = `54c6a08`; dal ondan ileride, her şey dalda commit'li (son commit: git log). Simülasyonlu istasyon yarıda: panel testleri eski yapıda, kapı geçmez | "Şimdi sıradaki" 1'in "Sıradaki adım"ı: panel testleri, uçtan uca deneme, sonra 3B pencere, yeni odalar, belgeler, tam kapı |
 | 2026-12-17 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (`main`'in son hâlinden) | `main` = `origin/main` = dalın son commit'i (ileri sarma; sahibinin onayıyla birleştirildi ve gönderildi). Yerel inceleme ve altı düzeltme dahil; tam kapı 688/689 (kalan ortama bağlı yeniden başlama süresi) | Public kopyanın güncellenmesi (sahibinin onayıyla), pazartesi (2026-12-21) sunumu, sonra 6f/6g/soru 9 (sahte engeller), Faz 7'nin kalanı ve raporu |
-| 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı, hızlı kapı "Gündüz çalışması (2026-12-18)"de | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
+| 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı (hızlı kapı geçti: 723 test, kapsam %91,76) | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
 
 ### Sonraki oturumun istemi (sahibi ilk mesaj olarak yapıştırır; 2026-12-18 akşam, Claude Opus 5.5 hazırladı)
 
@@ -175,8 +175,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 (2026-12-18)". Öncelik gerçek uçuş testi: sahibi bir an önce uçmak istiyor.
 
 1. [ ] **Gerçek uçuşa hazırlık** ("bir an önce gerekli işlevleri gerçekleştir ki gerçek uçuş testini yapabileyim"):
-   - [ ] **Tam kalite kapısı:** bu dalın son hâli için, ekran kartı boşken. Hızlı kapının sonucu "Gündüz çalışması
-     (2026-12-18)"de.
+   - [ ] **Tam kalite kapısı:** bu dalın son hâli için, ekran kartı boşken. Hızlı kapı geçti (Claude, 2026-12-18:
+     723 test, kapsam %91,76).
    - [ ] **`main`'e birleştirme ve GitHub'a gönderim:** iki ayrı onay. O zamana dek sahibi istasyonu çalışma
      kopyasından açar ("Git").
    - [ ] **Masa testi, sahibiyle:** drone ve kumanda açık, telefon USB'de. Yardımcı betik
@@ -1364,8 +1364,10 @@ Claude Opus 5.5, ikinci hesap; dal `claude/kasif-project-continuation-feb56e`.
 **Sınamalar:**
 - Etkilenen modüllerin birim ve entegrasyon testleri geçti: istasyon, emniyet, öğüt, seçici, pencere, oturum, klavye,
   kaynak ve sim istasyonu (127 test). Ekran kartı testleri de geçti: canlı 3B harita, `--ciz3b`.
-- Hızlı kapı (bu dalın son hâli): devir yazılırken çalışıyordu; günlüğü
-  `data\araclar\devir_20261218\kapi_hizli.log` (sonuç aşağıdaki satırda, gelince yazılır).
+- **Hızlı kapı geçti** (bu dalın son hâli, `d750423`; ekran kartı ve yavaş testler hariç):
+  - 723 test geçti, 23'ü seçilmedi; kapsam %91,76 (eşik %90);
+  - ruff, biçim ve mypy (62 kaynak dosya) temiz;
+  - günlük `data\araclar\devir_20261218\kapi_hizli.log`.
 - Tam kapı çalıştırılmadı (sıradaki ilk iş).
 - Bilinen küçük konu: `tests\unit\test_station.py:207`, mypy'de "comparison-overlap". Dosya tek başına
   denetlenince çıkıyor, önceki commit'te de vardı; kapı görmüyorsa sorun değil.
