@@ -30,6 +30,7 @@ Projede geçen terimler, basit anlatımla.
 | Derinlik tutarlılığı | Döngü doğrulamasının denetimi: iki karenin derinliği birbirine izdüşürülür; derinliği %10 içinde tutan piksellerin payı iki yönde de %40'ı geçmeli (Map2SLAM). Düz bir duvara paralel kaymayı yakalayamaz. |
 | Doğruluk (harita) | Haritanın noktalarının gerçek yüzeye ortalama uzaklığı. Yanlış ya da çift duvar bunu büyütür. Kesinlik: 5 cm'den yakın noktaların payı. Karşıtı tamlık ([HARITA](bilesenler/HARITA.md)). |
 | Döngü kapama | Daha önce geçilen bir yeri tanıyıp biriken kaymayı düzeltmek: parmak iziyle aday, Nested'le doğrulama, poz grafiğiyle düzeltme ([DONGU](bilesenler/DONGU.md)). |
+| DUR (Boşluk) | Klavyenin freni: otopilot ve klavye o an bırakır, çubuk sıfırlanır, drone havada durur, kumanda yönetir. Kumandadaki karşılığı Duraklat düğmesi ([ELLE_UCUS](bilesenler/ELLE_UCUS.md)). |
 | Duvar kalınlığı | Kalite testinin bir ölçüsü: bir penceredeki kareler aynı yüzeyi ne kadar ayrı yere koyuyor. Haritada bu ayrılık duvarı kalınlaştırır; gerçek değer gerekmez ([KALITE_TESTI](bilesenler/KALITE_TESTI.md)). Pencerenin kapsadığı açıyla kendiliğinden büyüdüğü için farklı pencere boylarını karşılaştırmaz. |
 | Eğim çapası | Poz grafiğinde her anahtar karenin yatay eksenler çevresindeki dönüşünü gimbale (yerçekimine göre dengeli) bağlayan yay; zeminin eğimine ve dalgasına karşı. Öneri (Faz 5). |
 | Ekran kartı süreci | Nested'in çalıştığı ayrı program parçası (süreç). Çökerse ya da takılırsa ana süreç ayakta kalır ve onu yeniden başlatır ([MOTOR](bilesenler/MOTOR.md)). |
@@ -49,9 +50,11 @@ Projede geçen terimler, basit anlatımla.
 | Gerileme testi | Bir ölçü önceki sürüme göre kötüleşirse kırmızı yanan test. |
 | Global tur | Curious kipinde bütün sınır kümelerini en ucuz sırayla dolaşan tur (bedel: yol süresi + dönüş süresi); FUEL'in en üst katmanı ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | GNC-TLS | Aykırı ölçüme dayanıklı iyileştirme: zincirle çelişen bir döngü kısıtının ağırlığı kademeli olarak sıfıra iner, yani yanlış döngü haritayı bozamaz. Map2SLAM'in döngü seçimi böyle ([inceleme](inceleme/LINGBOT_MAP2SLAM.md)). |
+| GPS'siz kalkış izni | GPS zayıfken DJI kalkışı kilitler. İstasyonda U tuşu, pilotun onayıyla bu kilidi açar (DJI Fly'daki "Unlock"); drone yerini yalnız aşağı bakan kamerasıyla tutar ([ELLE_UCUS](bilesenler/ELLE_UCUS.md)). |
 | GRNS | Görüntü tabanlı navigasyon. Kameradan konum bulmak; ileride uydu görüntüsüyle eşleştirme de buna girer. |
 | Güvenlik sorgusu | "Bu nokta boş ve en yakın engel en az r uzakta mı?" sorusu (`Map.safe`, Faz 4c). r drone'un merkezinden ölçülür: drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm) artı en az 30 cm pay (ölçüme göre), yani ~50 cm. |
 | Hız denetimi | Zincirin denetimi (karar 0011, Faz 6): DJI'ın konum kaynağı güvenilirken Nested'in iki kare arasında bulduğu yatay yol, DJI'ın hızının tümlevinin 1,5 katı + 0,3 m'yi aşamaz; aşarsa sıçramadır ([ZINCIR](bilesenler/ZINCIR.md)). |
+| Hotspot | Telefonun kendi Wi-Fi ağını yayması. Uçarken dizüstü bu ağa bağlanır; istasyon telefonun adresini ağın kapısından bulur ([KOPRU](bilesenler/KOPRU.md), "Bağlantı yolları"). |
 | Huber | Gürbüz hata işlevi: küçük hata karesiyle, büyük hata doğrusal sayılır. Tek bir aykırı ölçüm (eşyanın üstüne düşen ToF) çözümü çekemez. |
 | H.264, kodek | H.264 bir video sıkıştırma yöntemi; kodek, videoyu sıkıştıran ya da açan yazılım. Drone'un canlı görüntüsü H.264. |
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
@@ -84,6 +87,7 @@ Projede geçen terimler, basit anlatımla.
 | Kırılabilir yay | Poz grafiğinde ağırlığı sıfıra inebilen döngü yayı (GNC-TLS): öbür ölçümlerle çelişen yanlış döngü kopar, haritayı bozamaz. |
 | Kıyı (harita) | Bilinmeyene komşu boş küp: arkası görülmedi, orada engel olabilir. Güvenlik için engel sayılır. |
 | Kilit dosyası | Kurulu her paketin kesin sürümünü listeleyen dosya (`requirements-lock.txt`). Aynı dosyayla her bilgisayarda aynı ortam kurulur. |
+| Klavyeyle uçuş | Drone'u istasyonun penceresinden tuşlarla sürmek; simde ve gerçek uçuşta aynı ([ELLE_UCUS](bilesenler/ELLE_UCUS.md)). |
 | Konum kaynağı (DJI) | DJI'ın konumu neyle tuttuğu: GPS, MVO (alt kameralarla görüş), RTK ya da hiçbiri. Köprü 3.0.0 bunu yollar; hız ve yatay denetimleri yalnız güvenilir kaynakta uygulanır. |
 | Konum tutma | Pilot çubuklara dokunmazken DJI'ın drone'u yerinde tutması (iç mekânda alt kameralarla). Yatay denetimin dayanağı: drone 0,4 m'lik çemberin dışına çıkmaz; gerçek değeri odada ölçülecek (OPTI). |
 | Köprünün sıra numarası | Köprünün DJI'dan aldığı her kareye verdiği numara (video başlığında `seq`). Köprünün attığı kareler numarada boşluk bırakır; drone'un fişinden farkı, yalnız köprüdeki kaybı göstermesi ([KORUMA](bilesenler/KORUMA.md), kural 4). |

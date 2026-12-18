@@ -160,6 +160,9 @@ parçaları). Amaç oyun gibi bir geri bildirim: pilot neyi iyi yaptığını g�
 
 ## Bağlantı (gerçek köprü)
 
+> 2026-12-18: **uçarken USB olmaz**, telefonun tek USB ucunu kumanda kullanır ([KOPRU](bilesenler/KOPRU.md), "Bağlantı
+> yolları"). Varsayılan Wi-Fi oldu; adres telefonun hotspot'undan kendiliğinden gelir. USB kumandasız deneme için kaldı.
+
 - **USB:** "Bağlan"a basınca istasyon `adb forward tcp:9000 tcp:9000` ve `tcp:9001`'i kendisi kurar, 127.0.0.1'e
   bağlanır (köprü 3.0.1, [KOPRU](bilesenler/KOPRU.md)). `adb` PATH'te ya da Android SDK'nın yerinde aranır.
   Bulunamazsa ileti.

@@ -36,7 +36,8 @@ CAMERA = np.array([[962.962, 0.0, 642.418], [0.0, 961.113, 370.713], [0.0, 0.0, 
 DRONE_RADIUS_M = 0.15  # yüzeye bundan yaklaşan drone çarpmış sayılır
 LIFT_M = 0.001  # kalkışta ve inişte gövde alttaki yüzeyin DRONE_RADIUS_M'den bu kadar üstünde denetlenir
 RELEASE_S = 1.0  # yer istasyonu koptuktan bu kadar sonra sanal çubuk bırakılır (köprünün bekçisi)
-COMMANDS = frozenset({"gimbal", "stop", "vs_enable", "vs_disable", "takeoff", "land", "land_confirm"})
+# nogps_lock etkisiz (sanal drone kilitsiz kalkar); pilot iç mekân kalkışının sırasına simde de alışsın diye var
+COMMANDS = frozenset({"gimbal", "stop", "vs_enable", "vs_disable", "takeoff", "land", "land_confirm", "nogps_lock"})
 
 
 class SimBridge(BridgeServer):

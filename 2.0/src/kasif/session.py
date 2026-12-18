@@ -13,10 +13,13 @@ kapanınca hepsi birlikte durur."""
 
 from __future__ import annotations
 
+import ctypes
 import itertools
 import logging
 import os
 import shutil
+import socket
+import struct
 import subprocess
 import threading
 import time
@@ -185,22 +188,26 @@ def connect(
     recordings: Path | None,
     wait_s: float = CONNECT_S,
     cancelled: Callable[[], bool] = lambda: False,
+    tell: Callable[[str | None], None] = lambda trouble: None,
     port: int = protocol.CONTROL_PORT,
 ) -> Session:
     """Gerçek köprüye bağlanır (host: telefonun adresi; USB'de 127.0.0.1). recordings verilirse köprüden gelen
-    kaydedilir; günlükler kaydın klasörüne. Bağlanılamazsa (ya da cancelled) ConnectionError."""
+    kaydedilir; günlükler kaydın klasörüne. Beklerken bağlanamamanın son nedenini tell'e söyler (pencere gösterir).
+    Bağlanılamazsa (ya da cancelled) ConnectionError."""
     recorder = None if recordings is None else Recorder(recordings, {"host": host})
     source = live.LiveSource(host, port, key=key, recorder=recorder)
     deadline = time.monotonic() + wait_s
     while not source.wait_connected(WAIT_STEP_S) and time.monotonic() < deadline and not cancelled():
-        pass
+        tell(source.trouble)
     if not source.wait_connected(0.0):
+        given_up, trouble = cancelled(), source.trouble
         source.close()
         if recorder is not None:
             recorder.close()
             if not any(recorder.counts.values()):  # boş kayıt kalmasın
                 shutil.rmtree(recorder.path, ignore_errors=True)
-        raise ConnectionError(f"köprüye {wait_s:.0f} s'de bağlanılamadı ({host})")
+        problem = "bağlanmaktan vazgeçildi" if given_up else f"köprüye {wait_s:.0f} s'de bağlanılamadı ({host})"
+        raise ConnectionError(problem if trouble is None else f"{problem}; {trouble}")
     camera, found = calibration.for_hello(source.hello)
     log.info("kalibrasyon: %s", found.name if found else "yok (Nested kamerayı kendisi kestirir)")
     now = bridge_clock(source)
@@ -238,6 +245,20 @@ def fresh(parent: Path, name: str) -> Path:
     raise AssertionError("sayaç bitmez")
 
 
+def gateway() -> str | None:
+    """Bilgisayarın ağının kapısı (varsayılan ağ geçidi). Bilgisayar telefonun hotspot'undayken kapı telefonun
+    kendisidir: köprünün adresi olarak önerilir, çünkü hotspot'un adresi günden güne değişiyor. Yalnız işletim
+    sisteminin yönlendirme tablosuna bakılır, ağa bir şey yollanmaz. Ağ yoksa None."""
+    windll = getattr(ctypes, "windll", None)  # yalnız Windows'ta var
+    if windll is None:
+        return None
+    row = (ctypes.c_uint32 * 14)()  # MIB_IPFORWARDROW; [3] sonraki durak
+    (outside,) = struct.unpack("=L", socket.inet_aton("192.0.2.1"))  # belgelere ayrılmış adres: varsayılan yola düşer
+    if windll.iphlpapi.GetBestRoute(outside, 0, ctypes.byref(row)) != 0:
+        return None
+    return socket.inet_ntoa(struct.pack("=L", row[3]))
+
+
 def adb() -> Path | None:
     """Android'in adb aracı: PATH'te ya da Android SDK'nın yerinde."""
     found = shutil.which("adb")
@@ -248,7 +269,8 @@ def adb() -> Path | None:
 
 
 def forward_usb(tool: Path) -> str | None:
-    """USB'den köprüye: PC'nin 9000 ve 9001'i telefonunkine yönlenir (adb forward). Sorun varsa iletisi."""
+    """USB'den köprüye: PC'nin 9000 ve 9001'i telefonunkine yönlenir (adb forward). Sorun varsa iletisi. Yalnız
+    kumandasız deneme için: uçarken telefonun tek USB ucunu kumanda (RC-N1) kullanır (KOPRU, "Bağlantı yolları")."""
     for port in (protocol.CONTROL_PORT, protocol.VIDEO_PORT):
         try:
             done = subprocess.run(
@@ -281,6 +303,7 @@ class Console:
         self.engine_error: str | None = None
         self._ready = threading.Event()
         self._closed = threading.Event()
+        self._cancelled = threading.Event()  # pilot bağlanmaktan vazgeçti
         self._lock = threading.Lock()
         self._job: threading.Thread | None = None
         threading.Thread(target=self._load, args=(start,), name="kasif-motor-yukle", daemon=True).start()
@@ -288,6 +311,15 @@ class Console:
     @property
     def working(self) -> bool:
         return self._job is not None and self._job.is_alive()
+
+    @property
+    def connecting(self) -> bool:
+        """Gerçek köprü bekleniyor: cancel ile vazgeçilebilir."""
+        return self.working and self.real_used
+
+    def cancel(self) -> None:
+        """Süren bağlanmadan vazgeçer (ör. adres yanlış): pencere yeni adres alabilsin."""
+        self._cancelled.set()
 
     @property
     def engine_state(self) -> str:
@@ -332,6 +364,11 @@ class Console:
         except ValueError as error:
             return f"Bağlanılmadı: {error}"
         self.real_used = True
+        self._cancelled.clear()
+        waiting = f"köprü bekleniyor: {'USB' if host is None else host} (en çok {CONNECT_S:.0f} s)"
+
+        def tell(trouble: str | None) -> None:
+            self.busy = waiting if trouble is None else f"{waiting}; {trouble}"
 
         def build() -> Session:
             address = host
@@ -344,9 +381,9 @@ class Console:
                     raise ConnectionError(f"USB: {problem}")
                 address = "127.0.0.1"
             recordings = self.paths.recordings if record else None
-            return connect(self.engine, address, key, recordings, cancelled=self._closed.is_set)
+            return connect(self.engine, address, key, recordings, cancelled=self._given_up, tell=tell)
 
-        self._run(f"köprü bekleniyor: {'USB' if host is None else host} (en çok {CONNECT_S:.0f} s)", build)
+        self._run(waiting, build)
         return "Bağlanılıyor…"
 
     def play(self, name: str, speed: float) -> str:
@@ -366,6 +403,9 @@ class Console:
         if session is not None:
             session.close()
         self.engine.close()
+
+    def _given_up(self) -> bool:
+        return self._closed.is_set() or self._cancelled.is_set()
 
     def _run(self, busy: str, build: Callable[[], Session]) -> None:
         """Arka planda: önceki oturum kapanır, motor beklenir, yenisi kurulur."""

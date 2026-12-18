@@ -164,6 +164,7 @@ class Drone:
             "tof": None if below is None or below > TOF_MAX_M else _step(below - TOF_OFFSET_M),
             "bat": round(self.battery),
             "rc": [0.0, 0.0, 0.0, 0.0],
+            "vs": {"on": self.virtual_stick},
             "pos_src": "MVO",
             "vision": True,
         }

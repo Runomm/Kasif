@@ -477,7 +477,7 @@ def test_slow_halves_the_turn_and_caps_the_speed() -> None:
     ("drone", "result"),
     [
         (FakeDrone(flying=False), "drone uçmuyor ya da telemetri yok"),
-        (FakeDrone(refuse=True), "sanal çubuk açılamadı"),
+        (FakeDrone(refuse=True), "sanal çubuk açılamadı: köprü reddetti"),
     ],
 )
 def test_does_not_fly_grounded_or_without_the_virtual_stick(drone: FakeDrone, result: str) -> None:
@@ -487,6 +487,38 @@ def test_does_not_fly_grounded_or_without_the_virtual_stick(drone: FakeDrone, re
     assert pilot.result == result
     assert pilot.views_done == 0
     assert watch.supervisor.mode == MANUAL
+
+
+def test_lets_go_when_dji_closes_the_virtual_stick(quick: None) -> None:
+    """Pilot kumandada Duraklat'a basar: DJI sanal çubuğu kapatır, telemetri söyler; otopilot boşuna komut yollamayı
+    sürdürmez, bırakır. Açılışın hemen ardından gelen eski "kapalı" örneğine aldanmaz (DROP_GRACE_S)."""
+
+    class Paused(FakeDrone):
+        def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
+            done = super().stick(forward, right, up, yaw_rate)
+            assert self.last_telemetry is not None
+            self.last_telemetry = replace(self.last_telemetry, raw={"vs": {"on": False}})
+            return done
+
+    drone, watch = Paused(), FakeWatch()
+    began = time.monotonic()
+    pilot = Autopilot(FakeStation(queue=5), watch, drone, period_s=0.01).start()  # type: ignore[arg-type]
+    assert pilot.done.wait(autopilot.DROP_GRACE_S + 5.0)
+    assert time.monotonic() - began >= autopilot.DROP_GRACE_S
+    assert pilot.result == "DJI sanal çubuğu kapattı (kumandada Duraklat?)"
+    assert drone.names()[-1] == "vs_disable"
+    assert watch.supervisor.mode == MANUAL
+
+
+def test_answers_tell_why_a_command_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Komutun yanıtı: olduysa None, olmadıysa DJI'ın metninden kısa neden; köprü susarsa ya da bağlı değilse o."""
+    link = FakeDrone()
+    dji = "ErrorImp{errorType='CORE', errorCode='SYSTEM_ERROR', innerCode='StartTakeoff:-7', description='null'}"
+    link.acks |= {1: {"ok": True}, 2: {"ok": False, "err": dji}, 3: {"ok": False, "err": "bilinmeyen komut: x"}}
+    assert [autopilot.answer(link, n) for n in (1, 2, 3)] == [None, "StartTakeoff:-7", "bilinmeyen komut: x"]
+    assert autopilot.answer(link, 9, wait_s=0.01) == "köprü yanıt vermedi"
+    assert autopilot.answer(link, None) == "köprü bağlı değil"
+    assert autopilot.reason("ErrorImp{innerCode='y', description='RC in sport mode'}") == "RC in sport mode"
 
 
 def test_where_adds_the_way_flown_since_the_last_known_view() -> None:

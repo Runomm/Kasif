@@ -6,12 +6,12 @@ altında otopilotun ve klavyenin satırları. Benzetme: arabanın gösterge pane
 okunması kolay.
 
 Pencere bağlantıdan önce açılır; Nested arka planda yüklenir (kasif.session.Console). Sol üstte sim kipi (açılınca
-kapanmaz), yanında gerçek köprünün bağlantısı (USB ya da Wi-Fi). Pencere Tkinter'dır (Türkçe yazı için); görüntü ve
-harita OpenCV'yle çizilir, 100 ms'de bir yenilenir. Emniyet denetçisi pencerede değil, hattın kendi iş parçacığında
+kapanmaz), yanında gerçek köprünün bağlantısı (Wi-Fi; kumandasız denemede USB). Pencere Tkinter'dır (Türkçe yazı
+için); görüntü ve harita OpenCV'yle çizilir, 100 ms'de bir yenilenir. Emniyet denetçisi hattın kendi iş parçacığında
 çalışır (kasif.safety.Watch): pencere donsa ya da kapansa da emniyet sürer. Klavyenin çubuğunu da kendi iş parçacığı
 yollar (kasif.manual); pencere donarsa tuşlar bırakılmış sayılır.
 
-python scripts/istasyon.py                              # pencere: sim kipi ya da köprüye bağlan (USB, Wi-Fi)
+python scripts/istasyon.py                              # pencere: sim kipi ya da köprüye bağlan (Wi-Fi, USB)
 python scripts/istasyon.py --canli 192.168.43.1         # açılınca köprüye bağlanır (--kaydet: uçuşu kaydeder)
 python scripts/istasyon.py 20261031_000429_514          # kayıt gerçek hızda, pencereyle (drone'suz deneme)
 python scripts/istasyon.py 20261031_000429_514 --olc    # ölçüm: pencere yok, izleme günlüğü ve özet"""
@@ -45,7 +45,7 @@ from kasif.autopilot import CURIOUS, FULL
 from kasif.engine import Engine
 from kasif.manual import GIMBAL_STEP_DEG, MOVES, Manual, key_name
 from kasif.safety import Verdict
-from kasif.session import PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session
+from kasif.session import PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session, gateway
 
 Image = npt.NDArray[np.uint8]
 Floats = npt.NDArray[np.float64]
@@ -57,7 +57,7 @@ LAYER_M = 0.5  # drone'un yüksekliğinin bu kadar altı ve üstündeki engeller
 REFRESH_MS = 100
 PLAN_SIZE = (560, 560)  # oda seçiminde planın en büyük boyu, piksel
 DRAG_PX = 10  # planda bundan uzun sürükleme drone'un burnunu çevirir
-WIFI_IP = "192.168.43.1"  # Wi-Fi'de varsayılan adres: hotspot'ta telefon
+WIFI_IP = "192.168.43.1"  # ağ yokken adres alanında duran örnek; ağ gelince kapısı (telefon) yazılır
 MAP3D_SIZE = (960, 540)  # 3B harita penceresinin boyu, piksel
 MAP3D_MS = 250  # 3B pencerenin yenilenmesi (çizim kendi iş parçacığında, 0,5 s'de bir)
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
@@ -67,7 +67,11 @@ GO_COLOR, STOP_COLOR = "#2e7d32", "#ef6c00"  # haritalamanın düğmesi: başla 
 TITLE = "Kâşif · yer istasyonu"
 KEYS_HELP = (
     "Klavye (kumanda Mod 2): ↑/↓ ileri-geri · ←/→ yana · W/S yüksel-alçal · A/D dön · R/F gimbal · T kalkış · "
-    "L iniş · Boşluk DUR (otopilot ve klavye bırakır)"
+    "L iniş · U GPS'siz kalkış · Boşluk DUR (otopilot ve klavye bırakır)"
+)
+UNLOCK_QUESTION = (
+    "GPS'siz kalkışa izin verilsin mi?\n\nGPS zayıfken DJI kalkışı kilitler. İzin verirsen drone yerini yalnız aşağı "
+    "bakan kamerasıyla tutar: ışık ve desenli bir zemin gerekir, kumanda elinde olsun."
 )
 
 
@@ -265,6 +269,13 @@ class Keys:
     release: Callable[[Any], None]
     forget: Callable[[Any], None]
 
+    def bind(self, window: tk.Tk | tk.Toplevel) -> None:
+        """Tuşları pencereye bağlar. Tk bir pencerenin tuşlarını ötekine iletmez: 3B harita öndeyken de uçurmak ve
+        Boşluk'un DUR olması için o pencere de bağlanır."""
+        window.bind("<KeyPress>", self.press)
+        window.bind("<KeyRelease>", self.release)
+        window.bind("<FocusOut>", self.forget)
+
 
 @dataclass(frozen=True)
 class Controls:
@@ -322,7 +333,7 @@ def build(
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
     lines.pack(fill="x", padx=10, pady=(4, 6))
-    mapping, scan, explore, release, said = _pilot_row(root, console)
+    mapping, scan, explore, release, said = _pilot_row(root, console, lambda: keys)
     tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
     keys = _bind_keys(root, console, said, confirm)
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
@@ -368,8 +379,10 @@ def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], Non
 def _connection_bar(
     root: tk.Tk | tk.Toplevel, console: Console
 ) -> tuple[tk.Checkbutton, tk.Button, tk.Label, Callable[[], None]]:
-    """Sol üstte sim kipi; yanında gerçek köprü: USB ya da Wi-Fi (IP), kaydet, bağlan; sonda ileti. Sim kipinde gerçek
-    köprünün düğmeleri kapanır, "Odayı değiştir" gelir. Gerçek köprüye bağlanılınca sim kipi kapanır."""
+    """Sol üstte sim kipi; yanında gerçek köprü: Wi-Fi (telefonun adresi) ya da USB, kaydet, bağlan; sonda ileti. Adres
+    alanı bilgisayarın ağının kapısını izler: telefonun hotspot'una bağlanınca telefonun adresi kendiliğinden gelir
+    (elle yazılana dokunulmaz). USB yalnız kumandasız deneme için: uçarken telefonun USB ucunu kumanda kullanır. Sim
+    kipinde gerçek köprünün düğmeleri kapanır, "Odayı değiştir" gelir. Gerçek köprüye bağlanılınca sim kipi kapanır."""
     row = tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(8, 0))
     data = console.paths.recordings.parent
@@ -397,25 +410,30 @@ def _connection_bar(
     change = _button(root, row, "Odayı değiştir", change_room)
     real = tk.Frame(row)
     real.pack(side="left", padx=(14, 0))
-    way = tk.StringVar(value="usb")
-    usb = tk.Radiobutton(real, text="USB", variable=way, value="usb", takefocus=0)
+    way = tk.StringVar(value="wifi")
     wifi = tk.Radiobutton(real, text="Wi-Fi", variable=way, value="wifi", takefocus=0)
     address = tk.Entry(real, width=15)
     address.insert(0, WIFI_IP)
+    offered = WIFI_IP  # alana kendiliğinden yazılan son adres
+    usb = tk.Radiobutton(real, text="USB (kumandasız)", variable=way, value="usb", takefocus=0)
     keep = tk.BooleanVar(value=True)
     record = tk.Checkbutton(real, text="Kaydet", variable=keep, takefocus=0)
 
     def link() -> None:
+        if console.connecting:
+            console.cancel()
+            return
         host = None if way.get() == "usb" else address.get().strip()
         console.said = console.connect(host, keep.get()) if host != "" else "Wi-Fi için telefonun IP'sini yaz."
 
     connect = _button(root, real, "Bağlan", link)
-    for widget in (usb, wifi, address, record, connect):
+    for widget in (wifi, address, usb, record, connect):
         widget.pack(side="left", padx=(0, 4))
-    message = tk.Label(row, anchor="w", fg="#37474f")
+    message = tk.Label(row, anchor="w", fg="#37474f", width=1)  # kalan yere yayılır; uzun ileti pencereyi büyütmez
     message.pack(side="left", padx=(10, 0), fill="x", expand=True)
 
     def refresh() -> None:
+        nonlocal offered
         session = console.session
         if console.sim_on:
             on.set(True)
@@ -429,8 +447,15 @@ def _connection_bar(
         else:
             sim.config(state="disabled" if console.real_used or console.working else "normal")
             idle = not (console.working or session is not None)
-            for widget in (usb, wifi, address, record, connect):
+            for widget in (wifi, address, usb, record):
                 widget.config(state="normal" if idle else "disabled")
+            waiting = console.connecting
+            connect.config(text="Vazgeç" if waiting else "Bağlan", state="normal" if idle or waiting else "disabled")
+            found = gateway() if idle and address.get() == offered else None
+            if found is not None and found != offered:
+                address.delete(0, "end")
+                address.insert(0, found)
+                offered = found
         message.config(text=console.busy or console.said)
 
     return sim, connect, message, refresh
@@ -442,10 +467,11 @@ def _pilot(console: Console) -> Pilot | None:
 
 
 def _pilot_row(
-    root: tk.Tk | tk.Toplevel, console: Console
+    root: tk.Tk | tk.Toplevel, console: Console, keys: Callable[[], Keys]
 ) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
     """Uçuşun satırı: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
-    gidince başlatır, istediğinde durdurur), "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak", ileti."""
+    gidince başlatır, istediğinde durdurur), "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak", ileti.
+    keys: klavyenin işleyicileri (3B harita penceresine de bağlanır; satırdan sonra kurulur)."""
     row = tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
     said = tk.Label(row, anchor="w")
@@ -493,7 +519,7 @@ def _pilot_row(
         if window is not None and window.window.winfo_exists():
             window.window.lift()
         else:
-            shown["map"] = Map3DWindow(root, console)
+            shown["map"] = Map3DWindow(root, console, keys=keys())
 
     _button(root, row, "3B harita", open_map).pack(side="left", padx=(0, 8))
     said.pack(side="left")
@@ -504,8 +530,9 @@ def _bind_keys(
     root: tk.Tk | tk.Toplevel, console: Console, said: tk.Label, confirm: Callable[[tk.Misc, str, str], bool]
 ) -> Keys:
     """Klavyeyle uçuş (kasif.manual). Yazı alanındayken (IP, süre) uçuş tuşları yazıya gider; Boşluk her yerde DUR.
-    Tuş basılı tutulunca gelen tekrarlar eylemi (gimbal, kalkış, iniş) yinelemez. Pencerenin odağı gidince basılı
-    tuşlar unutulur."""
+    Tuş basılı tutulunca Windows'un yolladığı tekrarlar yeni basış sayılmaz: eylemi (gimbal, kalkış, iniş) yinelemez,
+    kumanda devraldıktan sonra basılı kalmış bir tuş drone'u geri almaz. Boşluk her gelişinde DUR'dur. Pencerenin odağı
+    gidince basılı tuşlar unutulur."""
     down: set[str] = set()
 
     def manual() -> Manual | None:
@@ -530,7 +557,8 @@ def _bind_keys(
         if hand is None:
             return None
         if key in MOVES:
-            hand.press(key)
+            if not repeat:
+                hand.press(key)
         elif key in ("r", "f"):
             if not repeat:
                 hand.gimbal(GIMBAL_STEP_DEG if key == "r" else -GIMBAL_STEP_DEG)
@@ -540,6 +568,9 @@ def _bind_keys(
         elif key == "l":
             if not repeat and confirm(root, "İniş", "İniş yapılsın mı?"):
                 hand.land()
+        elif key == "u":
+            if not repeat and confirm(root, "GPS'siz kalkış", UNLOCK_QUESTION):
+                hand.unlock()
         else:
             return None
         return "break"
@@ -557,10 +588,9 @@ def _bind_keys(
         if hand is not None:
             hand.clear()
 
-    root.bind("<KeyPress>", press)
-    root.bind("<KeyRelease>", release)
-    root.bind("<FocusOut>", forget)
-    return Keys(press, release, forget)
+    keys = Keys(press, release, forget)
+    keys.bind(root)
+    return keys
 
 
 class Map3DWindow:
@@ -574,8 +604,10 @@ class Map3DWindow:
         console: Console,
         size: tuple[int, int] = MAP3D_SIZE,
         live: Callable[[Session, tuple[int, int]], Any] | None = None,
+        keys: Keys | None = None,
     ) -> None:
-        """live: canlı çizici kurucusu (testlerde sahte; varsayılanı kasif.view3d.Live)."""
+        """live: canlı çizici kurucusu (testlerde sahte; varsayılanı kasif.view3d.Live); keys: klavyenin işleyicileri,
+        bu pencere öndeyken de uçursun ve Boşluk DUR olsun."""
         self.console, self._size, self._live_factory = console, size, live
         self.window = tk.Toplevel(root)
         self.window.title(f"{TITLE} · 3B harita")
@@ -594,6 +626,8 @@ class Map3DWindow:
         self.label.bind("<MouseWheel>", lambda event: self.wheel(event.delta))
         self.label.bind("<Double-Button-1>", lambda event: self.reset())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
+        if keys is not None:
+            keys.bind(self.window)
         self.tick()
 
     def press(self, x: int, y: int) -> None:

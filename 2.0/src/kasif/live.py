@@ -47,6 +47,7 @@ CONNECT_TIMEOUT_S = 2.0
 VIDEO_SILENCE_S = 5.0  # bu kadar kare gelmezse video yeniden bağlanır; köprü DJI'ın dinleyicisini o zaman tazeler
 MAX_LINE_BYTES = 1024 * 1024  # bundan uzun satır bozuk sayılır; telemetri satırı ~2 KB
 CLOCK_WINDOW = 20  # saat farkı son 20 örnekten (10 s) bulunur
+REFUSALS = frozenset({"takeoff_fail", "motor_fail"})  # DJI'ın kalkışa ya da motora izin vermediği olaylar (KOPRU.md)
 
 Packet = tuple[int, protocol.VideoHeader, bytes]  # paket numarası, başlık, kare
 
@@ -98,10 +99,13 @@ class LiveSource:
         self.clock = Clock()
         self.connections = 0  # kurulan kontrol bağlantısı sayısı
         self.hello: dict[str, Any] | None = None  # köprünün doğrulanmış son hello'su: drone'un adı (kalibrasyon)
+        self.trouble: str | None = None  # bağlanamamanın son nedeni, pilota sade dille; bağlıyken None
+        self._told: str | None = None  # bu bağlantıda köprünün el sıkışmadan önceki sözü ("meşgul"…)
         self.bad_lines = 0  # sözleşmeye uymadığı için atlanan satır
         self.bridge_dropped = 0  # köprünün attığı kare (sıra numarasındaki boşluklar; kuyruğu taşmış)
         self.acks: dict[int, dict[str, Any]] = {}  # komut numarası → köprünün yanıtı (ack)
         self.last_telemetry: protocol.Telemetry | None = None  # en son gelen telemetri (ör. gimbal hedefine vardı mı)
+        self.refusal: tuple[float, str] | None = None  # DJI'ın kalkışa son izin vermeyişi: (geldiği an, ms; nedeni)
         self._events: queue.Queue[protocol.Telemetry | Packet] = queue.Queue()
         self._outgoing: queue.SimpleQueue[bytes] = queue.SimpleQueue()  # yollanacak komutlar
         self._numbers = itertools.count(1)  # komut numaraları
@@ -169,12 +173,14 @@ class LiveSource:
             try:
                 self._session()
             except (OSError, protocol.ProtocolError) as error:
+                self.trouble = self._told or plain(error)
                 log.warning("köprü bağlantısı: %s; %.1f s sonra yeniden denenecek", error, self._retry_s)
             self._closed.wait(self._retry_s)
 
     def _session(self) -> None:
         """Bir kontrol bağlantısı: kopana ya da kaynak kapanana kadar sürer. Önce el sıkışma; video ve ping ancak iki
         taraf da kimliğini kanıtladıktan sonra başlar."""
+        self._told = None
         stop = threading.Event()  # bu bağlantının video iş parçacığı için
         video: threading.Thread | None = None
         handshake = protocol.Handshake(self._key)
@@ -216,6 +222,7 @@ class LiveSource:
                             args = (port, stop, handshake.session)
                             video = threading.Thread(target=self._video, args=args, daemon=True)
                             video.start()
+                            self.trouble = None
                             self._authenticated.set()
             finally:
                 self._authenticated.clear()
@@ -231,7 +238,8 @@ class LiveSource:
         if self._recorder is not None:
             self._recorder.message(message, received)
         if message["type"] == "log":
-            log.warning("köprü: %s", message.get("msg"))
+            self._told = f"köprü: {message.get('msg')}"
+            log.warning(self._told)
             return None
         if message["type"] == "challenge":
             sock.sendall(handshake.answer(message))
@@ -257,6 +265,9 @@ class LiveSource:
                     self._events.put(self.last_telemetry)
                 elif message["type"] == "ack" and isinstance(number := message.get("id"), int):
                     self.acks[number] = message
+                elif message["type"] == "event" and message.get("name") in REFUSALS:
+                    data = message.get("data")
+                    self.refusal = (received, str(data.get("reason")) if isinstance(data, dict) else "bilinmiyor")
         except protocol.ProtocolError as error:
             self.bad_lines += 1  # bağlantı koparılmaz
             log.warning("köprüden gelen satır atlandı: %s", error)
@@ -300,6 +311,14 @@ class LiveSource:
                 if not stop.is_set():
                     log.warning("video bağlantısı: %s; yeniden bağlanılacak", error)
             stop.wait(0.2)
+
+
+def plain(error: Exception) -> str:
+    """Bağlanamamanın pilota sade nedeni. Uygulama kapalıyken de Windows çoğunlukla "reddedildi" değil zaman aşımı
+    verir (reddi ~2 s yeniden dener): iki durum ayrılamaz, üç olası neden birlikte sorulur."""
+    if isinstance(error, TimeoutError | ConnectionRefusedError):
+        return "telefondan yanıt yok: köprü uygulaması açık mı, dizüstü telefonun hotspot'unda mı, adres doğru mu?"
+    return str(error)
 
 
 def _read_exact(sock: socket.socket, size: int, stop: threading.Event) -> bytes:

@@ -88,7 +88,8 @@ Tarama, sıra boşalınca biter.
 
 **Denetim döngüsü:** her 0,1 s'de sırayla:
 
-1. Pilot kumanda çubuklarından birini 0,15'ten çok ittiyse otopilot hemen bırakır.
+1. Pilot kumanda çubuklarından birini 0,15'ten çok ittiyse otopilot hemen bırakır. DJI sanal çubuğu kapattıysa da
+   (kumandada Duraklat, eve dönüş, düşük pil; telemetride `vs.on`) bırakır: komutlar artık drone'a ulaşmaz (2026-12-18).
 2. Telemetri 1 s'den eskiyse ya da bekçinin kararı yoksa çubuk sıfır.
 3. Bekçi "dur" diyorsa:
    - yalnız zincir koptuysa ("zincir"), geri bakış (zincir ilkesi, sahibinin kararı): drone bilinen bakışlara yarı

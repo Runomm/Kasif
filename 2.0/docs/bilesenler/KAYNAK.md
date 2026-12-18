@@ -97,7 +97,11 @@ Paketleri ve telemetriyi köprü zamanı sırasıyla Assembler'a verir. Kayıt b
   - `telem` Assembler'a gider;
   - `pong` saat farkına eklenir;
   - `log` günlüğe yazılır;
-  - `ack` (komutun yanıtı) `acks`'e yazılır; yapılmayan komut günlüğe.
+  - `ack` (komutun yanıtı) `acks`'e yazılır; yapılmayan komut günlüğe;
+  - `event`'lerden yalnız DJI'ın kalkışa izin vermeyişi (`takeoff_fail`, `motor_fail`) kullanılır: sonuncusunun nedeni
+    `refusal`'da durur, klavye pilota söyler ([ELLE_UCUS](ELLE_UCUS.md)).
+
+  Bağlanamazsa nedeni `trouble`'da, pilota sade dille; pencere beklerken gösterir.
 
   Komutları da yalnız bu iş parçacığı yollar: ping'lerle karışmaz.
 - **Video (9001):** başlığı ve kareyi okur. Köprünün sıra numarasındaki boşlukları sayar (`bridge_dropped`): köprü o

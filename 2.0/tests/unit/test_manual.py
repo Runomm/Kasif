@@ -1,6 +1,6 @@
 """Klavyeyle uçuş (kasif.manual): tuşlar → sanal çubuk; ilk tuşta sanal çubuk, bırakınca sıfır; DUR; kumandanın
-devralması; donan pencere; eski telemetri; otopilotu bırakma; gimbal, kalkış ve iniş; günlük. Sahte köprü ve sahte
-otopilotla."""
+devralması; DJI'ın sanal çubuğu kapatması; donan pencere; eski telemetri; otopilotu bırakma; gimbal, kalkış, iniş ve
+GPS'siz kalkış izni; DJI'ın kalkışı reddetmesi; günlük. Sahte köprü ve sahte otopilotla."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from kasif import manual, protocol
-from kasif.autopilot import HOLD, SPEED_MPS, TURN_DPS
+from kasif.autopilot import DROP_GRACE_S, HOLD, SPEED_MPS, TURN_DPS
 
 NOW_MS = 10_000.0
 
@@ -27,6 +27,9 @@ class FakeLink:
         self.sent: list[tuple[str, Any]] = []  # ("cmd", ad) ya da ("stick", çubuk)
         self.acks: dict[int, dict[str, Any]] = {}
         self.last_telemetry: protocol.Telemetry | None = telemetry()
+        self.refusal: tuple[float, str] | None = None
+        self.args: list[dict[str, Any]] = []  # komutların argümanları, sırayla
+        self.error: str = "olmadı"
         self._number = 0
         self._lock = threading.Lock()
 
@@ -35,7 +38,8 @@ class FakeLink:
             self._number += 1
             number = self._number
             self.sent.append(("cmd", name))
-        answer = {"ok": self.ok, "err": None if self.ok else "olmadı"}
+            self.args.append(args)
+        answer = {"ok": self.ok, "err": None if self.ok else self.error}
         if self.ack_s:
             threading.Timer(self.ack_s, lambda: self.acks.__setitem__(number, answer)).start()
         else:
@@ -141,6 +145,48 @@ def test_remote_stick_takes_over_from_the_keyboard(make: Any) -> None:
     assert len(link.sent) == count  # kumanda itiliyken klavye bir şey yollamaz
 
 
+def test_a_key_held_under_the_remote_does_not_take_the_drone_back(make: Any) -> None:
+    """Kumandanın çubuğu itiliyken basılan (ya da basılı kalan) tuş unutulur: çubuk ortalanınca klavye kendiliğinden
+    devralmaz, tuşa yeniden basılır."""
+    link = FakeLink()
+    hand = make(link)
+    link.last_telemetry = telemetry(rc=[0.0, 0.0, 0.0, -0.5])
+    hand.press("Up")
+    wait_for(lambda: hand.said.startswith("Kumandanın çubuğu itili"))
+    link.last_telemetry = telemetry()  # çubuk ortada
+    time.sleep(0.05)
+    assert link.sent == []
+    hand.press("Up")
+    wait_for(lambda: hand.holding)
+
+
+def test_dji_closing_the_virtual_stick_releases_the_keyboard(make: Any) -> None:
+    """Pilot kumandada Duraklat'a basar (DJI sanal çubuğu kapatır; telemetride vs.on: false): klavye bırakır, yeniden
+    basınca yeniden açar. Açılışın hemen ardından gelen eski örneğe aldanmaz."""
+    now = [0.0]
+    link = FakeLink()
+    hand = make(link, clock=lambda: now[0])
+    link.last_telemetry = telemetry(vs={"on": False})  # komuttan önce yola çıkmış örnek
+    hand.press("Up")
+    wait_for(lambda: (SPEED_MPS, 0.0, 0.0, 0.0) in link.sticks())
+    assert hand.holding
+    link.last_telemetry = telemetry(vs={"on": True})
+    now[0] = DROP_GRACE_S + 0.1
+    hand.beat()
+    time.sleep(0.05)
+    assert hand.holding
+    link.last_telemetry = telemetry(vs={"on": False})
+    wait_for(lambda: not hand.holding)
+    assert hand.said.startswith("DJI sanal çubuğu kapattı")
+    count = len(link.sticks())
+    time.sleep(0.05)
+    assert len(link.sticks()) == count  # basılı tuş unutuldu: kendiliğinden yeniden açmaz
+    link.last_telemetry = telemetry(vs={"on": True})
+    hand.press("Up")
+    wait_for(lambda: hand.holding)
+    assert link.commands() == ["vs_enable", "vs_enable"]
+
+
 def test_a_frozen_window_releases_the_keys(make: Any) -> None:
     now = [0.0]
     link = FakeLink()
@@ -215,6 +261,96 @@ def test_quick_gimbal_presses_are_spaced_out(make: Any) -> None:
     assert link.commands() == ["gimbal", "gimbal", "vs_disable"]
 
 
+def test_gimbal_follows_the_telemetry_after_a_pause(make: Any) -> None:
+    """Son basıştan sonra gimbali başkası çevirdiyse (kumandanın tekerleği, otopilot) yeni basış oradan sürer, eski
+    hedefe sıçramaz."""
+    now = [0.0]
+    link = FakeLink()
+    hand = make(link, clock=lambda: now[0])
+    hand.gimbal(-manual.GIMBAL_STEP_DEG)  # -30 → -40
+    wait_for(lambda: hand.said == "Gimbal -40°.")
+    link.last_telemetry = telemetry(gimbal=[0.0, -70.0, 0.0])
+    now[0] += manual.GIMBAL_FRESH_S + 0.1
+    hand.gimbal(-manual.GIMBAL_STEP_DEG)
+    wait_for(lambda: hand.said == "Gimbal -80°.")
+
+
+def test_landing_does_not_wait_for_queued_gimbal_presses(make: Any) -> None:
+    """Sırada gimbal basışları varken iniş hemen gider; sanal çubuk açıksa önce kapanır, basılı tuşlar ve sıra
+    unutulur (sıfır çubuk inişi durdurmasın)."""
+    now = [0.0]
+    link = FakeLink()
+    hand = make(link, clock=lambda: now[0])
+    hand.press("Up")
+    wait_for(lambda: hand.holding)
+    for _ in range(3):
+        hand.gimbal(-manual.GIMBAL_STEP_DEG)
+    wait_for(lambda: link.commands() == ["vs_enable", "gimbal"])
+    hand.land()
+    wait_for(lambda: link.commands() == ["vs_enable", "gimbal", "vs_disable", "land"])
+    assert not hand.holding
+    now[0] += manual.GIMBAL_GAP_S
+    hand.beat()
+    time.sleep(0.1)
+    assert link.commands() == ["vs_enable", "gimbal", "vs_disable", "land"]  # ne gimbal ne de yeniden çubuk
+
+
+def test_stop_wins_over_a_landing_still_waiting(make: Any) -> None:
+    """İniş, sanal çubuğun kapanmasını beklerken DUR gelirse iniş yollanmaz."""
+    link = FakeLink()
+    hand = make(link)
+    hand.press("Up")
+    wait_for(lambda: hand.holding)
+    link.ack_s = 0.3  # köprü geç yanıtlar
+    hand.land()
+    wait_for(lambda: link.commands() == ["vs_enable", "vs_disable"])
+    hand.stop()
+    time.sleep(0.5)
+    assert link.commands() == ["vs_enable", "vs_disable", "vs_disable"]
+
+
+def test_landing_takes_over_from_the_autopilot(make: Any) -> None:
+    link, pilot = FakeLink(), FakePilot(flying=True)
+    hand = make(link, pilot)
+    hand.land()
+    wait_for(lambda: link.commands() == ["vs_disable", "land"])
+    assert pilot.stops == 1
+
+
+def test_takeoff_without_gps_is_unlocked_by_the_pilot(make: Any) -> None:
+    """DJI kalkışı reddeder: neden ayrı bir olayda gelir ve pilota yapılacak şeyle söylenir (klavye kurulmadan önce
+    gelmiş olsa da); U kilidi açar. Havadayken gelen motor olayı kalkış reddi sayılmaz."""
+    link = FakeLink(ok=False)
+    link.error = "ErrorImp{errorType='CORE', errorCode='SYSTEM_ERROR', innerCode='StartTakeoff:-7', description='null'}"
+    link.refusal = (NOW_MS, "ATTITUDE_ABNORMAL")
+    hand = make(link)
+    wait_for(lambda: hand.said.startswith("DJI kalkışa izin vermiyor: drone eğik"))
+    hand.takeoff()
+    wait_for(lambda: hand.said == "Kalkış olmadı: StartTakeoff:-7.")
+    link.refusal = (NOW_MS, "BACKUP_COMMUNICATE_FAIL")
+    wait_for(lambda: hand.said.startswith("DJI kalkışa izin vermiyor: GPS zayıf."))
+    link.ok = True
+    hand.unlock()
+    wait_for(lambda: hand.said.startswith("GPS'siz kalkışa izin verildi"))
+    assert link.commands() == ["takeoff", "nogps_lock"]
+    assert link.args[-1] == {"enabled": False}
+    link.refusal = (NOW_MS, "BİLİNMEYEN_NEDEN")
+    wait_for(lambda: hand.said == "DJI kalkışa izin vermiyor: BİLİNMEYEN_NEDEN")
+    link.last_telemetry = telemetry(flying=True)
+    link.refusal = (NOW_MS, "MOTOR_STUCK")
+    time.sleep(0.05)
+    assert hand.said == "DJI kalkışa izin vermiyor: BİLİNMEYEN_NEDEN"
+
+
+def test_refused_virtual_stick_tells_why(make: Any) -> None:
+    link = FakeLink(ok=False)
+    link.error = "ErrorImp{errorType='CORE', errorCode='X', innerCode='Y', description='RC in sport mode', hint=''}"
+    hand = make(link)
+    hand.press("Up")
+    wait_for(lambda: hand.said == "Sanal çubuk açılamadı: RC in sport mode.")
+    assert not hand.holding
+
+
 def test_takeoff_and_landing_with_confirmation(make: Any) -> None:
     link = FakeLink()
     hand = make(link)
@@ -232,7 +368,7 @@ def test_refused_command_is_told(make: Any) -> None:
     link = FakeLink(ok=False)
     hand = make(link)
     hand.takeoff()
-    wait_for(lambda: hand.said == "takeoff olmadı: olmadı")
+    wait_for(lambda: hand.said == "Kalkış olmadı: olmadı.")
 
 
 def test_stop_during_enabling_wins(make: Any) -> None:

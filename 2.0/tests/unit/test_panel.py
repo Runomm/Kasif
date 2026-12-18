@@ -192,6 +192,9 @@ class FakeManual:
     def land(self) -> None:
         self.calls.append(("land", None))
 
+    def unlock(self) -> None:
+        self.calls.append(("unlock", None))
+
     def stop(self) -> str:
         self.calls.append(("stop", None))
         return "DUR: otopilot ve klavye bıraktı."
@@ -295,7 +298,7 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
     line.pilot = session.Pilot(line.station, line.watch, object())  # type: ignore[arg-type]
     hand = FakeManual()
     line.manual = hand  # type: ignore[assignment]
-    answers = [False, True, True]
+    answers = [False, True, True, True]
     top = tkinter.Toplevel(tk_root)
     top.withdraw()
     try:
@@ -322,6 +325,12 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         keys = controls.keys
         assert keys.press(Key("Up")) == "break"
         assert hand.pressed == {"Up"}
+        hand.pressed.clear()  # kumanda devraldı: klavye tuşları unuttu
+        assert keys.press(Key("Up")) == "break"  # basılı kalan tuşun tekrarı yeni basış değil
+        assert hand.pressed == set()
+        keys.release(Key("Up"))
+        keys.press(Key("Up"))
+        assert hand.pressed == {"Up"}
         keys.release(Key("Up"))
         assert hand.pressed == set()
         keys.press(Key("R"))  # Caps Lock'ta da aynı tuş
@@ -332,8 +341,10 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         keys.release(Key("t"))
         keys.press(Key("t"))  # onay: evet
         keys.press(Key("l"))  # onay: evet
+        keys.press(Key("u"))  # onay: evet
         assert keys.press(Key("x")) is None  # uçuş tuşu değil
-        assert hand.calls == [("gimbal", 10.0), ("gimbal", -10.0), ("takeoff", None), ("land", None)]
+        done = [("gimbal", 10.0), ("gimbal", -10.0), ("takeoff", None), ("land", None), ("unlock", None)]
+        assert hand.calls == done
         assert keys.press(Key("space")) == "break"
         assert hand.calls[-1] == ("stop", None)
         assert str(controls.said["text"]).startswith("DUR")
@@ -352,6 +363,52 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
     finally:
         top.destroy()
         gc.collect()  # Tk görüntüleri ana iş parçacığında silinsin (başka iş parçacığında Tk hata verir)
+
+
+def test_connection_bar_offers_the_phone_and_lets_go(
+    tk_root: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Wi-Fi önde gelir; adres alanı ağın kapısını (hotspot'ta telefon) izler, elle yazılana dokunmaz. Bağlanırken
+    düğme "Vazgeç" olur."""
+    found: list[str | None] = [None]
+    monkeypatch.setattr(panel, "gateway", lambda: found[0])
+    console = session.Console(ReadyEngine(pose), config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar"))
+    asked: list[str | None] = []
+
+    def connect(host: str | None, record: bool) -> str:
+        asked.append(host)
+        return "Bağlanılıyor…"
+
+    monkeypatch.setattr(console, "connect", connect)
+    top = tkinter.Toplevel(tk_root)
+    top.withdraw()
+    try:
+        controls = panel.build(top, panel.Dashboard(console))
+        bar = controls.connect.master
+        (address,) = (w for w in bar.winfo_children() if isinstance(w, tkinter.Entry))
+        settle(top, 0.15)
+        assert address.get() == panel.WIFI_IP  # ağ yok
+        found[0] = "10.230.177.104"  # telefonun hotspot'una bağlanıldı
+        settle(top)
+        assert address.get() == "10.230.177.104"
+        controls.connect.invoke()
+        assert asked == ["10.230.177.104"]  # Wi-Fi: USB'nin None'ı değil
+        address.delete(0, "end")
+        address.insert(0, "10.0.0.7")  # pilot elle yazdı
+        found[0] = "10.96.1.2"
+        settle(top)
+        assert address.get() == "10.0.0.7"
+        given_up: list[bool] = []
+        monkeypatch.setattr(session.Console, "connecting", property(lambda self: True))
+        monkeypatch.setattr(console, "cancel", lambda: given_up.append(True))
+        settle(top)
+        assert str(controls.connect["text"]) == "Vazgeç"
+        controls.connect.invoke()
+        assert given_up == [True]
+        assert len(asked) == 1
+    finally:
+        top.destroy()
+        gc.collect()
 
 
 def test_room_dialog_checks_the_point_and_starts_the_sim(
@@ -435,9 +492,11 @@ def test_3d_map_window_follows_the_session_and_the_mouse(running: panel.Dashboar
         made.append(FakeLive(session, size))
         return made[-1]
 
-    window = panel.Map3DWindow(tk_root, console, size=(320, 180), live=factory)
+    keys = panel.Keys(lambda event: None, lambda event: None, lambda event: None)
+    window = panel.Map3DWindow(tk_root, console, size=(320, 180), live=factory, keys=keys)
     try:
         window.window.withdraw()
+        assert {"<Key>", "<KeyRelease>", "<FocusOut>"} <= set(window.window.bind())  # öndeyken de uçurur, Boşluk DUR
         assert len(made) == 1
         assert made[0].session is console.session
         assert str(window.label["image"])  # görüntü gösteriliyor

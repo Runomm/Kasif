@@ -25,7 +25,8 @@ Emniyet (kasif.safety.Watch; otopilot uçarken denetçi otonom kipte):
   son bilinen anahtar karenin yönüne ve eğimine yavaşça döner, döngü kapamanın tanımasıyla yeniden bağlanmayı RELINK_S
   bekler; bağlanmazsa otopilot bırakır (zincir ilkesi; OTONOMI_PLANI). Yalnız IMU şüpheliyse ("imu") IMU sınanır
   (_probe, _resume): beklemek çözmez, drone dururken yeni kare gelmez. "yavaşla": dönüş yarı hızda.
-- Pilot çubuklara dokunursa (PILOT_STICK) otopilot hemen bırakır. Telemetri eskiyse çubuk sıfır.
+- Pilot çubuklara dokunursa (PILOT_STICK) ya da DJI sanal çubuğu kapatırsa (kumandada Duraklat, eve dönüş, düşük pil;
+  dropped) otopilot hemen bırakır. Telemetri eskiyse çubuk sıfır.
 - Bırakırken: çubuk sıfır, sanal çubuk kapanır (kumanda drone'u yeniden yönetir), denetçi elle kipe döner."""
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ import itertools
 import json
 import logging
 import math
+import re
 import threading
 import time
 from collections import Counter, deque
@@ -61,6 +63,7 @@ KEYFRAME_S = 2.0  # bakışta kare alınmadıysa seçiciden istenir ve en çok b
 KEY_TOL_DEG = 5.0  # son anahtar kare şimdiki bakıştan bu kadar uzaktaysa bu bakışta alınmamış sayılır
 QUEUE_MAX = 1  # sırada bundan çok anahtar kare varken sonraki bakışa geçilmez
 ENABLE_S = 3.0  # sanal çubuğun açılması için köprünün yanıtı bu kadar beklenir
+DROP_GRACE_S = 1.0  # açıldıktan sonra bu kadar süre telemetrinin "kapalı"sına bakılmaz (yoldaki eski örnek)
 PERIOD_S = 0.1  # çubuk saniyede 10 kez (köprünün bekçisi 0,5 s)
 TELEMETRY_STALE_MS = 1000.0  # telemetri bundan eskiyse çubuk sıfır
 PILOT_STICK = 0.15  # kumanda çubuğu bundan çok itilirse pilot devralır (DJI'ın ölü bölgesi 0,05)
@@ -103,16 +106,33 @@ def touched(sample: protocol.Telemetry | None) -> bool:
     return sample is not None and sample.sticks is not None and max(map(abs, sample.sticks)) > PILOT_STICK
 
 
-def enable(link: Link) -> bool:
-    """Sanal çubuğu açar; köprünün yanıtını ENABLE_S bekler (otopilot ve klavye)."""
-    number = link.command("vs_enable", {})
-    end = time.monotonic() + ENABLE_S
-    while number is not None and time.monotonic() < end:
+def dropped(sample: protocol.Telemetry | None) -> bool:
+    """DJI sanal çubuğu kapattı mı: pilot kumandada Duraklat'a bastı, eve dönüş ya da düşük pil. Köprü bunu telemetride
+    söyler (vs.on); bilinmiyorsa hayır."""
+    state = None if sample is None else sample.raw.get("vs")
+    return isinstance(state, dict) and state.get("on") is False
+
+
+def answer(link: Link, number: int | None, wait_s: float = ENABLE_S) -> str | None:
+    """Yollanan komutun yanıtını en çok wait_s bekler (otopilot ve klavye): olduysa None, olmadıysa nedeni."""
+    if number is None:
+        return "köprü bağlı değil"
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end:
         ack = link.acks.get(number)
         if ack is not None:
-            return bool(ack.get("ok"))
+            return None if ack.get("ok") else reason(ack.get("err"))
         time.sleep(0.05)
-    return False
+    return "köprü yanıt vermedi"
+
+
+def reason(error: object) -> str:
+    """DJI'ın hata metninden (ErrorImp{errorType='CORE', errorCode='…', innerCode='…', description='…', …}) pilota
+    kısa neden: açıklaması varsa o, yoksa iç kodu."""
+    text = str(error or "köprü reddetti")
+    fields = dict(re.findall(r"(\w+)='([^']*)'", text))
+    known = (fields.get(name) for name in ("description", "innerCode", "errorCode"))
+    return next((value for value in known if value not in (None, "", "null")), text)
 
 
 def views(start_deg: float, headings: int = HEADINGS, pitches: Sequence[float] = PITCHES) -> list[tuple[float, float]]:
@@ -199,9 +219,11 @@ class Autopilot:
         if sample is None or sample.attitude is None or sample.flying is not True:
             self._finish("drone uçmuyor ya da telemetri yok")
             return
-        if not enable(self.link):
-            self._finish("sanal çubuk açılamadı")
+        problem = answer(self.link, self.link.command("vs_enable", {}))
+        if problem is not None:
+            self._finish(f"sanal çubuk açılamadı: {problem}")
             return
+        enabled = time.monotonic()
         self.watch.supervisor.mode = AUTONOMOUS
         plan = views(sample.attitude[2], self._headings)
         self._first = plan[0]
@@ -216,6 +238,9 @@ class Autopilot:
             self._remember(sample)
             if touched(sample):
                 self._finish("pilot çubuklara dokundu")
+                return
+            if dropped(sample) and time.monotonic() - enabled > DROP_GRACE_S:
+                self._finish("DJI sanal çubuğu kapattı (kumandada Duraklat?)")
                 return
             latest = self.watch.latest
             if sample is None or status.t - sample.t > TELEMETRY_STALE_MS or latest is None:

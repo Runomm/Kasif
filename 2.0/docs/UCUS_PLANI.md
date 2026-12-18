@@ -1,54 +1,120 @@
-# Uçuş planı (Faz 6'nın uçuş testleri)
+# Uçuş planı: yeni istasyonla ilk gerçek uçuşlar
 
-Faz 6'nın parçaları masada, kayıtla ve sahte köprüyle sınandı: canlı hat, emniyet bekçisi, pilot uyarıları, imzalı
-bağlantı, fark taraması, hız ve yatay denetimleri. Bu plan, onların gerçek uçuşta sınanmasının adımlarıdır (PLAN, Faz 6:
-"test uçuşları"). Sahibinin açık işlerinden uçuş isteyenler de aynı oturuma sığar.
+> 2026-12-18'de yeniden yazıldı (öneri; yer ve işlevler sahibinin kararı). İlk hâli 2026-12-12'de Faz 6 için
+> yazılmıştı: istasyon o zaman yalnız izliyordu. Artık klavye, haritalama düğmesi, tarama ve keşif var; sahibinin
+> kararıyla yazılımda kip kilidi yok (2026-12-17). Eski adımların hepsi aşağıda, yerleri değişti.
+
+**Üç basamak:** masa (uçmadan) → açık alan (komutlar ve emniyet) → oda (haritalama). Her basamak bir sonrakinin
+güvencesi: önce frene bakılır, sonra yola çıkılır, sonra dar sokağa girilir.
 
 **Kurallar** (AGENTS):
-- Uçuş kararı sahibinindir. Her adım elle uçuşla yapılır; pilot kumandayı hiç bırakmaz.
-- Otonom keşif yok. Sanal çubuk (otonom komut) bu planda yok: planlama ve keşifle birlikte (PLAN, "Sonra"), önce DJI'ın
-  simülatöründe.
-- Yer istasyonu elle uçuşta komut yollamaz; emniyetin düzeyini gösterir. Tek otonom komut gimbal taraması: kalkıştan
-  sonra gimbal 30° aşağı iner ve geri gelir (fark kalibrasyonu, [FARK](bilesenler/FARK.md)).
+- Uçuş kararı sahibinindir; ajanlar uçurmaz. Otopilotu (Tarama, Keşif) pilot başlatır.
+- Pilot kumandayı hiç bırakmaz. Dört fren var: kumandanın çubuğu, kumandada Duraklat, Boşluk (DUR), "Bırak".
 - Kayıtlar depo dışında kalır (`2.0\data\kayitlar`); rapora yalnız sayılar ve şematik çizimler girer.
 
-## Hazırlık
+## Bağlantı: uçarken Wi-Fi, USB değil
 
-1. **Köprü 3.0.0 telefona** (sözleşme 3: her satır ve her kare imzalı; telemetride kumanda çubukları ve DJI'ın konum
-   kaynağı). Eski köprü (2.0.1) yeni yer istasyonuyla bağlanmaz. Faz 6'nın commit'i `main`'e birleşince, asıl klasörde
-   (DJI ve köprü anahtarları orada), telefon USB ile bağlı ve geliştirici kipi açıkken:
+```text
+Drone ~~radyo~~ Kumanda (RC-N1) ──USB── Telefon (köprü) ~~hotspot (Wi-Fi)~~ Dizüstü (istasyon)
+```
+
+Telefonun tek USB ucu var ve onu kumanda kullanır. Bu yüzden istasyondaki "USB (kumandasız)" yalnız köprünün kendisini
+denemek içindir (drone'suz); drone'la yapılan her iş Wi-Fi'dandır. Bugüne kadarki bütün gerçek kayıtlar da böyle
+çekildi: 28 Ekim – 4 Aralık arasında ~53 dakikalık uçuşta kumandanın drone'la bağlantısı hiç kopmadı; görüntü 30
+kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
+
+## Hazırlık (her uçuştan önce, ~5 dk)
+
+1. **Piller:** drone, kumanda ve telefon en az %50. Kumandanınki unutuluyor: 28 Ekim'deki uçuşta DJI "kumandanın pili
+   düşük" uyarısı verdi.
+2. **Telefon:** hotspot açık. Kumandayı tak; köprü uygulaması açılır, ekranında "sözleşme 3" yazar.
+3. **Kumanda:** kip anahtarı N'de (Normal). Sanal çubuk bugüne dek yalnız bu kipte denendi.
+4. **Dizüstü:** telefonun hotspot'una bağlan. Hareketli duvar kâğıdını (Wallpaper Engine) ve tarayıcıyı kapat: ekran
+   kartı yalnız istasyona kalsın.
+5. **İstasyon:** `main`'in klasöründe
 
    ```powershell
-   cd C:\Projects\DroneHaritalama\2.0\android_bridge; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; .\gradlew.bat installDebug
+   cd C:\Projects\DroneHaritalama\2.0; .venv\Scripts\python scripts\istasyon.py
    ```
 
-2. **Pil ve oda:** drone'un ve kumandanın pili en az %50; pervane koruması takılı; oda boş, ışık açık; kalkış
-   tahtası yerde.
-3. **Yer istasyonu** (kayıtla birlikte; `2.0` klasöründe):
+   "Nested hazır" yazınca "Bağlan". Adres alanı telefonun adresini kendisi bulur (telefonun ekranındakiyle aynı
+   olmalı). "Kaydet" işaretli kalsın: her uçuş veridir.
 
-   ```powershell
-   .venv\Scripts\python scripts\istasyon.py --canli <telefonun IP'si> --kaydet
-   ```
+## 1. basamak: masa (motorlar kapalı, ~10 dk)
 
-   Kayıt klasörüne köprünün akışı ve iki günlük yazılır: `izleme.jsonl` (hattın durumu) ve `emniyet.jsonl` (bekçinin
-   kararları) ([KAYIT](bilesenler/KAYIT.md)).
+Pervaneleri sökmek gerekmez: hiçbir adım motorları çalıştırmaz. **T'ye ve L'ye basma.**
 
-## Adımlar
-
-Her adımın sonunda kayıt kapatılabilir (pencereyi kapat) ya da süre; her adım ayrı kayıtsa inceleme kolaylaşır.
-
-| Adım | Ne yapılır | Ne beklenir (başarı ölçütü) |
+| Adım | Ne yapılır | Beklenen |
 |---|---|---|
-| 0. Masada el sıkışma | Drone açık, motor kapalı. İstasyonu aç; kumanda çubuklarını oynat. | Görüntü gelir; telemetrinin yaşı < 0,5 s, görüntünün < 1 s; şerit "tamam" (yerde yalnız bağlantı ve batarya bakılır). Telefonda "imzasız 0". Özette çubuklar ve konum kaynağı görünür. |
-| 1. Masada bağlantı kopması | Telefonun Wi-Fi'ını 5 s kapat, aç. | Şerit önce "telemetri gecikiyor", sonra "bağlantı koptu" (elle uçuşta komut yok). Bağlantı dönünce imzalı yeni oturumla kendiliğinden toparlanır (≤ 5 s); kayıt sürer. |
-| 2. İlk havalanma | Odanın ortasında 1–1,5 m'ye kalk. Sonra gövdeyle bir kez hızlı dön (~45°/s). Sonra yavaşça 0,7 m'nin altına in. | Kalkıştan 2 s sonra gimbal 30° aşağı iner, 1,5 s sonra döner; günlükte "video–telemetri farkı … ms" (150–250 ms). Hızlı dönüşte "Yavaş dön" öğüdü. 0,7 m'nin altında "alçak" uyarısı; DJI 0,5 m'de alçalmayı durdurur. |
-| 3. Odada konum tutma (OPTI; sahibinin açık işi 3) | Desenli zeminin üstünde 1 m'de, çubuklara dokunmadan 60 s dur. | Konum kaynağı `MVO` (görüş). Yatay denetim yanlış alarm vermez. Drone'un kayması ölçülür: yatay denetimin 0,4 m'si ve GPU sürecinin yeniden başlama eşiği (≤ 10 s) buna göre yeniden bakılır. |
-| 4. Yavaş tur ve yatay kayma (E uçuşu; sahibinin açık işi 2) | Gövdeyle yavaşça (≤ 20°/s) 360° dön. Sonra tahtanın üstünde sağ çubukla 1–2 m yana kay, geri gel. | Hız ve yatay denetimleri yanlış alarm vermez. Harita odanın duvarlarını gösterir. Karenin haritaya girdiği andaki yaşı %95'te ≤ 3 s. Nested'in ölçeği tahtayla sınanır. |
-| 5. Altta eşya | 0,8 m'de bir masanın ya da kutunun üstünden yavaşça geç. | ToF sıçrar; zincir bunu "altta eşya" diye tanır (dikey denetimde tanıklar ayrılır), Nested şüpheli sayılmaz. DJI'ın yükselip yükselmediği gözle not edilir. |
-| 6. Uçtan uca oda uçuşu | 5–10 dk, 31 Ekim'deki gibi: odanın çevresinde yavaş tur, köşelere bakış, başa dönüş. | Çökme yok. Karenin haritaya girdiği andaki yaşı %95'te ≤ 3 s. Emniyetin "dur" ve "yavaşla" süreleri gerekçeli (gerçek bir tehlikeye denk geliyor). Uçuştan sonra kayıt kayıttan kipte de işlenir; iki harita karşılaştırılır. |
+| M1 | Bağlan | Başlıkta "canlı: <adres>"; görüntü akar; telemetrinin yaşı < 0,5 s, görüntünün < 1 s; şerit "TAMAM" |
+| M2 | Drone'u elinle çevir, kumandanın tekerleğiyle kamerayı oynat | Görüntü ve "dönüş °/s" izler |
+| M3 | F, F, R | Kamera 10°'lik adımlarla, 1 s arayla eğilir ve kalkar |
+| M4 | "Haritalamaya başla", sonra durdur | Yerdeyken harita başlamaz ("kalkış bitince"); düğme yazısı değişir |
+| M5 | ↑'ya bir kez dokun | "Klavye: sanal çubukta" ya da DJI'ın reddetme nedeni; drone kıpırdamaz |
+| M6 | Kumandanın çubuğunu it, bırak | "Kumanda devraldı: klavye bıraktı"; bırakınca klavye geri almaz |
+| M7 | ↑'ya dokun, kumandada Duraklat'a bas | "DJI sanal çubuğu kapattı" |
+| M8 | 3B haritayı aç, o pencere öndeyken Boşluk | "DUR" |
+| M9 | Telefonun hotspot'unu 5 s kapat, aç | "Bağlantı koptu", sonra kendiliğinden toparlanır; kayıt sürer |
+| M10 | Evde (GPS zayıf) "DJI kalkışa izin vermiyor: GPS zayıf" yazarsa U, onayla | "GPS'siz kalkışa izin verildi" |
 
-Masada uçuşsuz yapılabilecek açık işler aynı oturuma eklenebilir: kalkış tahtasının dört denemesi (sahibinin açık işi
-1) ve Mini 3'ün loş kaydı (açık iş 4).
+M5 ya da M7 beklendiği gibi olmazsa klavye ve otopilot uçuşta kullanılmaz; kumandayla uçuş ve haritalama yine yapılır.
+
+**Dizüstü pilde mi uçacak?** Fişten çekilince ekran kartı yavaşlar. Dışarı çıkmadan bir kez ölçülür (~1 dk): fişli ve
+fişsiz 3 karelik pencerenin süresi. 1,5 s'yi aşıyorsa dışarıda daha yavaş dönülür ya da güç kaynağı götürülür.
+
+**İsteğe bağlı: DJI'ın simülatörü** (7e). Uçuş denetleyicisi uçuşu taklit eder, motorlar dönmez; pervaneler yine de
+sökülür ve sonunda drone kapatılıp açılır. Yönler için gerekmiyor: köprünün sanal çubuğu bu drone'da simülatörde iki
+kez sınandı ve o günden beri değişmedi ([KOPRU](bilesenler/KOPRU.md), "Sanal çubuğun yönleri").
+
+## 2. basamak: açık alan (komutlar ve emniyet, ~15 dk)
+
+**Neden önce dışarısı:** klavye ve otopilot gerçek drone'u ilk kez sürecek. Açık alanda yanlış bir hareketin bedeli
+birkaç metre boşluktur; odada duvardır. GPS de drone'u yerinde tutar ve kalkış kilidi olmaz.
+
+**Yer:** insansız, düz, çimen ya da beton; en az 10 m açıklık; haritada görünecek bir şey 3–6 m uzakta (bina duvarı,
+araba, çalı). Rüzgâr hafif. Alacakaranlık değil: aşağı bakan kamera ışık ister.
+
+| Adım | Ne yapılır | Başarı ölçütü |
+|---|---|---|
+| A1 | Kumandayla kalk, 1,5 m'de 30 s dur | 2 s sonra kamera 30° iner ve döner (fark ölçümü); drone kaymaz |
+| A2 | Klavye: ↑ ↓ ← → A D W S, her biri ~1 s | Her tuş doğru yöne; bırakınca drone durur |
+| A3 | Frenler: ↑ basılıyken (a) kumandanın çubuğu, (b) Boşluk, (c) Duraklat | Üçünde de hemen bırakır; klavye geri almaz |
+| A4 | Kamerayı yere eğ (F'ler, −40°), "Haritalamaya başla", A ya da D ile yavaşça dön | "Ölçek bekleniyor" ~5 bakışta kalkar, harita çizilir |
+| A5 | "Tarama" (yerinde 360, ~1–2 dk) | Biter; drone yerinde kalır (± 0,5 m); "1 parça" |
+| A6 | İkinci bir Tarama başlat, ortasında Boşluk | Hemen bırakır |
+| A7 | Klavyeyle 2 m'ye çık; yine Tarama | Harita büyür; nesnelerin uzaklığı gözle doğru |
+| A8 | İstersen "Keşif", curious, 2 dk | Gider, bakar, başlangıca döner |
+| A9 | L ile iniş; drone isterse yeniden L | İner; kayıt ve günlükler klasörde |
+
+Dışarıda beklenenler: gökyüzüne bakan kareler haritaya bir şey eklemez; 6 m'den uzağı çizilmez; uzak ve düz sahnede
+Nested uzaklığı 2–3 kat yanlış bulabilir (DURUM, Faz 3 madde 6).
+
+## 3. basamak: oda (haritalama, 15–20 dk)
+
+Önce: ışık açık, zemin desenli, oda boş, pervane koruması takılı. GPS zayıfsa U (M10).
+
+| Adım | Ne yapılır | Başarı ölçütü |
+|---|---|---|
+| O1 | Kumandayla kalk, desenli zeminin üstünde 1 m'de, çubuklara dokunmadan 60 s (sahibinin açık işi 3) | Konum kaynağı `MVO`; kayma ölçülür |
+| O2 | 0,7 m'nin altına yavaşça in, geri çık | "alçak" uyarısı; DJI 0,5 m'de durdurur |
+| O3 | Kalkış tahtasının üstünde 1–2 m yana kay, geri gel (E uçuşu; açık iş 2) | Hız ve yatay denetimleri yanlış alarm vermez |
+| O4 | Odanın ortasında "Haritalamaya başla", "Tarama" | Harita duvarları gösterir; karenin haritaya girişi %95'te ≤ 3 s |
+| O5 | Bir masanın ya da kutunun üstünden 0,8 m'de yavaşça geç | Zincir "altta eşya" der, kopmaz |
+| O6 | Gövdeyle bir kez hızlı dön (~45°/s) | "Yavaş dön" öğüdü |
+| O7 | Elle 5–10 dk tur ya da (sahibi isterse) Keşif | Çökme yok; "dur"ların nedeni gerçek |
+
+**Bilinen sorun, odada önemli:** kadrajı yalnız düz bir duvar doldurunca Nested onu yarı uzaklıkta görüyor (simde 2 m
+yerine ~0,7 m; DURUM, "Sahte engeller"). Keşif yolu kapalı sanıp erken dönebilir; emniyet yönünde bir hatadır.
+
+## Ters giderse
+
+| Olan | Yapılacak |
+|---|---|
+| Drone beklenmedik hareket ediyor | Kumandanın çubuğunu it: klavye ve otopilot o an bırakır |
+| "Zincir koptu" | Son bilinen yere yavaşça bak; bağlanmazsa haritalamayı durdur, yeni yerde başlat |
+| "Bağlantı koptu" | Kumandayla uç; istasyon kendiliğinden yeniden bağlanır |
+| "Harita geride" | Dur, bekle; sürerse daha yavaş dön |
+| Pencere dondu | Klavye 0,3 s'de bırakır; kumandayla in |
 
 ## Uçuştan sonra
 
@@ -58,24 +124,21 @@ Her kayıt için (`2.0` klasöründe):
 .venv\Scripts\python scripts\istasyon.py <kayıt> --ozet
 ```
 
-Özet şunları verir: hattın gecikmesi ve sırası (canlıda ölçülen), emniyetin düzeylerinde ve her bulguda geçen süre,
-yollanan dur komutu, zincirin denetimlerinin tutmadığı anahtar kare sayısı (ortak kare, yön, dikey, hız, yatay),
-telemetride çubukların ve konum kaynağının payı.
-
-Ardından kayıttan kipte aynı kayıt:
+Özet: hattın gecikmesi ve sırası, emniyetin düzeylerinde ve her bulguda geçen süre, zincirin tutmayan denetimleri,
+telemetride çubukların ve konum kaynağının payı. Klavyenin ve otopilotun günlükleri de kaydın klasöründe (`elle.jsonl`,
+`otopilot.jsonl`). Ardından aynı kayıt kayıttan kipte:
 
 ```powershell
 .venv\Scripts\python scripts\istasyon.py <kayıt> --olc
 ```
 
-Canlı ile kayıttan kipin farkı, canlı hattın yükünü gösterir (aynı kareler, aynı motor). Sonuçlar Faz 6'nın uçuş
-raporuna (FAZ6B) ve 25010 değerlendirmesine girer; eşikler veriyle yeniden ayarlanır (sahibinin kuralı: eşikler kalıcı
-değil).
+İki kipin farkı canlı hattın yükünü gösterir. Sonuçlar uçuş raporuna (FAZ6B) ve 25010 değerlendirmesine girer; eşikler
+veriyle yeniden ayarlanır (sahibinin kuralı: eşikler kalıcı değil).
+
+Masada yapılabilecek öteki açık işler (kalkış tahtasının dört denemesi, loş kayıt, kamera eğimi: DURUM, "Sahibin açık
+işleri" 1, 4, 7) aynı oturuma sığar.
 
 ## Bu planda olmayanlar
 
-- **Sanal çubuk ve dur komutunun uçuşta sınanması:** dur komutunun yolu sahte köprüyle uçtan uca sınandı
-  (`tests/integration/test_safety_faults.py`); köprünün `stop`'u sanal çubuğu sıfırlar ve sanal çubuk kapalıyken
-  etkisizdir. Sanal çubuk planlama ve keşifle gelecek; ilk denemesi DJI'ın simülatöründe (`sim_on`), pervanesiz.
-- **Otonom gövde dönüşü** (fark kalibrasyonu): sahibinin kararını bekliyor; o zamana kadar pilota öğüt yeter.
-- **İnce engel testi** (kablo, cam): PLAN'da ayrı.
+- **Otonom gövde dönüşüyle fark kalibrasyonu:** sahibinin kararını bekliyor; pilota öğüt yeter.
+- **İnce engel testi** (kablo, cam): PLAN'da ayrı. O güne dek odada kablo ve cam varsa Keşif yapılmaz.

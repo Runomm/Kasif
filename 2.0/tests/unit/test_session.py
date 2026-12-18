@@ -4,8 +4,10 @@ hatası); USB (adb, adb forward); gerçek köprüye bağlanma (sanal köprü ve 
 
 from __future__ import annotations
 
+import ctypes
 import shutil
 import socket
+import struct
 import threading
 import time
 from collections.abc import Callable
@@ -176,6 +178,53 @@ def test_real_bridge_rules(monkeypatch: pytest.MonkeyPatch, paths: config.Paths,
     assert console.start_sim(box, 0.0, 0.0, 0.0).startswith("Gerçek köprüye bağlanıldı")
     assert not console.sim_on
     console.close()
+
+
+def test_waiting_for_the_bridge_can_be_given_up(monkeypatch: pytest.MonkeyPatch, paths: config.Paths) -> None:
+    """Adres yanlışsa iki dakika beklenmez: vazgeçilir ve yeniden bağlanılabilir. Boş kayıt kalmaz."""
+    monkeypatch.setattr(config, "bridge_key", lambda *args: bytes(32))
+    with socket.socket() as probe:  # boş bir kapı: dinleyen yok
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    real = session.connect
+    monkeypatch.setattr(session, "connect", lambda *args, **options: real(*args, port=port, **options))
+    console = session.Console(ClosingEngine(), paths)
+    assert not console.connecting
+    console.connect("127.0.0.1", record=True)
+    wait_for(lambda: console.connecting)
+    wait_for(lambda: console.busy is not None and "telefondan yanıt yok" in console.busy)  # neden, beklerken de
+    began = time.monotonic()
+    console.cancel()
+    wait_for(lambda: not console.working)
+    assert time.monotonic() - began < 5.0
+    assert console.said.startswith("Olmadı: bağlanmaktan vazgeçildi; telefondan yanıt yok")
+    assert not console.connecting
+    assert list(paths.recordings.iterdir()) == []
+    assert console.connect("127.0.0.1", record=False) == "Bağlanılıyor…"  # önceki vazgeçme yenisini kesmez
+    time.sleep(0.2)
+    assert console.connecting
+    console.close()
+
+
+def test_gateway_is_the_next_hop_of_the_default_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Telefonun hotspot'unda varsayılan yolun sonraki durağı telefondur. Ağ yokken ve Windows dışında None."""
+
+    class Table:
+        def __init__(self, hop: str | None) -> None:
+            self.hop, self.iphlpapi = hop, self
+
+        def GetBestRoute(self, address: int, source: int, row: Any) -> int:  # noqa: N802 (Windows'un adı)
+            if self.hop is None:
+                return 1232  # ERROR_HOST_UNREACHABLE
+            ctypes.cast(row, ctypes.POINTER(ctypes.c_uint32))[3] = struct.unpack("=L", socket.inet_aton(self.hop))[0]
+            return 0
+
+    monkeypatch.setattr(ctypes, "windll", Table("10.230.177.104"), raising=False)
+    assert session.gateway() == "10.230.177.104"
+    monkeypatch.setattr(ctypes, "windll", Table(None), raising=False)
+    assert session.gateway() is None
+    monkeypatch.delattr(ctypes, "windll")
+    assert session.gateway() is None
 
 
 def test_missing_key_and_missing_adb_are_told(monkeypatch: pytest.MonkeyPatch, paths: config.Paths) -> None:

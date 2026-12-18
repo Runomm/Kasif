@@ -2,18 +2,22 @@
 klavyeden komut verilebilmeli 1.0'da olduğu gibi").
 
 Tuşlar kumandanın Mod 2'si gibi: sol el sol çubuk (W/S yüksel-alçal, A/D dön), sağ el sağ çubuk (oklar: ileri-geri,
-yana kay). R/F gimbal, T kalkış, L iniş, Boşluk DUR. Hareket köprünün sanal çubuğuyla gider (otopilotunki gibi,
-saniyede 10 kez); ilk hareket tuşunda sanal çubuk açılır, tuşlar bırakılınca çubuk sıfır, drone havada durur.
+yana kay). R/F gimbal, T kalkış, L iniş, U GPS'siz kalkışa izin, Boşluk DUR. Hareket köprünün sanal çubuğuyla gider
+(otopilotunki gibi, saniyede 10 kez); ilk hareket tuşunda sanal çubuk açılır, tuşlar bırakılınca çubuk sıfır, drone
+havada durur. Kalkışı ve inişi DJI kendisi yapar: klavye önce sanal çubuğu bırakır, sonra komutu yollar.
 
 Pilotun önceliği ve emniyet:
 - Kumandanın çubuğuna dokunulursa (kasif.autopilot.touched) klavye bırakır: sanal çubuk kapanır, kumanda yönetir.
+  Çubuk ortalanınca klavye kendiliğinden geri almaz: basılı kalmış bir tuş drone'u sürmesin, tuşa yeniden basılır.
+- DJI sanal çubuğu kapatırsa (kumandada Duraklat, eve dönüş, düşük pil) klavye de bırakır; yeniden sürmek için tuşa
+  yeniden basılır.
 - Otopilot uçarken bir uçuş tuşuna (hareket, gimbal, iniş) basılırsa otopilot bırakır, klavye devralır.
 - Boşluk (stop): DUR. Otopilot ve klavye bırakır, çubuk sıfır, sanal çubuk kapanır; drone havada durur, kumanda yönetir.
 - Pencere odağı giderse basılı tuşlar unutulur (clear). Pencere BEAT_S'den uzun yanıt vermezse (beat gelmezse) tuşlar
   bırakılmış sayılır: donan pencere drone'u sürmez. Çubuk hiç gelmezse köprünün bekçisi 0,5 s'de drone'u durdurur.
 - Telemetri eskiyse (TELEMETRY_STALE_MS) çubuk sıfır.
 
-Pencere yalnız niyeti bildirir (press, release, gimbal, takeoff, land); işleri klavyenin kendi iş parçacığı sırayla
+Pencere yalnız niyeti bildirir (press, release, gimbal, takeoff, land, unlock); işleri klavyenin kendi iş parçacığı
 yapar: otopilotu bırakmak ve sanal çubuğu açmak birkaç yüz ms sürebilir, pencere donmasın. DUR ise beklemeden, çağıranın
 iş parçacığında gider; o anda yarıda kalan iş bir sayaçla (epoch) bunu görür ve yollamaz.
 
@@ -29,14 +33,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, Protocol
 
-from kasif import protocol
-from kasif.autopilot import HOLD, PERIOD_S, SPEED_MPS, TELEMETRY_STALE_MS, TURN_DPS, Link, Sticks, enable, touched
+from kasif import autopilot, protocol
+from kasif.autopilot import HOLD, PERIOD_S, SPEED_MPS, TELEMETRY_STALE_MS, TURN_DPS, Sticks
 from kasif.sweep import HIGHEST_DEG, LOWEST_DEG
 
 CLIMB_MPS = 0.3  # W/S'nin dikey hızı
 GIMBAL_STEP_DEG = 10.0  # R/F'nin bir basışı
 GIMBAL_GAP_S = 1.0  # gimbal komutları arası en az bu kadar; basışlar sıraya girer. Köprü açıyı 1 s'de döndürür:
 # art arda basışlar tek komutta birikirse gimbal 30°/s'yi aşar, seçici kare almaz, zincir kopabilir (2026-12-18, sim)
+GIMBAL_FRESH_S = 2.0  # art arda basışlar son hedefe eklenir; bundan sonra gimbalin gerçek açısına (arada kumandanın
+# tekerleği, otopilot ya da kalkış taraması çevirmiş olabilir: eski hedefe sıçramasın)
+LET_GO_S = 1.0  # kalkış ve inişten önce sanal çubuğun kapanması en çok bu kadar beklenir
 BEAT_S = 0.3  # pencere bundan uzun yanıt vermezse tuşlar bırakılmış sayılır
 MOVES: dict[str, tuple[int, float]] = {  # tuş → (çubuğun sırası: ileri, sağ, yukarı, dönüş; yön)
     "Up": (0, 1.0),
@@ -49,8 +56,28 @@ MOVES: dict[str, tuple[int, float]] = {  # tuş → (çubuğun sırası: ileri, 
     "a": (3, -1.0),
 }
 LIMITS = (SPEED_MPS, SPEED_MPS, CLIMB_MPS, TURN_DPS)  # m/s, m/s, m/s, °/s
+TITLES = {  # komutun pilota görünen adı
+    "gimbal": "Gimbal",
+    "takeoff": "Kalkış",
+    "land": "İniş",
+    "land_confirm": "İniş onayı",
+    "nogps_lock": "GPS'siz kalkış izni",
+}
+REFUSALS = {  # DJI kalkışa neden izin vermiyor: bilinen nedenler (ötekiler DJI'ın adıyla yazılır)
+    "BACKUP_COMMUNICATE_FAIL": "GPS zayıf. İç mekânda U ile GPS'siz kalkışa izin ver.",
+    "SIMULATOR_MODE": "DJI'ın simülatörü açık kalmış. Drone'u kapatıp aç.",
+    "SIMULATOR_STARTED": "DJI'ın simülatörü açık kalmış. Drone'u kapatıp aç.",
+    "ATTITUDE_ABNORMAL": "drone eğik duruyor. Düz bir yere koy.",
+    "MISSING_PROPELLER": "pervane takılı değil.",
+}
 
 log = logging.getLogger(__name__)
+
+
+class Link(autopilot.Link, Protocol):
+    """Köprüye giden yol (kasif.live.LiveSource); DJI'ın kalkışa son izin vermeyişiyle."""
+
+    refusal: tuple[float, str] | None
 
 
 class Pilot(Protocol):
@@ -81,12 +108,14 @@ class Manual:
         self._now_ms, self._clock, self._period_s = now_ms, clock, period_s
         self._lock = threading.Lock()
         self._pressed: set[str] = set()
-        self._actions: list[tuple[str, float]] = []  # sırayla yapılacaklar: ("gimbal", adım), ("takeoff"|"land", 0)
+        self._actions: list[tuple[str, float]] = []  # yapılacaklar: ("gimbal", adım), ("takeoff"|"land"|"unlock", 0)
         self._epoch = 0  # DUR ve bırakışta artar: yarıda kalan iş yollamaz
         self._beat = clock()
         self._gimbal: float | None = None  # son gimbal hedefi
         self._gimbal_at = -float("inf")  # son gimbal komutunun anı (clock)
         self._pending: dict[int, str] = {}  # yanıtı beklenen komut → adı
+        self._refusal: tuple[float, str] | None = None  # pilota söylenmiş son kalkış reddi
+        self._held_at = -float("inf")  # sanal çubuğun açıldığı an (clock)
         self.holding = False  # klavye sanal çubuğu tutuyor
         self.said = ""  # son ileti (pencerede)
         self._log: IO[str] | None = None if journal is None else journal.open("a", encoding="utf-8")
@@ -144,6 +173,11 @@ class Manual:
         with self._lock:
             self._actions.append(("land", 0.0))
 
+    def unlock(self) -> None:
+        """Zayıf GPS'te kalkışa izin: DJI'ın kilidi açılır (köprünün nogps_lock'u; DJI Fly'daki "Unlock")."""
+        with self._lock:
+            self._actions.append(("unlock", 0.0))
+
     def stop(self) -> str:
         """DUR: otopilot ve klavye bırakır, çubuk sıfır, sanal çubuk kapanır; drone havada durur, kumanda yönetir.
         Beklemeden yollanır."""
@@ -182,23 +216,34 @@ class Manual:
             keys = {key for key in self._pressed if key in MOVES} if fresh else set()
             actions, self._actions = self._actions, []
         self._answers()
-        if touched(sample):  # kumandanın çubuğu itiliyken klavye bir şey yapmaz
+        self._refused(sample)
+        if autopilot.touched(sample):  # kumandanın çubuğu itiliyken klavye bir şey yapmaz
             with self._lock:
+                asked = bool(actions or self._pressed)
+                self._pressed.clear()
                 if self.holding and epoch == self._epoch:
-                    self._pressed.clear()
                     self._let_go_locked()
                     self.said = "Kumanda devraldı: klavye bıraktı."
                     self._note("kumanda devraldı")
-                elif actions:
+                elif asked:
                     self.said = "Kumandanın çubuğu itili: klavyenin komutu yollanmadı."
             return
-        for index, (name, value) in enumerate(actions):
-            if name == "gimbal" and self._clock() - self._gimbal_at < GIMBAL_GAP_S:  # yavaş: kalanlar sırada bekler
-                with self._lock:
-                    if epoch == self._epoch:  # bu arada DUR geldiyse sıra zaten silindi
-                        self._actions[:0] = actions[index:]
-                break
-            self._act(name, value, sample)
+        waiting: list[tuple[str, float]] = []  # gimbalin basışları sırayla, yavaş; kalkış ve iniş onları beklemez
+        for name, value in actions:
+            if name == "gimbal" and (waiting or self._clock() - self._gimbal_at < GIMBAL_GAP_S):
+                waiting.append((name, value))
+            else:
+                self._act(name, value, sample)
+        with self._lock:
+            if epoch != self._epoch:  # bu arada DUR geldi ya da klavye kalkış/iniş için bıraktı: sıra silindi
+                return
+            self._actions[:0] = waiting
+            if self.holding and autopilot.dropped(sample) and self._clock() - self._held_at > autopilot.DROP_GRACE_S:
+                self._pressed.clear()
+                self.holding = False
+                self.said = "DJI sanal çubuğu kapattı (kumandada Duraklat?): sürmek için tuşa yeniden bas."
+                self._note("sanal çubuğu DJI kapattı")
+                return
         pilot = self.pilot
         if pilot is not None and pilot.flying:
             if not keys:
@@ -209,14 +254,14 @@ class Manual:
             self.said = "Otopilot bırakıldı: klavye devraldı."
             self.holding = False
         if keys and not self.holding:
-            ok = enable(self.link)
+            problem = autopilot.answer(self.link, self.link.command("vs_enable", {}))
             with self._lock:
                 if epoch != self._epoch:  # bu arada DUR geldi
                     self.link.command("vs_disable", {})
                     return
-                self.holding = ok
-            if not ok:
-                self.said = "Sanal çubuk açılamadı: köprü yanıt vermedi."
+                self.holding, self._held_at = problem is None, self._clock()
+            if problem is not None:
+                self.said = f"Sanal çubuk açılamadı: {problem}."
                 return
             self._note("sanal çubuk açıldı")
         with self._lock:
@@ -229,20 +274,36 @@ class Manual:
             self.link.stick(*sticks(keys))
 
     def _act(self, name: str, value: float, sample: protocol.Telemetry | None) -> None:
-        """Gimbal, kalkış ya da iniş. Gimbal ve iniş pilotun elidir: otopilot uçuyorsa önce o bırakır."""
+        """Gimbal, kalkış, iniş ya da GPS'siz kalkış izni. Gimbal ve iniş pilotun elidir: otopilot uçuyorsa önce o
+        bırakır. Kalkış ve iniş DJI'ın işi: sanal çubuk açıksa önce kapatılır, çünkü sürekli giden sıfır çubuk inişi
+        durdurabilir (sınanmış sıra bu: DJI'ın simülatörü, 2026-10-26 ve 28; KOPRU)."""
         pilot = self.pilot
-        if name in ("gimbal", "land") and pilot is not None and pilot.flying:
+        taken = name in ("gimbal", "land") and pilot is not None and pilot.flying
+        if taken and pilot is not None:
             pilot.stop()
             self._note(f"otopilot bırakıldı: pilotun {name} komutu")
+        if name == "unlock":
+            self._send("nogps_lock", {"enabled": False})
+            self.said = "GPS'siz kalkışa izin istendi."
+            return
         if name == "gimbal":
-            base = self._gimbal
+            base = self._gimbal if self._clock() - self._gimbal_at < GIMBAL_FRESH_S else None
             if base is None:
                 base = sample.gimbal[1] if sample is not None and sample.gimbal is not None else 0.0
             self._gimbal = min(HIGHEST_DEG, max(LOWEST_DEG, base + value))
             self._send("gimbal", {"pitch": self._gimbal})
             self._gimbal_at = self._clock()
             self.said = f"Gimbal {self._gimbal:.0f}°."
-        elif name == "takeoff":
+            return
+        if self.holding or taken:
+            with self._lock:
+                self._pressed.clear()
+                number = self._let_go_locked()
+                epoch = self._epoch
+            autopilot.answer(self.link, number, LET_GO_S)  # yanıt gelmese de komut yollanır: iniş beklemez
+            if epoch != self._epoch:  # bu arada DUR geldi
+                return
+        if name == "takeoff":
             self._send("takeoff", {})
             self.said = "Kalkış komutu yollandı."
         else:
@@ -254,27 +315,41 @@ class Manual:
         number = self.link.command(name, args)
         self._note(name, args)
         if number is None:
-            self.said = f"{name}: köprü bağlı değil, yollanamadı."
+            self.said = f"{TITLES[name]}: köprü bağlı değil, yollanamadı."
         else:
             self._pending[number] = name
 
     def _answers(self) -> None:
-        """Yollanan komutların yanıtları: olmayan komut iletiye yazılır."""
+        """Yollanan komutların yanıtları: olmayan komut ve GPS'siz kalkış izni iletiye yazılır."""
         for number, name in list(self._pending.items()):
             ack = self.link.acks.get(number)
             if ack is None:
                 continue
             del self._pending[number]
             if not ack.get("ok"):
-                self.said = f"{name} olmadı: {ack.get('err') or 'köprü reddetti'}"
+                self.said = f"{TITLES[name]} olmadı: {autopilot.reason(ack.get('err'))}."
                 self._note(f"{name} olmadı", {"ack": ack})
+            elif name == "nogps_lock":
+                self.said = "GPS'siz kalkışa izin verildi: drone yerini yalnız aşağı bakan kamerasıyla tutar."
 
-    def _let_go_locked(self) -> None:
-        """Sanal çubuğu bırakır (kilit tutulurken): çubuk sıfır, sanal çubuk kapanır; yarıda kalan iş yollamaz."""
+    def _refused(self, sample: protocol.Telemetry | None) -> None:
+        """DJI'ın kalkışa izin vermeme nedeni: kalkışın yanıtında yalnız bir hata numarası var, neden ayrı bir olayda
+        gelir (KOPRU, takeoff_fail ve motor_fail). Kumandayla kalkış denenince de söylenir."""
+        refusal = self.link.refusal
+        if refusal is None or refusal is self._refusal:
+            return
+        self._refusal = refusal
+        if sample is None or sample.flying is not True:  # havadayken gelen motor olayı kalkışla ilgili değil
+            self.said = f"DJI kalkışa izin vermiyor: {REFUSALS.get(refusal[1], refusal[1])}"
+            self._note("kalkış reddi", {"reason": refusal[1]})
+
+    def _let_go_locked(self) -> int | None:
+        """Sanal çubuğu bırakır (kilit tutulurken): çubuk sıfır, sanal çubuk kapanır; yarıda kalan iş yollamaz.
+        Kapatma komutunun numarasını döndürür."""
         self._epoch += 1
         self.holding = False
         self.link.stick(*HOLD)
-        self.link.command("vs_disable", {})
+        return self.link.command("vs_disable", {})
 
     def _note(self, event: str, args: dict[str, Any] | None = None) -> None:
         line = {"t": round(self._now_ms()), "event": event, **({"args": args} if args else {})}

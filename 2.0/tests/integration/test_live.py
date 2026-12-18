@@ -233,6 +233,42 @@ def test_bad_lines_are_skipped_without_dropping_the_connection(caplog) -> None:
         source.close()
 
 
+def test_trouble_is_told_in_plain_words(tmp_path, encode_h264, recording_maker) -> None:
+    """Bağlanamamanın nedeni pilota sade dille: yanıt yok, yanlış anahtar, meşgul köprü. Bağlanınca silinir."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]  # kapalı: dinleyen yok
+    with LiveSource("127.0.0.1", port, key=KEY, retry_s=0.05) as source:
+        wait_for(lambda: source.trouble is not None)
+        assert source.trouble.startswith("telefondan yanıt yok: köprü uygulaması açık mı")
+    assert live.plain(protocol.ProtocolError("köprü güncellenmeli")) == "köprü güncellenmeli"
+    rec = recording.load(recording_maker(tmp_path, encode_h264(300)))
+    with FakeBridge(rec) as bridge:
+        with LiveSource("127.0.0.1", bridge.control_port, key=bytes(protocol.KEY_BYTES), retry_s=0.05) as source:
+            wait_for(lambda: source.trouble == "köprü: kimlik doğrulanamadı")
+        with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key, retry_s=0.05) as first:
+            assert first.wait_connected(5.0)
+            assert first.trouble is None
+            with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key, retry_s=0.05) as second:
+                wait_for(lambda: second.trouble is not None and "meşgul" in second.trouble)
+
+
+def test_takeoff_refusal_is_remembered() -> None:
+    """DJI'ın kalkışa izin vermeme nedeni ayrı bir olayda gelir; sonuncusu saklanır, öteki olaylar karışmaz."""
+    lines = [
+        protocol.encode({"type": "event", "name": "motor_fail", "data": {"reason": "ATTITUDE_ABNORMAL"}}),
+        protocol.encode({"type": "event", "name": "takeoff_fail", "data": {"reason": "BACKUP_COMMUNICATE_FAIL"}}),
+        protocol.encode({"type": "event", "name": "authority", "data": {"reason": "MSDK_REQUEST"}}),
+        b'{"type":"telem","t":1.0}\n',
+    ]
+    with bridge_saying(lines, key=KEY) as port:
+        source = LiveSource("127.0.0.1", port, key=KEY)
+        assert source.refusal is None
+        wait_for(lambda: source.last_telemetry is not None)
+        assert source.refusal is not None
+        assert source.refusal[1] == "BACKUP_COMMUNICATE_FAIL"
+        source.close()
+
+
 @pytest.mark.parametrize(
     ("lines", "hang_up", "message"),
     [

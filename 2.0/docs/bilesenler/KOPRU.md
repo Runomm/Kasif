@@ -19,8 +19,8 @@ flowchart LR
 - **Kaynak:** `2.0/android_bridge`. 2026-11-25'te 1.0'dan birebir kopyalandı: git'in izlediği 20 dosya. Derleme
   çıktıları ve DJI anahtarı kopyalanmadı. 2026-11-26'da sözleşme sürüm 2'ye geçti (aşağıda, "Düzeltmeler"); aynı gün
   derlendi ve birim testleri geçti.
-- **Telefondaki uygulama:** köprü 2.0.1 (sözleşme sürüm 2), 2026-11-27'den beri POCO X3 Pro'da; depodaki kodla aynı.
-  1.0'ın köprüsünün (sözleşme sürüm 1) yerine kuruldu. 2.0'ın PC tarafı sürüm 1 ile konuşmaz.
+- **Telefondaki uygulama:** köprü 3.0.1 (sözleşme sürüm 3), 2026-12-17'den beri POCO X3 Pro'da; depodaki kodla aynı.
+  2.0'ın PC tarafı daha eski sürümlerle konuşmaz.
 - **Kural:** köprüde yapılan her değişiklik derlenip telefona kurulur. Depodaki kod ile telefondaki uygulama hep aynı
   kalır.
 
@@ -56,6 +56,38 @@ flowchart LR
     atlar. Atılan kareler sıra numarasında boşluk bırakır; PC bunları sayar ([KORUMA](KORUMA.md), kural 4).
 - **Tek yer istasyonu:** biri bağlıyken kimliğini kanıtlayan ikinci istemciye "meşgul" `log` mesajı yollanır ve
   bağlantısı kapatılır.
+
+### Bağlantı yolları
+
+| Yol | Ne zaman | Nasıl |
+|---|---|---|
+| Wi-Fi (telefonun hotspot'u) | Drone'la yapılan her iş | Bilgisayar telefonun hotspot'una bağlanır; istasyon telefonun adresini ağın kapısından kendisi bulur |
+| USB (`adb forward`) | Yalnız kumandasız deneme: uygulama kurmak, el sıkışmayı denemek | İstasyonda "USB (kumandasız)" |
+
+**Uçarken USB olmaz:** telefonun tek USB ucunu kumanda (RC-N1) kullanır; kumanda telefona USB aksesuarı olarak takılır
+(`AndroidManifest.xml`). Aynı uca bilgisayar da takılamaz. Benzetme: tek prizli bir oda; lamba takılıyken ütü
+takılmaz. 2026-12-18'de bulundu: 3.0.1'in USB kapısı 2026-12-17'de yalnız drone kapalıyken denenmişti. Kayıtlar da bunu
+gösteriyor: drone'lu bütün kayıtlar Wi-Fi'dan, USB'den olan tek kayıt sahte köprünün.
+
+**Hotspot kumandanın radyosunu bozuyor mu?** 2026-10-26'da masada, telefon kumandanın yanındayken "FAILSAFE: No RC
+Signal" görülmüştü. Sonraki gerçek uçuşlarda (28 Ekim – 4 Aralık, ~53 dk) uçarken hiç yinelenmedi; bağlantı kalitesi hep
+100.
+
+### Sanal çubuğun yönleri
+
+`DroneLink.toParam`: ileri → DJI'ın `roll`'u, sağ → `pitch`, saat yönünde dönüş → `yaw`, yukarı → `verticalThrottle`
+(gövde ekseni, hız kipi). Bu drone'un kendi uçuş denetleyicisinde, DJI'ın simülatöründe iki kez doğrulandı (kayıtlar
+`20261026_010004_001` ve `20261028_164912_482`; 2026-12-18'de yeniden çözümlendi):
+
+| Yollanan | Drone'un hızı | Öteki eksenler |
+|---|---|---|
+| dönüş +20°/s | +20,2…+20,8°/s | 0 |
+| ileri +0,5 m/s | +0,5 m/s | 0 |
+| sağ +0,5 m/s | +0,5 m/s | 0 |
+| yukarı +0,5 m/s | +0,5 m/s | 0 |
+
+Eşleme o günden beri değişmedi. İki oturumda da inişten önce sanal çubuk kapatıldı; klavye de böyle yapar
+([ELLE_UCUS](ELLE_UCUS.md)). Telemetrinin `vs.on`'u komutla aynı anda değişiyor (gerçek uçuş, `20261028_225147_899`).
 
 ### Kimlik doğrulama
 
@@ -167,11 +199,17 @@ mühür her görüşmede yeni olduğu için eski bir mektup yeniden yollanamaz.
 
 - **`auth`:** köprünün sorusuna yanıt; PC'nin ilk satırı. Ondan önce köprüye hiçbir şey yollanmaz.
 
-2.0 Faz 1'de `auth`, `ping` ve masa testinde `cmd gimbal` yollar: `{"pitch": derece}`; köprü açıyı −90…+20'ye
-sınırlar ve gimbali 1 s'de, yumuşakça döndürür. Komutlar köprüde 1.0'dan beri var; 2.0'da yalnız kimliğini
-kanıtlamış bağlantıdan kabul edilir. Faz 6'da PC `gimbal` (fark taraması) ve `stop` (emniyet bekçisi, otonomda)
-yollar; öteki komutlar ve çubuk planlama ve keşifle kullanılacak, bu bölüm o zaman her komutun argümanlarıyla
-genişletilir.
+İstasyonun yolladığı komutlar (ötekiler 1.0'dan kalma, kullanılmıyor):
+
+| Komut | Argümanı | Kim yollar |
+|---|---|---|
+| `gimbal` | `{"pitch": derece}`; köprü −90…+20'ye sınırlar, gimbali 1 s'de yumuşakça döndürür | fark taraması, otopilot, klavye |
+| `vs_enable`, `vs_disable` | — | otopilot, klavye |
+| `stop` | — ; sanal çubuğu sıfırlar | emniyet bekçisi (otonomda) |
+| `takeoff`, `land`, `land_confirm` | — | klavye |
+| `nogps_lock` | `{"enabled": false}`: zayıf GPS'te kalkış kilidi açılır | klavye (U, pilotun onayıyla) |
+
+Komutlar yalnız kimliğini kanıtlamış bağlantıdan kabul edilir.
 
 ### Köprü → PC
 
@@ -216,7 +254,9 @@ kaldırılmış bir `leds` alanı var. Kural: alanlar yalnız eklenir, var olanl
 - `product`: drone bağlandı ya da koptu.
 - `status`: DJI durum çubuğu değişti.
 - `land_confirm`: iniş onay bekliyor.
-- `takeoff_fail`, `motor_fail`, `motor_stop`: DJI kalkışı ya da motoru reddetti ya da motorlar durdu.
+- `takeoff_fail`, `motor_fail`, `motor_stop`: DJI kalkışı ya da motoru reddetti ya da motorlar durdu. Kalkışın `ack`'inde
+  yalnız bir hata numarası var; neden bu olayda (`data.reason`) gelir, istasyon pilota söyler. Zayıf GPS'te neden
+  `BACKUP_COMMUNICATE_FAIL`: adı yanıltıcı, `nogps_lock` ile açılıyor (masada, 2026-10-26).
 - `hms`: yeni DJI sağlık kayıtları geldi.
 
 ### Video çerçevesi (9001)
@@ -402,10 +442,10 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 - **USB'den bağlantı** (3.0.1; sahibinin kararı, 2026-12-17: "usb üzerinden bağlanmayı kabul etsin"): G1 genişledi;
   özel ağdaki aynı alt ağın yanında iki ucu da 127/8 olan bağlantı (PC'nin `adb forward`ı telefonun içinden bağlanır)
   kabul edilir. Kimlik doğrulaması her durumda gerekir. Telefondaki başka bir uygulama da 127/8'den bağlanabilir, ama
-  anahtarı bilmeden kimliğini kanıtlayamaz. Kullanım: `adb forward tcp:9000 tcp:9000`, `adb forward tcp:9001 tcp:9001`,
-  sonra `scripts\istasyon.py --canli 127.0.0.1` (simülasyon da 127.0.0.1:9000'ü kullandığı için ikisi aynı anda olmaz).
-  Masada (drone kapalı, 2026-12-17): el sıkışma iki yönde geçti, 20 s'de 200 telemetri, atlanan satır 0; görüntü yok
-  (drone kapalı). Drone ve kumandayla görüntü, telemetri ve gimbal komutu sırada. Kotlin testleri 13/13.
+  anahtarı bilmeden kimliğini kanıtlayamaz. Masada (drone kapalı, 2026-12-17): el sıkışma iki yönde geçti, 20 s'de 200
+  telemetri, atlanan satır 0. Kotlin testleri 13/13. Kumanda takılıyken kullanılamaz (yukarıda, "Bağlantı yolları").
+- **3.0.1 drone'la henüz denenmedi:** görüntü, telemetri, gimbal ve sanal çubuk masa testinde
+  ([UCUS_PLANI](../UCUS_PLANI.md), 1. basamak).
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`
