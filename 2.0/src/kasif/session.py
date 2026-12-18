@@ -81,6 +81,7 @@ class Pilot:
     def _launch(self, duration_s: float | None, mode: str) -> str | None:
         if self.flying:
             return "Otopilot zaten uçuyor."
+        self.station.set_mapping(True)  # otopilot haritalamak için uçar
         self.current = Autopilot(
             self.station, self.watch, self.link, duration_s=duration_s, mode=mode, journal=self.journal
         ).start()
@@ -152,7 +153,8 @@ def assemble(
     def journal(name: str) -> Path | None:
         return None if folder is None else folder / name
 
-    line = Station(engine, now, telemetry, camera, settings=Settings())
+    flight = link is not None and controls  # canlı uçuş (gerçek ya da sim): pilot haritalamayı kendisi başlatır
+    line = Station(engine, now, telemetry, camera, settings=Settings(mapping=not flight, airborne=flight))
     runner = Runner(line, frames, journal("izleme.jsonl")).start()
     sweep = None if link is None else Sweep(link.command, lambda: link.lag)
     command = None if link is None else link.command

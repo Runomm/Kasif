@@ -48,6 +48,8 @@ TRUSTED = frozenset({"güvenilir", "yeniden ölçüldü"})  # konumu bilinen hü
 DOUBTFUL = frozenset({"şüpheli", "atlandı"})  # haritaya güvenilir giremeyen bakış: yeniden bakılmalı
 REVISIT_DEG = 20.0  # sonraki güvenilir kare bu kadar yakın bir yöne bakınca yeniden bakılacak yön silinir
 OVERVIEW_CELL_M = 0.1  # üstten görünüşün engel noktaları bu boyda küplere seyreltilir
+AIRBORNE_M = 0.5  # yer koruması: yerden bu kadar yükselmeden anahtar kare alınmaz (DJI 0,5 m'de alçalmayı durdurur)
+SETTLED_MPS = 0.15  # ... ve dikey hız bunun altına inmeden (kalkış bitti, drone havada duruyor)
 STREAM_SIZE = (1280, 720)  # köprünün yayınının boyu (kayıtların kamerası bu boyda)
 UNKNOWN_POSE = np.full((4, 4), np.nan)  # poz grafiğinin bilmediği anahtar kare
 PACK_BITS = 21  # cells: küpün her sırası 21 bit (±1 milyon küp; 10 cm'de ±100 km)
@@ -68,6 +70,13 @@ class Settings:
     # döngüyle bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
     loops: LoopSettings = field(default_factory=lambda: LoopSettings(bridge=False))
     colors: bool = False  # harita karelerin renkleriyle (yalnız görmek için; arayüzün üstten görünüşü renksiz)
+    # Haritalamanın düğmesi (sahibinin isteği, 2026-12-18): canlı uçuşta kapalı başlar, pilot haritalamak istediği
+    # yerde başlatır ve istediğinde durdurur (kayıtta ve ölçümde açık başlar).
+    mapping: bool = True
+    # Yalnız havadaki kareler (canlı uçuşta açık): yerdeki ve kalkıştaki kareler anahtar kare olmaz. Yedi sim
+    # oturumunun hepsinde zincir yerdeki kareyle başlayıp kalkıştan sonra koptu (2026-12-18). Kayıtta kapalı: elde
+    # taşınarak çekilen kayıtlarda drone hiç uçmuyor.
+    airborne: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,6 +111,7 @@ class Status:
     finished: bool  # kaynak bitti ve sıra boşaldı (kayıtta); canlıda bağlantı kapanınca
     error: str | None  # harita iş parçacığını durduran hata; yoksa None
     paused: bool = False  # zincir koptu: son anahtar kare ilk kareye bağlı değil; haritalama bağlanana kadar durur
+    mapping: str = "açık"  # haritalamanın düğmesi: "açık", "bekliyor" (açıldı, drone yerde ya da kalkışta), "kapalı"
     pitch_deg: float | None = None  # son bilinen yerde kameranın eğimi, yukarı artı (otopilot oraya geri bakar)
     key_view: tuple[float, float, float] | None = None  # son seçilen anahtar karenin bakışı (birim vektör, KDA)
     scale_ready: bool = True  # ölçek ToF'la doğrulandı (ya da ToF yok): harita çiziliyor (kasif.scale, ilk bayrak)
@@ -154,6 +164,8 @@ class Station:
         self._finished = False
         self._error: str | None = None
         self._paused = False  # zincir koptu: haritalama yeniden bağlanana kadar duruyor
+        self._mapping = self.settings.mapping  # haritalamanın düğmesi
+        self._aloft = False  # yer koruması: drone kalkıp havada durdu (inince sıfırlanır)
         self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
         self._version = 0  # harita her değiştiğinde artar (üstten görünüşün önbelleği)
         self._overview: tuple[int, Floats, Floats] | None = None  # (sürüm, engeller, yol)
@@ -164,7 +176,7 @@ class Station:
     def push(self, frame: Frame) -> list[Keyframe]:
         """Kaynaktan gelen kare: seçiciden geçer; seçilen anahtar kareler sıraya alınmak üzere döner."""
         with self._lock:  # seçicinin sayaçlarını status da okur
-            keys = self.selector.push(frame)
+            keys = self.selector.push(frame) if self._mapping and self._airborne(frame) else []
             if frame.usable:
                 self._latest = frame
             self._frames += 1
@@ -172,6 +184,39 @@ class Station:
             self._keyframes += len(keys)
             self._pending.extend(key.frame.t for key in keys)
         return keys
+
+    @property
+    def mapping_on(self) -> bool:
+        """Haritalamanın düğmesi açık mı (kalkış bitmeyi bekliyor olsa da)."""
+        return self._mapping
+
+    def set_mapping(self, on: bool) -> None:
+        """Haritalamayı başlatır ya da durdurur (pencerenin düğmesi; otopilot başlarken açar). Durunca yeni anahtar kare
+        alınmaz, harita olduğu gibi kalır. Yeniden başlayınca seçici sıfırdan başlar (ilk iyi kare anahtar kare olur);
+        zincir kaldığı yerden sürer: başka yerde başlatılınca yeni kısım bilinen bir yeri görünce bağlanır."""
+        with self._lock:
+            if on == self._mapping:
+                return
+            self._mapping = on
+            fresh = Selector(self.settings.limits)
+            fresh.rejected, fresh.distance_m = self.selector.rejected, self.selector.distance_m
+            self.selector = fresh
+
+    def _airborne(self, frame: Frame) -> bool:
+        """Yer koruması (Settings.airborne): drone yerdeyken ya da kalkarken False. Kalkıştan sonra yerden AIRBORNE_M
+        yükselip havada durunca (dikey hız SETTLED_MPS'den az) True; inince yeniden bekler."""
+        if not self.settings.airborne:
+            return True
+        if frame.flying is False:
+            self._aloft = False
+            return False
+        if not self._aloft:
+            height = frame.tof if frame.tof is not None else frame.altitude
+            climbing = frame.velocity is not None and abs(frame.velocity[2]) > SETTLED_MPS
+            if (height is not None and height < AIRBORNE_M) or climbing:
+                return False
+            self._aloft = True
+        return True
 
     def finish(self) -> list[Keyframe]:
         """Kaynak bitti: seçicinin elinde kalan anahtar kareler."""
@@ -287,6 +332,9 @@ class Station:
                 finished=self._finished,
                 error=self._error,
                 paused=self._paused,
+                mapping="kapalı"
+                if not self._mapping
+                else ("açık" if self._aloft or not self.settings.airborne else "bekliyor"),
                 pitch_deg=pitch,
                 key_view=None if (view := self.selector.last_view) is None else (view[0], view[1], view[2]),
                 scale_ready=self.scale is None or self.scale.ready,

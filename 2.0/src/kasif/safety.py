@@ -23,7 +23,8 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
 - IMU: son üç anahtar karenin ikisinde yön denetimi tutmadıysa uyarı; otonomda dur;
 - batarya: %20'de uyarı, %10'da dur;
 - güven: son anahtar kare şüpheliyse uyarı.
-Uçmuyorken (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır."""
+Uçmuyorken (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır. Haritalama kapalıyken (pilotun düğmesi; kalkış
+bitmeden de bekler) harita, konum ve engel kuralları işlemez: tek bir uyarı bunu söyler (2026-12-18)."""
 
 from __future__ import annotations
 
@@ -47,6 +48,10 @@ from kasif.station import Station, Status
 
 LEVELS = ("tamam", "uyarı", "yavaşla", "dur")  # artan ağırlıkla
 MANUAL, AUTONOMOUS = "elle", "otonom"
+OFF_TEXT = {  # haritalama kapalıyken (Status.mapping) tek uyarı: konum ve engeller izlenmiyor
+    "kapalı": "Haritalama kapalı: konum ve engeller izlenmiyor.",
+    "bekliyor": "Haritalama kalkış bitince başlayacak: konum ve engeller henüz izlenmiyor.",
+}
 
 Floats = npt.NDArray[np.float64]
 Query = Callable[[Floats], npt.NDArray[np.generic]]
@@ -128,10 +133,13 @@ class Supervisor:
         found = self._link(status) + self._battery(status)
         sample = status.telemetry
         if sample is None or sample.flying is not False:
-            found += self._mapping(status) + self._place(status) + self._recent(status)
             found += self._below(status)
-            if clearance is not None and state is not None:
-                found += self._obstacles(status, clearance, state)
+            if status.mapping != "açık":  # pilot haritalamayı kapattı ya da kalkış bitmedi: harita ve konum izlenmiyor
+                found.append(Finding("uyarı", "harita kapalı", OFF_TEXT[status.mapping]))
+            else:
+                found += self._mapping(status) + self._place(status) + self._recent(status)
+                if clearance is not None and state is not None:
+                    found += self._obstacles(status, clearance, state)
         found.sort(key=lambda f: -LEVELS.index(f.level))
         level = found[0].level if found else "tamam"
         autonomous = self.mode == AUTONOMOUS

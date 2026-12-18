@@ -132,3 +132,10 @@ def test_compass_names() -> None:
         "kuzey",
         "batı",
     ]
+
+
+def test_no_map_advice_while_mapping_is_off() -> None:
+    """Haritalama kapalıyken öğüt yok: öğütler haritanın içindir (ölçek, harita geride, yeniden bak)."""
+    advisor = Advisor()
+    assert codes(advisor.advise(status(mapping="kapalı", scale_ready=False, queue=9))) == []
+    assert codes(advisor.advise(status(mapping="açık", scale_ready=False))) == ["ölçek"]

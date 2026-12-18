@@ -63,6 +63,7 @@ MAP3D_MS = 250  # 3B pencerenin yenilenmesi (çizim kendi iş parçacığında, 
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
 IDLE_COLOR = "#546e7a"  # bağlı değilken şeridin rengi
 SIM_COLOR = "#6a1b9a"  # sim kipinin rengi (mor): bağlantı satırı ve görüntünün etiketi
+GO_COLOR, STOP_COLOR = "#2e7d32", "#ef6c00"  # haritalamanın düğmesi: başla yeşil, durdur turuncu
 TITLE = "Kâşif · yer istasyonu"
 KEYS_HELP = (
     "Klavye (kumanda Mod 2): ↑/↓ ileri-geri · ←/→ yana · W/S yüksel-alçal · A/D dön · R/F gimbal · T kalkış · "
@@ -277,6 +278,7 @@ class Controls:
     sim: tk.Checkbutton  # sol üstte sim kipi
     connect: tk.Button
     message: tk.Label  # bağlantı satırının iletisi
+    mapping: tk.Button  # haritalamaya başla / durdur
     scan: tk.Button
     explore: tk.Button
     release: tk.Button
@@ -320,7 +322,7 @@ def build(
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
     lines.pack(fill="x", padx=10, pady=(4, 6))
-    scan, explore, release, said = _pilot_row(root, console)
+    mapping, scan, explore, release, said = _pilot_row(root, console)
     tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
     keys = _bind_keys(root, console, said, confirm)
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
@@ -340,13 +342,17 @@ def build(
         lines.config(text="\n".join(view.lines))
         refresh_bar()
         session = console.session
+        on = session is not None and session.station.mapping_on
+        mapping.config(text="Haritalamayı durdur" if on else "Haritalamaya başla", bg=STOP_COLOR if on else GO_COLOR)
         if session is not None and session.manual is not None:
             session.manual.beat()  # pencere yaşıyor: basılı tuşlar geçerli
         root.title(TITLE if session is None else f"{TITLE} · {session.title}")
         root.after(REFRESH_MS, tick)
 
     tick()
-    return Controls(shown, drawn, strip, text, lines, sim, connect, message, scan, explore, release, said, keys)
+    return Controls(
+        shown, drawn, strip, text, lines, sim, connect, message, mapping, scan, explore, release, said, keys
+    )
 
 
 def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], None], **options: Any) -> tk.Button:
@@ -435,8 +441,11 @@ def _pilot(console: Console) -> Pilot | None:
     return None if session is None else session.pilot
 
 
-def _pilot_row(root: tk.Tk | tk.Toplevel, console: Console) -> tuple[tk.Button, tk.Button, tk.Button, tk.Label]:
-    """Otopilotun satırı: "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak" ve ileti."""
+def _pilot_row(
+    root: tk.Tk | tk.Toplevel, console: Console
+) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
+    """Uçuşun satırı: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
+    gidince başlatır, istediğinde durdurur), "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak", ileti."""
     row = tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
     said = tk.Label(row, anchor="w")
@@ -455,6 +464,17 @@ def _pilot_row(root: tk.Tk | tk.Toplevel, console: Console) -> tuple[tk.Button, 
             return
         tell(lambda pilot: pilot.explore(mode.get(), amount))
 
+    def toggle() -> None:
+        session = console.session
+        if session is None:
+            said.config(text="Önce köprüye bağlan ya da sim kipini aç.")
+            return
+        on = not session.station.mapping_on
+        session.station.set_mapping(on)
+        said.config(text="Haritalama başladı." if on else "Haritalama durdu: harita olduğu gibi kalır.")
+
+    mapping = _button(root, row, "Haritalamaya başla", toggle, bg=GO_COLOR, fg="white", width=18)
+    mapping.pack(side="left", padx=(0, 12))
     scan = _button(root, row, "Tarama", lambda: tell(Pilot.scan))
     scan.pack(side="left")
     tk.Label(row, text="  ").pack(side="left")
@@ -477,7 +497,7 @@ def _pilot_row(root: tk.Tk | tk.Toplevel, console: Console) -> tuple[tk.Button, 
 
     _button(root, row, "3B harita", open_map).pack(side="left", padx=(0, 8))
     said.pack(side="left")
-    return scan, start, release, said
+    return mapping, scan, start, release, said
 
 
 def _bind_keys(

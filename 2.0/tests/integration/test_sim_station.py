@@ -1,6 +1,7 @@
 """İstasyonun sim kipi (kasif.sim.run.station_session; docs/SIM_ISTASYONU.md): drone odanın seçilen noktasında yerde
-başlar; klavyeyle kalkar ve ileri uçar; harita ideal algıyla çizilir; oturum kapanınca günlükler ve anahtar karelerin
-hataları yazılır, sanal köprü kapanır. Ekran kartı gerekmez."""
+başlar; haritalama yerde başlatılınca kalkış bitmeyi bekler; klavyeyle kalkar ve ileri uçar; zincir tek parça kalır;
+harita ideal algıyla çizilir; oturum kapanınca günlükler ve anahtar karelerin hataları yazılır, sanal köprü kapanır.
+Ekran kartı gerekmez."""
 
 from __future__ import annotations
 
@@ -32,8 +33,12 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
     bridge = line.sim.bridge
     try:
         assert not bridge.drone.flying  # yerde, motorlar kapalı
+        assert line.station.status().mapping == "kapalı"  # canlı uçuşta pilot başlatır
+        line.station.set_mapping(True)  # yerde basıldı: kalkış bitince başlar
+        wait_for(lambda: line.station.status().mapping == "bekliyor", 5.0)
         line.manual.takeoff()
         wait_for(lambda: bridge.drone.flying and bridge.drone.climb_to is None, 20.0)
+        wait_for(lambda: line.station.status().mapping == "açık", 5.0)
         start = bridge.drone.position.copy()
         line.manual.press("Up")
         deadline = time.monotonic() + 2.0
@@ -64,6 +69,7 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
         assert card.startswith("Karne: süre ")
         assert "çarpışma 0" in card
         assert "zincir kopması 0" in card
+        assert line.station.status().segments == 1  # yerdeki ve kalkıştaki kareler zinciri koparmadı (2026-12-18)
     finally:
         line.close()
     assert bridge.collisions == 0

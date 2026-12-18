@@ -306,8 +306,15 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         assert text.startswith("Otopilot: kapalı\nKlavye: serbest")
         assert "anahtar kare" in text
         assert hand.beats >= 1  # pencere yaşıyor
-        controls.scan.invoke()
+        assert str(controls.mapping["text"]) == "Haritalamayı durdur"  # kayıtta haritalama açık başlar
+        controls.mapping.invoke()
+        assert str(controls.said["text"]) == "Haritalama durdu: harita olduğu gibi kalır."
+        assert not line.station.mapping_on
+        settle(top)
+        assert str(controls.mapping["text"]) == "Haritalamaya başla"
+        controls.scan.invoke()  # otopilot haritalamayı da açar
         assert str(controls.said["text"]) == "Tarama başladı: bulunduğu yerde 360."
+        assert line.station.mapping_on
         controls.release.invoke()
         assert str(controls.said["text"]) == "Otopilot bırakıldı."
         controls.explore.invoke()

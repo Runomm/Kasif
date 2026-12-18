@@ -19,7 +19,7 @@ from kasif.engine_process import EngineError
 from kasif.evaluation import camera_rotation
 from kasif.fake_engine import FakeEngine
 from kasif.selector import Keyframe
-from kasif.source import RecordingSource
+from kasif.source import Frame, RecordingSource
 
 FRAMES = 120
 DEG_PER_FRAME = 0.6  # 18°/s: seçicinin dönüş sınırının altında
@@ -319,3 +319,45 @@ def test_live_engine_does_not_patch_a_broken_chain(flight: recording.Recording) 
         line.process(key)
     assert line.status().segments == 1
     assert not line.status().paused
+
+
+def test_mapping_switch_starts_and_stops_the_keyframes(flight: recording.Recording) -> None:
+    """Haritalamanın düğmesi (sahibinin isteği, 2026-12-18): kapalıyken anahtar kare yok; açılınca ilk iyi kare anahtar
+    kare olur; durunca yine yok."""
+    frames = list(RecordingSource(flight))
+    plain = station.Settings(mapping=False, carry=False)
+    line = station.Station(FakeEngine(pose), lambda: 0.0, settings=plain)
+    assert [key for frame in frames[:40] for key in line.push(frame)] == []
+    assert line.status().mapping == "kapalı"
+    assert not line.mapping_on
+    line.set_mapping(True)
+    keys = [key for frame in frames[40:80] for key in line.push(frame)]
+    assert keys
+    assert keys[0].reason == "ilk"
+    assert line.status().mapping == "açık"
+    line.set_mapping(False)
+    assert [key for frame in frames[80:] for key in line.push(frame)] == []
+    assert line.status().mapping == "kapalı"
+
+
+def test_live_flight_maps_only_in_the_air(flight: recording.Recording) -> None:
+    """Yer koruması (canlı uçuşta): yerdeki, kalkıştaki (yükselirken) ve alçaktaki kareler anahtar kare olmaz; drone
+    yerden 0,5 m yükselip havada durunca harita başlar, inince yine bekler (2026-12-18: yedi sim oturumunun hepsinde
+    zincir yerdeki kareyle başlayıp kalkıştan sonra koptu)."""
+    frames = list(RecordingSource(flight))
+    line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(airborne=True, carry=False))
+
+    def at(frame: Frame, flying: bool, tof: float, climb: float = 0.0) -> Frame:
+        return dataclasses.replace(frame, flying=flying, tof=tof, velocity=(0.0, 0.0, -climb))
+
+    parked = [at(f, False, 0.0) for f in frames[:20]]
+    rising = [at(f, True, 0.3 + 0.04 * k, climb=0.5) for k, f in enumerate(frames[20:40])]
+    low = [at(f, True, 0.3) for f in frames[40:50]]  # havada duruyor ama alçak
+    hover = [at(f, True, 1.2) for f in frames[50:90]]
+    landed = [at(f, False, 0.0) for f in frames[90:]]
+    assert [key for frame in parked + rising + low for key in line.push(frame)] == []
+    assert line.status().mapping == "bekliyor"
+    assert [key for frame in hover for key in line.push(frame)]
+    assert line.status().mapping == "açık"
+    assert [key for frame in landed for key in line.push(frame)] == []
+    assert line.status().mapping == "bekliyor"

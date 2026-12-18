@@ -81,13 +81,23 @@ def box() -> rooms.Site:
     return rooms.Site.open(rooms.find("kutu"), Path("yok"))
 
 
+class FakeStation:
+    def __init__(self) -> None:
+        self.mapping_on = False
+
+    def set_mapping(self, on: bool) -> None:
+        self.mapping_on = on
+
+
 def test_pilot_scans_explores_and_releases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(session, "Autopilot", FakeAutopilot)
-    pilot = session.Pilot(None, None, object(), tmp_path / "otopilot.jsonl")  # type: ignore[arg-type]
+    station = FakeStation()
+    pilot = session.Pilot(station, None, object(), tmp_path / "otopilot.jsonl")  # type: ignore[arg-type]
     assert pilot.summary() == "Otopilot: kapalı"
     assert pilot.stop() == "Otopilot uçmuyor."
     assert "0,5–30" in pilot.explore("360", 45.0).replace(".", ",")
     assert pilot.explore("curious", 2.5) == "Keşif başladı: curious kipi, 2.5 dakika."
+    assert station.mapping_on  # otopilot haritalamak için uçar: haritalamayı açtı
     assert pilot.current is not None
     current = cast(FakeAutopilot, pilot.current)
     assert (current.duration_s, current.mode) == (150.0, "curious")

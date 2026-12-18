@@ -337,3 +337,15 @@ def test_broken_chain_pauses_the_map() -> None:
     broken = status(paused=True)
     assert codes(Supervisor().check(broken)) == {"zincir": "uyarı"}
     assert codes(Supervisor(AUTONOMOUS).check(broken))["zincir"] == "dur"
+
+
+@pytest.mark.parametrize(
+    ("state", "start"), [("kapalı", "Haritalama kapalı"), ("bekliyor", "Haritalama kalkış bitince")]
+)
+def test_mapping_off_is_one_warning_instead_of_map_rules(state: str, start: str) -> None:
+    """Haritalama kapalıyken (pilotun düğmesi; kalkış bitmeden de) harita, konum ve engel kuralları işlemez: konum
+    çok eski ve engel dibinde olsa da tek bir uyarı."""
+    lost = status(mapping=state, lost_ms=60_000.0, queue=9, wait_ms=9_000.0)
+    verdict = Supervisor().check(lost, wall_clearance, wall_state)
+    assert codes(verdict) == {"harita kapalı": "uyarı"}
+    assert verdict.findings[0].text.startswith(start)

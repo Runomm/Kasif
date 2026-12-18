@@ -47,6 +47,7 @@ class Frame:
     # Ara değerlenmez: karenin anından önceki son telemetrinin değeri (köprü 3.0.0; eski kayıtlarda None)
     sticks: tuple[float, float, float, float] | None = None  # kumanda çubukları (protocol.Telemetry.sticks)
     positioning: str | None = None  # DJI'ın konum kaynağı
+    flying: bool | None = None  # drone havada mı (DJI'ın söylediği; canlı uçuşta haritalama yalnız havada)
 
     def rgb(self) -> npt.NDArray[np.uint8]:
         """Renkli görüntü (yükseklik × genişlik × 3). Çevirme ~1 ms sürer; yalnız kullanılacak kare çevrilir."""
@@ -204,6 +205,7 @@ class Assembler:
             tof=None if tof is None else tof[0],
             sticks=None if latest is None else latest.sticks,
             positioning=None if latest is None else latest.positioning,
+            flying=None if latest is None else latest.flying,
         )
 
 

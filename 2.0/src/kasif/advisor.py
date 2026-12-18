@@ -57,13 +57,15 @@ class Advisor:
 
     def advise(self, status: Status, autonomous: bool = False) -> list[Advice]:
         """Durumun öğütleri; autonomous: otopilot uçuruyor (ölçek öğüdü pilota iş vermez)."""
-        out = []
+        out: list[Advice] = []
         turned = status.rejected.get("dönüş", 0)
         if turned > self._turns[0]:
             self._turns = (turned, status.t)
         rate = self._rate(status.telemetry)
         if not math.isnan(rate):
             self.turn_dps = rate
+        if status.mapping != "açık":  # haritalama kapalı (pilotun düğmesi) ya da kalkış bitmedi: öğüt haritanın içindir
+            return out
         if rate > TURN_DPS or status.t - self._turns[1] <= RECENT_MS:
             shown = f" ({self.turn_dps:.0f}°/s)" if not math.isnan(self.turn_dps) else ""
             out.append(
