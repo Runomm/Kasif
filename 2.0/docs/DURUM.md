@@ -361,7 +361,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
         uygulandı (2026-12-16; 6c).
      6a. [x] Keşfin iki sorunu incelendi (2026-12-16; "Sahibin kararları (2026-12-16)"): ideal algıdaki dönüş yolu ve
         13 cm düzeldi; Nested'le ikinci durak yokluğu sahnenin ve sahte yakın engellerin sonucu (karar bekliyor).
-     6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak.
+     6b. [ ] Pazartesi (2026-12-21) sunumu: sahibi projeyi sunacak. `PROJE.html` ve `PROJE.pdf` 17 Aralık hâlinde;
+        eksikleri (Claude, 2026-12-18 gece): test sayısı (680 → 767), yeni istasyon (sim kipi, klavye, haritalama
+        düğmesi, 3B harita) ve ilk uçuşun yeni sırası (önce açık alan, sonra oda).
      6c. [x] 12b (onaylandı ve uygulandı, 2026-12-16; [OTOPILOT](bilesenler/OTOPILOT.md)): IMU sınaması, tavana
         +10°'de bir kez yeniden bakış, yine tutmazsa o tavan atlanır; sınama geçmezse bırakma. Kapı: 622 test
         (`data\araclar\simulasyon\kapi_12b.log`). 30°/s Nested taramasında (`20261216_150720`) alarm çıkmadı;
@@ -2223,6 +2225,9 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
   3. Uçuş planı uygun mu ([UCUS_PLANI](UCUS_PLANI.md))? "Yeni harita" ve U (GPS'siz kalkış) Claude'un eki: kalsın mı?
   4. `claude/ucus-tarama` dalı ve kopyası silinsin mi ("Git")?
+- **`claude-mem` eklentisi Kâşif'te kapansın mı?** (2026-12-18 gece) Claude'un her araç çağrısını ~0,3 s bekletiyor
+  (17 Aralık'tan beri 1.866 çağrı); 2.0'da içinde hiç arama yapılmadı. Claude kapatmadı: oturumların kaydını tutuyor,
+  kararı ve kapatması sahibinde (çalışma kopyasında `claude plugin disable claude-mem@thedotmack --scope project`).
 - [x] **Gece bulguları (2026-12-17):** dördü de karara bağlandı ("Sahibin kararları (2026-12-17)"): düzleme uzaklık
   (b) şimdiden, taşıma gerçek uçuşta açık, soru 3 onaylandı. (a) seçeneği (otopilot duruşta yeni kare ister)
   gerekmedi.
