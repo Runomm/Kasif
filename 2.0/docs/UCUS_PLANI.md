@@ -79,12 +79,19 @@ araba, çalı). Rüzgâr hafif. Alacakaranlık değil: aşağı bakan kamera ı�
 | A1 | Kumandayla kalk, 1,5 m'de 30 s dur | 2 s sonra kamera 30° iner ve döner (fark ölçümü); drone kaymaz |
 | A2 | Klavye: ↑ ↓ ← → A D W S, her biri ~1 s | Her tuş doğru yöne; bırakınca drone durur |
 | A3 | Frenler: ↑ basılıyken (a) kumandanın çubuğu, (b) Boşluk, (c) Duraklat | Üçünde de hemen bırakır; klavye geri almaz |
-| A4 | Kamerayı yere eğ (F'ler, −40°), "Haritalamaya başla", A ya da D ile yavaşça dön | "Ölçek bekleniyor" ~5 bakışta kalkar, harita çizilir |
+| A4 | **Önce** kamerayı yere eğ (F'ler, −40°), **sonra** "Haritalamaya başla", A ya da D ile yavaşça dön | "Ölçek bekleniyor" ~5 bakışta kalkar, harita çizilir |
 | A5 | "Tarama" (yerinde 360, ~1–2 dk) | Biter; drone yerinde kalır (± 0,5 m); "1 parça" |
 | A6 | İkinci bir Tarama başlat, ortasında Boşluk | Hemen bırakır |
 | A7 | Klavyeyle 2 m'ye çık; yine Tarama | Harita büyür; nesnelerin uzaklığı gözle doğru |
 | A8 | İstersen "Keşif", curious, 2 dk | Gider, bakar, başlangıca döner |
 | A9 | L ile iniş; drone isterse yeniden L | İner; kayıt ve günlükler klasörde |
+
+**Haritanın iki altın kuralı** (4 Aralık'ın uçuşu bugünkü istasyona oynatılarak öğrenildi: ikisine de uyulmamıştı,
+210 saniyeden haritaya tek küp çıkmadı):
+1. **Yere bakarak başla.** Ölçek, zemin kadrajdayken ToF'la doğrulanır; o ana dek harita çizilmez. Ufka bakarak uçmak
+   haritayı hiç başlatmaz. Doğrulandıktan sonra ufka da bakılabilir.
+2. **Kamerayı birden çevirme.** Art arda iki bakış 45°'den uzaksa zincir kopar. Kumandanın tekerleği hızlıdır; F ve R
+   güvenlidir (10°, 1 s'de).
 
 Dışarıda beklenenler: gökyüzüne bakan kareler haritaya bir şey eklemez; 6 m'den uzağı çizilmez; uzak ve düz sahnede
 Nested uzaklığı 2–3 kat yanlış bulabilir (DURUM, Faz 3 madde 6).
@@ -111,7 +118,8 @@ yerine ~0,7 m; DURUM, "Sahte engeller"). Keşif yolu kapalı sanıp erken döneb
 | Olan | Yapılacak |
 |---|---|
 | Drone beklenmedik hareket ediyor | Kumandanın çubuğunu it: klavye ve otopilot o an bırakır |
-| "Zincir koptu" | Son bilinen yere yavaşça bak; bağlanmazsa haritalamayı durdur, yeni yerde başlat |
+| "Zincir koptu" | Son bilinen yere yavaşça bak; ~15 s'de bağlanmazsa kamerayı yere eğ, "Yeni harita" |
+| "Ölçek bekleniyor" kalkmıyor | Zemin kadrajda mı (kamera −30°'den aşağıda), drone dönüyor mu? Düz, engebesiz bir yere git |
 | "Bağlantı koptu" | Kumandayla uç; istasyon kendiliğinden yeniden bağlanır |
 | "Harita geride" | Dur, bekle; sürerse daha yavaş dön |
 | Pencere dondu | Klavye 0,3 s'de bırakır; kumandayla in |

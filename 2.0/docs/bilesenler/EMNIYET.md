@@ -79,6 +79,10 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   Kâşif bunlardan önce davranır: 0,7 m'de uyarır, otonomda alçalmaya izin vermez.
 - **Uçmuyorken** (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır: masada haritanın geride kalması tehlike
   değil.
+- **Haritalama kapalıyken** (pilotun düğmesi; kalkış bitene dek de; 2026-12-18) harita, konum ve engel kuralları
+  işlemez: bakılacak harita yok. Tek bir uyarı bunu açıkça söyler ("Haritalama kapalı: konum ve engeller izlenmiyor"),
+  bağlantı, batarya ve alttaki boşluk yine denetlenir. Yeni harita başlayınca (ilk karesi gelene dek) konum kuralı da
+  susar.
 - **Elle uçuşta komut yok:** pilot karar verir; DJI'ın kendi korumaları da sürer. Düzey yalnız gösterilir.
 
 Seçilmeyen: hız sınırını engel uzaklığına göre sürekli ayarlamak (ör. uzaklık × katsayı). Otonom uçuşun planlayıcısı

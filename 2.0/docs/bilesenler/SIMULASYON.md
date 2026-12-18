@@ -20,7 +20,8 @@ koşunun gerçek değerleri günlüğe yazılır ve analiz edilir.
     m, bölme duvarında 2,2 m'lik geçiş, bir masa ve bir dolap; çok duraklı keşfin sınaması);
   - başlangıç yeri (kuzey-doğu-aşağı, m) ve yönü;
   - köprü anahtarı;
-  - yer istasyonundan komutlar (`cmd`: gimbal, dur, sanal çubuk aç ve kapa, kalkış, iniş) ve sanal çubuk (`stick`).
+  - yer istasyonundan komutlar (`cmd`: gimbal, dur, sanal çubuk aç ve kapa, kalkış, iniş, GPS'siz kalkış izni) ve
+    sanal çubuk (`stick`).
 - **Çıktı:**
   - köprünün telemetrisi (10 Hz) ve H.264 video (10 kare/s, 1280 × 720), sözleşme 3'le, imzalı;
   - gerçek değerlerin günlüğü (`gercek.jsonl`): her karede dronun yeri, yönü, gimbali, hızı; komutlar ve
@@ -59,7 +60,8 @@ flowchart LR
     - hız, yükseklik ve ToF 0,1'lik adımla verilir;
     - ToF algılayıcısı kameranın 2,3 cm altında (gerçek drone'da ölçüldü, `TOF_OFFSET_M`; 2026-12-16'ya dek kameranın
       tam altındaydı ve ölçek bu farkı boşuna ekliyordu);
-    - ToF 8 m'den uzakta ölçmez.
+    - ToF 8 m'den uzakta ölçmez;
+    - sanal çubuğun açık olup olmadığı da gelir (`vs.on`): klavye ve otopilot kapanmasını buradan görür.
   - Drone konumunu kopyalar. 2026-12-16'ya dek verilen başlangıç dizisini yerinde değiştiriyordu; rapor haritayı
     drone'un son yerine göre ölçüyordu. O güne dek keşif koşularının "haritanın gerçek yüzeye uzaklığı" geçersizdir
     (yerinde taramalar etkilenmedi). Rapor artık istasyonun dünyasını ilk anahtar karenin gerçek yerine oturtur
@@ -115,6 +117,27 @@ Sanal köprü, istasyon (canlı hat), emniyet bekçisi ve otopilot aynı süreç
 
 Günlükler ve özet `data/simulasyon/kosular/<an>/` altında: `gercek.jsonl`, `izleme.jsonl` (istasyonun durumu),
 `emniyet.jsonl`, `otopilot.jsonl`, `ozet.txt`, `kapsama.csv` (saniye, bilinen alan), `kareler.csv`.
+
+### İstasyonun sim kipi (`kasif.sim.run.station_session`; sahibinin isteği, 2026-12-17)
+
+Sahibi gerçek uçuştan önce aynı istasyonla simülasyonda uçar ("F-16 pilotları gibi"; [SIM_ISTASYONU](../SIM_ISTASYONU.md)).
+Pencerede "Sim modu" işaretlenince ([ARAYUZ](ARAYUZ.md)):
+
+1. Oda ve kalkış noktası seçilir (`kasif.sim.rooms`: oda kataloğu, üstten plan, noktanın denetimi: zeminde, çevresi 0,5 m
+   boş, üstü en az 2 m).
+2. Sanal drone o noktada, yerde, motorları kapalı başlar; sanal köprü aynı süreçte, işletim sisteminin verdiği boş
+   kapılarda çalışır. Oturum ona gerçek köprüye bağlanır gibi bağlanır: aynı hat, aynı Nested, aynı emniyet.
+3. Pilot klavyeyle kalkar ve uçar ([ELLE_UCUS](ELLE_UCUS.md)) ya da otopilotu başlatır.
+
+- **Karne** (`Scorecard`; durum satırlarının başında): süre, drone'un gerçek yolu, uçuş yüksekliğinde bilinen alan,
+  haritanın engel hücrelerinin gerçek yüzeye uzaklığı (ortanca ve %90), sahte engel payı (gerçek yüzeye 20 cm'den uzak
+  hücre), çarpışma, zincir kopması. Oyundaki gibi bir geri bildirim; 5 s'de bir ölçülür. Hücreler 10 cm'lik olduğu için
+  kaba; anahtar karelerin kesin hataları oturum kapanınca `kareler.csv`'de.
+- **3B harita** penceresinde odanın gerçek modeli ve drone'un gerçek yeri de çizilir (`kasif.view3d`): istasyonun
+  sandığıyla arasındaki fark gözle görülür.
+- **Günlükler:** `data/simulasyon/istasyon/<an>_<oda>/` (gerçek değerler, izleme, emniyet, otopilot, elle uçuş).
+- **Odalar** (sahibinin kararı, 2026-12-18): kendi kurduğumuz sentetik odalar (kutu, iki oda, doğal dokulu ev, eşyalı
+  büyük oda) yanıltıcı, kaldırılacak; ICL gibi gerçekçi sahneler kalır (DURUM, "Şimdi sıradaki" 3 ve 4).
 
 ### Hatanın analizi (`kasif.sim.analysis`; Faz 7d)
 
@@ -182,7 +205,8 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
 
   Kareler sırayla izlenince haritanın oluşması görülür. Videoya çevirmek sahibinin onayıyla (onaylandı, 2026-12-16;
   `data\araclar\gorsel\video.py`, `data\sunum_video\`).
-- **Üç boyutlu çizim** (`render_3d`; `--ciz3b KOŞU --sahne SAHNE`; sahibinin isteği, FUEL'in Rviz görüntüsü gibi):
+- **Üç boyutlu çizim** (`render_3d`; `--ciz3b KOŞU --sahne SAHNE`; sahibinin isteği, FUEL'in Rviz görüntüsü gibi;
+  çizici istasyonun canlı 3B penceresiyle ortak: `kasif.view3d.Renderer`):
   yukarıdan eğik sabit bir bakış (`gorsel3b/`). Sahnenin gerçek modeli tavansız, yarı saydam gri; istasyonun her
   andaki haritası yüksekliğe göre renkli 10 cm'lik küpler (zeminden 2 m'nin üstü kesilir: Nested'in tavanı gerçek
   tavandan alçak çıkabilir, ICL'de 2,3 m); drone'un gerçek yolu ve kameranın görüş konisi. Çizici Open3D'nin

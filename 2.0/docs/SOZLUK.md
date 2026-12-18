@@ -159,6 +159,7 @@ Projede geçen terimler, basit anlatımla.
 | Yanlış güven | Haritanın "en yakın engel en az r" dediği bir noktada engelin gerçekte r − 10 cm'den yakın olması (Faz 4c'nin ölçüsü). |
 | Yarış durumu (race condition) | İki iş parçacığı aynı veriye aynı anda dokununca sonucun hangisinin önce davrandığına bağlı olması. Köprüde bir örneği var (bulgu K7). |
 | Yatay denetim | Zincirin denetimi (karar 0011, Faz 6): iki kare boyunca DJI konum tutuyorsa (güvenilir kaynak, sağ çubuk ortada) Nested drone'u 0,4 m'lik çemberin (ve kameranın dönüş payının) dışına çıkaramaz ([ZINCIR](bilesenler/ZINCIR.md)). |
+| Yeni harita | Pilotun düğmesi: şimdiki harita bırakılır, buradan baştan başlanır. Haritaya hiçbir şey çizilmeden zincir koparsa istasyon bunu kendisi yapar ([ISTASYON](bilesenler/ISTASYON.md)). |
 | Yeniden izdüşüm hatası | Bilinen bir noktanın (ör. tahta köşesi) kamera modeliyle hesaplanan görüntü yeri ile görüntüde bulunan yeri arasındaki fark, piksel. Kalibrasyonun ne kadar tuttuğunu söyler. |
 | Yerel inceltme | Curious kipinde global turun ilk birkaç kümesinin bakış noktalarını, toplamı en ucuz olacak biçimde yeniden seçmek (FUEL) ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Yön çapası | Poz grafiğinde her anahtar karenin yönünü (dünyanın yukarısı çevresindeki dönüşü) DJI'ın pusulasına bağlayan yay; uçuş boyunca biriken dönme kaymasına karşı. Pusula iç mekânda yer yer şaşar: yay gürbüz (Huber). Faz 5'te döngü kapamayla birlikte denendi (sahibinin isteği). |

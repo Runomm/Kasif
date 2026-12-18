@@ -17,7 +17,7 @@ Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları. Ayrınt
 │ Emniyet şeridi: DUR: Bağlantı koptu …  (renkli) │
 │ • öteki gerekçeler   → pilot öğütleri          │
 │ Durum satırları: (simde karne), otopilot, klavye, bağlantı, yükseklik, harita… │
-│ [Haritalamaya başla] [Tarama] [Keşif] ○360 ○curious [5] dk [Bırak] [3B harita] │
+│ [Haritalamaya başla] [Yeni harita] [Tarama] [Keşif] ○360 ○curious [5] dk [Bırak] [3B harita] │
 │ Klavyenin yardımı                              │
 └───────────────────────────────────────────────┘
 ```
@@ -58,6 +58,9 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
 - **Uçuşun satırı** (altta):
   - **Haritalamaya başla / durdur** (sahibinin isteği, 2026-12-18): canlı uçuş haritalama kapalı başlar; pilot
     haritalamak istediği yere gidince açar ([ISTASYON](ISTASYON.md)). Yerde basılırsa kalkış bitince başlar.
+  - **Yeni harita** (2026-12-18): eskisini bırakıp buradan baştan başlar; istasyonu kapatmak gerekmez. Zincir kopup
+    bağlanamayınca ya da yanlış yerde başlanınca işe yarar ("durdur, başlat" zinciri sıfırlamaz). Harita doluysa onay
+    sorar; otopilot uçarken çalışmaz (yolu şimdiki haritaya göre).
   - **Tarama:** bulunduğu yerde tek 360; drone yerinden gitmez. **Keşif:** kip (360 ya da curious) ve süre.
     **Bırak:** otopilot bırakır. Otopilot başlarken haritalamayı kendisi açar.
   - **3B harita:** ayrı pencere (`kasif.view3d`): haritanın küpleri, yol, kameranın konisi; simde odanın gerçek modeli

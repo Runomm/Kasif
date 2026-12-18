@@ -30,7 +30,8 @@ flowchart LR
   - `Status`: her verinin yaşı (son kare, son telemetri, haritadaki son kare, sıradaki en eski kare), bir karenin
     işlenme süresi ve parçaları (zincir, döngü, harita), sıra, konumun yaşı ve son bilinen yer (doğu, kuzey, yukarı),
     bakış yönü, zincirin parçası, kapanan döngü, seçicinin ret sayaçları, motor hataları, yeniden bakılacak yönler,
-    ölçeğin hazır olup olmadığı (`scale_ready`) ve ToF'un son kabul edilen ölçümünün yaşı (`scale_age_ms`).
+    ölçeğin hazır olup olmadığı (`scale_ready`) ve ToF'un son kabul edilen ölçümünün yaşı (`scale_age_ms`),
+    haritalamanın düğmesi (`mapping`: açık, bekliyor, kapalı), haritanın kaç kez baştan başladığı (`restarts`).
   - Haritanın sorguları: `clearance` (en yakın engele uzaklık, m), `state` (boş, dolu, bilinmiyor), `overview`
     (üstten görünüş için engeller ve yol), `preview` (son kare).
   - İzleme günlüğü (JSONL, 0,5 s'de bir `Status`): ölçüm için.
@@ -41,9 +42,24 @@ flowchart LR
   işler. Kuyruk kare atmaz: zincir ardışık anahtar karelerin ortak görüşüne dayanır; atılan kare zinciri koparırdı.
   Geride kalış, sıradaki karenin bekleyişiyle ölçülür ve emniyete gider.
 - **Zaman köprünün saatiyle:** karenin anı köprünün saatindedir (`Frame.t`); "şimdi" de öyle. Yaş = şimdi − an.
+- **Haritalamanın düğmesi** (sahibinin isteği, 2026-12-18; `set_mapping`, `Settings.mapping`): canlı uçuşta kapalı
+  başlar; pilot haritalamak istediği yere gidince açar, istediğinde durdurur. Durunca yeni anahtar kare alınmaz, harita
+  olduğu gibi kalır. Yeniden açılınca zincir kaldığı yerden sürer: başka yerde açılırsa yeni kısım bilinen bir yeri
+  görünce bağlanır. Otopilot başlarken kendisi açar. Kayıtta ve ölçümde açık başlar.
+- **Yer koruması** (`Settings.airborne`, canlı uçuşta açık): yerdeki ve kalkıştaki kareler anahtar kare olmaz. Harita,
+  drone yerden 0,5 m yükselip dikey hızı 0,15 m/s'nin altına inince başlar; inince yeniden bekler. Neden: sahibinin yedi
+  sim oturumunun yedisinde zincir yerdeki kareyle başlayıp kalkıştan sonra koptu (2026-12-18).
 - **Zincir koparsa** (sahibinin kararı, 2026-12-13): canlı motorda parça köprüsü yok. Yeni parça bir döngüyle eski
   haritaya bağlanana kadar haritaya girmez (`Status.paused`); konumun yaşı büyür, bekçi uyarır (otonomda durdurur).
   Eski kayıtların haritası kayıt motoruyla (`scripts/harita.py`) çıkarılır, orada köprü sürer.
+- **Harita baştan başlar** (2026-12-18), iki durumda:
+  - **Çizilmeden kopan zincir:** haritaya henüz tek kare çizilmemişken (ör. ölçek doğrulanmadan) zincir koparsa harita
+    kopan kareyle baştan başlar. Yukarıdaki kural çizilmiş haritayı korur; çizilmiş bir şey yokken korunacak da yok.
+    Gerçek örnek: 4 Aralık'ın dış mekân uçuşu (D) bugünkü istasyona oynatılınca zincir üçüncü karede koptu (kamera
+    yere dikken birden ufka kalktı) ve 210 saniyelik uçuştan haritaya tek küp çıkmadı; hat boş bir haritaya
+    bağlanmayı bekliyordu.
+  - **Pilot isteyince** (`renew`, "Yeni harita" düğmesi): eski harita bırakılır, sonraki ilk iyi kare yeni haritanın
+    ilk karesidir. Sıradaki eski kareler ve motorun o an hesapladığı kare yeni haritaya girmez.
 - **İlk bayrak** (sahibinin kararı, 2026-12-17): ölçek çapalardan taşınır ve uçuşun başında ToF'la doğrulanana dek
   (`Scale.ready`; [OLCEK](OLCEK.md)) harita çizilmez. Zincir, konum ve poz grafiği sürer; yalnız kareler haritaya
   işlenmez, sonra da işlenmez (yanlış boyda olabilirlerdi). Otopilot kalkışta yere bakarak doğrulatır
@@ -60,6 +76,7 @@ flowchart LR
 ## Önemli işlevler
 
 - `Station.push` (giriş), `Station.process` (harita), `Station.status` (her yerden).
+- `Station.set_mapping`, `Station.renew`: pencerenin "Haritalamaya başla / durdur" ve "Yeni harita" düğmeleri.
 - `Station.clearance`, `Station.state`: haritada doğu-kuzey-yukarı noktalarla sorgu (harita KDA'dadır;
   `replay.NED_TO_UP` çevirir). `clearance`'ın `shore` seçeneği: bilinen bölgenin kıyısı da engel mi (emniyet durulan
   noktada kıyıyı saymaz; [EMNIYET](EMNIYET.md)); `band`: kıyı yalnız noktanın yüksekliğinin ±band içinde (emniyetin
@@ -86,8 +103,9 @@ flowchart LR
 
 `Settings`: seçicinin kipi (canlıda `LIVE`), ToF, ölçeğin çapalardan taşınması (`carry`; açık: simülasyonda
 2026-12-15'ten, gerçek uçuşta 2026-12-17'den, sahibinin kararları; [OLCEK](OLCEK.md)), döngü kapamanın ayarları,
-harita renkleri.
-`JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m).
+harita renkleri, haritalamanın ilk hâli (`mapping`) ve yer koruması (`airborne`).
+`JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m), `AIRBORNE_M` (0,5 m), `SETTLED_MPS`
+(0,15 m/s).
 
 ## Hata durumları
 
@@ -95,7 +113,11 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 
 ## Testler
 
-`tests/unit/test_station.py` (16 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+`tests/unit/test_station.py` (21 test), yapay uçuş kaydıyla (kutu oda, dönen gimbal) ve sahte motorla:
+- haritalamanın düğmesi: kapalıyken anahtar kare yok, açılınca ilk iyi kareyle başlar, durunca yine yok;
+- yer koruması: yerdeki, yükselen ve alçaktaki drone'dan kare alınmaz, inince yine beklenir;
+- çizilmeden kopan zincirde harita baştan başlar, çizilmiş harita korunur; "Yeni harita" eskisini bırakır, sıradaki
+  eski kareler ve işlenmekte olan kare yenisine girmez;
 - ölçüm kipi ölçeği yalnız ToF'lu kayıtta kullanır (yerdeki 0 okuma ToF sayılmaz);
 - ölçeğin taşınması kendiliğinden açık, ayarla kapanır; ilk bayrak doğrulanmadan harita çizilmez (zincir sürer), sonra
   çizilir, önceki kareler hiç çizilmez (yapay kayıtta ToF yok: ilk bayrağın konusu olmayan testler taşımasız);
@@ -151,4 +173,6 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
   0,2–0,8 s tutar ([ALT_HARITA](ALT_HARITA.md), "Sorguların önbelleği").
 - Canlı köprüyle, yani gerçek uçuşta denenmedi; ölçüm kaydın gerçek hızda oynatılmasıyla
   ([UCUS_PLANI](../UCUS_PLANI.md)).
+- "Yeni harita" eskisini bellekte tutmaz: uçuşta iki harita arasında geri dönülemez. Kayıt sürdüğü için eski harita
+  sonradan kayıttan kurulabilir.
 - TensorRT denendi; öneri PyTorch'ta kalmak ([MOTOR](MOTOR.md), "Işın kolu ve TensorRT denemesi").

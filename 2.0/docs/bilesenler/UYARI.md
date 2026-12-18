@@ -27,6 +27,8 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
 
 ## Nasıl çalışır
 
+- **Haritalama kapalıyken öğüt yok** (pilotun düğmesi; kalkış bitene dek de; 2026-12-18): öğütlerin hepsi haritanın
+  içindir. Bekçi o sırada tek uyarı verir ([EMNIYET](EMNIYET.md)).
 - **Yavaş dön:** kameranın bakış yönü art arda iki telemetri arasında ne kadar döndü? Açı, gimbalin dünyaya göre
   açılarından (pitch ve yaw; gövdenin dönüşü yaw'a dahil) iki bakış vektörü arasında ölçülür; zamana bölünür. 30°/s
   (kare seçicinin sınırı, `selector.TURN_DPS`) aşılırsa öğüt. Ayrıca seçici son 2 s'de dönüş yüzünden kare reddettiyse
