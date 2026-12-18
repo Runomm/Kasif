@@ -8,8 +8,8 @@
 
 - **Şu an (2026-12-18 gece; Claude Opus 5.5, devralan oturum):** uçuş hazırlığının kodu ve belgeleri bitti,
   commit'li; tam kapıda yalnız bilinen istisna kaldı. Sıra sahibinde.
-  - İş `claude/droneharitalama-devam-cbdb18` dalında (çalışma kopyası `peaceful-ptolemy-c9a182`): devralınan dalın
-    (`66e18e7`) üstünde, hepsi commit'li. `main`'e birleştirme ve GitHub'a gönderim sahibinin onayını bekliyor.
+  - Hepsi `main`'de (ileri sarma, sahibinin onayıyla, 2026-12-18 gece); istasyon artık asıl klasörden açılır.
+    GitHub'a gönderim sahibinin ayrı onayını bekliyor (`origin/main` = `54c6a08`).
   - Tam kapı (kalan tek test bilinen istisna, yeniden başlama süresi ≤ 10 s; sahibi kabul etti, 2026-12-09):
     - devralınan hâl (`66e18e7`): 745/746, 11,8 s, kapsam %95,59;
     - bu oturumun son hâli: 766/767, tek başına yinelenince 11,1 s, kapsam %95,70.
@@ -81,7 +81,7 @@
 - **Etkin çalışma kopyası:** "Devir" tablosunun son satırında yazar. `.claude\worktrees\sleepy-newton-1d052f`
   klasörünün adı Faz 0'dan kalma ama kendisi eski değil: 2026-12-05'ten beri ikinci hesabın etkin çalışma kopyası
   (dal `claude/kasif-project-continuation-feb56e`); uygulama oturumu orada açtı. O dal 2026-12-18 akşamı `66e18e7`'de
-  kaldı; iş ondan `claude/droneharitalama-devam-cbdb18`'e geçti (ileri sarma).
+  kaldı; iş ondan `claude/droneharitalama-devam-cbdb18`'e geçti, o da aynı gece `main`'e birleşti (ileri sarma).
 - **`claude/ucus-tarama`** (`.claude\worktrees\ucus-tarama`, `08548e3`, 2026-12-18 10:27; devir notunda yoktu):
   `main`'den ayrılmış tek commit, eski pencereye "Tarama (yerinde 360)" düğmesi. Aynı iş yeni pencerede var
   (`Pilot.scan`); alınacak bir şey kalmadı. Silinmesi sahibinin kararı.
@@ -92,11 +92,10 @@
 - **Public kopya:** `github.com/Runomm/Kasif`, asıl depodan süzülerek (AGENTS.md, "Public kopya"). Asıl deponun
   dallarını oraya doğrudan gönderme.
 - **Git dışı:** `2.0\.venv`, `2.0\models`, `2.0\data`, `2.0\kurulum.log`, `2.0\kasif.local.toml`.
-- **Yeni istasyon `main`'e birleşene dek** sahibi onu çalışma kopyasından açar (2026-12-18):
-  `cd C:\Projects\DroneHaritalama\.claude\worktrees\peaceful-ptolemy-c9a182\2.0;
-  C:\Projects\DroneHaritalama\2.0\.venv\Scripts\python scripts\istasyon.py`. `main`'deki istasyon eskisi: sim
-  kipi, klavye ve haritalama düğmesi yok. **`sleepy-newton-1d052f`'ten gerçek köprüye bağlanılamaz:** oradaki
-  `kasif.local.toml`'da köprü anahtarı yok (2026-12-18'de bulundu); simde sorun değil.
+- **İstasyon asıl klasörden açılır** (yeni istasyon 2026-12-18 gece `main`'e birleşti):
+  `cd C:\Projects\DroneHaritalama\2.0; .venv\Scripts\python scripts\istasyon.py`.
+  **`sleepy-newton-1d052f`'ten gerçek köprüye bağlanılamaz:** oradaki `kasif.local.toml`'da köprü anahtarı yok
+  (2026-12-18'de bulundu); simde sorun değil.
 
 ## Devir (oturumlar ve hesaplar arası geçiş)
 
@@ -128,7 +127,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-17 gece | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (aynı dalda devam) | `main` = `origin/main` = `54c6a08`; dal ondan ileride, her şey dalda commit'li (son commit: git log). Simülasyonlu istasyon yarıda: panel testleri eski yapıda, kapı geçmez | "Şimdi sıradaki" 1'in "Sıradaki adım"ı: panel testleri, uçtan uca deneme, sonra 3B pencere, yeni odalar, belgeler, tam kapı |
 | 2026-12-17 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (`main`'in son hâlinden) | `main` = `origin/main` = dalın son commit'i (ileri sarma; sahibinin onayıyla birleştirildi ve gönderildi). Yerel inceleme ve altı düzeltme dahil; tam kapı 688/689 (kalan ortama bağlı yeniden başlama süresi) | Public kopyanın güncellenmesi (sahibinin onayıyla), pazartesi (2026-12-21) sunumu, sonra 6f/6g/soru 9 (sahte engeller), Faz 7'nin kalanı ve raporu |
 | 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı (hızlı kapı geçti: 723 test, kapsam %91,76) | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
-| 2026-12-18 gece | Önceki satırın oturumu | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (Claude Opus 5.5, ilk hesap; 17:15'te devraldı) | `main` = `origin/main` = `54c6a08`; devralınan dal (`66e18e7`) ileri sarılarak alındı, üstüne bu oturumun commit'leri (son commit: git log) | Sahibinin onayları (birleştirme, gönderim), sonra masa testi ve uçuş ([UCUS_PLANI](UCUS_PLANI.md)); ardından "Şimdi sıradaki" 2 |
+| 2026-12-18 gece | Önceki satırın oturumu | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (Claude Opus 5.5, ilk hesap; 17:15'te devraldı) | `main` = dalın son commit'i (ileri sarma, sahibinin onayıyla); `origin/main` = `54c6a08`. Devralınan dal (`66e18e7`) ileri sarılarak alındı, üstüne bu oturumun commit'leri | Sahibinin gönderim onayı, sonra masa testi ve uçuş ([UCUS_PLANI](UCUS_PLANI.md)); ardından "Şimdi sıradaki" 2 |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -191,8 +190,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      `data\araclar\ucus_hazirlik_20261218\kapi_son.log`. `kapi_paralel.py` (aynı klasörde) bütün testleri paralel
      parçalarda koşturur: 23 dk yerine 7 dk.
    - [x] **Uçuşu etkileyen hatalar** (Claude, 2026-12-18 gece): "Akşam çalışması (2026-12-18)".
-   - [ ] **`main`'e birleştirme ve GitHub'a gönderim:** iki ayrı onay. O zamana dek sahibi istasyonu çalışma
-     kopyasından açar ("Git").
+   - [x] **`main`'e birleştirme** (Claude, 2026-12-18 gece; sahibinin onayı: "evet, birleştir"): ileri sarma.
+   - [ ] **GitHub'a gönderim:** sahibinin ayrı onayını bekliyor.
    - [ ] **Masa testi, sahibiyle** ([UCUS_PLANI](UCUS_PLANI.md), 1. basamak; ~10 dk, motorlar kapalı): telefon kumandada,
      dizüstü telefonun hotspot'unda, istasyonda "Wi-Fi".
    - [ ] **Uçuş planı** ([UCUS_PLANI](UCUS_PLANI.md); 2026-12-18'de yeniden yazıldı, öneri): önce açık alan (komutlar ve
@@ -529,7 +528,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 | 4. Harita (4a–4c) | Bitti ve kapandı (2026-12-09/10): sahibinin kararları verildi (FAZ4C, "Sahibin kararları (Faz 4)") | [FAZ4A.md](raporlar/FAZ4A.md), [FAZ4A.pdf](raporlar/FAZ4A.pdf), [FAZ4B.md](raporlar/FAZ4B.md), [FAZ4C.md](raporlar/FAZ4C.md), [FAZ4BC.pdf](raporlar/FAZ4BC.pdf) |
 | 5. Döngü kapama (5a–5b) | Bitti (2026-12-10); `main`'de; kararların çoğu verildi (2026-12-13); göz denetimi, eğim ve yön çapası bekliyor | [FAZ5A.md](raporlar/FAZ5A.md), [FAZ5B.md](raporlar/FAZ5B.md), [FAZ5.pdf](raporlar/FAZ5.pdf) |
 | 6. Sistem ve uçuş | 6A bitti ve kapandı (2026-12-12; kapı geçti; sahibinin onayıyla bölündü, `main`'de ve GitHub'da, 2026-12-13); 6B (test uçuşları) sahibiyle | [FAZ6A.md](raporlar/FAZ6A.md), [25010_DEGERLENDIRME.md](raporlar/25010_DEGERLENDIRME.md), [FAZ6A.pdf](raporlar/FAZ6A.pdf) |
-| 7. Otonom tarama | Simülasyonda sürüyor: 7a–7d yazıldı (sanal köprü, otopilot 360 ve curious, planlayıcı, hata analizi); sahibinin 2026-12-14/15 kararları uygulandı; dalda commit'li, `main`'de değil ([OTONOMI_PLANI](OTONOMI_PLANI.md)) | — |
+| 7. Otonom tarama | Simülasyonda sürüyor: 7a–7d yazıldı (sanal köprü, otopilot 360 ve curious, planlayıcı, hata analizi); sahibinin 2026-12-14/15 kararları uygulandı; `main`'de ([OTONOMI_PLANI](OTONOMI_PLANI.md)) | — |
 
 ## Faz 6 işleri
 
@@ -2220,7 +2219,7 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 ## Sahibin kararını bekleyenler
 
 - **Gerçek uçuş (2026-12-18 gece):**
-  1. Dal `main`'e birleşsin mi? GitHub'a gönderilsin mi? (iki ayrı onay)
+  1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [ ] GitHub'a gönderilsin mi?
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
   3. Uçuş planı uygun mu ([UCUS_PLANI](UCUS_PLANI.md))? "Yeni harita" ve U (GPS'siz kalkış) Claude'un eki: kalsın mı?
   4. `claude/ucus-tarama` dalı ve kopyası silinsin mi ("Git")?
@@ -2509,3 +2508,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-17 gece | Claude (Opus 5.5), ikinci hesap | Sahibinin ikinci tur kararları AGENTS'a ve DURUM'a yazıldı (kilit yok, kalite önce); ölçek öğüdü bilgilendirici. Köprü 3.0.1: USB'den bağlantı, POCO'ya kuruldu, USB'den el sıkışma geçti. Simülasyonlu istasyon: tasarım belgesi, oda kataloğu, klavye, oturum ve yeni pencere yazıldı; sahibinin isteğiyle yarıda durduruldu (panel testleri ve uçtan uca deneme sırada). |
 | 2026-12-18 | Claude (Opus 5.5), ikinci hesap | Simülasyonlu istasyonun testleri; 3B harita (`kasif.view3d`), simde karne, iki doğal dokulu oda (sahibinin kararıyla kaldırılacak); klavyede gimbal aralığı, ölçek öğüdü; arka duvar ölçümü (düz duvar kadrajı doldurunca Nested yarı uzaklık görüyor); sahibinin oturumlarında zincirin kalkışta kopması → "Haritalamaya başla/durdur" düğmesi (sahibinin önerisi) ve yer koruması; curious keşifteki kopmaların çözümlemesi. Sahibinin kararları (sentetik sahnelerden kurtul, gerçekçi veri, haritanın güncellenmesi, gerçek uçuş) ve devir notu. `main`'e birleştirilmedi. |
 | 2026-12-18 gece | Claude (Opus 5.5), ilk hesap | Devir alındı; tam kapı devralınan hâl için geçti (745/746 (kalan tek test bilinen istisna: yeniden başlama 11,8 s > 10 s), kapsam %95,59). Uçuş hazırlığı: uçarken USB'nin kullanılamayacağı bulundu (telefonun ucu kumandada), istasyon Wi-Fi'ya göre düzenlendi (adres kendiliğinden, vazgeçme, sade neden); klavyede ve DUR'da emniyet düzeltmeleri; GPS'siz kalkış izni (U); gerçek kayıtların provasında haritanın hiç başlamadığı iki durum bulundu: çizilmeden kopan zincirde harita artık baştan başlıyor ("Yeni harita" düğmesi de var), kayan barometre ölçeği kilitlemiyor, ilk ölçek yüksekliğe göre doğrulanıyor. Sanal çubuğun yönleri eski DJI simülatörü kayıtlarından doğrulandı. UCUS_PLANI yeniden yazıldı, ELLE_UCUS yeni, kalan belgeler güncellendi. Tam kapı son hâl için 766/767 (kalan tek test aynı bilinen istisna; tek başına yinelenince 11,1 s > 10 s), kapsam %95,70. Dalda konu konu commit; `main` ve GitHub sahibinin onayını bekliyor. |
+| 2026-12-18 gece (2) | Claude (Opus 5.5), ilk hesap | Sahibinin onayıyla uçuş hazırlığı `main`'e birleştirildi (ileri sarma); GitHub'a gönderilmedi. Sahibinin isteğiyle gereksiz skill'ler yalnız bu projede kapatıldı (`.claude/settings.json`: 8 eklenti, 32 kişisel skill; ponytail'in kopyaları sahibinin `/` menüsünde kalıyor). Ölçüm: 2.0 başladığından beri (25 Kasım) hiçbiri çağrılmamıştı. `claude-mem` ve ponytail eklentisi açık. |

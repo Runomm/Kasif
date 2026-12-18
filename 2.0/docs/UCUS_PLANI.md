@@ -31,7 +31,7 @@ kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
 3. **Kumanda:** kip anahtarı N'de (Normal). Sanal çubuk bugüne dek yalnız bu kipte denendi.
 4. **Dizüstü:** telefonun hotspot'una bağlan. Hareketli duvar kâğıdını (Wallpaper Engine) ve tarayıcıyı kapat: ekran
    kartı yalnız istasyona kalsın.
-5. **İstasyon:** `main`'in klasöründe (bu dal `main`'e birleşene dek çalışma kopyasından: DURUM, "Git")
+5. **İstasyon:** asıl klasörde
 
    ```powershell
    cd C:\Projects\DroneHaritalama\2.0; .venv\Scripts\python scripts\istasyon.py
