@@ -69,6 +69,10 @@ KEYS_HELP = (
     "Klavye (kumanda Mod 2): ↑/↓ ileri-geri · ←/→ yana · W/S yüksel-alçal · A/D dön · R/F gimbal · T kalkış · "
     "L iniş · U GPS'siz kalkış · Boşluk DUR (otopilot ve klavye bırakır)"
 )
+RENEW_QUESTION = (
+    "Şimdiki harita bırakılıp buradan yeni bir harita başlatılsın mı?\n\nUçuşun kaydı sürer: eski harita sonradan "
+    "kayıttan kurulabilir."
+)
 UNLOCK_QUESTION = (
     "GPS'siz kalkışa izin verilsin mi?\n\nGPS zayıfken DJI kalkışı kilitler. İzin verirsen drone yerini yalnız aşağı "
     "bakan kamerasıyla tutar: ışık ve desenli bir zemin gerekir, kumanda elinde olsun."
@@ -290,6 +294,7 @@ class Controls:
     connect: tk.Button
     message: tk.Label  # bağlantı satırının iletisi
     mapping: tk.Button  # haritalamaya başla / durdur
+    renew: tk.Button  # yeni harita
     scan: tk.Button
     explore: tk.Button
     release: tk.Button
@@ -313,7 +318,8 @@ def build(
     root: tk.Tk | tk.Toplevel, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, str], bool] = _confirm
 ) -> Controls:
     """Pencereyi kurar: üstte bağlantı satırı (sol başta sim kipi), görüntü ve harita, emniyet şeridi, öğütler, durum
-    satırları, otopilotun satırı ve klavyenin yardımı; 100 ms'de yenilenir. confirm: kalkış ve inişin onayı."""
+    satırları, uçuşun satırı ve klavyenin yardımı; 100 ms'de yenilenir. confirm: onay penceresi (kalkış, iniş, yeni
+    harita)."""
     console = dashboard.console
     root.title(TITLE)
     sim, connect, message, refresh_bar = _connection_bar(root, console)
@@ -333,7 +339,7 @@ def build(
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
     lines.pack(fill="x", padx=10, pady=(4, 6))
-    mapping, scan, explore, release, said = _pilot_row(root, console, lambda: keys)
+    mapping, renew, scan, explore, release, said = _pilot_row(root, console, confirm, lambda: keys)
     tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
     keys = _bind_keys(root, console, said, confirm)
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
@@ -362,7 +368,7 @@ def build(
 
     tick()
     return Controls(
-        shown, drawn, strip, text, lines, sim, connect, message, mapping, scan, explore, release, said, keys
+        shown, drawn, strip, text, lines, sim, connect, message, mapping, renew, scan, explore, release, said, keys
     )
 
 
@@ -467,11 +473,15 @@ def _pilot(console: Console) -> Pilot | None:
 
 
 def _pilot_row(
-    root: tk.Tk | tk.Toplevel, console: Console, keys: Callable[[], Keys]
-) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
+    root: tk.Tk | tk.Toplevel,
+    console: Console,
+    confirm: Callable[[tk.Misc, str, str], bool],
+    keys: Callable[[], Keys],
+) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
     """Uçuşun satırı: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
-    gidince başlatır, istediğinde durdurur), "Tarama" (bulunduğu yerde 360), "Keşif" (kip ve süre), "Bırak", ileti.
-    keys: klavyenin işleyicileri (3B harita penceresine de bağlanır; satırdan sonra kurulur)."""
+    gidince başlatır, istediğinde durdurur), "Yeni harita" (eskisini bırakıp buradan baştan), "Tarama" (bulunduğu
+    yerde 360), "Keşif" (kip ve süre), "Bırak", ileti. keys: klavyenin işleyicileri (3B harita penceresine de bağlanır;
+    satırdan sonra kurulur)."""
     row = tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
     said = tk.Label(row, anchor="w")
@@ -499,8 +509,21 @@ def _pilot_row(
         session.station.set_mapping(on)
         said.config(text="Haritalama başladı." if on else "Haritalama durdu: harita olduğu gibi kalır.")
 
+    def start_over() -> None:
+        session = console.session
+        if session is None:
+            said.config(text="Önce köprüye bağlan ya da sim kipini aç.")
+        elif session.pilot is not None and session.pilot.flying:
+            said.config(text="Önce otopilotu bırak: yolu şimdiki haritaya göre.")
+        elif not len(session.station.overview()[0]) or confirm(root, "Yeni harita", RENEW_QUESTION):
+            session.station.renew()
+            session.station.set_mapping(True)
+            said.config(text="Yeni harita buradan başlıyor.")
+
     mapping = _button(root, row, "Haritalamaya başla", toggle, bg=GO_COLOR, fg="white", width=18)
-    mapping.pack(side="left", padx=(0, 12))
+    mapping.pack(side="left", padx=(0, 4))
+    renew = _button(root, row, "Yeni harita", start_over)
+    renew.pack(side="left", padx=(0, 12))
     scan = _button(root, row, "Tarama", lambda: tell(Pilot.scan))
     scan.pack(side="left")
     tk.Label(row, text="  ").pack(side="left")
@@ -523,7 +546,7 @@ def _pilot_row(
 
     _button(root, row, "3B harita", open_map).pack(side="left", padx=(0, 8))
     said.pack(side="left")
-    return mapping, scan, start, release, said
+    return mapping, renew, scan, start, release, said
 
 
 def _bind_keys(

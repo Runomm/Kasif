@@ -298,7 +298,7 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
     line.pilot = session.Pilot(line.station, line.watch, object())  # type: ignore[arg-type]
     hand = FakeManual()
     line.manual = hand  # type: ignore[assignment]
-    answers = [False, True, True, True]
+    answers = [False, True, False, True, True, True]
     top = tkinter.Toplevel(tk_root)
     top.withdraw()
     try:
@@ -318,8 +318,18 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         controls.scan.invoke()  # otopilot haritalamayı da açar
         assert str(controls.said["text"]) == "Tarama başladı: bulunduğu yerde 360."
         assert line.station.mapping_on
+        controls.renew.invoke()
+        assert str(controls.said["text"]).startswith("Önce otopilotu bırak")
         controls.release.invoke()
         assert str(controls.said["text"]) == "Otopilot bırakıldı."
+        controls.renew.invoke()  # onay: hayır
+        assert line.station.status().restarts == 0
+        controls.renew.invoke()  # onay: evet
+        assert str(controls.said["text"]) == "Yeni harita buradan başlıyor."
+        assert line.station.status().restarts == 1
+        assert not len(line.station.overview()[0])
+        controls.renew.invoke()  # harita boş: sorulmaz
+        assert line.station.status().restarts == 2
         controls.explore.invoke()
         assert str(controls.said["text"]) == "Keşif başladı: 360 kipi, 5 dakika."
         keys = controls.keys

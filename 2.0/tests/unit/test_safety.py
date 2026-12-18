@@ -108,6 +108,7 @@ def test_unknown_position_and_stopped_map() -> None:
     assert codes(Supervisor().check(status(position=None))) == {"konum": "uyarı"}
     assert codes(Supervisor(AUTONOMOUS).check(status(position=None))) == {"konum": "dur"}
     assert codes(Supervisor().check(status(mapped=0, position=None))) == {}  # kalkışın ilk anları
+    assert codes(Supervisor().check(status(segments=0, position=None))) == {}  # pilot yeni harita başlattı
     stopped = Supervisor().check(status(error="RuntimeError: x"))
     assert stopped.level == "dur"
     assert "konum" in codes(stopped)

@@ -7,6 +7,11 @@ haritalar. Kaynak saniyede 30 kare verir; motor bir pencereye ~0,6 s harcar. Bu 
 Benzetme: garson ve aşçı. Garson masaları bekletmez; siparişler fişte birikir. Fiş birikirse harita dünyayı geriden
 görür; pilot yavaşlamalıdır (kasif.advisor).
 
+Harita iki durumda baştan başlar: pilot isteyince (renew) ve zincir, haritaya hiçbir şey çizilmeden kopunca
+(process). İkincisinin nedeni: canlı motorda kopan zincir, ilk kareye bağlanana dek durur; bu kural çizilmiş haritayı
+korur. Çizilmiş bir şey yokken korunacak da yok: 4 Aralık'taki dış mekân uçuşunda zincir üçüncü karede (kamera yerden
+ufka kalkınca) koptu ve 210 saniyelik uçuştan haritaya tek küp çıkmadı (2026-12-18).
+
 Zaman köprünün saatiyle tutulur (Frame.t): canlıda PC'nin saati + saat farkı, kayıtta oynatmanın saati. İzleme
 (Status) her verinin yaşını, motorun süresini, sırayı ve zincirin durumunu verir; emniyet denetçisi ve arayüz yalnız
 Status'a ve haritanın sorgularına bakar (Station.clearance)."""
@@ -30,7 +35,7 @@ import numpy.typing as npt
 
 from kasif import config, protocol, recording
 from kasif.chain import UP_NED, Chain, Placement, clues
-from kasif.engine import Engine, Floats, scale_intrinsics
+from kasif.engine import Engine, Floats, Image, scale_intrinsics
 from kasif.engine_process import EngineError
 from kasif.graph import LOOP
 from kasif.loop import Loops
@@ -86,7 +91,7 @@ class Status:
     t: float  # şimdi, köprü saati ms
     frames: int  # kaynaktan gelen kare
     keyframes: int  # seçilen anahtar kare
-    mapped: int  # haritaya işlenmiş anahtar kare
+    mapped: int  # işlenmiş anahtar kare (harita baştan başlasa da artar)
     queue: int  # sırada bekleyen anahtar kare
     frame_age_ms: float  # son karenin yaşı: video akıyor mu (kare yoksa sonsuz)
     telemetry_age_ms: float  # son telemetrinin yaşı (telemetri yoksa sonsuz)
@@ -116,6 +121,7 @@ class Status:
     key_view: tuple[float, float, float] | None = None  # son seçilen anahtar karenin bakışı (birim vektör, KDA)
     scale_ready: bool = True  # ölçek ToF'la doğrulandı (ya da ToF yok): harita çiziliyor (kasif.scale, ilk bayrak)
     scale_age_ms: float = math.inf  # ToF'un son kabul edilen ölçümünden beri geçen süre (hiç yoksa sonsuz)
+    restarts: int = 0  # harita kaç kez baştan başladı
 
     def as_dict(self) -> dict[str, Any]:
         """İzleme günlüğünün satırı: JSON'a yazılabilir (sonsuz ve nan yerine None; telemetriden yalnız zamanı)."""
@@ -149,15 +155,17 @@ class Station:
         self._telemetry = telemetry
         self._camera, self._camera_size = camera, camera_size
         self.selector = Selector(self.settings.limits)
-        self.scale = Scale(carry=self.settings.carry) if self.settings.tof else None
+        self.scale = self._new_scale()
         self.atlas = Atlas()
         self.chain: Chain | None = None
         self.loops: Loops | None = None
         self.placements: list[Placement] = []
+        self._restarts = 0  # harita kaç kez baştan başladı
+        self._renewed_t = -math.inf  # pilotun son "yeni harita"sı: bu andan önceki kareler yeni haritaya girmez
         self._lock = threading.Lock()
         self._pending: deque[float] = deque()  # sıradaki anahtar karelerin zamanları, eskiden yeniye
         self._revisit: list[float] = []  # zayıf, şüpheli ya da işlenemeyen bakışların yönü
-        self._frames = self._keyframes = self._weak = self._bridges = self._engine_errors = 0
+        self._frames = self._keyframes = self._mapped = self._weak = self._bridges = self._engine_errors = 0
         self._last_frame_t = self._mapped_t = self._trusted_t = self._scaled_t = -math.inf
         self._work_ms = math.nan
         self._parts_ms = (math.nan, math.nan, math.nan)
@@ -198,9 +206,40 @@ class Station:
             if on == self._mapping:
                 return
             self._mapping = on
-            fresh = Selector(self.settings.limits)
-            fresh.rejected, fresh.distance_m = self.selector.rejected, self.selector.distance_m
-            self.selector = fresh
+            self._fresh_selector()
+
+    def renew(self) -> None:
+        """Yeni harita (pencerenin düğmesi): eskisi bırakılır, bundan sonraki ilk iyi kare yeni haritanın ilk karesi
+        olur. Sıradaki eski kareler ve o an işlenen kare yeni haritaya girmez."""
+        with self._lock:
+            self._renewed_t = self._last_frame_t
+            self._fresh_selector()
+            self._start_over(None, None, self._new_scale())
+
+    def _new_scale(self) -> Scale | None:
+        return Scale(carry=self.settings.carry) if self.settings.tof else None
+
+    def _fresh_selector(self) -> None:
+        """Seçici sıfırdan (ilk iyi kare anahtar kare olur); sayaçları sürer. Kilit tutulurken."""
+        fresh = Selector(self.settings.limits)
+        fresh.rejected, fresh.distance_m = self.selector.rejected, self.selector.distance_m
+        self.selector = fresh
+
+    def _start_over(self, chain: Chain | None, loops: Loops | None, scale: Scale | None) -> None:
+        """Boş bir harita, verilen zincirle (None: ilk karede kurulur). Kilit tutulurken."""
+        self.chain, self.loops, self.scale, self.atlas = chain, loops, scale, Atlas()
+        self.placements, self._revisit, self._paused = [], [], False
+        self._trusted_t = self._scaled_t = -math.inf
+        self._restarts += 1
+        self._version += 1
+
+    def _new_chain(self, image: Image, scale: Scale | None) -> tuple[Chain, Loops]:
+        size = (image.shape[1], image.shape[0])
+        intrinsics = None if self._camera is None else scale_intrinsics(self._camera, self._camera_size, size)
+        up = np.array(UP_NED)
+        return Chain(self._engine, intrinsics, up, scale), Loops(
+            self._engine, intrinsics, up, scale, self.settings.loops
+        )
 
     def _airborne(self, frame: Frame) -> bool:
         """Yer koruması (Settings.airborne): drone yerdeyken ya da kalkarken False. Kalkıştan sonra yerden AIRBORNE_M
@@ -230,32 +269,49 @@ class Station:
 
     def process(self, key: Keyframe) -> Placement | None:
         """Anahtar kareyi zincire, poz grafiğine ve haritaya işler (motoru çalıştırır). Motor hata verirse kare atlanır
-        ve sayılır; süreç kendini yeniden başlatır (kasif.engine_process)."""
+        ve sayılır; süreç kendini yeniden başlatır (kasif.engine_process). Zincir, haritaya hiçbir şey çizilmeden
+        koptuysa (ör. ölçek henüz doğrulanmadı) harita bu kareyle baştan başlar."""
         start = time.perf_counter()
+        with self._lock:
+            if key.frame.t <= self._renewed_t:  # "Yeni harita"dan önce seçilmiş
+                self._pending.popleft()
+                return None
+            restarts = self._restarts
+            chain, loops, scale = self.chain, self.loops, self.scale
         image = key.frame.rgb()
-        if self.chain is None or self.loops is None:
-            size = (image.shape[1], image.shape[0])
-            intrinsics = None if self._camera is None else scale_intrinsics(self._camera, self._camera_size, size)
-            self.chain = Chain(self._engine, intrinsics, np.array(UP_NED), self.scale)
-            self.loops = Loops(self._engine, intrinsics, np.array(UP_NED), self.scale, self.settings.loops)
+        if chain is None or loops is None:
+            chain, loops = self._new_chain(image, scale)
         bridge = key.turn_dps > LIVE.turn_dps  # canlı kipte gelmez; kayıttan kipte hızlı dönüş karesi köprü olur
         seen = clues(key)
+        over = False  # harita bu kareyle baştan başlıyor
         try:
-            placement = self.chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)
+            placement = chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)
+            if placement.segment > 0 and placement.verdict == "yeni parça" and not self.atlas.frames:
+                over, scale = True, self._new_scale()
+                chain, loops = self._new_chain(image, scale)
+                placement = chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)  # motor çalışmaz
             if placement.result is not None:
                 self.selector.distance_m = float(np.median(placement.result.depth[-1]))
             chained = time.perf_counter()
-            moved = self.loops.add(placement, image, seen, key.frame.t / 1000, weak=key.weak, bridge=bridge)
+            moved = loops.add(placement, image, seen, key.frame.t / 1000, weak=key.weak, bridge=bridge)
             looped = time.perf_counter()
         except EngineError:
             with self._lock:
                 self._engine_errors += 1
                 self._pending.popleft()
-                self._revisit.append(heading(key.view))
+                if restarts == self._restarts:
+                    self.chain, self.loops = chain, loops
+                    self._revisit.append(heading(key.view))
             return None
         picture = image if self.settings.colors else None
         with self._lock:
-            poses = self.loops.poses
+            if restarts != self._restarts:  # bu arada pilot yeni harita başlattı: bu kare eskisinindi
+                self._pending.popleft()
+                return None
+            if over:
+                self._start_over(chain, loops, scale)
+            self.chain, self.loops = chain, loops
+            poses = loops.poses
             if moved:
                 self.atlas.move(poses)
             if self.scale is None or self.scale.ready:  # ilk bayrak doğrulanmadan çizilen harita yanlış boyda olurdu
@@ -264,13 +320,14 @@ class Station:
                 self._scaled_t = key.frame.t
             self._version += 1
             self.placements.append(placement)
+            self._mapped += 1
             self._pending.popleft()
             self._weak += key.weak
             self._bridges += bridge
             if self.watch is not None:  # anahtar karenin görüntüsü, istasyonun pozu ve haritası
                 segments = len({p.segment for p in self.placements})
                 pose = poses.get(placement.id, UNKNOWN_POSE)
-                self.watch.frame(placement.id, image, pose, self.loops, self.atlas, segments)
+                self.watch.frame(placement.id, image, pose, loops, self.atlas, segments)
             self._mapped_t = key.frame.t
             if known(placement, poses):
                 self._trusted_t = key.frame.t
@@ -307,7 +364,7 @@ class Station:
                 t=now,
                 frames=self._frames,
                 keyframes=self._keyframes,
-                mapped=len(self.placements),
+                mapped=self._mapped,
                 queue=len(self._pending),
                 frame_age_ms=now - self._last_frame_t,
                 telemetry_age_ms=math.inf if sample is None else now - sample.t,
@@ -339,6 +396,7 @@ class Station:
                 key_view=None if (view := self.selector.last_view) is None else (view[0], view[1], view[2]),
                 scale_ready=self.scale is None or self.scale.ready,
                 scale_age_ms=now - self._scaled_t,
+                restarts=self._restarts,
             )
 
     def request_keyframe(self) -> None:

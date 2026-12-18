@@ -201,8 +201,8 @@ class Supervisor:
     def _place(self, status: Status) -> list[Finding]:
         """Konumun yaşı: son bilinen yerden beri ne kadar yol alınmış olabilir."""
         lim = self.limits
-        if status.mapped == 0:
-            return []  # henüz harita yok: kalkışın ilk anları
+        if status.mapped == 0 or status.segments == 0:
+            return []  # henüz harita yok: kalkışın ilk anları ya da pilot yeni harita başlattı
         if status.position is None:
             level = "dur" if self.mode == AUTONOMOUS else "uyarı"
             return [Finding(level, "konum", "Konum bilinmiyor: zincir haritaya bağlanamadı.")]

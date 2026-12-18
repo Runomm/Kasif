@@ -9,6 +9,7 @@ import math
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -34,17 +35,28 @@ def pose(index: int) -> np.ndarray:
     return out
 
 
-@pytest.fixture
-def flight(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> recording.Recording:  # type: ignore[no-untyped-def]
-    images = texture_frames([(2.0 * k, 0.0) for k in range(FRAMES)])
-    path = recording_maker(
-        tmp_path / "kayit",
-        encode_frames(images),
+def make_flight(folder: Path, frames: int, texture: Any, encode: Any, maker: Any) -> recording.Recording:
+    images = texture([(2.0 * k, 0.0) for k in range(frames)])
+    path = maker(
+        folder,
+        encode(images),
         yaw=lambda t: DEG_PER_FRAME * t * 30 / 1000,
         pitch=lambda t: PITCH,
         size=(images[0].shape[1], images[0].shape[0]),
     )
     return recording.load(path)
+
+
+@pytest.fixture
+def flight(tmp_path: Path, texture_frames, encode_frames, recording_maker) -> recording.Recording:  # type: ignore[no-untyped-def]
+    return make_flight(tmp_path / "kayit", FRAMES, texture_frames, encode_frames, recording_maker)
+
+
+@pytest.fixture(scope="module")
+def long_flight(tmp_path_factory, texture_frames, encode_frames, recording_maker) -> recording.Recording:  # type: ignore[no-untyped-def]
+    """İki kat uzun uçuş: haritanın baştan başlaması daha çok anahtar kare ister."""
+    folder = tmp_path_factory.mktemp("uzun") / "kayit"
+    return make_flight(folder, 2 * FRAMES, texture_frames, encode_frames, recording_maker)
 
 
 def keyframes(rec: recording.Recording, line: station.Station) -> list[Keyframe]:
@@ -319,6 +331,90 @@ def test_live_engine_does_not_patch_a_broken_chain(flight: recording.Recording) 
         line.process(key)
     assert line.status().segments == 1
     assert not line.status().paused
+
+
+def turned(key: Keyframe, degrees: float) -> Keyframe:
+    """Anahtar karenin aynısı, gimbali degrees kadar başka yöne bakarken."""
+    gimbal = key.frame.gimbal
+    assert gimbal is not None
+    frame = dataclasses.replace(key.frame, gimbal=(gimbal[0], gimbal[1], gimbal[2] + degrees))
+    return dataclasses.replace(key, frame=frame, view=camera_rotation(gimbal[1], gimbal[2] + degrees)[:, 2])
+
+
+def test_map_starts_over_when_the_chain_breaks_before_anything_is_drawn(long_flight: recording.Recording) -> None:
+    """Ölçek doğrulanmadan (harita boşken) kopan zincir uçuşun geri kalanını bekletmez: harita kopan kareyle baştan
+    başlar. Çizilmiş harita ise korunur: yeni parça bağlanana kadar durur (sahibinin kararı, 2026-12-13)."""
+    line = station.Station(FakeEngine(pose), lambda: 0.0)
+    keys = keyframes(long_flight, line)
+    assert len(keys) >= 6
+    for key in keys[:2]:
+        line.process(key)
+    old = line.scale
+    beyond = [turned(key, 90.0) for key in keys[2:]]  # kamera birden başka yere baktı: sıçrama, yeni parça
+    line.process(beyond[0])
+    status = line.status()
+    assert (status.restarts, status.segments, status.paused) == (1, 1, False)
+    assert status.mapped == 3  # işlenen kare sayısı geri gitmez
+    assert status.position is not None  # yeni haritanın ilk karesi
+    assert [p.id for p in line.placements] == [beyond[0].frame.index]
+    assert line.scale is not old  # ilk bayrak da baştan
+    assert line.scale is not None
+    line.scale.ready = True
+    for key in beyond[1:-1]:
+        line.process(key)
+    drawn = line.atlas.frames
+    assert drawn > 0
+    line.process(turned(keys[-1], -90.0))
+    status = line.status()
+    assert (status.restarts, status.segments, status.paused) == (1, 2, True)
+    assert line.atlas.frames == drawn
+
+
+def test_renew_leaves_the_old_map_and_starts_from_here(long_flight: recording.Recording) -> None:
+    """ "Yeni harita" düğmesi: eski harita bırakılır; sıradaki eski kareler yenisine girmez; ilk iyi kare yeni haritanın
+    ilk karesidir."""
+    line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    frames = list(RecordingSource(long_flight))
+    before = [key for frame in frames[:FRAMES] for key in line.push(frame)]
+    for key in before[:-1]:
+        line.process(key)
+    assert line.atlas.frames > 0
+    line.renew()
+    status = line.status()
+    assert (status.restarts, status.segments, status.position) == (1, 0, None)
+    assert not len(line.overview()[0])
+    assert line.process(before[-1]) is None  # sırada bekleyen eski kare
+    assert line.status().queue == 0
+    after = [key for frame in frames[FRAMES:] for key in line.push(frame)]
+    assert after[0].reason == "ilk"
+    for key in after:
+        line.process(key)
+    status = line.status()
+    assert status.segments == 1
+    assert status.mapped == len(before) - 1 + len(after)
+    assert line.placements[0].id == after[0].frame.index
+    assert line.atlas.frames == len(after)
+
+
+def test_renew_drops_the_keyframe_being_processed(flight: recording.Recording) -> None:
+    """Motor bir pencereyi hesaplarken "Yeni harita"ya basılırsa o pencerenin sonucu yeni haritaya girmez."""
+    asked: list[station.Station] = []
+
+    class Interrupted(FakeEngine):
+        def run(self, window: Window) -> Result:
+            for target in asked:
+                target.renew()
+            asked.clear()
+            return super().run(window)
+
+    line = station.Station(Interrupted(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    keys = keyframes(flight, line)
+    line.process(keys[0])
+    asked.append(line)
+    assert line.process(keys[1]) is None
+    status = line.status()
+    assert (status.restarts, status.segments, status.queue) == (1, 0, len(keys) - 2)
+    assert line.placements == []
 
 
 def test_mapping_switch_starts_and_stops_the_keyframes(flight: recording.Recording) -> None:
