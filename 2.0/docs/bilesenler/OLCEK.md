@@ -108,7 +108,7 @@ flowchart LR
      dek (`Scale.ready`) ToF'un kabul edilen ölçümü hatanın tamamını, en çok %50 düzeltir ve bunu bütün dayanaklara
      uygular: hepsi aynı doğrulanmamış ölçekte, harita da henüz çizilmiyor. Taşınan ölçek art arda 3 ölçümde ToF'un
      adımı içinde kalınca hazırdır; o ana dek istasyon haritayı çizmez ([ISTASYON](ISTASYON.md)), otopilot yere bakarak
-     doğrulatır ([OTOPILOT](OTOPILOT.md)), elle uçuşta öğüt "kamerayı yere eğ" der ([UYARI](UYARI.md)). Sonra kural
+     doğrulatır ([OTOPILOT](OTOPILOT.md)), elle uçuşta öğüt "kamerayı yere eğ ve yavaşça dön" der ([UYARI](UYARI.md)). Sonra kural
      yukarıdaki gibi (yarısı, en çok %20). ToF 10 anahtar karedir yoksa (menzil dışı, ToF'suz platform) beklenmez:
      sistem ToF'suz da çalışır. Yerdeki 0 okuma "yok" sayılmaz.
    - **Aralıklı yere bakış** (sahibinin isteği: "periyotları birbirine çok yakın tutmadan"): her yere bakış, zemin ve

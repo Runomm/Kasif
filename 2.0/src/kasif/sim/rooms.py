@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from kasif.sim import icl
+from kasif.sim import homes, icl
 from kasif.sim.drone import PARKED_M, TAKEOFF_M
 from kasif.sim.scene import MeshScene
 
@@ -97,6 +97,22 @@ ROOMS = (
         (-1.9, 0.0, -1.33),  # odanın açık yeri, yerden 1,2 m, engelden ≥ 1 m (2026-12-14'te ızgarayla bulundu)
         lambda data: MeshScene.load(_icl_model(data)),
         _icl_missing,
+    ),
+    Room(
+        "ev",
+        "Doğal dokulu ev",
+        "10 × 8 m, tavan 2,7 m; 4 oda ve koridor, 2 m'lik kapılar",
+        "Doğal doku (parke, sıva, halı, kumaş, fayans) ve eşya; çok oda.",
+        (0.0, -2.5, -1.2),  # koridorun batısı: duvarlardan 1 m
+        lambda data: homes.house(),
+    ),
+    Room(
+        "buyuk_oda",
+        "Eşyalı büyük oda",
+        "7 × 9 m, tavan 3,3 m (sahibinin odasının yalnız boyu)",
+        "Geniş ve yüksek oda, kenarlarda çok eşya; yerleşim uydurma.",
+        (0.0, 0.5, -1.2),  # ortadaki açık alan
+        lambda data: homes.big_room(),
     ),
 )
 

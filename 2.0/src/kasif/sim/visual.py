@@ -29,7 +29,7 @@ import numpy.typing as npt
 from kasif.planner import BAND_M
 from kasif.replay import NED_TO_UP
 from kasif.sim.scene import MeshScene
-from kasif.visual import CELL_M, PATH_COLOR, TRUE_COLOR, bird_view, cubes, header, height_colors, text, walls_in_view
+from kasif.visual import CELL_M, PATH_COLOR, TRUE_COLOR, bird_view, header, text, walls_in_view
 
 Floats = npt.NDArray[np.float64]
 Image = npt.NDArray[np.uint8]
@@ -40,11 +40,6 @@ WALL_GRID_M = 0.05  # gerçek duvar kesitinin hücresi
 WALL_NEAR_M = 0.06  # sahnenin yüzeyine bu kadar yakın nokta duvar sayılır
 MARGIN_M = 0.5  # kuş bakışında sahnenin çevresine pay
 VIEW_3D = (1280, 720)  # üç boyutlu karelerin boyu
-CEILING_CUT_M = 0.35  # üç boyutlu çizimde tavana bu kadar yakın üçgen ve hücre çizilmez (içi görünsün)
-CELLS_CUT_M = 2.0  # istasyonun hücreleri zeminden bu yükseklikte kesilir: Nested'in tavanı alçak çıkabilir (ICL: 2,3 m)
-CONE_M = 0.8  # üç boyutlu çizimde kameranın görüş konisinin boyu
-RENDER_TRIES, BLACK_MEAN = 5, 5.0  # boş (siyah) gelen görüntü bu kadar kez yeniden çizilir
-EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE = -115.0, 52.0, 0.95  # bakış: doğudan açı, yükseklik, köşegen payı
 
 
 class StationLike(Protocol):
@@ -263,23 +258,14 @@ def _scaled_camera(camera: Floats, source: tuple[int, int], target: tuple[int, i
     return out
 
 
-def _rendered(renderer: Any) -> Image:
-    """Çizicinin görüntüsü (BGR). Filament'in ekransız çizicisi nesneler değişince ara sıra boş (siyah) görüntü
-    döndürüyor (2026-12-17 gecesi karelerin ~%15'i): siyahsa yeniden çizilir."""
-    for _ in range(RENDER_TRIES):
-        image = np.asarray(renderer.render_to_image())
-        if image.mean() > BLACK_MEAN:
-            break
-    return np.asarray(cv2.cvtColor(image, cv2.COLOR_RGB2BGR), np.uint8)
-
-
 def render_3d(record: Path, scene: MeshScene, out: Path) -> int:
     """Üç boyutlu kareler (FUEL'in Rviz görüntüsü gibi; sahibinin isteği, 2026-12-16): yukarıdan eğik sabit bir bakış;
     sahnenin gerçek modeli tavansız ve yarı saydam gri, istasyonun her andaki haritası yüksekliğe göre renkli küpler
-    (tavana yakın olanlar kesilir ki içi görünsün), drone'un gerçek yolu ve kameranın görüş konisi. Çizici Open3D'nin
-    ekransız çizicisi (Filament, ekran kartında). Kayıttaki her anlık görüntüden bir kare (out/00000.png …); sayısı.
+    (tavana yakın olanlar kesilir ki içi görünsün), drone'un gerçek yolu ve kameranın görüş konisi. Çizici
+    kasif.view3d (istasyonun canlı 3B penceresiyle aynı). Kayıttaki her anlık görüntüden bir kare (out/00000.png …);
+    sayısı.
     scene: koşunun sahnesi (kayıt sahneyi saklamaz)."""
-    import open3d as o3d
+    from kasif.view3d import CEILING_CUT_M, CELLS_CUT_M, Renderer
 
     meta, files = load(record)
     if meta["offset"] is None or not files:
@@ -288,31 +274,8 @@ def render_3d(record: Path, scene: MeshScene, out: Path) -> int:
     camera = np.array(meta["camera"], np.float64)
     world = scene.corners @ NED_TO_UP  # çizim dünyası: doğu, kuzey, yukarı
     floor, top = float(world[:, 2].min()), float(world[:, 2].max())
-    keep = ~(world[scene.triangles][:, :, 2] > top - CEILING_CUT_M).all(axis=1)  # tavan üçgenleri çıkar
-    room = o3d.geometry.TriangleMesh(
-        o3d.utility.Vector3dVector(world), o3d.utility.Vector3iVector(scene.triangles[keep])
-    )
-    room.compute_vertex_normals()
-    renderer = o3d.visualization.rendering.OffscreenRenderer(*VIEW_3D)
-    view = renderer.scene
-    view.set_background([1.0, 1.0, 1.0, 1.0])
-    glass = o3d.visualization.rendering.MaterialRecord()
-    glass.shader, glass.base_color = "defaultLitTransparency", [0.62, 0.62, 0.66, 0.28]
-    lit = o3d.visualization.rendering.MaterialRecord()
-    lit.shader = "defaultLit"
-    line = o3d.visualization.rendering.MaterialRecord()
-    line.shader, line.line_width = "unlitLine", 3.0
-    view.add_geometry("oda", room, glass)
-    low, high = world.min(axis=0), world.max(axis=0)
-    center = (low + high) / 2
-    azimuth, elevation = np.radians(EYE_AZIMUTH_DEG), np.radians(EYE_ELEVATION_DEG)
-    direction = np.array([np.cos(elevation) * np.cos(azimuth), np.cos(elevation) * np.sin(azimuth), np.sin(elevation)])
-    renderer.setup_camera(
-        40.0, center, center + EYE_DISTANCE * float(np.linalg.norm(high - low)) * direction, [0, 0, 1]
-    )
-    corners = np.array([[x, y, 1.0] for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-    corners[:, 0] *= camera[0, 2] / camera[0, 0]  # görüntünün kenarı: yarım en / odak
-    corners[:, 1] *= camera[1, 2] / camera[1, 1]
+    renderer = Renderer(VIEW_3D)
+    renderer.room(world, scene.triangles)
     out.mkdir(parents=True, exist_ok=True)
     walked: list[Floats] = []
     previous = None
@@ -325,26 +288,10 @@ def render_3d(record: Path, scene: MeshScene, out: Path) -> int:
         cells = cells[
             cells[:, 2] < min(top - CEILING_CUT_M, floor + CELLS_CUT_M)
         ]  # haritanın tavanı da (alçak olabilir)
-        for name in ("harita", "yol", "koni"):
-            if view.has_geometry(name):
-                view.remove_geometry(name)
-        if len(cells):
-            view.add_geometry("harita", cubes(cells, CELL_M * 0.92, height_colors(cells[:, 2], floor, top)), lit)
-        if np.ptp(np.array(walked), axis=0).max() > 1e-3:  # Filament boyutsuz nesnede durur (drone yerinde)
-            trail = o3d.geometry.LineSet(
-                o3d.utility.Vector3dVector(np.array(walked)),
-                o3d.utility.Vector2iVector(np.stack([np.arange(len(walked) - 1), np.arange(1, len(walked))], axis=1)),
-            )
-            trail.paint_uniform_color([0.1, 0.1, 0.1])
-            view.add_geometry("yol", trail, line)
-        rays = (corners * CONE_M) @ shot.pose[:3, :3].T @ NED_TO_UP + here  # kameradan dünyaya, sonra çizim dünyası
-        cone = o3d.geometry.LineSet(
-            o3d.utility.Vector3dVector(np.vstack([here, rays])),
-            o3d.utility.Vector2iVector([[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]]),
-        )
-        cone.paint_uniform_color([0.85, 0.15, 0.15])
-        view.add_geometry("koni", cone, line)
-        image = _rendered(renderer)
+        renderer.cells(cells, floor, top)
+        renderer.path(np.array(walked))
+        renderer.cone(here, NED_TO_UP @ shot.pose[:3, :3], camera)  # kameradan dünyaya (KDA), sonra çizim dünyası
+        image = renderer.render()
         seconds = f"{shot.t:.1f}".replace(".", ",")
         frame = np.vstack(
             [header(image.shape[1], f"Kâşif · simülasyon   t = {seconds} s   " + "   ".join(shot.lines)), image]
@@ -360,4 +307,5 @@ def render_3d(record: Path, scene: MeshScene, out: Path) -> int:
             cv2.rectangle(frame, (14, y - 11), (26, y + 1), color, -1)
             text(frame, name, (32, y), (40, 40, 40), 15)
         cv2.imwrite(str(out / f"{k:05d}.png"), frame)
+    renderer.close()
     return len(files)

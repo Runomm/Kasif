@@ -11,8 +11,9 @@ Emniyet denetçisinden (kasif.safety) farkı: tehlike değil, haritanın kalites
 - **Bu yöne yeniden bak:** zayıf, şüpheli ya da işlenemeyen bakışların yönü (Status.revisit): o yöne yavaşça yeniden
   bakılınca silinir (kasif.station.REVISIT_DEG).
 - **Ölçek** (sahibinin kararı, 2026-12-17): ölçek ToF'la doğrulanmadıysa harita çizilmez (ilk bayrak, kasif.scale):
-  "kamerayı yere eğ". Doğrulandıktan sonra SCALE_STALE_MS boyunca ToF ölçümü kabul edilmediyse "ölçek tazelenmeli";
-  ToF yoksa (menzil dışı) söylenmez. Otonom kipte pilot kameraya dokunmamalı: otopilot yere kendisi bakar, öğüt yalnız
+  "kamerayı yere eğ ve yavaşça dön" (ölçek birkaç anahtar karede doğrulanır; seçici bakış değişince kare alır).
+  Doğrulandıktan sonra SCALE_STALE_MS boyunca ToF ölçümü kabul edilmediyse "ölçek tazelenmeli"; ToF yoksa (menzil
+  dışı) söylenmez. Otonom kipte pilot kameraya dokunmamalı: otopilot yere kendisi bakar, öğüt yalnız
   bunu söyler; tazeleme öğüdü yok (her durağın aşağı bakışları tazeler)."""
 
 from __future__ import annotations
@@ -78,7 +79,8 @@ class Advisor:
         sample = status.telemetry
         tof = sample is not None and sample.tof is not None and 0.0 < sample.tof <= TOF_RANGE_M
         if not status.scale_ready:
-            who = "otopilot yere bakıyor" if autonomous else "kamerayı yere eğ"
+            # elle: yere bakmak yetmez, seçici kare alsın diye bakış değişmeli (otopilot yere bakıp döner)
+            who = "otopilot yere bakıyor" if autonomous else "kamerayı yere eğ ve yavaşça dön"
             out.append(Advice("ölçek", f"Ölçek bekleniyor: {who}; harita, ToF ölçeği doğrulayınca çizilir."))
         elif not autonomous and SCALE_STALE_MS < status.scale_age_ms < math.inf and tof:  # hiç ölçülmediyse ToF'suz
             age = status.scale_age_ms / 1000.0

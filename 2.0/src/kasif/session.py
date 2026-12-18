@@ -13,6 +13,7 @@ kapanınca hepsi birlikte durur."""
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import shutil
@@ -113,6 +114,7 @@ class Session:
     recorder: Recorder | None = None
     sweep: Sweep | None = None  # kalkıştan sonraki fark taraması (köprü varsa)
     sim: Sim | None = None  # simde: sahne, sanal köprü, gerçek değerler (kasif.sim.run.Sim)
+    card: Callable[[], str] | None = None  # simde karnenin satırı (kasif.sim.run.Scorecard)
     closers: list[Callable[[], None]] = field(default_factory=list)  # kapanışın sonunda, sırayla
 
     def close(self) -> None:
@@ -220,6 +222,20 @@ def replay(engine: Engine, folder: Path, speed: float) -> Session:
     return session
 
 
+def fresh(parent: Path, name: str) -> Path:
+    """Yeni ve boş bir klasör: adı alınmışsa sonuna sayı eklenir (art arda iki oturum aynı klasöre düşmesin; açmak
+    dosya sisteminde tek adım, yarışsız)."""
+    parent.mkdir(parents=True, exist_ok=True)
+    for count in itertools.count(1):
+        folder = parent / (name if count == 1 else f"{name}_{count}")
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            continue
+        return folder
+    raise AssertionError("sayaç bitmez")
+
+
 def adb() -> Path | None:
     """Android'in adb aracı: PATH'te ya da Android SDK'nın yerinde."""
     found = shutil.which("adb")
@@ -291,9 +307,9 @@ class Console:
         if reason is not None:
             return reason
         self.sim_on = True
-        moment = datetime.now()  # kayıtların adı gibi, milisaniyesiyle: art arda iki oda aynı klasöre düşmesin
+        moment = datetime.now()  # kayıtların adı gibi, milisaniyesiyle
         name = f"{moment:%Y%m%d_%H%M%S}_{moment.microsecond // 1000:03d}_{site.room.key}"
-        folder = self.paths.recordings.parent / "simulasyon" / "istasyon" / name
+        folder = fresh(self.paths.recordings.parent / "simulasyon" / "istasyon", name)
 
         def build() -> Session:
             from kasif.sim.run import station_session  # simin modülleri yalnız sim kipinde
@@ -371,9 +387,9 @@ class Console:
                 if self._closed.is_set():
                     session.close()
                     return
+                self.said = session.title  # oturumdan önce: oturumu gören ileti de görsün
                 with self._lock:
                     self.session = session
-                self.said = session.title
             except Exception as error:  # bağlanamadı ya da kurulamadı: pencere söyler
                 log.exception("oturum kurulamadı")
                 self.said = f"Olmadı: {error}"

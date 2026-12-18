@@ -9,6 +9,9 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 from kasif.sim import rooms, run
 
 
@@ -39,7 +42,28 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
             time.sleep(0.05)
         line.manual.release("Up")
         assert bridge.drone.position[0] - start[0] > 0.3  # burun kuzeyde: kuzeye gitti
-        wait_for(lambda: line.station.status().mapped >= 2, 60.0)  # fark taraması yere bakar, ölçek doğrulanır
+        for _ in range(4):  # F'ye art arda dört kez: kamera yere eğilir (-40°); klavye komutları 1 s arayla yollar
+            line.manual.gimbal(-10.0)  # ölçek ToF'la doğrulanmadan harita çizilmez (ilk bayrak)
+        line.manual.press("d")  # öğüdün dediği gibi yavaşça dön: seçici yere bakan birkaç kare alsın
+        deadline = time.monotonic() + 30.0
+        while not line.station.status().scale_ready:
+            assert time.monotonic() < deadline, "ölçek doğrulanmadı"
+            line.manual.beat()
+            time.sleep(0.05)
+        deadline = time.monotonic() + 30.0
+        while not len(line.station.overview()[0]):  # doğrulandıktan sonraki kareler haritaya girer: dönmeyi sürdür
+            status = line.station.status()
+            assert time.monotonic() < deadline, f"harita çizilmedi: {status.mapped} kare, {status.segments} parça"
+            line.manual.beat()
+            time.sleep(0.05)
+        line.manual.release("d")
+        scorecard = line.card
+        assert scorecard is not None
+        wait_for(lambda: "hücrelerin yüzeye uzaklığı" in scorecard(), 15.0)  # karne 5 s'de bir ölçer
+        card = scorecard()
+        assert card.startswith("Karne: süre ")
+        assert "çarpışma 0" in card
+        assert "zincir kopması 0" in card
     finally:
         line.close()
     assert bridge.collisions == 0
@@ -48,3 +72,29 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
     with (folder / "kareler.csv").open(encoding="utf-8") as handle:
         assert len(list(csv.DictReader(handle))) >= 2
     assert not bridge.connected
+
+
+@pytest.mark.gpu
+def test_live_3d_map_draws_the_room_and_the_map(tmp_path: Path) -> None:
+    """Canlı 3B harita (kasif.view3d.Live) kendi iş parçacığında Filament'le çizer: oda, harita, koni; bakış döner."""
+    from kasif.view3d import Live
+
+    site = rooms.Site.open(rooms.find("kutu"), Path("yok"))
+    line = run.station_session(None, site, 0.0, 0.0, 0.0, tmp_path / "oturum")
+    live = Live(line, size=(480, 270), period_s=0.2).start()
+    try:
+        wait_for(lambda: live.image is not None or live.error is not None, 30.0)
+        assert live.error is None
+        first = live.image
+        assert first is not None
+        assert first.shape == (270, 480, 3)
+        assert float(first.mean()) > 5.0  # siyah değil
+        live.rotate(200.0, 0.0)
+        wait_for(lambda: live.image is not first, 10.0)
+        assert live.image is not None
+        assert not np.array_equal(live.image, first)  # bakış döndü
+        live.zoom(3.0)
+        live.reset()
+    finally:
+        live.close()
+        line.close()

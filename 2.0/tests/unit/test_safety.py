@@ -287,7 +287,7 @@ def test_watch_adds_the_helpers_advice() -> None:
 def test_watch_tells_the_advisor_the_mode() -> None:
     """Otonom kipte ölçek öğüdü pilota kamerayı eğdirmez (otopilot yere kendisi bakar)."""
     watch = Watch(Line(status(scale_ready=False)))  # type: ignore[arg-type]
-    assert "kamerayı yere eğ" in watch.check()[2][0].text
+    assert "kamerayı yere eğ ve yavaşça dön" in watch.check()[2][0].text
     watch.supervisor.mode = AUTONOMOUS
     assert "otopilot yere bakıyor" in watch.check()[2][0].text
 

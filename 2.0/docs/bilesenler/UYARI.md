@@ -18,7 +18,9 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
   1. **yavaş dön:** "Yavaş dön (43°/s): kamera 30°/s'den yavaş dönmeli, görüntü bulanıklaşıyor."
   2. **harita geride:** "Harita geride: yavaşla, yetişmesini bekle."
   3. **yeniden bak:** "Kuzeydoğu yönüne (45°) yavaşça yeniden bak."
-  4. **ölçek:** "Ölçek bekleniyor: kamerayı yere eğ; harita, ToF ölçeği doğrulayınca çizilir." ya da **ölçek eski:**
+  4. **ölçek:** "Ölçek bekleniyor: kamerayı yere eğ ve yavaşça dön; harita, ToF ölçeği doğrulayınca çizilir." (yalnız
+     yere bakmak yetmez: ölçek birkaç anahtar karede doğrulanır, seçici bakış değişince kare alır; 2026-12-18) ya da
+     **ölçek eski:**
      "Bir an yere bak: ölçek 75 s'dir ToF'la doğrulanmadı. Zemini gören bir yerde kamerayı yere eğ, harita doğru boyda
      kalsın." (sahibinin isteği, 2026-12-17: ne yapılacağı, neden ve ne zamandır)
 - `Advisor.turn_dps`: son ölçülen bakış dönüş hızı (arayüz gösterir).
@@ -37,7 +39,7 @@ Benzetme: fotoğraf kursunda yanında duran hoca: "acele etme", "kıpırdama", "
   sonra o yöne güvenilir bir anahtar kare bakınca (20° içinde) silinir. Öğüt en son kalanı söyler; yön sekiz ana yönle
   ve derecesiyle.
 - **Ölçek** (sahibinin kararı, 2026-12-17): uçuşun başında ölçek ToF'la doğrulanana dek harita çizilmez (ilk bayrak;
-  [OLCEK](OLCEK.md), [ISTASYON](ISTASYON.md)): öğüt "kamerayı yere eğ" der. Doğrulandıktan sonra ToF'un son kabul
+  [OLCEK](OLCEK.md), [ISTASYON](ISTASYON.md)): öğüt "kamerayı yere eğ ve yavaşça dön" der. Doğrulandıktan sonra ToF'un son kabul
   edilen ölçümü 60 s'den eskiyse ve ToF zemini görüyorsa "ölçek tazelenmeli" der: ölçek taşınırken arada bir yere
   bakılmalı, ama sık değil (sahibinin isteği). ToF yoksa ya da hiç ölçülmediyse (ToF'suz çalışma) söylemez. Otonom
   kipte (emniyet bekçisi kipi söyler) pilot kameraya dokunmamalı: öğüt "otopilot yere bakıyor" der, tazeleme öğüdü

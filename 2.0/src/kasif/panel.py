@@ -58,6 +58,8 @@ REFRESH_MS = 100
 PLAN_SIZE = (560, 560)  # oda seçiminde planın en büyük boyu, piksel
 DRAG_PX = 10  # planda bundan uzun sürükleme drone'un burnunu çevirir
 WIFI_IP = "192.168.43.1"  # Wi-Fi'de varsayılan adres: hotspot'ta telefon
+MAP3D_SIZE = (960, 540)  # 3B harita penceresinin boyu, piksel
+MAP3D_MS = 250  # 3B pencerenin yenilenmesi (çizim kendi iş parçacığında, 0,5 s'de bir)
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
 IDLE_COLOR = "#546e7a"  # bağlı değilken şeridin rengi
 SIM_COLOR = "#6a1b9a"  # sim kipinin rengi (mor): bağlantı satırı ve görüntünün etiketi
@@ -227,6 +229,8 @@ class Dashboard:
             lines.insert(0, session.manual.summary())
         if session.pilot is not None:
             lines.insert(0, session.pilot.summary())
+        if session.card is not None:
+            lines.insert(0, session.card())  # simde karne
         shown = preview(session.station.preview())
         if shown is not None and session.sim is not None:
             shown = sim_tag(shown)
@@ -462,6 +466,16 @@ def _pilot_row(root: tk.Tk | tk.Toplevel, console: Console) -> tuple[tk.Button, 
     tk.Label(row, text="dk").pack(side="left", padx=(2, 8))
     release = _button(root, row, "Bırak", lambda: tell(Pilot.stop), bg="#c62828", fg="white")
     release.pack(side="left", padx=(0, 8))
+    shown: dict[str, Map3DWindow] = {}
+
+    def open_map() -> None:  # tek pencere: açıksa öne gelir
+        window = shown.get("map")
+        if window is not None and window.window.winfo_exists():
+            window.window.lift()
+        else:
+            shown["map"] = Map3DWindow(root, console)
+
+    _button(root, row, "3B harita", open_map).pack(side="left", padx=(0, 8))
     said.pack(side="left")
     return scan, start, release, said
 
@@ -527,6 +541,87 @@ def _bind_keys(
     root.bind("<KeyRelease>", release)
     root.bind("<FocusOut>", forget)
     return Keys(press, release, forget)
+
+
+class Map3DWindow:
+    """3B harita penceresi (kasif.view3d.Live; sahibinin isteği): istasyonun haritası küpler, yolu ve kameranın konisi;
+    simde odanın gerçek modeli ve drone'un gerçek yeri. Fareyle sürükleyince döner, tekerlekle yakınlaşır, çift
+    tıklayınca başa döner. Oturum değişince (oda değişimi) yenisinin haritasına geçer. Kapalıyken hiç çizilmez."""
+
+    def __init__(
+        self,
+        root: tk.Tk | tk.Toplevel,
+        console: Console,
+        size: tuple[int, int] = MAP3D_SIZE,
+        live: Callable[[Session, tuple[int, int]], Any] | None = None,
+    ) -> None:
+        """live: canlı çizici kurucusu (testlerde sahte; varsayılanı kasif.view3d.Live)."""
+        self.console, self._size, self._live_factory = console, size, live
+        self.window = tk.Toplevel(root)
+        self.window.title(f"{TITLE} · 3B harita")
+        self.label = tk.Label(self.window, bg="white", text="3B harita hazırlanıyor…", width=60, height=10)
+        self.label.pack()
+        tk.Label(
+            self.window, text="Fareyle sürükle: döndür · tekerlek: yakınlaş · çift tıkla: başa dön", fg="#546e7a"
+        ).pack(fill="x")
+        self.live: Any = None
+        self._session: Session | None = None
+        self._shown: Any = None  # en son gösterilen görüntü (yenisi gelmedikçe yeniden çizilmez)
+        self._photo: tk.PhotoImage | None = None
+        self._anchor: tuple[int, int] | None = None
+        self.label.bind("<ButtonPress-1>", lambda event: self.press(event.x, event.y))
+        self.label.bind("<B1-Motion>", lambda event: self.motion(event.x, event.y))
+        self.label.bind("<MouseWheel>", lambda event: self.wheel(event.delta))
+        self.label.bind("<Double-Button-1>", lambda event: self.reset())
+        self.window.protocol("WM_DELETE_WINDOW", self.close)
+        self.tick()
+
+    def press(self, x: int, y: int) -> None:
+        self._anchor = (x, y)
+
+    def motion(self, x: int, y: int) -> None:
+        if self.live is not None and self._anchor is not None:
+            self.live.rotate(x - self._anchor[0], y - self._anchor[1])
+        self._anchor = (x, y)
+
+    def wheel(self, delta: int) -> None:
+        if self.live is not None:
+            self.live.zoom(delta / 120.0)  # Windows'ta tekerleğin bir adımı 120
+
+    def reset(self) -> None:
+        if self.live is not None:
+            self.live.reset()
+
+    def tick(self) -> None:
+        if not self.window.winfo_exists():
+            return
+        session = self.console.session
+        if session is not self._session:  # oda değişti, bağlanıldı ya da oturum kapandı
+            if self.live is not None:
+                self.live.close()
+            self.live, self._session, self._shown = None, session, None
+            if session is not None:
+                if self._live_factory is None:
+                    from kasif.view3d import Live  # Open3D'nin çizicisi yalnız pencere açılınca
+
+                    self.live = Live(session, self._size).start()
+                else:
+                    self.live = self._live_factory(session, self._size).start()
+        if self.live is None:
+            self.label.config(text="Bağlı değil: harita yok.", image="", width=60, height=10)  # yazıda boy harfle
+        elif self.live.error is not None:
+            self.label.config(text=self.live.error, image="", width=60, height=10)
+        elif self.live.image is not None and self.live.image is not self._shown:
+            self._shown = self.live.image
+            self._photo = _photo(self._shown)
+            self.label.config(image=self._photo, text="", width=self._size[0], height=self._size[1])
+        self.window.after(MAP3D_MS, self.tick)
+
+    def close(self) -> None:
+        if self.live is not None:
+            self.live.close()
+            self.live = None
+        self.window.destroy()
 
 
 def _typing(root: tk.Tk | tk.Toplevel) -> bool:

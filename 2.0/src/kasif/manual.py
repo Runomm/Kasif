@@ -35,6 +35,8 @@ from kasif.sweep import HIGHEST_DEG, LOWEST_DEG
 
 CLIMB_MPS = 0.3  # W/S'nin dikey hızı
 GIMBAL_STEP_DEG = 10.0  # R/F'nin bir basışı
+GIMBAL_GAP_S = 1.0  # gimbal komutları arası en az bu kadar; basışlar sıraya girer. Köprü açıyı 1 s'de döndürür:
+# art arda basışlar tek komutta birikirse gimbal 30°/s'yi aşar, seçici kare almaz, zincir kopabilir (2026-12-18, sim)
 BEAT_S = 0.3  # pencere bundan uzun yanıt vermezse tuşlar bırakılmış sayılır
 MOVES: dict[str, tuple[int, float]] = {  # tuş → (çubuğun sırası: ileri, sağ, yukarı, dönüş; yön)
     "Up": (0, 1.0),
@@ -83,6 +85,7 @@ class Manual:
         self._epoch = 0  # DUR ve bırakışta artar: yarıda kalan iş yollamaz
         self._beat = clock()
         self._gimbal: float | None = None  # son gimbal hedefi
+        self._gimbal_at = -float("inf")  # son gimbal komutunun anı (clock)
         self._pending: dict[int, str] = {}  # yanıtı beklenen komut → adı
         self.holding = False  # klavye sanal çubuğu tutuyor
         self.said = ""  # son ileti (pencerede)
@@ -189,7 +192,12 @@ class Manual:
                 elif actions:
                     self.said = "Kumandanın çubuğu itili: klavyenin komutu yollanmadı."
             return
-        for name, value in actions:
+        for index, (name, value) in enumerate(actions):
+            if name == "gimbal" and self._clock() - self._gimbal_at < GIMBAL_GAP_S:  # yavaş: kalanlar sırada bekler
+                with self._lock:
+                    if epoch == self._epoch:  # bu arada DUR geldiyse sıra zaten silindi
+                        self._actions[:0] = actions[index:]
+                break
             self._act(name, value, sample)
         pilot = self.pilot
         if pilot is not None and pilot.flying:
@@ -232,6 +240,7 @@ class Manual:
                 base = sample.gimbal[1] if sample is not None and sample.gimbal is not None else 0.0
             self._gimbal = min(HIGHEST_DEG, max(LOWEST_DEG, base + value))
             self._send("gimbal", {"pitch": self._gimbal})
+            self._gimbal_at = self._clock()
             self.said = f"Gimbal {self._gimbal:.0f}°."
         elif name == "takeoff":
             self._send("takeoff", {})

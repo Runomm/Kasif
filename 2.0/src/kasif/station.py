@@ -306,6 +306,11 @@ class Station:
                 return np.full(len(points), math.inf)
             return self.atlas.clearance(points @ NED_TO_UP, shore, band)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
 
+    @property
+    def camera(self) -> Floats | None:
+        """Kameranın iç parametreleri (kalibrasyondan); yoksa None: Nested kestirir (3B haritada koni)."""
+        return self._camera
+
     def preview(self) -> Frame | None:
         """Son kullanılabilir kare (arayüz gösterir; görüntüye çevirmek ~1 ms, çağıranın işi)."""
         with self._lock:

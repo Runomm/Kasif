@@ -278,3 +278,11 @@ def test_connect_failure_leaves_no_empty_recording(tmp_path: Path) -> None:
     with pytest.raises(ConnectionError, match="bağlanılamadı"):
         session.connect(FakeEngine(flat), "127.0.0.1", bytes(32), tmp_path / "kayitlar", wait_s=0.6, port=port)
     assert list((tmp_path / "kayitlar").iterdir()) == []
+
+
+def test_fresh_folders_never_collide(tmp_path: Path) -> None:
+    first = session.fresh(tmp_path / "istasyon", "20261218_110339_725_kutu")
+    second = session.fresh(tmp_path / "istasyon", "20261218_110339_725_kutu")
+    assert first.is_dir()
+    assert second.is_dir()
+    assert second.name == "20261218_110339_725_kutu_2"

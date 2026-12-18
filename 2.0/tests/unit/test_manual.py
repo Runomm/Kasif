@@ -193,7 +193,26 @@ def test_gimbal_steps_from_the_telemetry_and_stays_in_range(make: Any) -> None:
     assert pilot.stops == 1  # gimbal pilotun elidir: otopilot bırakır
     for _ in range(6):
         hand.gimbal(manual.GIMBAL_STEP_DEG)
-    wait_for(lambda: hand.said == "Gimbal 20°.")
+    wait_for(lambda: hand.said == "Gimbal 20°.", timeout=10.0)  # basışlar sırayla, 1 s arayla
+
+
+def test_quick_gimbal_presses_are_spaced_out(make: Any) -> None:
+    """Art arda basışlar sıraya girer: gimbal komutları en az GIMBAL_GAP_S arayla (gimbal 30°/s'yi aşmasın)."""
+    now = [0.0]
+    link = FakeLink()
+    hand = make(link, clock=lambda: now[0])
+    for _ in range(3):
+        hand.gimbal(-manual.GIMBAL_STEP_DEG)
+    wait_for(lambda: link.commands() == ["gimbal"])
+    time.sleep(0.1)
+    assert link.commands() == ["gimbal"]  # ikincisi sırada bekliyor
+    now[0] += manual.GIMBAL_GAP_S
+    hand.beat()
+    wait_for(lambda: link.commands() == ["gimbal", "gimbal"])
+    hand.stop()  # DUR sırayı siler
+    now[0] += manual.GIMBAL_GAP_S
+    time.sleep(0.1)
+    assert link.commands() == ["gimbal", "gimbal", "vs_disable"]
 
 
 def test_takeoff_and_landing_with_confirmation(make: Any) -> None:

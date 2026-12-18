@@ -11,6 +11,9 @@ sanal."""
 
 from __future__ import annotations
 
+import logging
+import math
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
@@ -24,6 +27,7 @@ from kasif import calibration, live, planner
 from kasif.autopilot import FULL, HEADINGS, TURN_DPS, Autopilot
 from kasif.engine import Engine
 from kasif.mapping import UNKNOWN
+from kasif.replay import NED_TO_UP
 from kasif.safety import Watch
 from kasif.session import Session, assemble, bridge_clock
 from kasif.sim import analysis
@@ -36,6 +40,8 @@ from kasif.sim.visual import Recorder
 from kasif.source import Frame
 from kasif.station import Runner, Station
 from kasif.sweep import DONE
+
+log = logging.getLogger(__name__)
 
 CONNECT_S = 10.0
 SWEEP_S = 15.0  # kalkıştan sonraki fark taraması (kasif.sweep) en geç bu sürede biter
@@ -163,6 +169,80 @@ class Sim:
         )
 
 
+class Scorecard:
+    """Simde karne (docs/SIM_ISTASYONU.md, "Simde karne"): oyundaki gibi bir geri bildirim, pilot neyi iyi yaptığını
+    görsün. Süre, drone'un gerçek yolu, uçuş yüksekliğinde bilinen alan, haritanın engel hücrelerinin (10 cm) gerçek
+    yüzeye uzaklığı (ortanca, %90), sahte engel payı (gerçek yüzeye FAKE_M'den uzak hücre), çarpışma ve zincir kopması.
+    Kendi iş parçacığında: yol PERIOD_S'de bir, öteki ölçüler EVERY_S'de bir (alan ve uzaklık ağır). Ölçüler simindir,
+    yalnız fikir verir (AGENTS, "Simülasyon")."""
+
+    PERIOD_S = 0.5
+    EVERY_S = 5.0
+    FAKE_M = 0.2  # gerçek yüzeye bundan uzak engel hücresi sahte sayılır (6f'nin ölçüsü)
+
+    def __init__(self, sim: Sim) -> None:
+        self.sim = sim
+        self.text = "Karne: hesaplanıyor…"
+        self._began = time.monotonic()
+        self._path_m = 0.0
+        self._halt = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="kasif-karne", daemon=True)
+
+    def start(self) -> Scorecard:
+        self._thread.start()
+        return self
+
+    def close(self) -> None:
+        self._halt.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=10.0)
+
+    def line(self) -> str:
+        return self.text
+
+    def _run(self) -> None:
+        last = self.sim.bridge.drone.position.copy()
+        measured = -math.inf
+        while not self._halt.wait(self.PERIOD_S):
+            now = self.sim.bridge.drone.position.copy()
+            self._path_m += float(np.linalg.norm(now - last))
+            last = now
+            if time.monotonic() - measured >= self.EVERY_S:
+                measured = time.monotonic()
+                try:
+                    self.text = self._measure()
+                except Exception:  # karne uçuşu durdurmaz
+                    log.exception("karne hesaplanamadı")
+
+    def _measure(self) -> str:
+        sim = self.sim
+        status = sim.station.status()
+        minutes, seconds = divmod(int(time.monotonic() - self._began), 60)
+        area = sim.area()
+        parts = [
+            f"süre {minutes}:{seconds:02d}",
+            f"yol {_tr(self._path_m)} m",
+            f"alan {_tr(area) if area is not None else '—'} m²",
+        ]
+        points, _ = sim.station.overview()
+        offset = sim.offset()
+        if len(points) and offset is not None:
+            gap = sim.scene.distance(points @ NED_TO_UP + offset)  # istasyonun (doğu, kuzey, yukarı) hücreleri sahnede
+            parts.append(
+                f"hücrelerin yüzeye uzaklığı {_tr(100 * float(np.median(gap)), 0)}/"
+                f"{_tr(100 * float(np.percentile(gap, 90)), 0)} cm (ortanca/%90)"
+            )
+            parts.append(f"sahte engel %{_tr(100 * float((gap > self.FAKE_M).mean()), 0)}")
+        parts.append(f"çarpışma {sim.bridge.collisions}")
+        parts.append(f"zincir kopması {max(0, status.segments - 1)}")
+        return "Karne: " + " · ".join(parts)
+
+
+def _tr(value: float, digits: int = 1) -> str:
+    """Türkçe ondalık."""
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
 @contextmanager
 def session(
     scene: MeshScene,
@@ -229,8 +309,9 @@ def station_session(
         finally:
             bridge.close()
 
-    line.sim, line.title = sim, f"SİMÜLASYON: {site.room.name}"
-    line.closers.append(finish)
+    card = Scorecard(sim).start()
+    line.sim, line.title, line.card = sim, f"SİMÜLASYON: {site.room.name}", card.line
+    line.closers.extend([card.close, finish])
     return line
 
 

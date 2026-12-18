@@ -392,6 +392,73 @@ def test_room_dialog_checks_the_point_and_starts_the_sim(
         gc.collect()
 
 
+class FakeLive:
+    """3B çizicinin yerine (ekran kartı gerekmez): bir görüntü verir, bakış komutlarını kaydeder."""
+
+    def __init__(self, session: Any, size: tuple[int, int]) -> None:
+        self.session, self.size = session, size
+        self.image: np.ndarray | None = np.full((size[1], size[0], 3), 200, np.uint8)
+        self.error: str | None = None
+        self.calls: list[tuple[str, Any]] = []
+        self.closed = False
+
+    def start(self) -> FakeLive:
+        return self
+
+    def rotate(self, dx: float, dy: float) -> None:
+        self.calls.append(("rotate", (dx, dy)))
+
+    def zoom(self, steps: float) -> None:
+        self.calls.append(("zoom", steps))
+
+    def reset(self) -> None:
+        self.calls.append(("reset", None))
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_3d_map_window_follows_the_session_and_the_mouse(running: panel.Dashboard, tk_root: Any) -> None:
+    """3B pencere: oturumun haritasını gösterir; fare bakışı çevirir; oturum değişince yeni çizici kurulur, kapanınca
+    çizici durur; oturum yokken ve çizici hata verince yazı gösterir."""
+    console = running.console
+    made: list[FakeLive] = []
+
+    def factory(session: Any, size: tuple[int, int]) -> FakeLive:
+        made.append(FakeLive(session, size))
+        return made[-1]
+
+    window = panel.Map3DWindow(tk_root, console, size=(320, 180), live=factory)
+    try:
+        window.window.withdraw()
+        assert len(made) == 1
+        assert made[0].session is console.session
+        assert str(window.label["image"])  # görüntü gösteriliyor
+        window.press(10, 10)
+        window.motion(30, 5)
+        window.wheel(240)
+        window.reset()
+        assert made[0].calls == [("rotate", (20, -5)), ("zoom", 2.0), ("reset", None)]
+        first = console.session
+        console.session = None  # oturum kapandı (ör. oda değişiyor)
+        window.tick()
+        assert made[0].closed
+        assert str(window.label["text"]).startswith("Bağlı değil")
+        console.session = first
+        window.tick()
+        assert len(made) == 2  # yeni oturumun çizicisi
+        made[1].error = "3B çizici kurulamadı: ekran kartı yok"
+        window.tick()
+        assert str(window.label["text"]) == "3B çizici kurulamadı: ekran kartı yok"
+        window.close()
+        assert made[1].closed
+        assert not window.window.winfo_exists()
+    finally:
+        if window.window.winfo_exists():
+            window.window.destroy()
+        gc.collect()
+
+
 @pytest.mark.parametrize(
     ("argv", "message"),
     [

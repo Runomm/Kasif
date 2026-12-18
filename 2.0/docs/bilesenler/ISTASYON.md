@@ -47,7 +47,7 @@ flowchart LR
 - **İlk bayrak** (sahibinin kararı, 2026-12-17): ölçek çapalardan taşınır ve uçuşun başında ToF'la doğrulanana dek
   (`Scale.ready`; [OLCEK](OLCEK.md)) harita çizilmez. Zincir, konum ve poz grafiği sürer; yalnız kareler haritaya
   işlenmez, sonra da işlenmez (yanlış boyda olabilirlerdi). Otopilot kalkışta yere bakarak doğrulatır
-  ([OTOPILOT](OTOPILOT.md)); elle uçuşta öğüt "kamerayı yere eğ" der ([UYARI](UYARI.md)). ToF yoksa beklenmez.
+  ([OTOPILOT](OTOPILOT.md)); elle uçuşta öğüt "kamerayı yere eğ ve yavaşça dön" der ([UYARI](UYARI.md)). ToF yoksa beklenmez.
 - **Konumun yaşı:** son bilinen yerin anından beri geçen süre. Bilinen yer: poz grafiğinde ilk kareye bağlı ve şüpheli
   olmayan kare (`station.known`); zincirin ilk karesi grafiğin köküdür.
 - **Yeniden bakılacak yönler:** zayıf, şüpheli ya da motorun işleyemediği bakışların yönü; sonra 20° yakınına
