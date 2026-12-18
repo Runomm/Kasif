@@ -206,7 +206,7 @@ class Chain:
             return placement
         floor = floor_height(result.depth[-1], result.intrinsics[-1], clues.attitude, self.up)
         raw = None if floor is None else floor / placement.factor
-        accepted = self.scale.add(clues.tof, clues.altitude, raw, self._pitch(clues))
+        accepted = self.scale.add(clues.tof, clues.altitude, raw, self._pitch(clues), floor)
         tof = clues.tof
         self.scale.keep(result, tof_error(tof, floor) if accepted and tof and floor else None)
         placement = dataclasses.replace(placement, floor=accepted)

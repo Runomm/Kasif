@@ -64,7 +64,12 @@ flowchart LR
        üstünden kalktı): hafıza yeni düzeye döner (`Scale.resets`), zincir yükseklik çapasının zeminini unutur ve
        sonraki güvenilir ölçümle yeniden kurar. O üç ölçüm boyunca tanık susar; tek bir hatalı uzun okuma zemini
        değiştiremez.
-   - Nested: zemine yüksekliği o anki ölçekle çarpılınca ToF'u 15 cm içinde tutuyor mu.
+   - Nested: zemine yüksekliği o anki ölçekle çarpılınca ToF'u 15 cm içinde tutuyor mu. Ölçek taşınıyorsa (madde 7)
+     "o anki ölçek" çapalardan taşınandır; ToF'un ilk kabul edilen ölçümüyle düzeltildikten sonra tanıklık eder
+     (2026-12-18). Önceden yalnız benzer bakıştan 3 ölçüm birikince tanıktı. O arada barometre kayarsa (gerçek
+     uçuşlarda ToF sabitken dakikada 20–40 cm) tek tanık barometre "eşya" diyor, reddedilen ölçüm hafızayı
+     güncellemediği için kilit hiç açılmıyordu: 29 Ekim'de kamera yere −47°'de bakarken 13 anahtar karenin 12'si
+     ölçüm vermedi, harita hiç başlamazdı. Yeni tanıkla aynı yerde 11'i verdi (aşağıda, "Barometrenin kilidi").
 
    Biri ToF'u doğrularsa ölçüm alınır; biri tutmuyor ve öbürü doğrulamıyorsa alınmaz. İlk ölçümde tanık yoktur, alınır.
 4. **Ölçek, benzer bakıştan:** Nested'in ölçeği bakışa göre değişiyor (C'de aşağı bakarken uzaklığı %17 fazla, D'de
@@ -102,15 +107,17 @@ flowchart LR
      %20; yükseklik çapasının kuralı gibi); sonraki kareler düzeltilmiş ölçeği taşır. Ölçeğin kalan hatası ToF'un
      adımı kadar: 1,2 m'de en çok %4.
    - **Dayanak yoksa** (yeni parçanın ilk penceresi) çarpan eskisi gibi `factor`. Ölçeğin bakışa göre kestirimi
-     (madde 4–5) hep öğrenilir: hem bu başlangıç hem Nested tanığı için.
+     (madde 4–5) hep öğrenilir: hem bu başlangıç için hem de taşınan ölçek daha ToF'la düzeltilmemişken Nested
+     tanığı için (madde 3).
    - **İlk bayrak** (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden gelen her
      önlemi almalıyız"): uçuşun başında dayanaklar Nested'in ham ölçeğindedir (31 Ekim'de %15 kısa). Ölçek doğrulanana
      dek (`Scale.ready`) ToF'un kabul edilen ölçümü hatanın tamamını, en çok %50 düzeltir ve bunu bütün dayanaklara
      uygular: hepsi aynı doğrulanmamış ölçekte, harita da henüz çizilmiyor. Taşınan ölçek art arda 3 ölçümde ToF'un
-     adımı içinde kalınca hazırdır; o ana dek istasyon haritayı çizmez ([ISTASYON](ISTASYON.md)), otopilot yere bakarak
-     doğrulatır ([OTOPILOT](OTOPILOT.md)), elle uçuşta öğüt "kamerayı yere eğ ve yavaşça dön" der ([UYARI](UYARI.md)). Sonra kural
-     yukarıdaki gibi (yarısı, en çok %20). ToF 10 anahtar karedir yoksa (menzil dışı, ToF'suz platform) beklenmez:
-     sistem ToF'suz da çalışır. Yerdeki 0 okuma "yok" sayılmaz.
+     adımı (±5 cm) ya da yüksekliğin %4'ü içinde kalınca hazırdır (aşağıda, "İlk bayrağın ölçütü"); o ana dek istasyon
+     haritayı çizmez ([ISTASYON](ISTASYON.md)), otopilot yere bakarak doğrulatır ([OTOPILOT](OTOPILOT.md)), elle
+     uçuşta öğüt "kamerayı yere eğ ve yavaşça dön" der ([UYARI](UYARI.md)). Sonra kural yukarıdaki gibi (yarısı, en çok
+     %20). ToF 10 anahtar karedir yoksa (menzil dışı, ToF'suz platform) beklenmez: sistem ToF'suz da çalışır. Yerdeki 0
+     okuma "yok" sayılmaz.
    - **Aralıklı yere bakış** (sahibinin isteği: "periyotları birbirine çok yakın tutmadan"): her yere bakış, zemin ve
      ToF birlikte görülünce taşınan ölçeği ToF'un adımı içine çeker (halı yoluyla zemin eğimden etkilenmez). Otonom
      uçuşta her duraktaki taramanın aşağı bakışları bunu kendiliğinden yapar; elle uçuşta ToF'un son kabul edilen
@@ -171,7 +178,8 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `CARRY_GAIN` | 0,5 | ToF'un kabul edilen ölçümü taşınan ölçeğin hatasının bu kadarını düzeltir |
 | `CARRY_STEP` | %20 | ... bir ölçümde en çok (%10'da bozuk pencereden dönüş 9 kare, %20'de 4 kare) |
 | `TOF_STEP_M` | 0,1 m | ToF'un adımı: derinliğin yüksekliği okumanın ±yarısı içindeyse hata yok (soru 7: gerçek drone'un 17 kaydında 0,1 m) |
-| `CONFIRM_SAMPLES` | 3 | ilk bayrak: taşınan ölçek art arda bu kadar ölçümde ToF'un adımı içinde kalınca hazır |
+| `CONFIRM_SAMPLES` | 3 | ilk bayrak: taşınan ölçek art arda bu kadar ölçümde tutunca hazır |
+| `CONFIRM_SHARE` | %4 | ... tutmak: hata ToF'un adımı (±5 cm) ya da yüksekliğin bu payı içinde |
 | `FIRST_STEP` | %50 | ... o ana dek ToF hatanın tamamını, bir ölçümde en çok bu kadar düzeltir |
 | `ABSENT_SAMPLES` | 10 | ToF bu kadar anahtar karedir yoksa doğrulama beklenmez (ToF'suz çalışma) |
 
@@ -224,7 +232,9 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   çok %20; hatasız ölçüm değiştirmez); `test_tof_heals_a_bad_window` (bir pencerede yeni kare %30 kısa: hata taşınır,
   aşağı bakışların ToF'u düzeltir, 8 kare sonra her bakış ToF'un adımı içinde, aşmaz); `test_tof_error_ignores_the_step`
   (okumanın ±5 cm'si içinde hata yok); `test_first_baton_is_confirmed_by_tof` (ilk bayrak: %15 kısa ölçek tek ölçümde
-  bütün dayanaklarda düzelir, üç tutan ölçümde hazır; taşımasız ölçek hep hazır); `test_scale_is_ready_without_tof`
+  bütün dayanaklarda düzelir, üç tutan ölçümde hazır; taşımasız ölçek hep hazır);
+  `test_first_baton_tolerance_grows_with_the_height` (2,3 m'de %3'lük hata tutar, %6 sayacı sıfırlar; 1,2 m'de ±5 cm);
+  `test_scale_is_ready_without_tof`
   (ToF 10 karedir yoksa hazır, yerdeki 0 sayılmaz);
   `test_carried_scale_keeps_every_view_true` (pencerenin ölçeği içeriğine bağlı motor, simülasyondaki gibi:
   taşımasız zincirde kimi bakış %15'ten çok yanlış, taşımayla ikinci turda her bakış gerçeğe %3 içinde; zincir
@@ -320,6 +330,53 @@ Nested'in derinliği, ortanca) ve pencerenin yolundan (Nested'in yerlerini gerç
 - Bütün zincirin ölçeği pencerelerinkinden ±%10–20 ayrılıyor. Neden ölçek değil, zincirin biriken yön kayması: kıvrılan
   yol gerçeğe oturtulurken ölçek gibi görünür. Bunu döngü kapama düzeltir (Faz 5). ToF'la ölçeğin doğru ölçütü bu
   yüzden kısa yoldaki kayma ve haritanın kendisi.
+
+### İlk bayrağın ölçütü (2026-12-18; gerçek uçuşlar)
+
+1 Kasım'ın dış mekân uçuşu (2,3 m'de, kamera −38°) bugünkü istasyona oynatılınca ölçek 33 anahtar karede, 60 saniyede
+doğrulandı. Neden: "tutuyor" demek ±5 cm idi. Bu, tasarlandığı 1,2 m'de yüksekliğin %4'ü; 2,3 m'de yalnız %2'si. Nested'in
+kareden kareye oynaması %2–5: art arda üç kez %2'nin içinde kalmak şansa bağlıydı. Ölçek bir oran olduğu için ölçüt de
+oran oldu: ±5 cm **ya da** yüksekliğin %4'ü (`CONFIRM_SHARE`). 1,25 m'nin altında hiçbir şey değişmez.
+
+Dört gerçek uçuş 13 ayrı yerden başlatılarak sınandı (1 Kasım dışarıda; 29 Ekim, 31 Ekim ve 5 Kasım odada). Ölçütleri
+karşılaştırmaya yetecek ToF ölçümü olan 6 başlangıç aşağıda (dördü 1 Kasım'dan, ikisi 31 Ekim'den). Koşudaki hatalardan
+her aday ölçütün sonucu, sistemin kendi düzeltme kuralıyla yeniden hesaplandı
+(`data/araclar/ucus_hazirlik_20261218/olcut_karsilastir.py`):
+
+| Ölçüt (art arda) | Hazır: anahtar kare, ortanca / en çok | Süre, ortanca | Sonra çizilen karelerin ölçek hatası: ortanca / %90 |
+|---|---|---|---|
+| 3 kez ±5 cm (eski) | 14 / 34 | 19 s | %2,4 / %6,4 |
+| 3 kez ±5 cm ya da %3 | 8 / 13 | 13 s | %2,4 / %5,1 |
+| **3 kez ±5 cm ya da %4** | **6 / 11** | **11 s** | **%2,5 / %5,1** |
+| 3 kez ±5 cm ya da %5 | 6 / 11 | 9 s | %2,0 / %5,0 |
+| 2 kez ±5 cm ya da %4 | 5 / 10 | 7 s | %2,0 / %4,6 |
+
+Sıkı ölçüt haritayı daha doğru yapmıyor, yalnız bekletiyor: doğrulamadan sonra da her yere bakış ölçeği düzeltiyor, kalan
+hata Nested'in kareden kareye oynaması. %4 seçildi, çünkü 1,2 m'de zaten kabul edilen pay bu; daha gevşeği ve iki ölçümle
+yetinmek sahibinin "her önlemi almalıyız" kararına uymazdı (tek bir şanslı ölçüm çifti yeterdi).
+
+### Barometrenin kilidi (2026-12-18; gerçek uçuşlar)
+
+Dört gerçek uçuşun sekiz aralığı, her biri sıfırdan başlatılarak, eski ve yeni tanıkla (madde 3) işlendi. Hücrelerde:
+kabul edilen ToF ölçümü / zeminin göründüğü kare; ölçeğin doğrulandığı an.
+
+| Uçuş, aralığın başı | Anahtar kare | Eski tanık | Yeni tanık |
+|---|---|---|---|
+| **29 Ekim, oda, 140. s** | 13 | **1 / 12; doğrulanmadı** | **11 / 12; 47 s** |
+| 5 Kasım, oda, 80. s | 14 | 2 / 12; doğrulanmadı | 6 / 10; doğrulanmadı |
+| 5 Kasım, oda, 300. s | 6 | 3 / 5; doğrulanmadı | 2 / 5; doğrulanmadı |
+| 31 Ekim, oda, 120. s | 16 | 15 / 15; 45 s | 15 / 15; 45 s |
+| 31 Ekim, oda, 240. s | 6 | 1 / 1; doğrulanmadı | 1 / 1; doğrulanmadı |
+| 31 Ekim, oda, 560. s | 22 | 17 / 17; 12 s | 17 / 17; 12 s |
+| 1 Kasım, dışarıda, 95. s | 36 | 23 / 34; 8 s | 24 / 34; 8 s |
+| 1 Kasım, dışarıda, 200. s | 32 | 26 / 27; 19 s | 27 / 27; 19 s |
+
+- Barometrenin ilk ölçümden sonra kaydığı uçuşta (29 Ekim) kilit açıldı; kaymadığı yerlerde sonuç aynı.
+- Doğruluk bozulmadı: doğrulamadan sonraki ölçümlerde ölçeğin hatası ortanca %2,5 → %2,6, %90'ı %13 → %9.
+- 5 Kasım'ın 80. saniyesinden sonra drone eşyanın üstünden geçiyor (ToF 2,0 m'den 0,7–1,2 m'ye iniyor, barometre
+  değişmiyor): yeni tanık o kareleri yine reddediyor.
+- Doğrulanmayan üç aralıkta neden kural değil, uçuş: drone bir dakikada 6 anahtar karelik yer gördü ya da eşyanın
+  üstündeydi. Pilota öğüt: zemini görerek yavaşça dön ([UCUS_PLANI](../UCUS_PLANI.md), "iki altın kural").
 
 ## Bilinen sınırlar
 

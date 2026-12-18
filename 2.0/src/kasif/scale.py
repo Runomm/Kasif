@@ -14,7 +14,10 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
 - ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
 - Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
-  tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır.
+  tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır. Taşımada "o anki ölçek" çapalardan taşınandır; ilk kabul
+  edilen ölçümden sonra tanıklık eder. Önce yalnız benzer bakıştan üç ölçüm birikince tanıklık ediyordu: barometre o
+  arada kayarsa (gerçek uçuşlarda dakikada 20–40 cm) her ölçüm "altta eşya" diye reddediliyor, hafıza güncellenmediği
+  için kilit hiç açılmıyordu (29 Ekim uçuşu: zemin kadrajdayken art arda 11 ret; 2026-12-18).
 - Barometre tanığının zemini (sahibinin kararı, 2026-12-14): ilk ölçüm zemindir; hafızaya yalnız kabul edilen ölçümler
   girer. Eşya hep zeminin üstündedir: ToF birden kısalırsa altta eşya var (hafıza değişmez). Birden uzarsa ve
   RESET_SAMPLES ölçüm sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner (resets artar; zincir yükseklik
@@ -37,7 +40,8 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
   - Dayanak yoksa (yeni parçanın ilk penceresi) pencere factor'la.
   - İlk bayrak (sahibinin kararı, 2026-12-17): uçuşun başında taşınan ölçek Nested'in ham ölçeğidir, doğrulanmamıştır.
     ToF'un kabul edilen ölçümleri hatanın tamamını bütün dayanaklarda düzeltir; CONFIRM_SAMPLES ardışık ölçüm ToF'un
-    adımı içinde kalınca ölçek hazırdır (ready). O ana dek istasyon haritayı çizmez. ToF yoksa beklenmez."""
+    adımı ya da yüksekliğin CONFIRM_SHARE'i içinde kalınca ölçek hazırdır (ready). O ana dek istasyon haritayı çizmez.
+    ToF yoksa beklenmez."""
 
 from __future__ import annotations
 
@@ -80,9 +84,12 @@ CARRY_GAIN = 0.5  # ToF'un kabul edilen ölçümü taşınan ölçeğin hatasın
 # 0,1 m'lik adımı titremeye dönüşmesin)
 CARRY_STEP = 0.20  # ... bir ölçümde en çok bu oranda: yanlış bulunmuş bir zemin ölçeği birden kaydıramasın. %10'da
 # bozuk bir pencereden sonra ölçek 9 karede, %20'de 4 karede 0,9'a döndü (simülasyon, 30°/s, 2026-12-15)
-CONFIRM_SAMPLES = 3  # ilk bayrak: taşınan ölçek bu kadar ardışık kabul edilen ToF ölçümünde adımın içinde kalınca
-# doğrulanır; o ana dek harita çizilmez (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için
-# elimizden gelen her önlemi almalıyız")
+CONFIRM_SAMPLES = 3  # ilk bayrak: taşınan ölçek bu kadar ardışık kabul edilen ToF ölçümünde tutunca doğrulanır; o ana
+# dek harita çizilmez (sahibinin kararı, 2026-12-17: "ilk bayrağın doğru olduğundan emin olmak için elimizden gelen her
+# önlemi almalıyız")
+CONFIRM_SHARE = 0.04  # ... tutmak: hata ToF'un adımı (±5 cm) ya da yüksekliğin bu payı içinde. Ölçek bir orandır: ±5 cm
+# 1,2 m'de %4, 2,3 m'de %2. Yalnız adıma bakınca dışarıda (2,3 m) doğrulama 33 anahtar kare sürdü; oranla 10. Çizilen
+# karelerin ölçek hatası iki ölçütte aynı (gerçek uçuşlar, 2026-12-18; OLCEK). 1,25 m'nin altında fark yok
 FIRST_STEP = 0.5  # doğrulanmadan önce ToF'un ölçümü hatanın tamamını, en çok bu oranda düzeltir: harita henüz
 # çizilmiyor, titreme zararsız. Nested'in ham ölçeği 31 Ekim'de %15 kısaydı, simülasyonda yukarı bakışta %34
 ABSENT_SAMPLES = 10  # ToF bu kadar ardışık anahtar karede yoksa (menzil dışı, ToF'suz platform) doğrulama beklenmez:
@@ -167,6 +174,8 @@ class Scale:
         # Taşımada ölçek ToF'la doğrulandı ya da ToF yok: harita çizilebilir (kasif.station). Taşımasız ölçek hep hazır.
         self.ready = not carry
         self._agreed = 0  # taşınan ölçeği tutan ardışık ToF ölçümü (doğrulanmadan önce)
+        self._corrected = False  # taşınan ölçek ToF'la en az bir kez düzeltildi: zeminin tanığı olabilir
+        self._anchored = False  # son pencerenin ölçeği çapalardan taşındı (dayanağı olmayan pencere tanık değil)
         self._absent = 0  # ToF'un olmadığı ardışık anahtar kare
 
     @property
@@ -186,15 +195,23 @@ class Scale:
         near = [r for p, r in self._ratios if pitch is None or p is None or abs(p - pitch) <= VIEW_DEG]
         return float(np.median(near)) if len(near) >= READY_SAMPLES else None
 
-    def add(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None = None) -> bool:
+    def add(
+        self,
+        tof: float | None,
+        altitude: float | None,
+        floor: float | None,
+        pitch: float | None = None,
+        carried: float | None = None,
+    ) -> bool:
         """Bir anahtar karenin ölçümü: ToF (m), barometrik yükseklik (m; bilinmiyorsa None), Nested'in zeminden bulduğu
-        yükseklik (Nested'in kendi ölçeğinde) ve bakışın ufka göre açısı (°). Güvenilirse ortancaya girer ve True
-        döner. Her çağrıda uygulanan çarpan bu bakışın kestirimine (yoksa 1'e) bir adım yaklaşır. ToF ABSENT_SAMPLES
-        karedir yoksa taşınan ölçek doğrulanmadan hazır sayılır (ToF'suz çalışma)."""
+        yükseklik (Nested'in kendi ölçeğinde), bakışın ufka göre açısı (°) ve aynı yükseklik taşınan ölçekte (carried;
+        taşıma açıksa eşyanın tanığı). Güvenilirse ortancaya girer ve True döner. Her çağrıda uygulanan çarpan bu
+        bakışın kestirimine (yoksa 1'e) bir adım yaklaşır. ToF ABSENT_SAMPLES karedir yoksa taşınan ölçek
+        doğrulanmadan hazır sayılır (ToF'suz çalışma)."""
         self._absent = self._absent + 1 if tof is None or tof > TOF_RANGE_M else 0
         if self._absent >= ABSENT_SAMPLES:
             self.ready = True
-        accepted = self._take(tof, altitude, floor, pitch)
+        accepted = self._take(tof, altitude, floor, pitch, carried if self._corrected and self._anchored else None)
         target = self.value_at(pitch)
         goal = 1.0 if target is None else target
         self.factor = float(np.clip(goal, self.factor / (1 + FACTOR_STEP), self.factor * (1 + FACTOR_STEP)))
@@ -204,6 +221,7 @@ class Scale:
         """Pencerenin ölçeği düzeltilmiş sonucu ve uygulanan çarpan: taşımada çapalardan (modülün açıklaması), taşıma
         kapalıysa ya da dayanak yoksa factor."""
         factor = self._carried(result) if self.carry else None
+        self._anchored = factor is not None
         if factor is None:
             factor = self.factor
         return scaled(result, factor), factor
@@ -215,7 +233,7 @@ class Scale:
         CARRY_GAIN'i kadar, en çok CARRY_STEP düzeltilir.
         İlk bayrak (ready değilken): düzeltme hatanın tamamı, en çok FIRST_STEP, ve bütün dayanaklara uygulanır (hepsi
         aynı doğrulanmamış ölçekte; harita henüz çizilmiyor). Taşınan ölçek CONFIRM_SAMPLES ardışık ölçümde ToF'un
-        adımı içinde kalınca (hata 1) ready olur."""
+        adımı (hata 1) ya da yüksekliğin CONFIRM_SHARE'i içinde kalınca ready olur."""
         if not self.carry:
             return
         for frame, depth in zip(result.ids[:-1], result.depth[:-1], strict=True):
@@ -226,8 +244,9 @@ class Scale:
             for frame, known in self._depths.items():
                 self._depths[frame] = known * np.float32(fix)
         self._depths[result.ids[-1]] = _thin(result.depth[-1]) * np.float32(fix)
+        self._corrected = self._corrected or error is not None
         if error is not None and not self.ready:
-            self._agreed = self._agreed + 1 if error == 1.0 else 0
+            self._agreed = self._agreed + 1 if abs(1.0 / error - 1.0) <= CONFIRM_SHARE else 0
             self.ready = self._agreed >= CONFIRM_SAMPLES
 
     def _carried(self, result: Result) -> float | None:
@@ -245,7 +264,14 @@ class Scale:
         joined = np.concatenate(ratios) if ratios else np.empty(0)
         return float(np.median(joined)) if joined.size else None
 
-    def _take(self, tof: float | None, altitude: float | None, floor: float | None, pitch: float | None) -> bool:
+    def _take(
+        self,
+        tof: float | None,
+        altitude: float | None,
+        floor: float | None,
+        pitch: float | None,
+        carried: float | None,
+    ) -> bool:
         if tof is None or not 0 < tof <= TOF_RANGE_M:
             return False
         if floor is None or floor <= 0:  # zemin görünmüyor: ölçüm yok, tanıkların hafızası da değişmez
@@ -255,7 +281,8 @@ class Scale:
         resets = self.resets
         barometer = None if gap is None else self._barometer(gap)
         near = self.value_at(pitch)
-        nested = None if near is None else abs(floor * near - height) <= JUMP_M
+        seen = carried if carried is not None or near is None else floor * near
+        nested = None if seen is None else abs(seen - height) <= JUMP_M
         if (barometer is False and nested is not True) or (nested is False and barometer is not True):
             return False  # altta eşya: ToF zemini değil eşyanın üstünü ölçüyor
         ratio = height / floor

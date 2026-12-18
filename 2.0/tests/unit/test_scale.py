@@ -407,6 +407,76 @@ def test_first_baton_is_confirmed_by_tof() -> None:
     assert estimate.ready
 
 
+class Hover:
+    """Taşımalı ölçek, zincirin yaptığı sırayla (apply, add, keep): kamera 1,2 m'de aşağı bakıyor, Nested %20 kısa."""
+
+    def __init__(self) -> None:
+        self.engine, self.estimate, self.frame = FakeEngine(scan_pose), scale.Scale(carry=True), 0
+
+    def look(self, below: float, altitude: float | None, seen: float = 1.2) -> bool:
+        """below: ToF'un gördüğü yüzeyin kameraya uzaklığı; seen: kameranın gördüğü zemininki. Ölçüm alındı mı."""
+        self.frame += 1
+        window = scale.scaled(self.engine.run(Window([IMAGE, IMAGE], [self.frame - 1, self.frame])), 0.8)
+        out, factor = self.estimate.apply(window)
+        floor, tof = 0.8 * seen * factor, below - scale.TOF_OFFSET_M
+        accepted = self.estimate.add(tof, altitude, floor / factor, -35.0, floor)
+        self.estimate.keep(out, scale.tof_error(tof, floor) if accepted else None)
+        return accepted
+
+
+def test_a_drifting_barometer_does_not_lock_the_scale() -> None:
+    """Barometre ilk ölçümden sonra 15 cm'den çok kayarsa (gerçek uçuşlarda dakikada 20–40 cm) kural "altta eşya" deyip
+    her ölçümü reddediyor, reddedilen ölçüm hafızayı güncellemediği için kilit açılmıyordu (29 Ekim uçuşu: zemin
+    kadrajdayken art arda 11 ret, harita hiç çizilmezdi). ToF'la düzeltilmiş taşınan ölçek artık tanık: gördüğü zemin
+    ToF'u tutuyorsa ölçüm alınır."""
+    drone = Hover()
+    taken = [drone.look(1.2, 5.0 + drift) for drift in (0.0, 0.2, 0.4, 0.6, 0.8)]
+    assert taken == [True] * 5
+    assert drone.estimate.ready
+    assert drone.estimate.resets == 0
+    blind = Hover()  # barometre hiç yok: Nested'in ham ölçeği (%20 kısa) ilk ölçüme karşı tanık sayılmaz
+    assert [blind.look(1.2, None) for _ in range(4)] == [True] * 4
+
+
+def test_the_carried_scale_still_tells_furniture_from_floor() -> None:
+    """Taşınan ölçek tanıkken de eşya ayrılır: ToF masanın üstünü (0,5 m) okurken kamera zemini 1,2 m'de görüyor,
+    barometre değişmiyor: alınmaz. Uçuş masanın üstünde başladıysa (ilk ölçüm zemin sayılır) zemine geçince düzelir."""
+    drone = Hover()
+    assert [drone.look(1.2, 5.0) for _ in range(4)] == [True] * 4
+    assert [drone.look(0.5, 5.0) for _ in range(6)] == [False] * 6
+    assert drone.look(1.2, 5.0)
+    above = Hover()
+    above.look(0.5, 5.0)  # masanın üstünde kalktı: yanlış ölçek
+    assert [above.look(1.2, 5.0) for _ in range(4)] == [False, False, True, True]
+    assert above.estimate.resets == 1
+
+
+def test_first_baton_tolerance_grows_with_the_height() -> None:
+    """Doğrulamanın payı yüksekliğin %4'ü: dışarıda 2,3 m'de ±5 cm yalnız %2'ydi, ölçek doğru olduğu hâlde 33 kare
+    doğrulanmadı (1 Kasım uçuşu, 2026-12-18). Payın dışındaki tek ölçüm sayacı sıfırlar."""
+    engine = FakeEngine(scan_pose)
+    estimate = scale.Scale(carry=True)
+
+    def look(i: int, floor: float, tof: float = 2.3) -> None:
+        estimate.keep(engine.run(Window([IMAGE, IMAGE], [i - 1, i])), scale.tof_error(tof, floor))
+
+    height = 2.3 + scale.TOF_OFFSET_M
+    look(1, 0.97 * height)  # %3 kısa: 7 cm, adımın dışında ama payın içinde
+    look(2, 1.03 * height)
+    look(3, 0.94 * height)  # %6: sayaç baştan
+    assert not estimate.ready
+    look(4, 0.97 * height)
+    look(5, height)
+    assert not estimate.ready
+    look(6, 1.03 * height)
+    assert estimate.ready
+    low = scale.Scale(carry=True)
+    for i in (1, 2, 3):  # 1,2 m'de pay ToF'un adımından dar: bugüne dek olduğu gibi ±5 cm yeter
+        assert not low.ready
+        low.keep(engine.run(Window([IMAGE, IMAGE], [i - 1, i])), scale.tof_error(1.0, 1.0 + scale.TOF_OFFSET_M + 0.049))
+    assert low.ready
+
+
 def test_scale_is_ready_without_tof() -> None:
     """ToF ABSENT_SAMPLES anahtar karedir yoksa (menzil dışı, ToF'suz platform) taşınan ölçek doğrulanmadan hazır:
     sistem ToF'suz da çalışır. Yerdeki 0 okuma "yok" sayılmaz."""

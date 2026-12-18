@@ -31,7 +31,7 @@ kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
 3. **Kumanda:** kip anahtarı N'de (Normal). Sanal çubuk bugüne dek yalnız bu kipte denendi.
 4. **Dizüstü:** telefonun hotspot'una bağlan. Hareketli duvar kâğıdını (Wallpaper Engine) ve tarayıcıyı kapat: ekran
    kartı yalnız istasyona kalsın.
-5. **İstasyon:** `main`'in klasöründe
+5. **İstasyon:** `main`'in klasöründe (bu dal `main`'e birleşene dek çalışma kopyasından: DURUM, "Git")
 
    ```powershell
    cd C:\Projects\DroneHaritalama\2.0; .venv\Scripts\python scripts\istasyon.py
@@ -42,7 +42,9 @@ kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
 
 ## 1. basamak: masa (motorlar kapalı, ~10 dk)
 
-Pervaneleri sökmek gerekmez: hiçbir adım motorları çalıştırmaz. **T'ye ve L'ye basma.**
+Drone yerde, çevresi boş. Pervaneleri sökmek gerekmez, çünkü hiçbir adım motorları çalıştırmaz; yeter ki:
+- klavyede **T, L ve W'ye basma**;
+- kumandanın **iki çubuğunu birden içe ve aşağı çekme** (motorları bu çalıştırır). M6'da yalnız sağ çubuk ileri itilir.
 
 | Adım | Ne yapılır | Beklenen |
 |---|---|---|
@@ -51,7 +53,7 @@ Pervaneleri sökmek gerekmez: hiçbir adım motorları çalıştırmaz. **T'ye v
 | M3 | F, F, R | Kamera 10°'lik adımlarla, 1 s arayla eğilir ve kalkar |
 | M4 | "Haritalamaya başla", sonra durdur | Yerdeyken harita başlamaz ("kalkış bitince"); düğme yazısı değişir |
 | M5 | ↑'ya bir kez dokun | "Klavye: sanal çubukta" ya da DJI'ın reddetme nedeni; drone kıpırdamaz |
-| M6 | Kumandanın çubuğunu it, bırak | "Kumanda devraldı: klavye bıraktı"; bırakınca klavye geri almaz |
+| M6 | ↑'ya dokun, kumandanın yalnız sağ çubuğunu ileri it, bırak | "Kumanda devraldı: klavye bıraktı"; bırakınca klavye geri almaz |
 | M7 | ↑'ya dokun, kumandada Duraklat'a bas | "DJI sanal çubuğu kapattı" |
 | M8 | 3B haritayı aç, o pencere öndeyken Boşluk | "DUR" |
 | M9 | Telefonun hotspot'unu 5 s kapat, aç | "Bağlantı koptu", sonra kendiliğinden toparlanır; kayıt sürer |
