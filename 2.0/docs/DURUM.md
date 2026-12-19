@@ -1483,9 +1483,8 @@ bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme y
 **Akşamdan kalan iş bitti:** köprü 3.0.2 (çubuk itilince telefon kontrolü kendisi bırakır; Kotlin 14/14, derlendi,
 kurulmadı), kayda giden komutlar ve son harita ([KAYIT](bilesenler/KAYIT.md)).
 
-**Tam kapı** (2026-12-19 03:36; `kapi_tam.txt`): 781 testin 780'i geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan tek test
-bilinen istisna (motorun yeniden başlama süresi ≤ 10 s; yüklü makinede 14,0 s). Kapıda ayrıca bir kayıt envanteri testi
-kalmıştı: yeni kaydın 4 s'lik görüntü boşluğu listeye eklendi, tek başına geçti. Yeni davranışların testleri eski kodda
+**Tam kapı** (2026-12-19 04:05, `4b0de91`; `kapi_son.txt`): 783 testin 782'si geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan
+tek test bilinen istisna (motorun yeniden başlama süresi ≤ 10 s; tek başına 11,3 s). Yeni davranışların testleri eski kodda
 kalıyor (ör. otopilotun üç testi gövde yönüyle kalır).
 
 **Simülasyon** (iki oda, ideal algı, 5 dk): curious keşif 5 durak, 11,3 m yol, çarpışma 0; düzeltmelerden önce aynı koşuda 1 durak, 0 m.
