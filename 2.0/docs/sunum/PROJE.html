@@ -56,7 +56,7 @@
   Yedincisinde drone 18 Aralık'ta <b>ilk kez gerçek hayatta kendi uçtu</b>: dört tam taramayı kendi başına tamamladı,
   çubuğa dokununca kontrolü hemen bıraktı. Uçuş, simülasyonun göstermediği altı hatayı da ortaya çıkardı; aynı gece
   nedenleri bulunup düzeltildi (bölüm 8).
-  <span class="gecti">Kalite kapısı: 781 testin hepsi geçiyor, kapsam %96.</span>
+  <span class="gecti">Kalite kapısı: 799 testin hepsi geçiyor, kapsam %96.</span>
 </div>
 
 <h2>1. Ne yapıyor?</h2>
@@ -147,7 +147,7 @@ birkaç kez yapıyor. Adım sayar gibi çalışan ToF (yere uzaklık) ise "göz�
   <tr><td>6A. Canlı sistem</td><td>Yer istasyonu, emniyet bekçisi, arayüz, imzalı köprü</td><td>anahtar kare ortancada
     1,4 s'de haritada; 2 saatlik kayıt tek oturumda</td><td class="s">551 test</td></tr>
   <tr><td>7. Otonom tarama</td><td>Simülasyon, otopilot (360 ve curious), planlayıcı; ilk gerçek uçuş (sürüyor)</td>
-    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">781 test</td></tr>
+    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">799 test</td></tr>
 </table>
 <div class="kutu ornek"><b>Örnek.</b> Faz 5'in döngü kapaması drone uçuşlarında yolun hatasını yarıya indirdi:
 EuRoC'un drone dizilerinde 45,6 cm'den 23,9 cm'ye. Kendi oda uçuşumuzda aynı duvarın iki kez çizilmesi ("çift
@@ -215,7 +215,12 @@ leke; bakış açısına göre rengi değişebiliyor.</p>
 <table>
   <tr><th>TUM fr3/long_office, 9 sınama karesi</th><th class="s">Gaussian splatting</th><th class="s">Küplü haritanın ağı</th></tr>
   <tr><td>Benzerlik (PSNR; yüksek iyi)</td><td class="s">19,4 dB</td><td class="s">13,8 dB</td></tr>
+  <tr><td>Şato salonu (simülasyon, kendi uçtuğu keşif), 12 sınama karesi</td><td class="s">28,0 dB</td><td class="s">19,0 dB</td></tr>
 </table>
+<figure><img src="gorsel/sim_sato_splat.jpg" alt="Şato salonunda Gaussian splatting">
+  <figcaption>Şato salonu, drone'un öğrenmeye girmeyen üç karesi: solda gerçek kare, ortada Gaussian splatting, sağda
+  haritanın ağı. Kameranın yerleri Kâşif'in kendi bulduğu yerler.</figcaption>
+</figure>
 <figure><img src="gorsel/tum_gaussian_tur.jpg" alt="Gaussian splatting turu">
   <figcaption>Kameraların hiç bakmadığı bir açıdan (masanın üstünden): solda Gaussian splatting, sağda ağ.</figcaption>
 </figure>
@@ -254,7 +259,7 @@ gaz verip kesiyor, sonra yerinde takılıyordu. Kayıt kare kare incelendi; alt�
 <table>
   <tr><th>Ölçü</th><th class="s">Uçulan kod</th><th class="s">Düzeltilmiş kod</th></tr>
   <tr><td>Drone'un geçtiği yerde (boş olduğu kesin) 35 cm içinde sahte engel</td><td class="s">%17</td><td class="s">%0</td></tr>
-  <tr><td>Üçüncü keşifte ulaşılabilir alan</td><td class="s">0 m²</td><td class="s">25 m²</td></tr>
+  <tr><td>Üçüncü keşifte ulaşılabilir alan</td><td class="s">0 m²</td><td class="s">27 m²</td></tr>
   <tr><td>İstasyonda ekrana gelen kare (kamera 30/s)</td><td class="s">4,5/s</td><td class="s">29,7/s</td></tr>
   <tr><td>Harita değişince emniyetin ilk sorgusu</td><td class="s">785 ms</td><td class="s">3 ms</td></tr>
   <tr><td>98 saniyede yarım saniyeden uzun takılma</td><td class="s">11</td><td class="s">0</td></tr>
@@ -270,8 +275,16 @@ kaymıyordu. Testlere artık 77° kayık pusula kondu.</div>
 "haritalamaya başla" düğmesi, klavyeyle uçuş, Tarama ve Keşif, her an DUR (Boşluk). Aynı pencerede sim kipi var: oda ve
 kalkış noktası seçilip aynı uçuş simülasyonda yapılır.</p>
 <p><b>Sahte engeller</b> bu sunumun önceki hâlinde açık sorundu. Yeni doluluk haritasında açık veri setinde (TUM ofis)
-kameranın geçtiği yolun 30 cm yakınındaki sahte kutu 143'ten 43'e indi; dokuz dizide uzak sahte engel %15,8'den %9,9'a.
-Bedeli: gerçek cismin boş sanılan payı %1,9'dan %2,7'ye çıktı; denge bilerek temkinli seçildi.</p>
+kameranın geçtiği yolun 30 cm yakınındaki sahte kutu 143'ten 43'e indi. Asıl neden sonra bulundu: yapay zekâ aynı duvarı
+kareden kareye %3–15 farklı uzaklıkta görüyor, tek duvar haritada birkaç kopya oluyordu. Kareler artık ortak duvarlara
+bakıp birbirine ayarlanıyor (<b>ölçek grafiği</b>: herkesin şerit metresini aynı duvarda ayarlamak gibi). Sahte engel
+yüzünden kapalı görünen boş yer, dokuz dizinin ortalamasında <b>%44'ten %20'ye</b> indi. Bedeli: gerçek cismin tek tek
+noktalarının boş sanılan payı %1,9'dan %3,9'a çıktı; ama yakınında hiç dolu kutu kalmayan (asıl tehlikeli) pay on binde
+3–4'te kaldı.</p>
+<figure><img src="gorsel/doluluk_denge.svg" alt="Sahte engel ile görünmez cisim arasındaki denge">
+  <figcaption>Bir kutunun "dolu" sayılması için gereken oy payı büyüdükçe sahte engel azalır, görünmez cisim artar. Çizginin
+  yükselmeye başlamadan önceki düz yeri seçildi: %20.</figcaption>
+</figure>
 <ol>
   <li>İkinci gerçek uçuş: kısa tarama, sonra 3 dakikalık keşif; düzeltmelerin gerçek drone'da sınanması.</li>
   <li>Yarı otonom elle uçuş: istasyon nereye gidileceğini söyler, pilot götürür, bakışları drone yapar.</li>
@@ -282,7 +295,7 @@ Bedeli: gerçek cismin boş sanılan payı %1,9'dan %2,7'ye çıktı; denge bile
 <ul>
   <li><b>ISO/IEC 25010:2023</b> hedefleriyle (işlevsel uygunluk, performans, güvenilirlik, emniyet …) her faz bir
     kalite kapısından geçti: biçim, tip denetimi, testler, kapsam.</li>
-  <li><b>Bugün:</b> 781 test (ekran kartı testleri dahil), hepsi geçiyor; kapsam %96. Makineye bağlı bir süre testi
+  <li><b>Bugün:</b> 799 test (ekran kartı testleri dahil), hepsi geçiyor; kapsam %96. Makineye bağlı bir süre testi
     (motorun yeniden başlaması, eşik 10 s) bilgisayar yoğunken 1–4 s aşabiliyor.</li>
   <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
   <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan

@@ -9,7 +9,8 @@
 
 ## İkinci uçuş (~10 dk; düzeltmeler gerçek drone'da)
 
-Hazır olanlar (2026-12-19): düzeltmeler `main`'de, köprü 3.0.2 telefonda. Uçuştan önce: **dizüstü prizde** (pilde ekran
+Hazır olanlar (2026-12-19): gecenin düzeltmeleri `main`'de, köprü 3.0.2 telefonda. Akşamın işi (yüzey turu, refleks, daha
+az sahte engel) sahibinin onayıyla `main`'e girince bu uçuşta sınanır. Uçuştan önce: **dizüstü prizde** (pilde ekran
 kartı yavaşlar) ve **telefonun hotspot'unda** (ortak bir Wi-Fi'da değil; [KOPRU](bilesenler/KOPRU.md), "Hangi ağda
 uçulur"), zemin desenli, ışık açık. Parmakların kumandanın çubuklarında olsun.
 
@@ -19,7 +20,7 @@ uçulur"), zemin desenli, ışık açık. Parmakların kumandanın çubuklarınd
 | 2 | Sağ çubuğu hafifçe it, bırak | Şeritte sorun yok; durum satırında hız görünür |
 | 3 | "Tarama" | 25 bakış, ~80 s; drone yerinde |
 | 4 | Haritada gözünle bak: drone'un baktığı yön ile yeşil okun yönü aynı mı | Aynı |
-| 5 | "Keşif", curious, 3 dk | Drone **baktığı yöne**, sabit ve yavaş gider; durak sayısı 2'yi geçer |
+| 5 | "Keşif", curious, 3 dk | Drone **baktığı yöne**, sabit ve yavaş gider; durak sayısı 2'yi geçer. Gezecek yer bitince durumda "yüzey turu" yazar: duvara ve yere yakından, kamerayı eğerek bakar |
 | 6 | Keşif sürerken çubuğa dokun | O an bırakır (telefon da kendisi bırakır) |
 | 7 | İn, istasyonu kapat | Kayıt klasöründe `commands.jsonl` ve `harita.npz` var |
 

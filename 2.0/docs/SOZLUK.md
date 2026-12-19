@@ -109,6 +109,7 @@ Projede geçen terimler, basit anlatımla.
 | Open3D | Açık kaynaklı üç boyut kütüphanesi (MIT lisansı). Haritanın TSDF'i, yüzeyi, ölçüsü ve görüntüleyicisi onunla (karar 0013). |
 | Otopilot | Drone'u sanal çubukla kendisi uçuran bileşen: durakta tarama, yol izleme, keşif; emniyet bekçisiyle birlikte, pilot her an devralır ([OTOPILOT](bilesenler/OTOPILOT.md)). |
 | Oturum anahtarı | Her bağlantıda, iki tarafın rastgele sayılarından ve ortak gizli anahtardan türetilen geçici anahtar (sözleşme 3). Satırlar ve video kareleri onunla imzalanır; başka bir oturumun satırı tutmaz. |
+| Ölçek grafiği | Karelerin derinliğini, ortak gördükleri yüzeylere bakarak birbirine ayarlayan hesap: herkesin şerit metresi biraz farklıysa ortak duvardan ayarlamak gibi. Sahte engelin asıl nedenini giderir ([OLCEK_GRAFIGI](bilesenler/OLCEK_GRAFIGI.md)). |
 | Parmak izi | Yer tanıma için anahtar kare başına bir sayı dizisi (1024 sayı): Nested'in metrik kolunun son katmanındaki sınıf işareti. Benzer yerin izi benzer; uçuşun ortalaması çıkarılarak kosinüsle karşılaştırılır (Faz 5). |
 | Planlayıcı | Haritaya bakıp sonraki durağı ya da bakışı ve oraya güvenli yolu seçen bileşen; süre bütçesini ve başlangıca dönüşü gözetir ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | P-kare | Yalnız önceki kareden farkı taşıyan kare. Önceki kare kaybolursa yanlış çözülür. |
@@ -118,6 +119,7 @@ Projede geçen terimler, basit anlatımla.
 | Poz | Kameranın konumu ve baktığı yön, birlikte. |
 | Poz grafiği | Anahtar kareleri düğüm, aralarındaki ölçümleri yay kabul eden ağ. Bütün pozlar birlikte düzeltilir: döngünün gösterdiği kayma bütün yola dağılır ([POZ_GRAFIGI](bilesenler/POZ_GRAFIGI.md)). |
 | PSNR | Tepe sinyal-gürültü oranı (dB): çizilen görüntünün gerçeğe benzerliği; yüksek iyi. Gaussian splatting'in sınama karelerinde ölçülür ([GORSEL](bilesenler/GORSEL.md)). |
+| Refleks | Emniyetin haritasız engel kuralı: son karenin kendi derinliğinde, gidilen yönde yakın yüzey varsa yavaşlatır ya da durdurur. Yer yanlış sanılsa da çalışır ([EMNIYET](bilesenler/EMNIYET.md)). |
 | RTT | Gidiş-dönüş süresi: bir mesajın karşıya gidip yanıtının dönmesine kadar geçen süre. |
 | Saat kayması, ppm | İki saatin farkının zamanla değişmesi. ppm milyonda bir demek: milyonda 220, saatte 0,8 s. |
 | Sahte köprü | Bir kaydı telefondaki köprü gibi yayınlayan PC programı. Testlerde drone ve telefonun yerini tutar; bilerek bozulabilir ([SAHTE_KOPRU](bilesenler/SAHTE_KOPRU.md)). |
@@ -150,6 +152,7 @@ Projede geçen terimler, basit anlatımla.
 | TSDF | Her küpün "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" bilgisini tuttuğu harita. Birçok bakışın ortalaması gürültüyü süzer. |
 | TUM RGB-D | Münih Teknik Üniversitesi'nin veri seti: elde tutulan bir Kinect'in görüntüsü, derinliği ve hareket yakalama sistemiyle ölçülmüş gerçek konumu. Kalite testinde iki dizisi kullanıldı. |
 | Umutsuz hücre | İki ayrı bakışta görüş alanında kaldığı hâlde bilinmeyen kalan hücre (pencereden dışarısı, cam): planlayıcı onu kazanca saymaz ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
+| Uzaktan görülmüş yüzey | Haritada çizilmiş ama hep 3 m'den uzaktan görülmüş yüzey; kaba ve tırtıklıdır. Yüzey turu ona yakından bakar ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Uzun oynatma | Bir kaydı tek istasyon oturumunda art arda oynatmak (`--olc --tekrar N`): saatlerce süren bir oturumda çökme ve bellek büyümesi aranır (KALITE, Güvenilirlik). |
 | Üçgen ağı | Haritanın yüzeyinin çizimi: TSDF'te işaretin artıdan eksiye döndüğü yerler üçgenlerle birleştirilir (marching cubes). PLY dosyası olarak açılır. |
 | Veri testi | Bütün veri seti dizilerinde canlı katmanın penceresini gerçek konuma göre ölçen tek komut (`scripts\veri_testi.py`, [VERI_TESTI](bilesenler/VERI_TESTI.md)). Sahibinin kararıyla (2026-12-03) testler önce veriyle yapılır, uçuş yalnız veri yetmezse. |
@@ -169,4 +172,5 @@ Projede geçen terimler, basit anlatımla.
 | Yön çapası | Poz grafiğinde her anahtar karenin yönünü (dünyanın yukarısı çevresindeki dönüşü) DJI'ın pusulasına bağlayan yay; uçuş boyunca biriken dönme kaymasına karşı. Pusula iç mekânda yer yer şaşar: yay gürbüz (Huber). Faz 5'te döngü kapamayla birlikte denendi (sahibinin isteği). |
 | YRNS | Yer referanslı navigasyon. Yerdeki bilinen bir işarete göre konum bulmak (ör. kalkış tahtası). |
 | Yükseklik çapası | Kameranın yüksekliğini ToF'a bağlamak: ToF zemine uzaklığı kaymadan ölçer. Faz 4'te her zincir parçasına ayrı zemin koyuyordu (31 Ekim'de 7–11 cm basamak); Faz 5'te poz grafiğinde, bütün uçuşta tek zemin (sahibinin kararı, 2026-12-09). |
+| Yüzey turu | Keşfin son bölümü: gezecek yeni yer kalmayınca, süre yettikçe zemindeki deliklere ve yalnız uzaktan görülmüş duvarlara yakından bakmak ([PLANLAYICI](bilesenler/PLANLAYICI.md), 8). |
 | Zayıf kare | İyi kare 2 s gelmeyince kare seçicinin eldekilerin en iyisinden aldığı anahtar kare. Bağlantı karesi olamaz; haritada sarı görünür (karar 0011). |

@@ -121,8 +121,8 @@ onaylanan %20 duruyor, %30'un ötesi önerilmiyor.
 pikselleri atmak (sandalye bacakları kayboluyor); 4 m'den uzak yüzeyi saymamak (yarar yok); komşusundan az oy alan katmanı
 silmek (gerçek cisimleri de siliyor, cismin %15–36'sı boş sanılıyor); oyların TSDF gibi ortalaması (ince banda ek kazanç yok).
 
-Kalan %20'nin çoğu eşyaların ve duvarların çevresindeki 35 cm'lik şeritte: Nested'in karenin içindeki bükülmesinden. Tek
-çarpan onu düzeltemez.
+Kalan %20'nin nedeni ayrıca ölçülmedi. Aday: Nested'in derinliği karenin içinde de bükmesi (kenarı uzak, ortası yakın); kare
+başına tek çarpan onu düzeltemez.
 
 ## Önemli işlevler
 
