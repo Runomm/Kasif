@@ -97,17 +97,23 @@ def test_furniture_below_is_rejected() -> None:
     assert estimate.count == 4
 
 
-def test_two_different_surfaces_are_never_a_measurement() -> None:
-    """ToF ile Nested'in ham düzlemi makul aralığın (RAW_RANGE) dışındaysa ikisi farklı yüzeydir; tanığa bakılmaz.
-    Uçuş masanın üstünde başlasa da (ToF 0,5 m, kamera zemini 1,2 m'de görüyor) yanlış ölçek hiç öğrenilmez: EuRoC
-    V2_01'de ilk ölçüm böyleydi, ölçek yarıya düşüyordu (2026-12-19). Barometrenin onayladığı masa düzlemi de (0,6 m'de
-    "zemin", ToF 1,2 m) alınmaz."""
+def test_takeoff_over_a_table_teaches_no_wrong_scale() -> None:
+    """Uçuş masanın üstünde başlar: ToF 0,5 m, kamera zemini 1,2 m'de görüyor. Nested hiçbir uçuşta bu kadar uzun
+    bulmadı (RAW_MIN): tanık yokken de ölçüm alınmaz, zemine geçince ilk ölçüm doğrudur. EuRoC V2_01 böyle başlıyor,
+    ölçek yarıya düşüyordu (2026-12-19)."""
     estimate = scale.Scale()
     assert not any(estimate.add(0.5, 10.0, 1.2) for _ in range(4))
     assert all(estimate.add(1.2, 10.0, 1.2) for _ in range(4))
-    assert not estimate.add(1.2, 10.0, 0.6)
     assert estimate.resets == 0
     assert estimate.value == pytest.approx(1.0, abs=0.03)
+
+
+def test_a_very_short_model_is_still_corrected() -> None:
+    """Dışarıda Nested uzaklığı 1,6–2,3 kat kısa buluyor (1 Kasım uçuşu). Oranın üst sınırı olsaydı hiçbir ölçüm
+    alınmaz, ölçek doğrulanmaz, harita hiç başlamazdı (2026-12-19'da denendi: 36 karede 3 ölçüm, 0 çizilen kare)."""
+    drone = Hover(raw=0.45)
+    assert [drone.look(1.2, 5.0) for _ in range(6)] == [True] * 6
+    assert drone.estimate.ready
 
 
 def test_measuring_the_same_table_says_nothing_about_the_floor(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -127,7 +133,7 @@ def test_measuring_the_same_table_says_nothing_about_the_floor(monkeypatch: pyte
 
 
 def test_first_reading_over_low_furniture_heals() -> None:
-    """İlk ölçüm alçak bir eşyanın üstünde (25 cm; oran makul aralıkta kalıyor): zemin sayılır (sahibinin kuralı: ilk
+    """İlk ölçüm alçak bir eşyanın üstünde (25 cm; oran RAW_MIN üstünde kalıyor): zemin sayılır (sahibinin kuralı: ilk
     ölçüm zemindir), oranı yanlış. Zemine geçince ToF birden uzar: barometre tanığı susar, Nested'in henüz ölçeği yok,
     ölçümler alınır; uzama RESET_SAMPLES ölçüm sürünce tanığın zemini yeni düzeye döner. Doğru ölçümler ortancayı
     düzeltir."""
@@ -454,17 +460,18 @@ def test_first_baton_is_confirmed_by_tof() -> None:
 
 
 class Hover:
-    """Taşımalı ölçek, zincirin yaptığı sırayla (apply, add, keep): kamera 1,2 m'de aşağı bakıyor, Nested %20 kısa."""
+    """Taşımalı ölçek, zincirin yaptığı sırayla (apply, add, keep): kamera 1,2 m'de aşağı bakıyor, Nested uzaklığı raw
+    katı buluyor (%20 kısa)."""
 
-    def __init__(self) -> None:
-        self.engine, self.estimate, self.frame = FakeEngine(scan_pose), scale.Scale(carry=True), 0
+    def __init__(self, raw: float = 0.8) -> None:
+        self.engine, self.estimate, self.frame, self.raw = FakeEngine(scan_pose), scale.Scale(carry=True), 0, raw
 
     def look(self, below: float, altitude: float | None, seen: float = 1.2) -> bool:
         """below: ToF'un gördüğü yüzeyin kameraya uzaklığı; seen: kameranın gördüğü zemininki. Ölçüm alındı mı."""
         self.frame += 1
-        window = scale.scaled(self.engine.run(Window([IMAGE, IMAGE], [self.frame - 1, self.frame])), 0.8)
+        window = scale.scaled(self.engine.run(Window([IMAGE, IMAGE], [self.frame - 1, self.frame])), self.raw)
         out, factor = self.estimate.apply(window)
-        floor, tof = 0.8 * seen * factor, below - scale.TOF_OFFSET_M
+        floor, tof = self.raw * seen * factor, below - scale.TOF_OFFSET_M
         accepted = self.estimate.add(tof, altitude, floor / factor, -35.0, floor)
         self.estimate.keep(out, scale.tof_error(tof, floor) if accepted else None)
         return accepted

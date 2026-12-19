@@ -1475,8 +1475,9 @@ bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme y
    ([ILETISIM](bilesenler/ILETISIM.md)). OTOPILOT'un "Bilinen sınırlar"ında yazılıydı, uçuştan önce ölçülmemişti.
 2. [x] **Masa zemin sanılıyordu:** masanın üstündeki dört ölçüm drone'u haritada 0,7 m aşağı çekti (yoldaki sahte engelin
    asıl nedeni), masayı gören dört ölçüm ölçeği 1,06'dan 1,62'ye şişirdi. Üç kural: altı görünen düzlemden ölçüm yok;
-   ToF / ham yükseklik 0,75–1,6 dışındaysa ölçüm yok (ilk ölçüm dahil); barometre "eşya" diyorsa yükseklik çapası yok
-   ([OLCEK](bilesenler/OLCEK.md), "Masa kuralı ve makul aralık").
+   ToF, Nested'in ham yüksekliğinin 0,75 katından kısaysa ölçüm yok (ilk ölçüm dahil); barometre "eşya" diyorsa yükseklik
+   çapası yok ([OLCEK](bilesenler/OLCEK.md), "Masa kuralı ve alt sınır"). Gerileme denetimi iki yan etki yakaladı, ikisi de
+   aynı gece düzeltildi: masa kuralı tek başına EuRoC V2_01'i bozuyordu; denenen bir üst sınır dış mekânı kilitliyordu.
 3. [x] **Kör cep:** drone'un kendi yeri "bilinmiyor"du; üçüncü Keşif bu yüzden hemen bitti ([DOLULUK](bilesenler/DOLULUK.md)).
 4. [x] **Dur-kalk döngüsü:** otopilot yola çıkmadan bakar, sabit 0,2 m/s ve rampayla gider, engelin dibinden geldiği yoldan
    çekilir ([OTOPILOT](bilesenler/OTOPILOT.md)).
@@ -1486,15 +1487,18 @@ bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme y
 **Akşamdan kalan iş bitti:** köprü 3.0.2 (çubuk itilince telefon kontrolü kendisi bırakır; Kotlin 14/14, derlendi,
 kurulmadı), kayda giden komutlar ve son harita ([KAYIT](bilesenler/KAYIT.md)).
 
-**Tam kapı** (2026-12-19 05:12; `kapi_olcek.txt`): 785 testin 784'ü geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan
+**Tam kapı** (2026-12-19 07:52; `kapi_alt.txt`): 786 testin 785'i geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan
 tek test bilinen istisna (motorun yeniden başlama süresi ≤ 10 s; tek başına 11,3 s). Yeni davranışların testleri eski kodda
 kalıyor (ör. otopilotun üç testi gövde yönüyle kalır).
 
 **Simülasyon** (iki oda, ideal algı, 5 dk): curious keşif 5 durak, 11,3 m yol, çarpışma 0; düzeltmelerden önce aynı koşuda 1 durak, 0 m.
 
-**Nested'le, gerçekçi sahnede** (Replica dairesi, curious, 6 dk; 2026-12-19): 4 durak, 8,7 m yol, 87 m² bilinen alan, çarpışma 0,
-zincir tek parça, 6 döngü, başlangıca döndü; haritanın gerçek yüzeye uzaklığı ortanca 5,5 cm. ICL odasında tek durak yetiyor
-(29 m², çarpışma 0). Simülasyon yalnız fikir verir.
+**Nested'le, gerçekçi sahnede** (Replica dairesi, curious, 6 dk; 2026-12-19, üç koşu): 3–4 durak, 8,6–9,3 m yol, 86–88 m² bilinen
+alan, çarpışma 0, zincir tek parça, başlangıca döndü; haritanın gerçek yüzeye uzaklığı ortanca 4,4–5,5 cm. Son koşu iki ayrı
+kuzeyli simülasyonda. ICL odasında tek durak yetiyor (29 m², çarpışma 0). Simülasyon yalnız fikir verir.
+
+**Simülasyon artık iki kuzeyli** (2026-12-19): gövdenin kuzeyi haritanınkinden 78° ayrı; ilk uçuştaki yön hatası geri konunca
+keşif testi kalıyor ([SIMULASYON](bilesenler/SIMULASYON.md)).
 
 ## Gece günlüğü (2026-12-16/17)
 
@@ -2281,12 +2285,14 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 
 - **Sabah soruları (2026-12-19; tek tek):**
   1. Gecenin dalı `main`'e birleşsin mi? (Önerim: evet, uçuştan önce; istasyon `main`'den açılıyor.)
-  2. `main` GitHub'a gönderilsin mi? (21 commit 18 Aralık'tan beri yalnız bu bilgisayarda; bu geceninkiler eklenir.)
+  2. `main` GitHub'a gönderilsin mi? (Geceninkilerle ~35 commit yalnız bu bilgisayarda.)
   3. Köprü 3.0.2 telefona kurulsun mu? (Telefon USB'yle takılınca ~1 dk.)
   4. Doluluk haritası ve payı (%20) uygun mu? Karar 0005'e ek ([DOLULUK](bilesenler/DOLULUK.md), "Pay"): sahte engel %15,8 →
      %9,9, buna karşılık cismi boş sanma %1,9 → %2,7.
   5. Otopilotun hızı sabit 0,2 m/s iyi mi? (Sınırın 0,3.)
   6. Testlerin mekanik düzeneği olarak basit bir kutu sahne kalsın mı (kullanıcıya görünmez)? Sentetik odalar bunu bekliyor.
+  7. Ölçüm önbelleği silinsin mi? (`data\araclar\ucus_20261218\onbellek`, 2,6 GB: EuRoC'un Nested pencereleri; yeniden
+     üretilebilir, ekran kartında ~20 dk.)
 - **Gerçek uçuş (2026-12-18 gece):**
   1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [ ] GitHub'a gönderilsin mi?
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
@@ -2582,3 +2588,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-18 | Claude (Opus 5.5), ikinci hesap | Simülasyonlu istasyonun testleri; 3B harita (`kasif.view3d`), simde karne, iki doğal dokulu oda (sahibinin kararıyla kaldırılacak); klavyede gimbal aralığı, ölçek öğüdü; arka duvar ölçümü (düz duvar kadrajı doldurunca Nested yarı uzaklık görüyor); sahibinin oturumlarında zincirin kalkışta kopması → "Haritalamaya başla/durdur" düğmesi (sahibinin önerisi) ve yer koruması; curious keşifteki kopmaların çözümlemesi. Sahibinin kararları (sentetik sahnelerden kurtul, gerçekçi veri, haritanın güncellenmesi, gerçek uçuş) ve devir notu. `main`'e birleştirilmedi. |
 | 2026-12-18 gece | Claude (Opus 5.5), ilk hesap | Devir alındı; tam kapı devralınan hâl için geçti (745/746 (kalan tek test bilinen istisna: yeniden başlama 11,8 s > 10 s), kapsam %95,59). Uçuş hazırlığı: uçarken USB'nin kullanılamayacağı bulundu (telefonun ucu kumandada), istasyon Wi-Fi'ya göre düzenlendi (adres kendiliğinden, vazgeçme, sade neden); klavyede ve DUR'da emniyet düzeltmeleri; GPS'siz kalkış izni (U); gerçek kayıtların provasında haritanın hiç başlamadığı iki durum bulundu: çizilmeden kopan zincirde harita artık baştan başlıyor ("Yeni harita" düğmesi de var), kayan barometre ölçeği kilitlemiyor, ilk ölçek yüksekliğe göre doğrulanıyor. Sanal çubuğun yönleri eski DJI simülatörü kayıtlarından doğrulandı. UCUS_PLANI yeniden yazıldı, ELLE_UCUS yeni, kalan belgeler güncellendi. Tam kapı son hâl için 766/767 (kalan tek test aynı bilinen istisna; tek başına yinelenince 11,1 s > 10 s), kapsam %95,70. Dalda konu konu commit; `main` ve GitHub sahibinin onayını bekliyor. |
 | 2026-12-18 gece (2) | Claude (Opus 5.5), ilk hesap | Sahibinin onayıyla uçuş hazırlığı `main`'e birleştirildi (ileri sarma); GitHub'a gönderilmedi. Sahibinin isteğiyle gereksiz skill'ler yalnız bu projede kapatıldı (`.claude/settings.json`: 8 eklenti, 32 kişisel skill; ponytail'in kopyaları sahibinin `/` menüsünde kalıyor). Ölçüm: 2.0 başladığından beri (25 Kasım) hiçbiri çağrılmamıştı. `claude-mem` ve ponytail eklentisi açık. |
+| 2026-12-19 gece | Claude (Opus 5.5), ilk hesap | Sahibinin gece talimatıyla (05:20–07:30 arası kullanım sınırı) ilk gerçek otonom uçuş incelendi ([UCUS_20261218](raporlar/UCUS_20261218.md)): altı neden bulundu ve düzeltildi (iki kuzey, masa, kör cep, dur-kalk, tek kilit, yavaş çizim); uçuş için doluluk haritası (`kasif.occupancy`), köprü 3.0.2 (kurulmadı), komut kaydı, Replica sahnesi (7,7 MB), simülasyonda ayrı gövde kuzeyi, pazartesi sunumu. Gerileme denetimi ölçek kuralının iki yan etkisini yakaladı: EuRoC V2_01'in başlangıcı (alt sınırla düzeldi) ve denenen üst sınırın dış mekânı kilitlemesi (kaldırıldı). Ölçek değişince çalıştırılacak araçlar: `data\araclar\ucus_20261218\masa_olc.py` (altı EuRoC dizisi, işlemcide), `data\araclar\ucus_hazirlik_20261218\olcek_inceleme.py` (gerçek uçuş aralıkları). Hepsi dalda; `main`, GitHub ve telefon değişmedi. |

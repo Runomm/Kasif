@@ -13,8 +13,9 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
   yukarısına izdüşümdü; video ile telemetri arasındaki farkın payı bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin
   1,2 m'de ~5 cm kısa çıkıyordu (simülasyon, 2026-12-17). Zemin yeterince görünmüyorsa ölçüm yok.
 - ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
-- Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; oran makul (RAW_RANGE: dışında ikisi
-  farklı yüzeyi ölçüyor; tanık yokken gelen ilk ölçümü de bu sınar); altta eşya yok. Eşyayı iki tanık söyler:
+- Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. ToF Nested'in ham
+  yüksekliğinden çok kısaysa (RAW_MIN) drone kesin eşyanın üstündedir; tanık yokken gelen ilk ölçümü de bu sınar.
+  Gerisini iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
   tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır. Taşımada "o anki ölçek" çapalardan taşınandır; ilk kabul
   edilen ölçümden sonra tanıklık eder. Önce yalnız benzer bakıştan üç ölçüm birikince tanıklık ediyordu: barometre o
@@ -65,8 +66,9 @@ TIGHT_M = 0.03  # ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyan�
 MIN_BELOW_M = 0.2  # zemin kameradan en az bu kadar aşağıda aranır
 LOWER_M, LOWER_SHARE = 0.15, 0.01  # bulunan düzlemin bu kadar altında noktaların bu payı görünüyorsa düzlem eşyadır:
 # ilk gerçek uçuşta (351 anahtar kare) masalarda pay %6–18, gerçek zeminde %0,00 (145 ölçümün %98'i)
-RAW_RANGE = (0.75, 1.6)  # ToF'un yüksekliği / Nested'in ham yüksekliği bu aralığın dışındaysa ikisi farklı yüzeyi
-# ölçüyor. İlk gerçek uçuşta üç küme: zemin 0,95–1,26, drone eşyanın üstünde 0,39–0,59, kamera masada 1,8–2,4
+RAW_MIN = 0.75  # ToF'un yüksekliği / Nested'in ham yüksekliği bundan küçükse drone eşyanın üstünde: Nested uzaklığı en
+# çok %17 uzun buldu (0,86; aşağı bakış), eşyanın üstünde oran 0,39–0,59'du (ilk gerçek uçuş). Üst sınır yok: dışarıda
+# Nested 1,6–2,3 kat kısa buluyor (1 Kasım uçuşu), masayı zemin sanmakla (1,8–2,4) karışır
 MIN_FLOOR_DEG = 20.0  # zemin noktası ufkun en az bu kadar altında görülmeli: D uçuşunda kamera 2,2 m'de ileri
 # bakarken zemin 6 m'den ötede yatık görünüyordu, Nested onu kısa buldu, ölçek 1,42 çıktı (doğrusu ~1,08); aşağı bakışta
 # (C) doğru
@@ -293,7 +295,7 @@ class Scale:
             return False
         height = tof + TOF_OFFSET_M
         ratio = height / floor
-        if not RAW_RANGE[0] <= ratio <= RAW_RANGE[1]:
+        if ratio < RAW_MIN:
             return False
         gap = None if altitude is None else tof - altitude
         resets = self.resets

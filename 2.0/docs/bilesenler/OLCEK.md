@@ -60,11 +60,12 @@ flowchart LR
      curious keşfi 3/3 temiz; 31 Ekim'de ToF'la biraz daha tutarlı (ToF/yükseklik MAD 0,065'e karşı 0,073).
 2. **ToF'un yüksekliği:** ToF + 2,3 cm. Algılayıcı kameradan biraz aşağıda: C kaydında ToF, tahtaya göre ölçülen
    yükseklikten 2,3 cm az okudu ([TAHTA](TAHTA.md)).
-3. **Altta eşya var mı:** ToF eşyanın üstünde eşyayı ölçer. Önce oranın kendisine bakılır (`RAW_RANGE`, 2026-12-19): ToF'un
-   yüksekliği Nested'in ham yüksekliğinin 0,75–1,6 katı değilse ikisi farklı yüzeydir, ölçüm alınmaz. İlk gerçek uçuşta
-   üç küme ayrıydı: zemin 0,95–1,26; drone eşyanın üstünde 0,39–0,59; kamera masada 1,8–2,4. Tanık yokken gelen **ilk
+3. **Altta eşya var mı:** ToF eşyanın üstünde eşyayı ölçer. Önce oranın kendisine bakılır (`RAW_MIN`, 2026-12-19): ToF'un
+   yüksekliği Nested'in ham yüksekliğinin 0,75 katından kısaysa drone eşyanın üstündedir, ölçüm alınmaz. Nested hiçbir
+   uçuşta uzaklığı %17'den çok uzun bulmadı (oran en az 0,86); eşyanın üstünde oran 0,39–0,59'du. Tanık yokken gelen **ilk
    ölçümü** de sınayan tek kural budur: EuRoC V2_01'de drone bir eşyanın üstünde başlıyor (ToF 0,3 m, kamera zemini 1,5 m'de
-   görüyor), ilk ölçüm sorgusuz kabul edilince ölçek yarıya düşüyordu. Sonra iki tanık bakar:
+   görüyor), ilk ölçüm sorgusuz kabul edilince ölçek yarıya düşüyordu. Üst sınır bilerek yok (aşağıda, "Masa kuralı ve alt
+   sınır"). Sonra iki tanık bakar:
    - Barometre: "ToF − barometre" farkı zeminin farkından 15 cm'den çok ayrılıyorsa ToF sıçramıştır. Zeminin farkı
      son 15 kabul edilmiş ölçümün ortancasıdır; barometrenin kaymasını (dakikada 0,2–0,3 m) böyle izler. Kurallar
      (sahibinin kararı, 2026-12-14):
@@ -86,8 +87,8 @@ flowchart LR
      güncellemediği için kilit hiç açılmıyordu: 29 Ekim'de kamera yere −47°'de bakarken 13 anahtar karenin 12'si
      ölçüm vermedi, harita hiç başlamazdı. Yeni tanıkla aynı yerde 11'i verdi (aşağıda, "Barometrenin kilidi").
 
-   Biri ToF'u doğrularsa ölçüm alınır; biri tutmuyor ve öbürü doğrulamıyorsa alınmaz. İlk ölçümde tanık yoktur, oran
-   makulse alınır. Barometre "eşya" derken alınan ölçüm ölçeğe girer ama yükseklik çapasına girmez (`Scale.grounded` →
+   Biri ToF'u doğrularsa ölçüm alınır; biri tutmuyor ve öbürü doğrulamıyorsa alınmaz. İlk ölçümde tanık yoktur; oran
+   `RAW_MIN`'in altında değilse alınır. Barometre "eşya" derken alınan ölçüm ölçeğe girer ama yükseklik çapasına girmez (`Scale.grounded` →
    `Placement.floor`; 2026-12-19): ToF ile kamera aynı eşyayı ölçmüş olabilir. Barometre yalnız kaymışsa birkaç ölçümde
    yetişir, çapa yeniden kurulur.
 4. **Ölçek, benzer bakıştan:** Nested'in ölçeği bakışa göre değişiyor (C'de aşağı bakarken uzaklığı %17 fazla, D'de
@@ -181,7 +182,7 @@ Kodda sabit (`kasif.scale`); eşikler başlangıç değeridir, veriyle iyileşti
 | `TIGHT_M` | 3 cm | ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyanın kenarı ve gürültü dışarıda) |
 | `TOF_RANGE_M` | 8 m | ToF'un menzili |
 | `TOF_OFFSET_M` | 2,3 cm | kameranın ToF algılayıcısından yüksekliği (C kaydı) |
-| `RAW_RANGE` | 0,75–1,6 | ToF'un yüksekliği / Nested'in ham yüksekliği; dışında ikisi farklı yüzey (madde 3) |
+| `RAW_MIN` | 0,75 | ToF'un yüksekliği / Nested'in ham yüksekliği bundan küçükse drone eşyanın üstünde (madde 3) |
 | `LOWER_M`, `LOWER_SHARE` | 15 cm, %1 | düzlemin bu kadar altında noktaların bu payı görünüyorsa düzlem eşya (madde 1) |
 | `JUMP_M` | 15 cm | tanıkların ToF'u tutma payı (dikey denetimdeki `CLIMB_M` gibi) |
 | `SAMPLES` | 61 | ortancadaki son ölçüm sayısı (15 yolu büküyordu; "Ölçüm") |
@@ -216,8 +217,9 @@ uçuşta); veri testinde `--tasima`.
 
 Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusursuz):
 
-- `test_two_different_surfaces_are_never_a_measurement`: uçuş masanın üstünde başlarsa yanlış ilk ölçüm hiç alınmaz;
-  barometrenin onayladığı masa düzlemi de alınmaz (makul aralık).
+- `test_takeoff_over_a_table_teaches_no_wrong_scale`: uçuş masanın üstünde başlarsa yanlış ilk ölçüm hiç alınmaz.
+- `test_a_very_short_model_is_still_corrected`: Nested dışarıdaki gibi 2,2 kat kısa bulsa da ölçek düzelir ve doğrulanır
+  (oranın üst sınırı yok).
 - `test_measuring_the_same_table_says_nothing_about_the_floor`: ToF ve kamera aynı masayı ölçünce ölçek ölçümü alır,
   kare "zemini ölçtü" sayılmaz (yükseklik çapası yok).
 - `test_a_table_top_with_lower_surfaces_in_view_is_not_the_floor`: kadrajı masa doldurur, zemin dar bir kenarda görünür: ölçüm
@@ -232,7 +234,7 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
 - `test_scale_is_the_median_of_trusted_ratios`: ortanca; ToF yokken, menzil dışında, zemin yokken ölçüm alınmaz.
 - `test_furniture_below_is_rejected`: masanın üstünde ToF 0,7 m azalınca ölçüm alınmaz; barometre kayınca Nested ToF'u
   doğrular, ölçüm alınır.
-- `test_first_reading_over_low_furniture_heals`: ilk ölçüm alçak (25 cm; oran makul aralıkta) bir eşyanın üstündeyse zemin
+- `test_first_reading_over_low_furniture_heals`: ilk ölçüm alçak (25 cm; oran `RAW_MIN`'in üstünde) bir eşyanın üstündeyse zemin
   sayılır; zemine geçince ToF birden
   uzar, üç ölçümde barometre tanığının zemini yeni düzeye döner (`resets` 1), ortanca düzelir.
 - `test_long_hover_over_furniture_does_not_become_floor`: eşyanın üstünde 30 ölçüm: hiçbiri alınmaz, eşya zemin
@@ -405,28 +407,34 @@ kabul edilen ToF ölçümü / zeminin göründüğü kare; ölçeğin doğruland
 - Doğrulanmayan üç aralıkta neden kural değil, uçuş: drone bir dakikada 6 anahtar karelik yer gördü ya da eşyanın
   üstündeydi. Pilota öğüt: zemini görerek yavaşça dön ([UCUS_PLANI](../UCUS_PLANI.md), "iki altın kural").
 
-### Masa kuralı ve makul aralık (2026-12-19; EuRoC ve ilk gerçek uçuş)
+### Masa kuralı ve alt sınır (2026-12-19; EuRoC ve gerçek uçuşlar)
 
 Aynı Nested pencereleriyle, yalnız kural değiştirilerek (`masa_dizi.py`, `masa_olc.py`). Hücrelerde: yolun hatası (ATE) ve
 parça sayısı; ölçeğin gerçek derinliğe göre ortalama hatası.
 
-| Dizi | Uçulan kod | Yalnız masa kuralı | Masa kuralı + aralık (bugünkü) |
+| Dizi | Uçulan kod | Yalnız masa kuralı | Masa kuralı + alt sınır (bugünkü) |
 |---|---|---|---|
 | V1_01 | 13,9 cm; %4,1 | 14,8 cm; %4,2 | 14,8 cm; %4,2 |
-| V1_02 | 27,5 cm, 2 parça; %4,8 | 28,3 cm, 2 parça; %5,0 | 27,8 cm, 1 parça; %3,9 |
+| V1_02 | 27,5 cm, 2 parça; %4,8 | 28,3 cm, 2 parça; %5,0 | 27,8 cm, 1 parça; %4,0 |
 | V1_03 | 29,6 cm; %4,8 | 29,6 cm; %4,8 | 28,7 cm; %4,2 |
-| V2_01 | 23,7 cm; %6,9 | **39,1 cm; %10,4** | 23,1 cm; %5,8 |
-| V2_02 | 19,5 cm; %4,0 | 20,4 cm; %4,0 | 19,3 cm; %3,2 |
-| V2_03 | **72,4 cm, 2 parça; %9,9** | 35,7 cm; %4,6 | 34,2 cm; %4,9 |
+| V2_01 | 23,7 cm; %6,9 | **39,1 cm; %10,4** | 23,7 cm; %5,6 |
+| V2_02 | 19,5 cm; %4,0 | 20,4 cm; %4,0 | 19,5 cm; %3,2 |
+| V2_03 | **72,4 cm, 2 parça; %9,9** | 35,7 cm; %4,6 | 35,7 cm; %4,6 |
 | ToF eşyayı okurken alınan ölçüm (toplam) | 13 | 10 | 1 |
 
 - Yalnız masa kuralıyla V2_01 kötüleşmişti (gerileme denetimi buldu). Neden kuralın kendisi değil, uçuşun başıydı: drone
   bir eşyanın üstünde başlıyor, ilk ölçüm ölçeği yarıya düşürüyordu. Eski kod oradan yine yanlış ölçümlerle (minderler)
-  kurtuluyordu; kural onları atınca ölçek 15 kare yarıda kaldı. Makul aralık yanlış başlangıcı hiç almıyor.
-- Yolun gürültüsü (ölçümlerin %5'i rastgele atılmış 8 koşu): V1_01'de 14,7–15,6, V2_01'de 22,8–25,7 cm. V1_01'deki 1 cm'lik
+  kurtuluyordu; kural onları atınca ölçek 15 kare yarıda kaldı. Alt sınır yanlış başlangıcı hiç almıyor.
+- **Denenip bırakılan üst sınır (1,6):** dünkü uçuşta "kamera masayı zemin sandı" ölçümlerini (1,8–2,4) de ayırıyordu. Ama
+  Nested dışarıda uzaklığı gerçekten 1,6–2,3 kat kısa buluyor: 1 Kasım uçuşunun 95–150. saniyesinde 36 karenin yalnız 3'ü
+  ölçüm verdi, ölçek hiç doğrulanmadı, harita başlamadı (üst sınırsız 24 ölçüm, 8 s'de hazır). Masayı masa kuralı ayırıyor.
+- Yolun gürültüsü (ölçümlerin %5'i rastgele atılmış 8 koşu): V1_01'de 14,7–15,6, V2_01'de 23,4–26,3 cm. V1_01'deki 1 cm'lik
   fark gürültünün boyunda.
 - Gerçek uçuş (351 anahtar kare): çarpanın en büyüğü 1,62 → 1,42; drone'un geçtiği yerde sahte engel %17 → %0; iki haritada
   dikey yayılım 0,67 ve 0,71 m → 0,22 ve 0,18 m. 31 Ekim uçuşunda fark yok (101 kare, 2 parça, 14 döngü).
+- "Barometrenin kilidi"ndeki sekiz gerçek uçuş aralığı bugünkü kodla yeniden: beşi birebir aynı, 31 Ekim 560. s'de bir ölçüm
+  eksik (aynı anda hazır), 1 Kasım 200. s'de iki ölçüm eksik (2,6 s geç hazır); 5 Kasım 80. s'de, eşyanın üstünde, 6 ölçüm
+  yerine 2.
 
 ## Bilinen sınırlar
 
