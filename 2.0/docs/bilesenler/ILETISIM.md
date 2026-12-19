@@ -29,7 +29,7 @@ bakar; uymayanı içeri almaz ama kapıyı da kapatmaz.
   `att_t` ve `gimbal_t` yoksa (köprü 2.0.0 ve öncesi) mesajın anı alınır. Mesajın tamamı `raw`'da
   kalır. Yeni bir alan, bir faz onu kullanmaya başlayınca `Telemetry`'ye eklenir.
 - Faz 2'de telemetri sınırları ([SINIRLAR](SINIRLAR.md)) için dört alan eklendi; yoksa ya da `null` ise `None`:
-  `vel` (yer hızı, kuzey-doğu-aşağı, m/s; açılar gibi üç öğeli liste), `alt` (barometrik yükseklik, kalkış noktasına
+  `vel` (yer hızı, kuzey-doğu-aşağı, m/s; okunurken haritanın eksenlerine çevrilir, aşağıda "İki kuzey"; açılar gibi üç öğeli liste), `alt` (barometrik yükseklik, kalkış noktasına
   göre, m; eksi olabilir), `tof` (alttaki ilk yüzeye uzaklık, m; yalnız DJI ToF'u kullanırken) ve `bat` (pil, %).
 - Köprü bilemediği bir açıyı `null` yollar. Yarım bir açı üçlüsü işe yaramaz; o zaman bütün üçlü `None` olur.
 - Hata durumunda bağlantı koparılmaz. Çağıran, satırı atlar ve sayar. El sıkışma bunun dışında: oradaki her hata
@@ -70,6 +70,12 @@ Yok. Sabitler (bağlantı noktaları, kodekler, başlık düzeni) sözleşmenin 
 
 Sözleşmeye uymayan her şey `ProtocolError` verir (bir `ValueError`). Mesajda alanın adı ve gelen değer geçer, ör.
 `telem.att üç öğeli bir liste olmalı, gelen: [1, 2]`.
+
+**İki kuzey** (2026-12-19): DJI gövdenin yönünü (`att`) ve hızı uçuş denetleyicisinin pusulasına göre, gimbalin yönünü
+(`gimbal`) gimbalin kendi başlangıcına göre verir. Aradaki açı uçuş boyunca sabit, uçuştan uçuşa rastgeledir: kayıtların
+çoğunda −10…0°, üçünde 76°, −134° ve −78° (`yaw_farki.py`). Harita gimbalin yönüyle kurulur. Bu yüzden `telemetry` hızı
+haritanın eksenlerine çevirir, burnun yönü `Telemetry.heading`'ten (gimbalin yönü) okunur. İlk gerçek otonom uçuşta
+otopilot gövdenin yönüyle uçuyordu: seçtiği noktanın 78° yanına gitti. Ham değerler `raw`'da durur.
 
 ## Testler
 

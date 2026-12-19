@@ -36,6 +36,12 @@ flowchart LR
    görülen zemini Nested kısa buluyor (D uçuşu, aşağıda). Yatay noktaların yükseklik dağılımında en alçak kalabalık
    düzey (noktaların en az %5'i, 6 cm'lik dilimde) zemindir. Masa da yataydır ama zeminden yüksektir; en alçağı seçmek
    onu ayırır.
+   - **Masa zemin sanılmaz** (2026-12-19): bulunan düzlemin 15 cm'den aşağısında, ufkun 20° altında, noktaların %1'inden
+     çoğu görünüyorsa o düzlem eşyadır, ölçüm alınmaz. Neden: ilk gerçek uçuşta durağa giderken kamera salonun
+     masalarını gördü, "zemin" ToF'un yarısı çıktı (0,51). Barometre "altımız değişmedi" dediği için ölçüm kabul edildi;
+     taşınan ölçek dört karede 1,06'dan 1,62'ye şişti. Masalarda bu pay %6–18, gerçek zeminde %0,00. Sınama, aynı uçuş:
+     9 masa ölçümünün 9'u elendi, 146 zemin ölçümünün 143'ü aynı değerle kaldı; ölçeği %35'ten çok sapan kare 8'den
+     0'a; drone'un geçtiği yerde 35 cm içinde sahte engel %17'den %0'a (elle uçulan haritada %40'tan %0'a).
    - **Halı yolu** (sahibinin kararı, 2026-12-17): o düzeyin ±15 cm'sindeki noktalara bir düzlem uydurulur, sonra
      düzleme 3 cm'den yakın noktalarla iki kez yeniden. Kameranın yüksekliği düzleme dik uzaklıktır. Benzetme: yeri düz
      bir halı gibi görüp gözden halıya en kısa mesafeyi ölçmek; başın eğimini birkaç derece yanlış bilsen de mesafe
@@ -196,6 +202,8 @@ uçuşta); veri testinde `--tasima`.
 
 Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusursuz):
 
+- `test_a_table_top_with_lower_surfaces_in_view_is_not_the_floor`: kadrajı masa doldurur, zemin dar bir kenarda görünür: ölçüm
+  yok; hiç görünmüyorsa masa düzlemi döner (bilinen sınır).
 - `test_floor_height_from_depth`: 20° aşağı bakan kamerada yükseklik 1,5 m (±1 cm); derinlik 1,2 katına çıkınca 1,8 m;
   dümdüz aşağı bakışta da doğru.
 - `test_floor_is_the_lowest_crowded_level_not_a_table`: odanın ortasında 0,7 m'lik masa varken zemin seçilir.
@@ -392,8 +400,8 @@ kabul edilen ToF ölçümü / zeminin göründüğü kare; ölçeğin doğruland
 - ToF 0,1 m adımla geliyor (çerçeveler arasında doğrusal ara değerle). Drone sabit yükseklikte uzun süre durursa
   adımın yanlılığı (en çok ±5 cm, 1 m'de ±%5) ortancada kalır; yükseklik değiştikçe ortalanır.
 - `TOF_OFFSET_M` tek bir kayıttan (C); tahtanın dört denemesiyle yeniden ölçülmeli (sahibinin açık işleri, 1).
-- Nested zemini yanlış düzeyde bulursa (ör. zemin görünmüyor, yalnız masanın üstü görünüyor) oran yanlıştır; ortanca ve
-  Nested tanığı bunu çoğunlukla ayırır, ama hepsini değil.
+- Kadrajda yalnız masanın üstü varsa (altında hiçbir yer görünmüyorsa) düzlem zemin sanılır; ortanca ve Nested tanığı bunu
+  çoğunlukla ayırır, ama hepsini değil.
 - ToF'suz veri setlerinde (TUM, ETH3D, ICL-NUIM) ölçek düzeltilmez: dünyanın yukarısı ve ToF yok.
 - Taşıma (madde 7) gerçek veride EuRoC'un 6 dizisinde iyileştirdi (ToF'suz dizilerde karışık; 2026-12-17 gecesi), kendi
   gerçek uçuşumuzda henüz sınanmadı. Zayıf yanları:

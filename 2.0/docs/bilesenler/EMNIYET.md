@@ -54,10 +54,11 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
 | Motor hatası, karanlık kare (son 2 s), şüpheli son bakış | uyarı | — | — |
 
 - **Konumun yaşı yol olarak ölçülür, süre olarak değil.** Dron havada dururken yeni anahtar kare gelmez; konum eskir ama
-  yeri değişmez. Bu yüzden konumun yaşı DJI'ın hızıyla çarpılır: 3 s önce bilinen yer, saniyede 0,5 m giderken 1,5 m
-  geride kalmış demektir.
-- **Gecikme telafisi** (PLAN, "Gecikme telafisi"): son bilinen yer, hız × konumun yaşı kadar ileri taşınır ("şimdi"ye;
-  en çok 2 s).
+  yeri değişmez. Ölçü, son bilinen karenin anından beri alınan yoldur (DJI hızının tümlevi; `Status.moved_m`).
+- **Gecikme telafisi:** `Status.position` zaten şimdiki yerdir ([ISTASYON](ISTASYON.md)). Önceden yer "o anki hız × konumun
+  yaşı" kadar ileri taşınıyordu: bir süre duran drone kalkınca bir anda 60 cm ileride sanılıyor, "dur" geliyor, durunca
+  tehlike kalkıyor, otopilot yeniden gidiyordu (ilk gerçek uçuş, 2026-12-18: sahibinin gördüğü "%100 gaz, sonra %0").
+- **Otopilot aynı soruyu yola çıkmadan sorar** (`braking`, `room`): yol kapalıysa hiç gitmez ([OTOPILOT](OTOPILOT.md)).
 - **Durma yolu:** tepki süresi (1 s: hattın gecikmesi ve komutun yolu) + fren (1,5 m/s²). Saniyede 1 m giderken 1,33
   m. Yol 0,2 m arayla örneklenir; her noktanın en yakın engele uzaklığına bakılır.
 - **Bilinmeyen yer engel sayılır** (Faz 4c), ama yalnız gidilen yolda. Haritanın uzaklık sorgusu bilinmeyen ve dolu
@@ -94,7 +95,8 @@ henüz yok; bugün iki basamak (yavaşla, dur) yetiyor ve sınanabiliyor.
   komut verir.
 - `Supervisor._remember`: önceki çağrılardan sayaçları tutar (karanlık kare ve motor hatası son 2 s gösterilir; yön
   denetiminin son üç sonucu).
-- `Supervisor._obstacles`: şimdiki yer (gecikme telafisiyle) ve durma yolu; dolu küp, yakın engel, bilinmeyen yer.
+- `Supervisor._obstacles`: durma yolu; dolu kutu, yakın engel, bilinmeyen yer. `braking`: durma yolunun noktaları; `room`:
+  her noktada en yakın engel (durulan yerde yalnız dolu kutular).
 - `Thresholds`: bütün eşikler tek yerde.
 - `Watch`: denetçiyi ve pilot öğütlerini 10 Hz'de, arayüzden bağımsız çalıştırır; son durumu, kararı ve öğütleri tutar.
   Otonomda "dur" kararı çıkınca köprüye bir kez `stop` yollar; karar düzelip yeniden "dur" olursa yeniden yollar.
@@ -163,11 +165,7 @@ seçici, zincir, döngü kapama, alt haritalar, bekçi), sahte motor; canlıda i
 - Otonom uçuşun planlayıcısı yok; bugünkü tek otonom komut gimbal taraması (fark kalibrasyonu). Sanal çubukla gövde
   dönüşü sahibinin onayını bekliyor. Köprünün `stop` komutunun sanal çubukta ne yaptığı uçuşta doğrulanacak.
 - Durma yolunun tepki süresi 1 s; 31 Ekim'in canlı ölçümünde karenin haritaya girdiği andaki yaşı %95'te 2,5 s
-  ([ISTASYON](ISTASYON.md)). Gecikme telafisi yeri en çok 2 s ileri taşır; otonom uçuşta hız sınırı (0,3 m/s) bu
-  gecikmeyle birlikte ayarlanmalı.
+  ([ISTASYON](ISTASYON.md)). DJI hızı 0,1 m/s adımla verir: yavaş uçuşta yol kısa sayılır (ilk gerçek uçuşta ~1,5 kat).
 - DJI'ın refleksleri otonom komutla da çalışıyor mu, uçuşta sınanacak (karar 0011).
 - Engel kuralı haritanın gördüğü kadarını bilir: ince engel (kablo) ve cam görülmeyebilir (PLAN, "İnce engel testi").
-- Harita her değiştiğinde (anahtar kare başına) engel sorgusunun ilk çağrısı 0,2–0,8 s sürer (yapay odada; parça
-  sayısıyla büyümüyor, [ALT_HARITA](ALT_HARITA.md)); döngü kapandıktan sonraki ilk çağrı parça sayısıyla büyür (27
-  parçada 0,86 s). O sürede bekçinin kararı güncellenmez. Önce 26 parçada 4,6 s'ydi (2026-12-12'de düzeltildi).
 - Eşikler başlangıç değeri; uçuş verisiyle iyileştirilecek.

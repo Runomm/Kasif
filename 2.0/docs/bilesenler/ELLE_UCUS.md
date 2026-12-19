@@ -57,6 +57,8 @@ Sınanmış sıra budur ([KOPRU](KOPRU.md), "Sanal çubuğun yönleri"). Sırada
 1. **DUR (Boşluk):** beklemeden gider; yarıda kalan her iş iptal olur. Pencere 3B harita öndeyken de dinler.
 2. **Kumanda:** çubuğu 0,15'ten çok itilirse klavye bırakır. Çubuk ortalanınca klavye kendiliğinden geri almaz: basılı
    kalmış bir tuş drone'u sürmesin diye tuşa yeniden basmak gerekir.
+   Köprü 3.0.2 (2026-12-18): çubuk itilince telefon sanal çubuğu kendisi de bırakır, PC'yi ve Wi-Fi'ı beklemez. Kumandanın
+   çubukları telemetride hiç yoksa klavye sanal çubuğu açmaz: pilotun devralması görülmezdi.
 3. **DJI:** sanal çubuğu kapatırsa (kumandada Duraklat, eve dönüş, düşük pil) klavye bunu telemetriden görür ve bırakır.
 4. **Klavye:** otopilot uçarken bir uçuş tuşuna basılırsa otopilot bırakır, klavye devralır.
 5. **Otopilot.**

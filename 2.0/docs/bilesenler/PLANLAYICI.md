@@ -58,7 +58,9 @@ Her hücrede:
 - güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m;
 - geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki boş ve engelden uzak hücreler
   (`passable`). Neden: kamera yalnız önünü gördüğü için drone'un yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
-  pencereye bakan yönde); bilinmeyene yakınlık şartı orada aransa drone yerinden çıkamazdı.
+  pencereye bakan yönde); bilinmeyene yakınlık şartı orada aransa drone yerinden çıkamazdı. Drone'un kendi yeri haritada
+  da boş sayılır (kör cep, [DOLULUK](DOLULUK.md)); ilk gerçek uçuşta bu yokken ulaşılabilir alan 0 m² çıkmış, Keşif hemen
+  bitmişti.
 
 **3. Kazanç** (`visible`, `gains`): adaydan 90 yöne (4°'de bir) 6 m'ye kadar ışın atılır. Dolu hücrede ve uçuş
 bandındaki engelde ışın durur. Işının geçtiği bilinmeyen hücreler görülecek alandır (m²). 6 m, haritaya giren en uzak
@@ -71,7 +73,7 @@ bilinmeyen kalır. İlk sürüm tek bakışla umutsuz sayıyordu; iki odalı sah
 hedeflemedi. Aynı yerde yeniden taramak yeni bir şey göstermez: önceki durakların 1 m yakınına durak konmaz.
 
 **5. Yol ve süre:** geçilebilir hücrelerde en kısa yollar (Dijkstra, 8 komşu; köşeden kesmeden), biri drone'un yerinden
-biri başlangıçtan. Yol doğru parçalarına kısaltılır (çizgi geçilebilir kaldıkça). Gitme süresi yol ÷ 0,3 m/s.
+biri başlangıçtan. Yol doğru parçalarına kısaltılır (çizgi geçilebilir kaldıkça). Gitme süresi yol ÷ 0,2 m/s.
 
 **6. Seçim** (`best_stop`):
 
@@ -92,7 +94,7 @@ hedef sınıra bakılır.
    kümenin ortasına bakar; süpürme kümenin açısal genişliğinin yarısıdır (en çok 40°). Kazanç, bu dilimde (süpürme +
    kameranın yarım görüşü, 33,5°) görülecek bilinmeyen alandır. Kümenin en iyi üç bakışı tutulur.
 3. **Global tur** (`_tour`): drone'un yerinden başlayıp her kümenin en iyi bakışına bir kez uğrayan en ucuz sıra.
-   Bedel: yol ÷ 0,3 m/s + yön değişimi ÷ 20°/s. 8 kümeye kadar tam çözülür (Held–Karp); fazlasında en yakın komşu ve
+   Bedel: yol ÷ 0,2 m/s + yön değişimi ÷ 20°/s. 8 kümeye kadar tam çözülür (Held–Karp); fazlasında en yakın komşu ve
    2-opt.
 4. **Yerel inceltme** (`_refine`): turun ilk üç kümesinde, her kümenin üç bakışı arasından toplamı en ucuz zincir
    seçilir (katmanlı en kısa yol). FUEL'deki gibi: tur kaba sırayı verir, yakın gelecek inceltilir.
@@ -126,7 +128,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `ESCAPE_M` | 0,6 m | Drone'un yerinin çevresinde bilinmeyene yakınlık aranmaz |
 | `SEE_M`, `RAYS` | 6 m, 90 | Taramanın göreceği en uzak yer (haritanın en uzak derinliği); ışın sayısı |
 | `STRIDE` | 2 | Adaylar 0,4 m arayla |
-| `SPEED_MPS` | 0,3 m/s | Sahibinin sınırı |
+| `SPEED_MPS` | 0,2 m/s | Sabit ve yavaş (sahibinin isteği, 2026-12-19; sınırı 0,3): harita yetişir |
+| `REFUSED_M` | 0,5 m | Giderken yolu kapanan bakış noktasının bu kadar yakını yeniden seçilmez (`refused`) |
 | `SCAN_S`, `RESERVE_S` | 70 s, 30 s | Bir taramanın süresi (simülasyonda 63–69 s); dönüşte pay |
 | `MIN_GAIN_M2` | 1 m² | Bundan az yer gösterecek durağa ya da bakışa gidilmez |
 | `HOPELESS_LOOKS` | 2 | Bu kadar bakışta görülüp bilinmeyen kalan hücre umutsuz |
@@ -173,8 +176,7 @@ algı): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m²; 120 s'de curious 48, 3
 
 - **İşlevsel uygunluk:** sonraki durak, güvenli yol, süre bütçesi ve başlangıca dönüş.
 - **Güvenlik:** yol yalnız bilinen boşluktan ve engelden uzaktan; emniyet bekçisi ayrıca her an durdurur.
-- **Verimlilik:** planlama bir durakta 0,3–1,3 s; görüntü ve harita iş parçacıklarını bekletmiyor (koşuda en eski
-  kare 0,53 s).
+- **Verimlilik:** planlama ayrı iş parçacığında (`autopilot._think`): o sırada drone durur, çubuk komutu kesilmez.
 - **Test edilebilirlik:** saf işlevler; yapay haritayla, drone'suz sınanır.
 
 ## Bilinen sınırlar
@@ -184,7 +186,6 @@ algı): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m²; 120 s'de curious 48, 3
 - **Tek yükseklik:** drone hep aynı yükseklikte uçar; kesit tek. Merdiven, yükseklik değişimi yok.
 - **Kazanç düzlemde:** görülecek alan uçuş yüksekliğindeki kesitte sayılıyor; yerin ve tavanın görülmesi ayrıca
   ölçülmüyor.
-- **Sahte engel:** Nested'in haritasındaki sahte dolu küpler (drone'un 0,5 m yakınında; OTOPILOT, "Testler") güvenli
-  hücreleri azaltabilir. 7d'de incelenecek.
+- **Sahte engel:** ilk gerçek uçuştaki sahte engellerin kaynağı masaların şişirdiği ölçekti, düzeltildi ([OLCEK](OLCEK.md)).
 - **Süre yalnız planlamada:** taramanın ortasında süre denetlenmiyor; emniyet duraklamaları süreyi uzatabilir (30 s pay
   bunun içindir).

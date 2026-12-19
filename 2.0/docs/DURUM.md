@@ -1,12 +1,16 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-18 gece, Claude (Opus 5.5; devralan oturum). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
+> 2026-12-19 gece, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
 > hatırlatmalar, eski günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
-- **Şu an (2026-12-18 gece; Claude Opus 5.5, devralan oturum):** uçuş hazırlığının kodu ve belgeleri bitti,
+- **Şu an (2026-12-19 gece; Claude Opus 5.5, sahibi uyurken):** ilk gerçek otonom uçuş yapıldı (2026-12-18 22:05, 20 dk;
+  [UCUS_20261218](raporlar/UCUS_20261218.md)) ve incelendi. Keşif'in ilerlememesinin ve donukluğun altı nedeni bulundu,
+  düzeltildi. İş dalda (`claude/droneharitalama-devam-cbdb18`); `main`'e birleşmedi, gerçek drone'la denenmedi.
+  Ayrıntı "Gece çalışması (2026-12-19)"da; sahibine sorular "Sahibin kararını bekleyenler"in başında.
+- **Önceki (2026-12-18 gece; Claude Opus 5.5, devralan oturum):** uçuş hazırlığının kodu ve belgeleri bitti,
   commit'li; tam kapıda yalnız bilinen istisna kaldı. Sıra sahibinde.
   - Hepsi `main`'de (ileri sarma, sahibinin onayıyla, 2026-12-18 gece); istasyon artık asıl klasörden açılır.
     GitHub'a gönderim sahibinin ayrı onayını bekliyor (`origin/main` = `54c6a08`).
@@ -128,6 +132,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-17 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (ikinci hesap) | Sıradaki oturum (`main`'in son hâlinden) | `main` = `origin/main` = dalın son commit'i (ileri sarma; sahibinin onayıyla birleştirildi ve gönderildi). Yerel inceleme ve altı düzeltme dahil; tam kapı 688/689 (kalan ortama bağlı yeniden başlama süresi) | Public kopyanın güncellenmesi (sahibinin onayıyla), pazartesi (2026-12-21) sunumu, sonra 6f/6g/soru 9 (sahte engeller), Faz 7'nin kalanı ve raporu |
 | 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı (hızlı kapı geçti: 723 test, kapsam %91,76) | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
 | 2026-12-18 gece | Önceki satırın oturumu | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (Claude Opus 5.5, ilk hesap; 17:15'te devraldı) | `main` = dalın son commit'i (ileri sarma, sahibinin onayıyla); `origin/main` = `54c6a08`. Devralınan dal (`66e18e7`) ileri sarılarak alındı, üstüne bu oturumun commit'leri | Sahibinin gönderim onayı, sonra masa testi ve uçuş ([UCUS_PLANI](UCUS_PLANI.md)); ardından "Şimdi sıradaki" 2 |
+| 2026-12-19 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `9587e31`, `origin/main` = `54c6a08`; gecenin işi dalda commit'li (son commit: git log) | Sabah soruları, birleştirme, köprü 3.0.2, ikinci uçuş, pazartesi sunumu |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -181,7 +186,15 @@ Kâşif projesinde (C:\Projects\DroneHaritalama) önceki oturumdan (Claude Opus 
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
 
-**Şimdi sıradaki (2026-12-18 akşam)** (devir, Claude Opus 5.5). Sahibinin kararları: "Sahibin kararları
+**Şimdi sıradaki (2026-12-19 gece; Claude Opus 5.5):**
+
+1. [ ] **Sahibinin sabah kararları** ("Sahibin kararını bekleyenler"in ilk maddesi): birleştirme, gönderim, köprü 3.0.2.
+2. [ ] **İkinci gerçek uçuş** ([UCUS_PLANI](UCUS_PLANI.md), "İkinci uçuş"): kısa Tarama, sonra 3 dakikalık Keşif. Yön, ölçek ve
+   akıcılık düzeltmeleri gerçek drone'da sınanır.
+3. [ ] **Pazartesi (2026-12-21) sunumu** ([PROJE.html](sunum/PROJE.html)).
+4. Sonra aşağıdaki listenin kalanı: 3 (sentetik sahneler), 4 (gerçekçi sahneler), 6 (zincir), 7–9.
+
+**Önceki sıra (2026-12-18 akşam)** (devir, Claude Opus 5.5). Sahibinin kararları: "Sahibin kararları
 (2026-12-18)". Öncelik gerçek uçuş testi: sahibi bir an önce uçmak istiyor.
 
 1. [~] **Gerçek uçuşa hazırlık** ("bir an önce gerekli işlevleri gerçekleştir ki gerçek uçuş testini yapabileyim"):
@@ -192,7 +205,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    - [x] **Uçuşu etkileyen hatalar** (Claude, 2026-12-18 gece): "Akşam çalışması (2026-12-18)".
    - [x] **`main`'e birleştirme** (Claude, 2026-12-18 gece; sahibinin onayı: "evet, birleştir"): ileri sarma.
    - [ ] **GitHub'a gönderim:** sahibinin ayrı onayını bekliyor.
-   - [ ] **Masa testi, sahibiyle** ([UCUS_PLANI](UCUS_PLANI.md), 1. basamak; ~10 dk, motorlar kapalı): telefon kumandada,
+   - [x] **İlk gerçek otonom uçuş** (sahibi, 2026-12-18 22:05; masa testi atlandı, sahibinin acelesi vardı).
+   - [~] **Masa testi** (uçuş yerini büyük ölçüde tuttu: bağlantı, görüntü, gimbal, sanal çubuk, çubukla devralma çalıştı;
+     klavye denenmedi) ([UCUS_PLANI](UCUS_PLANI.md), 1. basamak): telefon kumandada,
      dizüstü telefonun hotspot'unda, istasyonda "Wi-Fi".
    - [ ] **Uçuş planı** ([UCUS_PLANI](UCUS_PLANI.md); 2026-12-18'de yeniden yazıldı, öneri): önce açık alan (komutlar ve
      emniyet), sonra oda (haritalama). Yeri ve hangi işlevlerin gerektiğini sahibine sor.
@@ -206,7 +221,8 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
        - klavye, düğme ve 3B pencere;
        - simde bulunan zincir kopmaları (düz duvar bakışları; madde 6).
      - Dış mekânda ToF'un menzili ~8 m; gökyüzü Nested'e derinlik vermez.
-2. [ ] **Haritanın güncellenmesi** (sahibinin kararı): uzaktan arkası dolu çizilen cisim (ICL'deki kanepe) yakından
+2. [x] **Haritanın güncellenmesi** (Claude, 2026-12-19; [DOLULUK](bilesenler/DOLULUK.md); payın değeri sahibinin onayında)
+   (sahibinin kararı): uzaktan arkası dolu çizilen cisim (ICL'deki kanepe) yakından
    yeniden tarandığında boş görülen küpler silinmeli. Bu, soru 9'daki ışın boyunca boşluk oyma.
    - **Neden, koddan** (Claude, 2026-12-18 gece; ölçülmedi). Boş gözlem dolu küpü iki ayrı yerde silemiyor:
      - **Alt haritalar arasında:** `Atlas.state` parçaların en büyüğünü alıyor (biri dolu derse dolu; temkinli kural,
@@ -1437,6 +1453,41 @@ Günlükler ve betikler `data\araclar\ucus_hazirlik_20261218\`.
 **Denenmeyenler:** hepsi gerçek drone'la (masa testi); dizüstü pildeyken ekran kartının hızı (fişten çekilip ~1 dk ölçülecek:
 `data\araclar\ucus_hazirlik_20261218\pil_olcum.py`).
 
+## Gece çalışması (2026-12-19)
+
+Claude Opus 5.5, aynı oturum; sahibi uyurken. Onayı (02:33): uçuşu incele, köprü ve kayıt işini bitir, sunumu güncelle,
+bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme yapma limit 1.5gb". Betikler ve ölçümler
+`data\araclar\ucus_20261218\` (ilerleme notu `GECE.md`).
+
+**Sahibinin uçuştan gözlemleri (sözleri):**
+1. "drone otonom hareket ederken sabit ve yavaş bir şekilde gidemiyor; %100 gaz veriyor ardından çok hızlandığını fark
+   edip %0 a çekiyor, örn sabit %10 throttle vermeli."
+2. "duvarlara fazla yaklaşıyor … nested onları olduğundan fazla yakın zannediyor ve olduğu yerde durmasına rağmen duvarı
+   onun dibinde belirdiği için hareket etmeye korkup sabit yerinde takılı kalıyor."
+3. "lapotop'u prize taktım zannediyordum takamamışım … ancak bütün suç güçte değil programda çok yavaş çalışıyor ve çok
+   ağır … telefondaki görüntü çok akışkanken istasyondaki çok daha donuk ve yavaştı aynı sorun sim'de de vardı."
+
+**Bulunan altı neden ve düzeltmeler** (ayrıntı ve sayılar [UCUS_20261218](raporlar/UCUS_20261218.md)):
+1. [x] **İki kuzey:** gimbalin ve gövdenin yönü arasında uçuştan uçuşa rastgele bir açı (bu uçuşta 78°). Otopilot gövdenin,
+   harita gimbalin yönünü kullanıyordu: Keşif hedefinin yanına uçtu. Hız ve burun yönü artık haritanın eksenlerinde
+   ([ILETISIM](bilesenler/ILETISIM.md)). OTOPILOT'un "Bilinen sınırlar"ında yazılıydı, uçuştan önce ölçülmemişti.
+2. [x] **Masa zemin sanılıyordu:** taşınan ölçek 1,06'dan 1,62'ye şişti ([OLCEK](bilesenler/OLCEK.md)).
+3. [x] **Kör cep:** drone'un kendi yeri "bilinmiyor"du; üçüncü Keşif bu yüzden hemen bitti ([DOLULUK](bilesenler/DOLULUK.md)).
+4. [x] **Dur-kalk döngüsü:** otopilot yola çıkmadan bakar, sabit 0,2 m/s ve rampayla gider, engelin dibinden geldiği yoldan
+   çekilir ([OTOPILOT](bilesenler/OTOPILOT.md)).
+5. [x] **Tek kilit:** emniyetin ilk sorgusu 785 → 3 ms; istasyon "vitrin"den okur ([ISTASYON](bilesenler/ISTASYON.md)).
+6. [x] **Yavaş çizim:** ekrana gelen kare 4,5 → 29,7/s, prizde, Nested ve pencereyle ([ARAYUZ](bilesenler/ARAYUZ.md)).
+
+**Akşamdan kalan iş bitti:** köprü 3.0.2 (çubuk itilince telefon kontrolü kendisi bırakır; Kotlin 14/14, derlendi,
+kurulmadı), kayda giden komutlar ve son harita ([KAYIT](bilesenler/KAYIT.md)).
+
+**Tam kapı** (2026-12-19 03:36; `kapi_tam.txt`): 781 testin 780'i geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan tek test
+bilinen istisna (motorun yeniden başlama süresi ≤ 10 s; yüklü makinede 14,0 s). Kapıda ayrıca bir kayıt envanteri testi
+kalmıştı: yeni kaydın 4 s'lik görüntü boşluğu listeye eklendi, tek başına geçti. Yeni davranışların testleri eski kodda
+kalıyor (ör. otopilotun üç testi gövde yönüyle kalır).
+
+**Simülasyon** (iki oda, ideal algı, 5 dk): curious keşif 5 durak, 11,3 m yol, çarpışma 0; düzeltmelerden önce aynı koşuda 1 durak, 0 m.
+
 ## Gece günlüğü (2026-12-16/17)
 
 **Sabah özeti (2026-12-17, 05:2x):**
@@ -2220,6 +2271,14 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 
 ## Sahibin kararını bekleyenler
 
+- **Sabah soruları (2026-12-19; tek tek):**
+  1. Gecenin dalı `main`'e birleşsin mi? (Önerim: evet, uçuştan önce; istasyon `main`'den açılıyor.)
+  2. `main` GitHub'a gönderilsin mi? (21 commit 18 Aralık'tan beri yalnız bu bilgisayarda; bu geceninkiler eklenir.)
+  3. Köprü 3.0.2 telefona kurulsun mu? (Telefon USB'yle takılınca ~1 dk.)
+  4. Doluluk haritası ve payı (%20) uygun mu? Karar 0005'e ek ([DOLULUK](bilesenler/DOLULUK.md), "Pay"): sahte engel %15,8 →
+     %9,9, buna karşılık cismi boş sanma %1,9 → %2,7.
+  5. Otopilotun hızı sabit 0,2 m/s iyi mi? (Sınırın 0,3.)
+  6. Testlerin mekanik düzeneği olarak basit bir kutu sahne kalsın mı (kullanıcıya görünmez)? Sentetik odalar bunu bekliyor.
 - **Gerçek uçuş (2026-12-18 gece):**
   1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [ ] GitHub'a gönderilsin mi?
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
@@ -2317,12 +2376,13 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 Sahibinin isteği (2026-12-07): bunlar her fırsatta, en azından her işin sonunda hatırlatılır (AGENTS). Hiçbiri Faz 4a'yı
 beklemez; sahibi ilk uygun zamanında ilgilenir.
 
-0. **Masa testi** ([UCUS_PLANI](UCUS_PLANI.md), 1. basamak; ~10 dk, motorlar kapalı): gerçek uçuştan önceki son adım.
+0. [~] **Masa testi:** ilk gerçek uçuş yerini büyük ölçüde tuttu (2026-12-18); kalan yalnız klavye (M5–M8).
 1. **Kalkış tahtasının dört denemesi** (cetvel ya da mezura; Faz 3 madde 2): baskı ölçeği (basılı karelerin boyu
    cetvelle); tekrarlanabilirlik (drone tahtanın önünde kımıldamadan; ölçüm 3 mm içinde aynı); bilinen kaydırmalar (drone
    masada cetvel boyunca 10 cm adımlarla; tahta ±5 mm içinde bulmalı); menzil (drone elde, 0,5 m'den 2,5 m'ye geri).
 2. **E uçuşu:** tahtanın üstünde yana doğru kayma; Nested'in ölçeği harekete göre tahtayla sınanır (Faz 3 madde 3).
-3. **Odada konum tutma (OPTI):** drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
+3. [x] **Odada konum tutma (OPTI)** (2026-12-19, ilk gerçek uçuştan ölçüldü): 80 s'lik dört taramada yatayda en çok 32 cm,
+   dikeyde 25 cm; 40 cm'lik çemberin içinde ([UCUS_20261218](raporlar/UCUS_20261218.md)). İlk tanım: drone odada bir yerde durur; iç mekânda DJI'ın konum tutması ölçülür (yeniden
    başlamanın ≤ 10 s eşiği buna dayanıyor; KALITE, "Eşiklere notlar").
 4. **Mini 3'ün loş kaydı:** uçuş gerekmez; drone masada, oda ışığı adım adım kısılır (karanlık taklidinin ayarı).
 5. [x] **Ticari hedef:** yok; Kâşif bir okul projesi (sahibinin kararı, 2026-12-13). Nested'in CC BY-NC ağırlıkları

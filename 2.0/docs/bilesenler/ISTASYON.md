@@ -68,8 +68,13 @@ flowchart LR
   olmayan kare (`station.known`); zincirin ilk karesi grafiğin köküdür.
 - **Yeniden bakılacak yönler:** zayıf, şüpheli ya da motorun işleyemediği bakışların yönü; sonra 20° yakınına
   güvenilir bir kare bakınca silinir.
-- **Kilit:** durum ve harita sorguları her iş parçacığından gelebilir; harita yalnız kısa bir kilit altında değişir.
-  Motor kilit dışında çalışır, arayüz donmaz.
+- **Vitrin** (`Shown`; 2026-12-19): harita iş parçacığı her anahtar kareden sonra haritanın değişmez bir görünüşünü, yolu
+  ve son bilinen yeri yayınlar. Emniyet, otopilot ve pencere yalnız ona bakar; harita kilit dışında işlenir, kilit
+  yalnız sayaçları ve yayını korur. Benzetme: aşçı pişen yemeği vitrine koyar, müşteri mutfağı beklemez. Önceden harita
+  sorguları istasyonun tek kilidi altında hesaplanıyordu: ilk gerçek uçuşta çubuk komutu 77 kez 0,5 s'den uzun kesildi.
+- **Şimdiki yer** (`Status.position`, `moved_m`): son bilinen yer + o karenin anından beri DJI hızının tümlevi
+  (`_follow`). "O anki hız × geçen süre" değil: duran drone kalkınca bir anda 60 cm ileride sanılıyordu.
+- **Boş vakit** (`tidy`): döngü karelerin yerini düzeltince oylar sıra boşken kare kare taşınır ([DOLULUK](DOLULUK.md)).
 - **Motor hatası** (`EngineError`; süreç kendini yeniden başlatır): kare atlanır, sayılır, yönü yeniden bakılacaklara
   girer. Beklenmeyen bir hata harita iş parçacığını durdurur; `Status.error` emniyete görünür ("dur").
 
@@ -84,9 +89,7 @@ flowchart LR
 - `Station.request_keyframe`: seçiciden anahtar kare ister (otopilot planlı bir bakışta; [SECICI](SECICI.md)).
 - `Status.pitch_deg`: son bilinen anahtar karenin eğimi (otopilotun geri bakışı için); `Status.key_view`: son seçilen
   anahtar karenin bakışı (otopilot, planlı bakışta kare alınıp alınmadığını buna bakarak anlar).
-- `Station.overview`: engeller 10 cm'lik küplere seyreltilir (`cells`); harita değişmedikçe önbellekten. Küplerin
-  tekilleştirilmesi üç sırayı tek tamsayıya paketleyip sıralar: `np.unique(axis=0)` 600 bin noktada ~1 s sürüyor ve bu
-  sürede istasyonun kilidini tutuyordu (canlı pencere de bunu çağırır); paketli hâli ~0,15 s, sonuç aynı (2026-12-16).
+- `Station.overview`: doluluk haritasının dolu kutuları ve yol, vitrinden; harita değişmedikçe aynı diziler.
 - `Runner`: iki iş parçacığı ve izleme günlüğü. `Pace`: kaydı gerçek hızda oynatır. `RecordedTelemetry`: kayıtta
   "son telemetri".
 - `summarize`: günlükten özet. Gecikme, yeni anahtar kare haritaya girince okunur (karenin o anki yaşı). Haritanın yaşı
@@ -104,7 +107,7 @@ flowchart LR
 `Settings`: seçicinin kipi (canlıda `LIVE`), ToF, ölçeğin çapalardan taşınması (`carry`; açık: simülasyonda
 2026-12-15'ten, gerçek uçuşta 2026-12-17'den, sahibinin kararları; [OLCEK](OLCEK.md)), döngü kapamanın ayarları,
 harita renkleri, haritalamanın ilk hâli (`mapping`) ve yer koruması (`airborne`).
-`JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `OVERVIEW_CELL_M` (0,1 m), `AIRBORNE_M` (0,5 m), `SETTLED_MPS`
+`JOURNAL_PERIOD_S` (0,5 s), `REVISIT_DEG` (20°), `TRACK_S` (60 s), `AIRBORNE_M` (0,5 m), `SETTLED_MPS`
 (0,15 m/s).
 
 ## Hata durumları
@@ -129,7 +132,7 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 - `Pace` kareleri anlarına kadar tutar; `RecordedTelemetry` oynatmanın saatini izler;
 - zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler; bakış yönü pusula açısı;
 - art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir;
-- üstten görünüşün küpleri `np.unique(axis=0)` ile aynı küpler, aynı sırada (eksi yerler de);
+- şimdiki yer: 10 s durup 1 s giden drone'da yalnız gidilen yol eklenir;
 - görselleştirmenin izleyicisi her işlenen anahtar karede kareyle, istasyonun pozuyla ve haritasıyla çağrılır.
 
 ## 25010
@@ -156,6 +159,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
     parçacığına ayarlar (`OPENBLAS_NUM_THREADS=1`, ortam değişkeni önceden verilmişse ona dokunmaz). Benzetme:
     tek sayfalık bir hesabı 24 kişiye bölmek; sayfayı dağıtıp toplamak hesaptan uzun sürer. Faz 6'da grafik ayrıca
     seyrek çözülüyor (POZ_GRAFIGI).
+- **Akıcılık** (`takilma_olc.py`, 2026-12-19): ilk gerçek uçuşun 98 saniyesi gerçek hızda, pencere ve Nested'le. Ekrana
+  gelen kare 4,5 → 29,7/s; en uzun donma 1,84 → 0,19 s; 10 Hz'lik çubuk döngüsünde 0,5 s'yi aşan takılma 11 → 0.
 - **Güvenilirlik (uzun oynatma)** — 31 Ekim tek oturumda 10 kez art arda (`--olc --hiz 4 --tekrar 10`; 118 dk kayıt,
   40 dk): çökme ve motor hatası 0; 1010 anahtar karenin hepsi işlendi, 312 döngü. İstasyonun belleği anahtar kare
   başına ~10 MB büyüdü (en çok 10,4 GB; alt haritaların TSDF küpleri, ALT_HARITA); motor süreci 2,2 GB ve ekran
@@ -169,10 +174,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
   düzeltmesinden önce 9 s); uzun oturumda grafik büyüdükçe uzar (1000 anahtar karede 10,5 s). Yetmezse: döngü
   aramasını ve grafiğin çözümünü ayrı bir iş parçacığına almak (SLAM'lerdeki "izleme ve döngü kapama" ayrımı) ya da
   grafiğin yalnız etkilenen bölgesini çözmek; 30 dakikalık uçuşa bugünkü hâli yetiyor (sahibine soruldu).
-- Ölçüm kipinde emniyet bekçisi çalışmaz; canlıda bekçinin harita sorgusu istasyonun kilidini her anahtar karede
-  0,2–0,8 s tutar ([ALT_HARITA](ALT_HARITA.md), "Sorguların önbelleği").
-- Canlı köprüyle, yani gerçek uçuşta denenmedi; ölçüm kaydın gerçek hızda oynatılmasıyla
-  ([UCUS_PLANI](../UCUS_PLANI.md)).
+- Ölçüm kipinde emniyet bekçisi çalışmaz.
+- İlk gerçek uçuş eski kodlaydı ([UCUS_20261218](../raporlar/UCUS_20261218.md)); bu sürüm gerçek drone'la denenmedi.
 - "Yeni harita" eskisini bellekte tutmaz: uçuşta iki harita arasında geri dönülemez. Kayıt sürdüğü için eski harita
   sonradan kayıttan kurulabilir.
 - TensorRT denendi; öneri PyTorch'ta kalmak ([MOTOR](MOTOR.md), "Işın kolu ve TensorRT denemesi").

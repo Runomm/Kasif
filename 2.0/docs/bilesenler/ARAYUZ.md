@@ -26,7 +26,8 @@ Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları. Ayrınt
 
 - **Girdi:** oturum (`kasif.session.Session`): canlı hat (`kasif.station.Station`), emniyet bekçisi (`kasif.safety.Watch`:
   son durum, karar, öğütler), otopilot ve klavye; simde karne.
-- **Çıktı:** pencere, 100 ms'de bir yenilenir. Komutları kendisi yollamaz: emniyetinkileri bekçi, uçuşunkileri otopilot
+- **Çıktı:** pencere. Kamera görüntüsü kendi döngüsünde akar (yeni kare 15 ms'de bir yoklanır); üstten harita ve yazılar
+  200 ms'de bir yenilenir. Komutları kendisi yollamaz: emniyetinkileri bekçi, uçuşunkileri otopilot
   ve klavye ([ELLE_UCUS](ELLE_UCUS.md)) yollar; pencere yalnız düğmeleri ve tuşları onlara iletir.
 
 Komut satırı (`scripts/istasyon.py`):
@@ -79,7 +80,9 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
   5). Kumandanın çubuğuna ya da bir uçuş tuşuna dokununca, kumandada Duraklat'a, Boşluk'a ya da "Bırak"a basınca
   otopilot bırakır. Pencere kapanınca da bırakır. Günlüğü kayıt klasöründe (`otopilot.jsonl`).
 - **Emniyet pencerede değil:** bekçi kendi iş parçacığında çalışır; pencere donsa ya da kapansa da emniyet sürer.
-- **Pencere Tkinter** (Türkçe yazı için; çekim penceresiyle aynı), görüntü ve harita OpenCV'yle çizilir.
+- **Pencere Tkinter** (Türkçe yazı için; çekim penceresiyle aynı). Resimler Windows'un kendi çizimiyle (GDI) doğrudan basılır
+  (`Picture`): PNG'ye çevirip Tk'ye vermek görüntüde 61 ms, haritada 14 ms sürüyordu; bu yol 0,6 ms (2026-12-19; sahibinin
+  gözlemi: "istasyondaki çok daha donuk ve yavaştı").
 
 3B harita önce seçilmemişti (canlıda üstten görünüş yetiyor, daha ucuz); sahibi eğitimde haritanın nasıl oluştuğunu
 görmek istedi (2026-12-17), ayrı ve isteğe bağlı bir pencere oldu.
@@ -98,7 +101,7 @@ görmek istedi (2026-12-17), ayrı ve isteğe bağlı bir pencere oldu.
 
 ## Ayarlar
 
-`PREVIEW` (768 × 432), `MAP_SIZE` (432 × 432), `MAP_SPAN_M` (6 m), `LAYER_M` (0,5 m), `REFRESH_MS` (100 ms);
+`PREVIEW` (768 × 432), `MAP_SIZE` (432 × 432), `MAP_SPAN_M` (6 m), `LAYER_M` (0,5 m), `REFRESH_MS` (200 ms), `VIDEO_MS` (15 ms);
 `session.CONNECT_S` (120 s), `session.PILOT_RANGE` (0,5–30 dk).
 
 ## Hata durumları

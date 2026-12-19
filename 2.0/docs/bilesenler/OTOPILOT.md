@@ -31,8 +31,8 @@ flowchart LR
   - köprünün yanıtları (ack).
 - **Çıktı:**
   - sanal çubuk (`LiveSource.stick`), saniyede 10 kez:
-    - yalnız dönüş hızı (°/s);
-    - yatay ve dikey hız sıfır.
+    - taramada yalnız dönüş hızı (°/s); giderken ileri hız (m/s);
+    - dikey hız hep sıfır.
   - komutlar: `vs_enable` (başta), `gimbal` (eğim değişince), `vs_disable` (bırakırken);
   - sonuç (`result`): "bitti" ya da bırakma nedeni; tamamlanan bakış sayısı; olay günlüğü (JSON satırları).
 
@@ -106,6 +106,8 @@ Tarama, sıra boşalınca biter.
        sınanır) o tavan atlanır.
      - Sınamanın sonunda alarm sürüyorsa IMU bozuk sayılır: otopilot bırakır ("emniyet durdurdu: imu (aşağı bakışta
        da tutmadı)").
+   - yalnız engel yüzündense geldiği yoldan, burnunu çevirmeden, 0,1 m/s'yle en çok 1 m geri çekilir (`_retreat`): geçtiği
+     yer boştur (2026-12-19);
    - başka bir neden varsa çubuk sıfır, tarama bekler; karar düzelince sürer. 30 s'de düzelmezse otopilot bırakır
      ("emniyet durdurdu: …"), pilot devralır (12a; sahibinin onayı, 2026-12-16).
 4. "yavaşla"da dönüş yarı hızda; ileride yatay hız bekçinin sınırında (0,3 m/s).
@@ -136,14 +138,25 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
 **Yol izleme** (`_go`): gimbal −15°'ye iner (önü ve yeri görsün). Her yol noktası için:
 
 - önce yerinde dönülür: kamera hep gidilen yere bakar; yöne 15°'den uzakken ilerlenmez;
-- sonra ileri, en çok 0,3 m/s; yaklaşırken hız kalan yolun 0,8 katı;
-- yöndeki sapma dönüş hızıyla düzeltilir;
-- yol noktasına 0,15 m kala sonrakine geçilir;
-- harita geride kalırsa (sırada 1'den çok kare) durulur ve beklenir.
+- yola çıkmadan bakılır (`_blocked`): bu hızla gidilirse emniyet "dur" der miydi? Kapalıysa önce durup o yöne taze bir
+  kare alınır; yine kapalıysa drone hiç gitmez, planlayıcı başka yer seçer (kapanan noktanın 0,5 m yakını sayılmaz);
+- sonra ileri, sabit 0,2 m/s; yaklaşırken hız kalan yolun 0,8 katı;
+- hız bir anda değil 0,2 m/s² ile değişir (`_ease`); emniyetin "dur"unda bir anda kesilir;
+- yöndeki sapma dönüş hızıyla düzeltilir; yol noktasına 0,15 m kala sonrakine geçilir;
+- harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`).
 
-**Şimdiki yer** (`_where`): haritadaki son bilinen yer bayattır, çünkü harita kareyi ~1–3 s geriden işler. Bu yüzden
-son bilinen anahtar karenin anından bu yana telemetrinin hızlarıyla alınan yol eklenir. Benzetme: denizcinin parakete
-hesabı; son kerteriz noktasından bu yana hız × süre.
+İlk gerçek uçuşta (2026-12-18) hız 0,3 ile 0 arasında gidip geliyordu (sahibi: "%100 gaz veriyor ardından çok
+hızlandığını fark edip %0 a çekiyor"). Neden bir kısır döngüydü: giderken "dur" geliyor, durunca tehlike kalkıyor,
+otopilot aynı yere yeniden gidiyordu.
+
+**Yön** (2026-12-19): burnun yönü haritanın eksenlerinden, gimbalden okunur (`Telemetry.heading`; [ILETISIM](ILETISIM.md),
+"İki kuzey"). Gövdenin yönüyle aradaki açı uçuştan uçuşa rastgele; ilk gerçek uçuşta 78°'ydi ve Keşif seçtiği noktaların
+yanına gitti. Simülasyonda iki yön eşit olduğu için görünmemişti; testlerde artık 77° kayık.
+
+**Şimdiki yer** (`_where`): `Status.position`; harita kareyi geriden işlediği için istasyon son bilinen yere o andan beri
+alınan yolu ekler ([ISTASYON](ISTASYON.md)). Benzetme: denizcinin parakete hesabı.
+
+**Planlama** ayrı iş parçacığında (`_think`): hesap sürerken drone durur, çubuk komutu kesilmez.
 
 **Bırakırken** (bitince, pilot devralınca, hata olunca): çubuk sıfır, `vs_disable` (kumanda drone'u yeniden yönetir),
 emniyet bekçisi elle kipe döner.
@@ -164,8 +177,8 @@ değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede
   simülasyon koşuları için; [SIMULASYON](SIMULASYON.md), "Hatanın analizi"), sahibinin sınırını aşarsa `ValueError`:
   - `start()`, `stop()`;
   - `done` (olay), `result`, `state` (arayüz için kısa durum), `views_done`, `relinks`, `stops` (taranan durak).
-- `_explore`, `_gaze`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yol izleme, şimdiki yer, telemetrinin
-  hızları.
+- `_explore`, `_gaze`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yol izleme, şimdiki yer, geçilen yol.
+- `_blocked`, `_pace`, `_ease`, `_retreat`, `_think`: yol açık mı, haritaya göre hız, rampa, geri çekilme, planlama.
 - `Autopilot._fly`: denetim döngüsü; emniyet, pilot, telemetri.
 - `_scan`, `_turn`, `_aim`, `_look`, `_relink`: taramanın adımları (üreteç).
 - `_slow`: "yavaşla"da dönüş yarı hızda, yatay hız bekçinin sınırında.
@@ -199,11 +212,13 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `SWEEP_DEG` | 20° | Geri bakışta ve IMU sınamasında yön bu kadar sağa ve sola gezdirilir (seçici 15°'de bir kare alır) |
 | `PROBE_PITCH` | −35° | IMU sınamasının eğimi: aşağı bakışta Nested'in yön hatası 5°'yi aşmadı |
 | `RELOOK_PITCH` | +10° | Sınama geçince tavana bu eğimde bir kez yeniden bakılır (sahibinin kararı, 2026-12-16) |
-| `SPEED_MPS` | 0,3 m/s | Yatay hız (sahibinin sınırı) |
+| `CRUISE_MPS` | 0,2 m/s | Sabit seyir hızı (sahibinin isteği; sınırı 0,3) |
+| `RAMP_MPS2`, `RAMP_DPS2` | 0,2 m/s², 40°/s² | Hız ve dönüş rampası |
+| `MARGIN_M` | 0,1 m | Yol, emniyetin "dur" eşiğinden bu kadar önce kapanmış sayılır (dolu kutuya) |
+| `RETREAT_M`, `RETREAT_MPS`, `RETREAT_S` | 1 m, 0,1 m/s, 15 s | Geri çekilme |
 | `TRAVEL_PITCH` | −15° | Giderken gimbal: önü ve yeri görsün |
 | `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
 | `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasına varış; yaklaşırken yavaşlama |
-| `ODOMETRY_S` | 15 s | Telemetrinin hızları bu kadar tutulur (şimdiki yerin hesabı) |
 
 ## Hata durumları
 
@@ -245,8 +260,11 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - zincir koptu: önce son bilinen bakışa, sonra taramanın ilk bakışına yarı hızda döner, her birinde yönü ±20°
     gezdirir; bağlanmazsa bırakır, bağlanırsa tarama sürer;
   - "yavaşla"; uçmayan drone ve açılmayan sanal çubuk;
-  - şimdiki yer: son bilinen yer + o andan beri telemetrinin hızlarıyla alınan yol (geriye giden zaman alınmaz);
-  - yol izleme: her yol noktasına önce yerinde döner, sonra en çok 0,3 m/s ile gider; harita geride kalınca bekler;
+  - sahte drone'un gövdesi haritadan 77° kayık: yol izleme, dönüş ve tarama yine hedefe varır (eski davranış üç testte
+    kalır);
+  - yol izleme: her yol noktasına önce yerinde döner, sonra sabit 0,2 m/s ile gider; harita geride kalınca yavaşlar, durur;
+  - rampa; "dur"da hızın bir anda kesilmesi; kapalı yolda hiç gitmeden dönüş (önce bir taze bakış); engelden geri çekilme;
+    planlama sürerken çubuğun kesilmemesi;
   - süre: başlangıç 10 m uzakta ve kalan süre dönüşe yetmiyorsa tarama ilk bakıştan önce kesilir.
 - `tests/integration/test_sim_scan.py`: sanal köprü, istasyon (ideal algı), bekçi ve otopilot birlikte, kutu odada:
   - tek yönde üç bakış: zincir tek parça, emniyet olayı yok, harita gerçek yüzeyde, günlükler yazılır;
@@ -337,10 +355,8 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
 - **Durak tutma DJI'a bırakıldı:** taramada kayma ölçülüp düzeltilmez. Simülasyonda drone kaymıyor; gerçekte görsel
   konum tutma loş ve desensiz yerde kayabilir (OPTI işi, DURUM). Yol izlemede şimdiki yer haritadan ve telemetriden
   hesaplanıyor; taramada da kullanılabilir.
-- **Süre:** keşifte her bakıştan önce bakılır: kalan süre başlangıca dönüşe (kuş uçuşunun 1,5 katı, 0,3 m/s) ve 30 s
+- **Süre:** keşifte her bakıştan önce bakılır: kalan süre başlangıca dönüşe (kuş uçuşunun 1,5 katı, 0,2 m/s) ve 30 s
   paya yetmiyorsa tarama kesilir, drone döner (`_overdue`). Dönüş yolu kuş uçuşundan çok uzunsa yine geç kalınabilir.
-- **Yön çerçevesi:** zincir koptuğunda son bilinen yön haritadan, drone'un yönü telemetriden okunur. İkisinin aynı
-  çerçevede olduğu varsayılıyor (haritanın kuzeyi ilk karenin pusula yönünden). Pusula sapması bu varsayımı bozar.
-- **Gerçek drone'da sınanmadı:** DJI'ın sanal çubuğunda dönüş hızının işareti ve gövde ekseni masada, DJI'ın
-  simülatörüyle sınanacak (7e).
-- İstasyon penceresinden başlatma ve bırakma var ([ARAYUZ](ARAYUZ.md)); gerçek drone'la denenmedi.
+- **Bu sürüm gerçek drone'da sınanmadı.** İlk gerçek uçuş (2026-12-18, eski kod): dört tam tarama bitti, pilotun devralması
+  iki kez çalıştı, Keşif ikinci durağa varamadı ([UCUS_20261218](../raporlar/UCUS_20261218.md)).
+- İstasyon penceresinden başlatma ve bırakma var ([ARAYUZ](ARAYUZ.md)).

@@ -13,6 +13,9 @@
   - Benzer yaklaşım: Voxgraph (ETH Zürich, 2020).
   - Sıra: 4a tek parça TSDF → 4b boş ve bilinmeyen → 4c ESDF ve güvenlik sorgusu → 5a alt haritalar → 5b kaydırma.
     Her adım kendi raporuyla.
+- **Ek (2026-12-19, sahibinin onayını bekliyor):** uçuşun soruları (durum, engel uzaklığı) aynı karelerden kurulan düz bir
+  doluluk haritasından yanıtlanır ([DOLULUK](../bilesenler/DOLULUK.md)). Karelerin oyları geri alınıp yeniden verilebildiği
+  için döngü kapamayla uyumlu. TSDF alt haritaları yüzey (ağ) için duruyor. Neden: TSDF'ten sorgu her karede 0,8–2 s.
 - **Sonuçlar:**
   - (+) TSDF, Nested'in derinlik gürültüsünü birçok bakışın ortalamasıyla süzer.
   - (+) Seyrek bloklar, OctoMap'in bellek kazancını verir.

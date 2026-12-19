@@ -19,7 +19,8 @@ flowchart LR
 - **Kaynak:** `2.0/android_bridge`. 2026-11-25'te 1.0'dan birebir kopyalandı: git'in izlediği 20 dosya. Derleme
   çıktıları ve DJI anahtarı kopyalanmadı. 2026-11-26'da sözleşme sürüm 2'ye geçti (aşağıda, "Düzeltmeler"); aynı gün
   derlendi ve birim testleri geçti.
-- **Telefondaki uygulama:** köprü 3.0.1 (sözleşme sürüm 3), 2026-12-17'den beri POCO X3 Pro'da; depodaki kodla aynı.
+- **Telefondaki uygulama:** köprü 3.0.1 (sözleşme sürüm 3), 2026-12-17'den beri POCO X3 Pro'da. Depodaki kod 3.0.2
+  (2026-12-19; derlendi, Kotlin testleri 14/14); telefona sahibiyle kurulacak.
   2.0'ın PC tarafı daha eski sürümlerle konuşmaz.
 - **Kural:** köprüde yapılan her değişiklik derlenip telefona kurulur. Depodaki kod ile telefondaki uygulama hep aynı
   kalır.
@@ -409,7 +410,7 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
   `android_bridge` klasöründe:
 
   ```powershell
-  $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; .\gradlew.bat testDebugUnitTest
+  $env:JAVA_HOME = "C:\Program Files\Java\jdk-25"; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; .\gradlew.bat testDebugUnitTest assembleDebug --offline
   ```
 - **PC tarafının sözleşme testleri** (`tests/unit/test_protocol.py`, [ILETISIM](ILETISIM.md)):
   - `Protocol.kt`'deki sabitler Python'dakilerle aynı;
@@ -444,8 +445,10 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
   kabul edilir. Kimlik doğrulaması her durumda gerekir. Telefondaki başka bir uygulama da 127/8'den bağlanabilir, ama
   anahtarı bilmeden kimliğini kanıtlayamaz. Masada (drone kapalı, 2026-12-17): el sıkışma iki yönde geçti, 20 s'de 200
   telemetri, atlanan satır 0. Kotlin testleri 13/13. Kumanda takılıyken kullanılamaz (yukarıda, "Bağlantı yolları").
-- **3.0.1 drone'la henüz denenmedi:** görüntü, telemetri, gimbal ve sanal çubuk masa testinde
-  ([UCUS_PLANI](../UCUS_PLANI.md), 1. basamak).
+- **3.0.1 gerçek drone'la uçtu** (2026-12-18, 20 dk): görüntü, telemetri, gimbal, sanal çubuk ve pilotun devralması çalıştı
+  ([UCUS_20261218](../raporlar/UCUS_20261218.md)).
+- **3.0.2 (kurulmadı):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır (`Protocol.touched`,
+  `vsTick`). Bir çubuk hiç bildirilmediyse `rc`'de 0 sayılır, ötekileri gizlemez.
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`
