@@ -7,7 +7,8 @@ okunması kolay.
 
 Pencere bağlantıdan önce açılır; Nested arka planda yüklenir (kasif.session.Console). Sol üstte sim kipi (açılınca
 kapanmaz), yanında gerçek köprünün bağlantısı (Wi-Fi; kumandasız denemede USB). Pencere Tkinter'dır (Türkçe yazı
-için); görüntü ve harita OpenCV'yle çizilir, 100 ms'de bir yenilenir. Emniyet denetçisi hattın kendi iş parçacığında
+için). Kamera görüntüsü kendi döngüsünde akar: yeni kare gelince Windows'un doğrudan çizimiyle basılır (Picture). Üstten
+harita ve yazılar 200 ms'de bir yenilenir. Emniyet denetçisi hattın kendi iş parçacığında
 çalışır (kasif.safety.Watch): pencere donsa ya da kapansa da emniyet sürer. Klavyenin çubuğunu da kendi iş parçacığı
 yollar (kasif.manual); pencere donarsa tuşlar bırakılmış sayılır.
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
+import ctypes
 import functools
 import itertools
 import json
@@ -46,6 +48,7 @@ from kasif.engine import Engine
 from kasif.manual import GIMBAL_STEP_DEG, MOVES, Manual, key_name
 from kasif.safety import Verdict
 from kasif.session import PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session, gateway
+from kasif.source import Frame
 
 Image = npt.NDArray[np.uint8]
 Floats = npt.NDArray[np.float64]
@@ -54,7 +57,8 @@ PREVIEW = (768, 432)  # görüntü, piksel
 MAP_SIZE = (432, 432)  # üstten harita, piksel
 MAP_SPAN_M = 6.0  # haritanın merkezden kenara gösterdiği uzaklık
 LAYER_M = 0.5  # drone'un yüksekliğinin bu kadar altı ve üstündeki engeller parlak çizilir (o katmanda çarpılır)
-REFRESH_MS = 100
+REFRESH_MS = 200  # üstten harita ve yazılar
+VIDEO_MS = 15  # yeni kamera karesi bu aralıkla yoklanır (kare 33 ms'de bir gelir)
 PLAN_SIZE = (560, 560)  # oda seçiminde planın en büyük boyu, piksel
 DRAG_PX = 10  # planda bundan uzun sürükleme drone'un burnunu çevirir
 WIFI_IP = "192.168.43.1"  # ağ yokken adres alanında duran örnek; ağ gelince kapısı (telefon) yazılır
@@ -145,13 +149,10 @@ def _toward(start: tuple[int, int], heading_deg: float, length: float) -> tuple[
     return round(start[0] + math.sin(angle) * length), round(start[1] - math.cos(angle) * length)
 
 
-def preview(frame: Any, size: tuple[int, int] = PREVIEW) -> Image | None:
-    """Kameranın son karesi, pencerenin boyunda (BGR)."""
-    if frame is None:
-        return None
-    rgb = frame.rgb()
-    out: Image = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), size, interpolation=cv2.INTER_AREA)
-    return out
+def preview(frame: Frame, size: tuple[int, int] = PREVIEW) -> Image:
+    """Kameranın karesi, pencerenin boyunda (BGR): küçültme ve renk çözücünün kendi çevirisinde, tek adımda."""
+    assert frame.image is not None  # istasyon yalnız kullanılabilir kareyi gösterir
+    return np.asarray(frame.image.to_ndarray(format="bgr24", width=size[0], height=size[1]), dtype=np.uint8)
 
 
 def _n(value: float | None, digits: int = 1, unit: str = "") -> str:
@@ -205,7 +206,6 @@ class View:
     banner: tuple[str, str]
     notes: str
     lines: list[str]
-    preview: Image | None
     map: Image
 
 
@@ -224,6 +224,7 @@ class Dashboard:
 
     def __init__(self, console: Console) -> None:
         self.console = console
+        self._frame: Frame | None = None  # en son gösterilen kare
 
     def view(self) -> View:
         session = self.console.session
@@ -240,16 +241,23 @@ class Dashboard:
             lines.insert(0, session.pilot.summary())
         if session.card is not None:
             lines.insert(0, session.card())  # simde karne
-        shown = preview(session.station.preview())
-        if shown is not None and session.sim is not None:
-            shown = sim_tag(shown)
-        return View(banner(verdict), notes(verdict, advice), lines, shown, drawn)
+        return View(banner(verdict), notes(verdict, advice), lines, drawn)
+
+    def picture(self) -> Image | None:
+        """Kameranın yeni karesi (pencerenin boyunda, BGR); son çağrıdan beri yeni kare yoksa None."""
+        session = self.console.session
+        frame = None if session is None else session.station.preview()
+        if frame is None or frame is self._frame:
+            return None
+        self._frame = frame
+        shown = preview(frame)
+        return sim_tag(shown) if session is not None and session.sim is not None else shown
 
     def _idle(self) -> View:
         console = self.console
         text = console.busy or console.said or "Bağlı değil: sol üstten sim kipini seç ya da köprüye bağlan."
         empty = np.zeros((0, 3))
-        return View(("BAĞLI DEĞİL", IDLE_COLOR), text, [console.engine_state], None, overview(empty, empty, None, None))
+        return View(("BAĞLI DEĞİL", IDLE_COLOR), text, [console.engine_state], overview(empty, empty, None, None))
 
 
 @dataclass(frozen=True)
@@ -302,6 +310,47 @@ class Controls:
     keys: Keys  # klavyenin işleyicileri (testler olay vererek çağırır)
 
 
+class _BitmapHeader(ctypes.Structure):
+    """Windows'un BITMAPINFOHEADER'ı."""
+
+    _fields_ = (
+        ("size", ctypes.c_uint32),
+        ("width", ctypes.c_int32),
+        ("height", ctypes.c_int32),
+        ("planes", ctypes.c_uint16),
+        ("bits", ctypes.c_uint16),
+        ("rest", ctypes.c_uint32 * 6),  # sıkıştırma yok, öteki alanlar 0
+    )
+
+
+class Picture:
+    """Pencerede bir resim alanı: Windows'un kendi çizimiyle (GDI) doğrudan boyanır. PNG'ye çevirip Tk'ye vermek 768 ×
+    432 görüntüde 61 ms sürüyordu, bu 0,6 ms (2026-12-19)."""
+
+    def __init__(self, widget: tk.Misc) -> None:
+        self.widget = widget
+        self.image: Image | None = None
+
+    def show(self, image: Image) -> None:
+        """image: BGR, genişliği 4'ün katı (Windows satırları 4 baytta hizalı ister)."""
+        self.image = np.ascontiguousarray(image)
+        self.paint()
+
+    def paint(self) -> None:
+        """Son resmi (yeniden) boyar: pencerenin üstü açılınca Tk alanı boş çizer."""
+        windll = getattr(ctypes, "windll", None)  # yalnız Windows'ta var
+        if self.image is None or windll is None:
+            return
+        height, width = self.image.shape[:2]
+        header = _BitmapHeader(ctypes.sizeof(_BitmapHeader), width, -height, 1, 24)  # eksi: ilk satır üstte
+        window = self.widget.winfo_id()
+        context = windll.user32.GetDC(window)
+        pixels = self.image.ctypes.data_as(ctypes.c_void_p)
+        box = (0, 0, width, height)
+        windll.gdi32.StretchDIBits(context, *box, *box, pixels, ctypes.byref(header), 0, 0x00CC0020)  # SRCCOPY
+        windll.user32.ReleaseDC(window, context)
+
+
 def _photo(image: Image) -> tk.PhotoImage:
     ok, png = cv2.imencode(".png", image)
     if not ok:
@@ -318,7 +367,7 @@ def build(
     root: tk.Tk | tk.Toplevel, dashboard: Dashboard, confirm: Callable[[tk.Misc, str, str], bool] = _confirm
 ) -> Controls:
     """Pencereyi kurar: üstte bağlantı satırı (sol başta sim kipi), görüntü ve harita, emniyet şeridi, öğütler, durum
-    satırları, uçuşun satırı ve klavyenin yardımı; 100 ms'de yenilenir. confirm: onay penceresi (kalkış, iniş, yeni
+    satırları, uçuşun satırı ve klavyenin yardımı. confirm: onay penceresi (kalkış, iniş, yeni
     harita)."""
     console = dashboard.console
     root.title(TITLE)
@@ -345,15 +394,25 @@ def build(
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
         widget.bind("<Button-1>", lambda event: root.focus_set())
 
-    def tick() -> None:
+    film, plan = Picture(shown), Picture(drawn)
+
+    def play() -> None:
         if not root.winfo_exists():  # pencere kapandı
             return
+        image = dashboard.picture()
+        if image is not None:
+            film.show(image)
+        session = console.session
+        if session is not None and session.manual is not None:
+            session.manual.beat()  # pencere yaşıyor: basılı tuşlar geçerli
+        root.after(VIDEO_MS, play)
+
+    def tick() -> None:
+        if not root.winfo_exists():
+            return
         view = dashboard.view()
-        if view.preview is not None:
-            images["preview"] = _photo(view.preview)
-            shown.config(image=images["preview"])
-        images["map"] = _photo(view.map)
-        drawn.config(image=images["map"])
+        plan.show(view.map)
+        film.paint()
         strip.config(text=view.banner[0], bg=view.banner[1])
         text.config(text=view.notes)
         lines.config(text="\n".join(view.lines))
@@ -361,12 +420,11 @@ def build(
         session = console.session
         on = session is not None and session.station.mapping_on
         mapping.config(text="Haritalamayı durdur" if on else "Haritalamaya başla", bg=STOP_COLOR if on else GO_COLOR)
-        if session is not None and session.manual is not None:
-            session.manual.beat()  # pencere yaşıyor: basılı tuşlar geçerli
         root.title(TITLE if session is None else f"{TITLE} · {session.title}")
         root.after(REFRESH_MS, tick)
 
     tick()
+    play()
     return Controls(
         shown, drawn, strip, text, lines, sim, connect, message, mapping, renew, scan, explore, release, said, keys
     )
@@ -641,8 +699,8 @@ class Map3DWindow:
         ).pack(fill="x")
         self.live: Any = None
         self._session: Session | None = None
-        self._shown: Any = None  # en son gösterilen görüntü (yenisi gelmedikçe yeniden çizilmez)
-        self._photo: tk.PhotoImage | None = None
+        self._picture = Picture(self.label)
+        self._blank = tk.PhotoImage(width=size[0], height=size[1])  # alanın boyu; üstüne resim boyanır
         self._anchor: tuple[int, int] | None = None
         self.label.bind("<ButtonPress-1>", lambda event: self.press(event.x, event.y))
         self.label.bind("<B1-Motion>", lambda event: self.motion(event.x, event.y))
@@ -676,7 +734,7 @@ class Map3DWindow:
         if session is not self._session:  # oda değişti, bağlanıldı ya da oturum kapandı
             if self.live is not None:
                 self.live.close()
-            self.live, self._session, self._shown = None, session, None
+            self.live, self._session, self._picture.image = None, session, None
             if session is not None:
                 if self._live_factory is None:
                     from kasif.view3d import Live  # Open3D'nin çizicisi yalnız pencere açılınca
@@ -688,10 +746,11 @@ class Map3DWindow:
             self.label.config(text="Bağlı değil: harita yok.", image="", width=60, height=10)  # yazıda boy harfle
         elif self.live.error is not None:
             self.label.config(text=self.live.error, image="", width=60, height=10)
-        elif self.live.image is not None and self.live.image is not self._shown:
-            self._shown = self.live.image
-            self._photo = _photo(self._shown)
-            self.label.config(image=self._photo, text="", width=self._size[0], height=self._size[1])
+        elif self.live.image is not None:
+            if self._picture.image is None:
+                self.label.config(image=self._blank, text="", width=self._size[0], height=self._size[1])
+                self.window.update_idletasks()  # boş alan önce çizilsin, resmin üstüne gelmesin
+            self._picture.show(self.live.image)
         self.window.after(MAP3D_MS, self.tick)
 
     def close(self) -> None:
@@ -811,8 +870,6 @@ def choose_room(root: tk.Tk | tk.Toplevel, console: Console, data: Path) -> Room
 
 def window(dashboard: Dashboard, on_close: Callable[[], None], root_factory: Callable[[], Any] = tk.Tk) -> None:
     """Pencereyi açar; kapatılana kadar sürer."""
-    import ctypes
-
     windll = getattr(ctypes, "windll", None)  # yalnız Windows'ta var
     if windll is not None:
         with contextlib.suppress(AttributeError, OSError):

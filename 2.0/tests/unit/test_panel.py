@@ -243,7 +243,7 @@ def tk_root() -> Any:
 
 
 def settle(widget: tkinter.Misc, seconds: float = 0.25) -> None:
-    """Pencerenin yenilenmesi (100 ms'de bir) birkaç kez çalışsın."""
+    """Pencerenin yenilenmesi (200 ms'de bir) en az bir kez çalışsın."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         widget.update()
@@ -254,8 +254,9 @@ def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None
     view = running.view()
     assert view.banner[0]
     assert len(view.lines) == 5  # kayıtta otopilot ve klavye yok
-    assert view.preview is not None
-    assert view.preview.shape == (panel.PREVIEW[1], panel.PREVIEW[0], 3)
+    picture = running.picture()
+    assert picture is not None
+    assert picture.shape == (panel.PREVIEW[1], panel.PREVIEW[0], 3)
     assert view.map.shape == (panel.MAP_SIZE[1], panel.MAP_SIZE[0], 3)
     assert int(view.map.max()) == 235  # haritada drone'un katmanında engel var
     line = running.console.session
@@ -264,7 +265,16 @@ def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None
     assert len(points) > 100
     assert len(path) == line.station.status().mapped
     again, _ = line.station.overview()
-    assert again is points  # harita değişmedi: önbellekten
+    assert again is points  # harita değişmedi: aynı vitrin
+
+
+def test_picture_is_given_once_per_frame(running: panel.Dashboard) -> None:
+    """Görüntü yalnız yeni kare gelince çizilir."""
+    line = running.console.session
+    assert line is not None
+    assert line.runner.wait(30.0)  # kayıt bitti: yeni kare yok
+    running.picture()
+    assert running.picture() is None
 
 
 def test_idle_view_tells_what_to_do(tmp_path: Path) -> None:
@@ -273,7 +283,7 @@ def test_idle_view_tells_what_to_do(tmp_path: Path) -> None:
     assert view.banner == ("BAĞLI DEĞİL", panel.IDLE_COLOR)
     assert "sim kipini" in view.notes
     assert view.lines == ["Nested hazır"]
-    assert view.preview is None
+    assert panel.Dashboard(console).picture() is None
     console.busy = "köprü bekleniyor: USB"
     assert panel.Dashboard(console).view().notes == "köprü bekleniyor: USB"
 
