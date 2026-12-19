@@ -46,7 +46,7 @@ Faz 4a'da harita ayrıntısı ölçülünce; DURUM, "Sahibin kararını bekleyen
     `turn_deg`: yön farkı; `climb_m`: yükselmenin en yakın tanıktan farkı;
   - `problems`, `verdict` ("güvenilir", "yeniden ölçüldü", "şüpheli", "yeni parça", "atlandı"), `blamed` (suçlanan çapa);
   - `result`: pencerenin sonucu (derinlik haritaya gidecek, Faz 4).
-  - `floor`: ToF zemini ölçtü, yani ölçek bu ölçümü kabul etti ([OLCEK](OLCEK.md)); poz grafiğinin yükseklik çapası
+  - `floor`: ToF zemini ölçtü, yani ölçek ölçümü kabul etti ve altta eşya yok ([OLCEK](OLCEK.md), madde 3); poz grafiğinin yükseklik çapası
     bunu kullanır (Faz 5; [DONGU](DONGU.md)).
   - `factor`: pencereye uygulanan ölçek çarpanı: ToF'la ölçekten ya da, taşıma açıksa, çapalardan ([OLCEK](OLCEK.md),
     madde 7). Ölçek, zeminin Nested'in kendi ölçeğindeki yüksekliğini bununla bulur.

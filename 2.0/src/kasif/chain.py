@@ -107,7 +107,7 @@ class Placement:
     blamed: int | None  # birini çıkar'ın suçladığı çapa (çapalığı bitti); yoksa None
     joined: Floats | None  # 4 × 4, ilk parçanın koordinatında (parça köprüleriyle); köprü kurulamadıysa None
     result: Result | None  # pencerenin sonucu (derinlik haritaya gider); yeni parçanın ilk karesinde None
-    floor: bool = False  # ToF zemini ölçtü: ölçek bu ölçümü kabul etti (yükseklik çapası; kasif.loop)
+    floor: bool = False  # ToF zemini ölçtü: ölçek ölçümü kabul etti, altta eşya yok (yükseklik çapası; kasif.loop)
     factor: float = 1.0  # pencereye uygulanan ölçek çarpanı (kasif.scale: ToF'tan ya da çapalardan)
 
 
@@ -209,12 +209,13 @@ class Chain:
         accepted = self.scale.add(clues.tof, clues.altitude, raw, self._pitch(clues), floor)
         tof = clues.tof
         self.scale.keep(result, tof_error(tof, floor) if accepted and tof and floor else None)
-        placement = dataclasses.replace(placement, floor=accepted)
+        grounded = accepted and self.scale.grounded
+        placement = dataclasses.replace(placement, floor=grounded)
         pairs = self._rotations[placement.segment][-RECENT * 3 :]
         if self.anchor is not None and self.scale.resets != self._resets:  # önceki "zemin" eşyaymış (kasif.scale)
             self._resets = self.scale.resets
             self.anchor.forget()
-        if self.anchor is None or not accepted or clues.tof is None or len(pairs) < 2:
+        if self.anchor is None or not grounded or clues.tof is None or len(pairs) < 2:
             return placement
         to_world, _ = align_rotations([own for own, _ in pairs], [gimbal for _, gimbal in pairs])
         up = to_world.T @ self.up  # dünyanın yukarısı parçanın koordinatında

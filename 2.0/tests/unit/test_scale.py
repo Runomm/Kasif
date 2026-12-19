@@ -97,12 +97,42 @@ def test_furniture_below_is_rejected() -> None:
     assert estimate.count == 4
 
 
-def test_first_reading_over_furniture_heals() -> None:
-    """İlk ölçüm eşyanın üstünde: zemin sayılır (sahibinin kuralı: ilk ölçüm zemindir), oranı yanlış. Zemine geçince ToF
-    birden uzar: barometre tanığı susar, Nested'in henüz ölçeği yok, ölçümler alınır; uzama RESET_SAMPLES ölçüm sürünce
-    tanığın zemini yeni düzeye döner. Doğru ölçümler ortancayı düzeltir."""
+def test_two_different_surfaces_are_never_a_measurement() -> None:
+    """ToF ile Nested'in ham düzlemi makul aralığın (RAW_RANGE) dışındaysa ikisi farklı yüzeydir; tanığa bakılmaz.
+    Uçuş masanın üstünde başlasa da (ToF 0,5 m, kamera zemini 1,2 m'de görüyor) yanlış ölçek hiç öğrenilmez: EuRoC
+    V2_01'de ilk ölçüm böyleydi, ölçek yarıya düşüyordu (2026-12-19). Barometrenin onayladığı masa düzlemi de (0,6 m'de
+    "zemin", ToF 1,2 m) alınmaz."""
     estimate = scale.Scale()
-    assert estimate.add(0.5, 10.0, 1.5 * 1.1)
+    assert not any(estimate.add(0.5, 10.0, 1.2) for _ in range(4))
+    assert all(estimate.add(1.2, 10.0, 1.2) for _ in range(4))
+    assert not estimate.add(1.2, 10.0, 0.6)
+    assert estimate.resets == 0
+    assert estimate.value == pytest.approx(1.0, abs=0.03)
+
+
+def test_measuring_the_same_table_says_nothing_about_the_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drone masanın üstünde, kamera yalnız masayı görüyor: ToF ile Nested aynı yüzeyi ölçer, ölçek için geçerli ölçüm.
+    Ama barometre "altta eşya" dediği için kare zemini ölçmüş sayılmaz: yükseklik çapası kurulmaz. İlk gerçek uçuşta
+    (2026-12-18) böyle dört kare drone'u haritada 0,7 m aşağı çekmişti."""
+    orbit, estimate = Orbit(), scale.Scale()
+    links = chain.Chain(FakeEngine(orbit), up=UP, scale=estimate)
+    surface = [1.2, 1.2, 1.2, 1.2, 1.2, 0.6, 1.2]  # kameranın ve ToF'un altındaki yüzeye uzaklık
+    monkeypatch.setattr(chain, "floor_height", lambda *_: below)
+    grounded = []
+    for i, below in enumerate(surface):
+        clues = chain.Clues(orbit(i)[:3, :3], None, float(orbit(i)[2, 3]), below - scale.TOF_OFFSET_M)
+        grounded.append(links.add(i, IMAGE, clues).floor)
+    assert grounded == [False, True, True, True, True, False, True]  # ilk karenin penceresi yok
+    assert estimate.count == 6  # masadaki ölçüm ölçeğe girdi
+
+
+def test_first_reading_over_low_furniture_heals() -> None:
+    """İlk ölçüm alçak bir eşyanın üstünde (25 cm; oran makul aralıkta kalıyor): zemin sayılır (sahibinin kuralı: ilk
+    ölçüm zemindir), oranı yanlış. Zemine geçince ToF birden uzar: barometre tanığı susar, Nested'in henüz ölçeği yok,
+    ölçümler alınır; uzama RESET_SAMPLES ölçüm sürünce tanığın zemini yeni düzeye döner. Doğru ölçümler ortancayı
+    düzeltir."""
+    estimate = scale.Scale()
+    assert estimate.add(1.25, 10.0, 1.5 * 1.1)
     floor = [estimate.add(1.5, 10.0, 1.5 * 1.1) for _ in range(5)]
     assert floor == [True, True, True, True, True]
     assert estimate.resets == 1
@@ -123,13 +153,13 @@ def test_long_hover_over_furniture_does_not_become_floor() -> None:
     assert estimate.resets == 0
 
 
-def test_takeoff_over_furniture_heals_when_the_floor_shows_up() -> None:
-    """Uçuş eşyanın üstünde başlar: ilk ölçüm zemin sayılır, ölçek yanlış öğrenilir. Drone zeminin üstüne geçince ToF
-    birden uzar; RESET_SAMPLES ölçüm sürünce önceki "zemin"in eşya olduğu anlaşılır (eşya hep zeminin üstündedir),
-    hafıza yeni düzeye döner ve doğru ölçümler alınır."""
+def test_takeoff_over_low_furniture_heals_when_the_floor_shows_up() -> None:
+    """Uçuş alçak bir eşyanın üstünde başlar: ilk ölçüm zemin sayılır, ölçek yanlış öğrenilir. Drone zeminin üstüne
+    geçince ToF birden uzar; RESET_SAMPLES ölçüm sürünce önceki "zemin"in eşya olduğu anlaşılır (eşya hep zeminin
+    üstündedir), hafıza yeni düzeye döner ve doğru ölçümler alınır."""
     estimate = scale.Scale()
     for _ in range(4):
-        assert estimate.add(0.79, 10.0, 1.33 * 1.1)  # ToF masanın üstünü ölçüyor, Nested zemini görüyor
+        assert estimate.add(1.1, 10.0, 1.33 * 1.1)  # ToF 23 cm'lik eşyanın üstünü ölçüyor, Nested zemini görüyor
     floor = [estimate.add(1.33, 10.0, 1.33 * 1.1) for _ in range(5)]
     assert floor == [False, False, True, True, True]
     assert estimate.resets == 1
@@ -456,13 +486,14 @@ def test_a_drifting_barometer_does_not_lock_the_scale() -> None:
 
 def test_the_carried_scale_still_tells_furniture_from_floor() -> None:
     """Taşınan ölçek tanıkken de eşya ayrılır: ToF masanın üstünü (0,5 m) okurken kamera zemini 1,2 m'de görüyor,
-    barometre değişmiyor: alınmaz. Uçuş masanın üstünde başladıysa (ilk ölçüm zemin sayılır) zemine geçince düzelir."""
+    barometre değişmiyor: alınmaz. Uçuş alçak bir eşyanın üstünde başladıysa (ilk ölçüm zemin sayılır) zemine geçince
+    düzelir."""
     drone = Hover()
     assert [drone.look(1.2, 5.0) for _ in range(4)] == [True] * 4
     assert [drone.look(0.5, 5.0) for _ in range(6)] == [False] * 6
     assert drone.look(1.2, 5.0)
     above = Hover()
-    above.look(0.5, 5.0)  # masanın üstünde kalktı: yanlış ölçek
+    assert above.look(0.95, 5.0)  # 25 cm'lik eşyanın üstünde kalktı: yanlış ölçek
     assert [above.look(1.2, 5.0) for _ in range(4)] == [False, False, True, True]
     assert above.estimate.resets == 1
 

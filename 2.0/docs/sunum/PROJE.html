@@ -56,7 +56,7 @@
   Yedincisinde drone 18 Aralık'ta <b>ilk kez gerçek hayatta kendi uçtu</b>: dört tam taramayı kendi başına tamamladı,
   çubuğa dokununca kontrolü hemen bıraktı. Uçuş, simülasyonun göstermediği altı hatayı da ortaya çıkardı; aynı gece
   nedenleri bulunup düzeltildi (bölüm 8).
-  <span class="gecti">Kalite kapısı: 783 testin 782'si geçiyor, kapsam %96.</span>
+  <span class="gecti">Kalite kapısı: 785 testin 784'ü geçiyor, kapsam %96.</span>
 </div>
 
 <h2>1. Ne yapıyor?</h2>
@@ -147,7 +147,7 @@ birkaç kez yapıyor. Adım sayar gibi çalışan ToF (yere uzaklık) ise "göz�
   <tr><td>6A. Canlı sistem</td><td>Yer istasyonu, emniyet bekçisi, arayüz, imzalı köprü</td><td>anahtar kare ortancada
     1,4 s'de haritada; 2 saatlik kayıt tek oturumda</td><td class="s">551 test</td></tr>
   <tr><td>7. Otonom tarama</td><td>Simülasyon, otopilot (360 ve curious), planlayıcı; ilk gerçek uçuş (sürüyor)</td>
-    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">783 test</td></tr>
+    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">785 test</td></tr>
 </table>
 <div class="kutu ornek"><b>Örnek.</b> Faz 5'in döngü kapaması drone uçuşlarında yolun hatasını yarıya indirdi:
 EuRoC'un drone dizilerinde 45,6 cm'den 23,9 cm'ye. Kendi oda uçuşumuzda aynı duvarın iki kez çizilmesi ("çift
@@ -230,8 +230,9 @@ gaz verip kesiyor, sonra yerinde takılıyordu. Kayıt kare kare incelendi; alt�
   <tr><th>Neden</th><th>Basitçe</th><th>Çözüm</th></tr>
   <tr><td>İki ayrı kuzey</td><td>Gövdenin pusulası ile kameranınki 78° farklıydı. Otopilot "kuzeye git" derken harita
     başka bir kuzeyi biliyordu</td><td>Her şey kameranın kuzeyinde</td></tr>
-  <tr><td>Masa, zemin sanıldı</td><td>"Yer 1,4 m aşağıda olmalı, 0,7 m görüyorum; demek ki her şey iki kat büyük"</td>
-    <td>Altında daha aşağısı görünen düzlem zemin sayılmaz</td></tr>
+  <tr><td>Masa, zemin sanıldı</td><td>Masanın üstünden geçerken "yere yaklaştık" dedi ve haritada 0,7 m aşağı kaydı; sonra
+    "her şey iki kat büyük" sandı</td><td>Altında daha aşağısı görünen düzlem zemin sayılmaz; iki ölçüm birbirini
+    tutmalı</td></tr>
   <tr><td>Kör cep</td><td>Kamera kendi durduğu yeri göremez; drone "çevrem bilinmiyor, çıkamam" dedi</td><td>Drone'un
     durduğu yer boştur</td></tr>
   <tr><td>Dur-kalk</td><td>Giderken "dur", durunca "tamam", yine aynı yere</td><td>Önce bak, sonra git; sabit 0,2 m/s</td></tr>
@@ -281,7 +282,7 @@ Bedeli: gerçek cismin boş sanılan payı %1,9'dan %2,7'ye çıktı; denge bile
 <ul>
   <li><b>ISO/IEC 25010:2023</b> hedefleriyle (işlevsel uygunluk, performans, güvenilirlik, emniyet …) her faz bir
     kalite kapısından geçti: biçim, tip denetimi, testler, kapsam.</li>
-  <li><b>Bugün:</b> 783 test (ekran kartı testleri dahil), 782'si geçiyor; kapsam %96. Kalan tek test makineye bağlı
+  <li><b>Bugün:</b> 785 test (ekran kartı testleri dahil), 784'ü geçiyor; kapsam %96. Kalan tek test makineye bağlı
     bir süre: motorun yeniden başlaması, eşik 10 s.</li>
   <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
   <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan

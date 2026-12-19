@@ -41,7 +41,7 @@ gimbalinki (uçuşta kuzey-doğu-aşağı). Yaylar:
 - parça köprüsü: zincir koptuğunda yeni parçanın ilk karesi telemetriyle bağlanır ([ZINCIR](ZINCIR.md)); gevşek yay
   (30 cm, 3°). Yalnız kayıt motorunda (`Settings.bridge`). Canlı motorda (istasyon) kopan zincir yamanmaz: yeni
   parça bir döngüyle eski haritaya bağlanana kadar haritaya girmez (sahibinin kararı, 2026-12-13).
-- çapalar (`Settings`): yükseklik (ToF zemini ölçtüyse, yani ölçek bu ölçümü kabul ettiyse: `Placement.floor`; tek
+- çapalar (`Settings`): yükseklik (ToF zemini ölçtüyse, yani ölçek ölçümü kabul etti ve barometre "altta eşya" demiyor: `Placement.floor`; tek
   zemin; sahibinin kararı; açık), yön (pusula; sahibinin isteğiyle denendi; kapalı), eğim (yerçekimi; öneri;
   kapalı). 31 Ekim'deki ölçümleri FAZ5B'de, "Çapalar".
 

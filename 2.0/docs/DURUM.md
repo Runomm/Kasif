@@ -1473,7 +1473,10 @@ bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme y
 1. [x] **İki kuzey:** gimbalin ve gövdenin yönü arasında uçuştan uçuşa rastgele bir açı (bu uçuşta 78°). Otopilot gövdenin,
    harita gimbalin yönünü kullanıyordu: Keşif hedefinin yanına uçtu. Hız ve burun yönü artık haritanın eksenlerinde
    ([ILETISIM](bilesenler/ILETISIM.md)). OTOPILOT'un "Bilinen sınırlar"ında yazılıydı, uçuştan önce ölçülmemişti.
-2. [x] **Masa zemin sanılıyordu:** taşınan ölçek 1,06'dan 1,62'ye şişti ([OLCEK](bilesenler/OLCEK.md)).
+2. [x] **Masa zemin sanılıyordu:** masanın üstündeki dört ölçüm drone'u haritada 0,7 m aşağı çekti (yoldaki sahte engelin
+   asıl nedeni), masayı gören dört ölçüm ölçeği 1,06'dan 1,62'ye şişirdi. Üç kural: altı görünen düzlemden ölçüm yok;
+   ToF / ham yükseklik 0,75–1,6 dışındaysa ölçüm yok (ilk ölçüm dahil); barometre "eşya" diyorsa yükseklik çapası yok
+   ([OLCEK](bilesenler/OLCEK.md), "Masa kuralı ve makul aralık").
 3. [x] **Kör cep:** drone'un kendi yeri "bilinmiyor"du; üçüncü Keşif bu yüzden hemen bitti ([DOLULUK](bilesenler/DOLULUK.md)).
 4. [x] **Dur-kalk döngüsü:** otopilot yola çıkmadan bakar, sabit 0,2 m/s ve rampayla gider, engelin dibinden geldiği yoldan
    çekilir ([OTOPILOT](bilesenler/OTOPILOT.md)).
@@ -1483,7 +1486,7 @@ bulduğun hataları düzelt, yalnız dala commit'le; "çok büyük bir indirme y
 **Akşamdan kalan iş bitti:** köprü 3.0.2 (çubuk itilince telefon kontrolü kendisi bırakır; Kotlin 14/14, derlendi,
 kurulmadı), kayda giden komutlar ve son harita ([KAYIT](bilesenler/KAYIT.md)).
 
-**Tam kapı** (2026-12-19 04:05, `4b0de91`; `kapi_son.txt`): 783 testin 782'si geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan
+**Tam kapı** (2026-12-19 05:12; `kapi_olcek.txt`): 785 testin 784'ü geçti, kapsam %96; ruff, biçim ve mypy temiz. Kalan
 tek test bilinen istisna (motorun yeniden başlama süresi ≤ 10 s; tek başına 11,3 s). Yeni davranışların testleri eski kodda
 kalıyor (ör. otopilotun üç testi gövde yönüyle kalır).
 

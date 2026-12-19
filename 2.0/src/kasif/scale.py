@@ -8,18 +8,20 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
   (kamera merkezde kalır). Yukarı bakan ve ufkun en az MIN_FLOOR_DEG altında görülen yüzeyler arasında en alçak
   kalabalık düzey zemindir. O düzeyin noktalarına bir düzlem uydurulur; kameranın yüksekliği düzleme dik uzaklıktır
   ("halı yolu"; sahibinin kararı, 2026-12-17). Düzlemin altında görünen bir yer varsa o düzlem zemin değil eşyadır
-  (masa): ölçüm yok. İlk gerçek uçuşta (2026-12-18) durağa giderken kamera masaları gördü, "zemin" ToF'un yarısı
-  çıktı, taşınan ölçek dört karede 1,06'dan 1,62'ye şişti ve harita %40 kaydı. Gimbalin eğimi yalnız noktaları seçer:
-  birkaç derece kayık olsa da uzaklık değişmez. Eskiden yükseklik gimbalin yukarısına izdüşümdü; video ile telemetri
-  arasındaki farkın payı bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin 1,2 m'de ~5 cm kısa çıkıyordu
-  (simülasyon, 2026-12-17). Zemin yeterince görünmüyorsa ölçüm yok.
+  (masa): ölçüm yok. İlk gerçek uçuşta (2026-12-18) masalar taşınan ölçeği dört karede 1,06'dan 1,62'ye şişirdi.
+  Gimbalin eğimi yalnız noktaları seçer: birkaç derece kayık olsa da uzaklık değişmez. Eskiden yükseklik gimbalin
+  yukarısına izdüşümdü; video ile telemetri arasındaki farkın payı bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin
+  1,2 m'de ~5 cm kısa çıkıyordu (simülasyon, 2026-12-17). Zemin yeterince görünmüyorsa ölçüm yok.
 - ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
-- Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
+- Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; oran makul (RAW_RANGE: dışında ikisi
+  farklı yüzeyi ölçüyor; tanık yokken gelen ilk ölçümü de bu sınar); altta eşya yok. Eşyayı iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
   tutmuyorsa. İkisinden biri ToF'u doğruluyorsa ölçüm alınır. Taşımada "o anki ölçek" çapalardan taşınandır; ilk kabul
   edilen ölçümden sonra tanıklık eder. Önce yalnız benzer bakıştan üç ölçüm birikince tanıklık ediyordu: barometre o
   arada kayarsa (gerçek uçuşlarda dakikada 20–40 cm) her ölçüm "altta eşya" diye reddediliyor, hafıza güncellenmediği
   için kilit hiç açılmıyordu (29 Ekim uçuşu: zemin kadrajdayken art arda 11 ret; 2026-12-18).
+- Barometre "eşya" derken alınan ölçüm ölçek için geçerli (ToF ile kamera aynı eşyayı ölçmüş olabilir), yükseklik çapası
+  için değil (grounded): ilk gerçek uçuşta böyle dört kare drone'u haritada 0,7 m aşağı çekti.
 - Barometre tanığının zemini (sahibinin kararı, 2026-12-14): ilk ölçüm zemindir; hafızaya yalnız kabul edilen ölçümler
   girer. Eşya hep zeminin üstündedir: ToF birden kısalırsa altta eşya var (hafıza değişmez). Birden uzarsa ve
   RESET_SAMPLES ölçüm sürerse önceki "zemin" eşyaymış: hafıza yeni düzeye döner (resets artar; zincir yükseklik
@@ -63,6 +65,8 @@ TIGHT_M = 0.03  # ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyan�
 MIN_BELOW_M = 0.2  # zemin kameradan en az bu kadar aşağıda aranır
 LOWER_M, LOWER_SHARE = 0.15, 0.01  # bulunan düzlemin bu kadar altında noktaların bu payı görünüyorsa düzlem eşyadır:
 # ilk gerçek uçuşta (351 anahtar kare) masalarda pay %6–18, gerçek zeminde %0,00 (145 ölçümün %98'i)
+RAW_RANGE = (0.75, 1.6)  # ToF'un yüksekliği / Nested'in ham yüksekliği bu aralığın dışındaysa ikisi farklı yüzeyi
+# ölçüyor. İlk gerçek uçuşta üç küme: zemin 0,95–1,26, drone eşyanın üstünde 0,39–0,59, kamera masada 1,8–2,4
 MIN_FLOOR_DEG = 20.0  # zemin noktası ufkun en az bu kadar altında görülmeli: D uçuşunda kamera 2,2 m'de ileri
 # bakarken zemin 6 m'den ötede yatık görünüyordu, Nested onu kısa buldu, ölçek 1,42 çıktı (doğrusu ~1,08); aşağı bakışta
 # (C) doğru
@@ -176,6 +180,8 @@ class Scale:
         # ToF − barometre, zemindeki kabul edilmiş ölçümlerde: ortancası zeminin farkı; barometrenin kaymasını da izler
         self._gaps: deque[float] = deque(maxlen=GAP_SAMPLES)
         self._longer: list[float] = []  # zeminden birden uzun okunan ardışık farklar (önceki "zemin" eşya mıydı)
+        self.grounded = False  # son kabul edilen ölçümde ToF zemini mi ölçtü: barometre "altta eşya" diyorsa ikisi aynı
+        # eşyayı ölçmüştür; ölçek için geçerli, yükseklik çapası için değil
         self.resets = 0  # barometre tanığının zemini kaç kez yeni düzeye döndü (yükseklik çapası bunu izler)
         self.factor = 1.0  # zincire uygulanan çarpan (taşımada yalnız dayanağı olmayan pencereye)
         self.carry = carry
@@ -286,6 +292,9 @@ class Scale:
         if floor is None or floor <= 0:  # zemin görünmüyor: ölçüm yok, tanıkların hafızası da değişmez
             return False
         height = tof + TOF_OFFSET_M
+        ratio = height / floor
+        if not RAW_RANGE[0] <= ratio <= RAW_RANGE[1]:
+            return False
         gap = None if altitude is None else tof - altitude
         resets = self.resets
         barometer = None if gap is None else self._barometer(gap)
@@ -294,10 +303,10 @@ class Scale:
         nested = None if seen is None else abs(seen - height) <= JUMP_M
         if (barometer is False and nested is not True) or (nested is False and barometer is not True):
             return False  # altta eşya: ToF zemini değil eşyanın üstünü ölçüyor
-        ratio = height / floor
         if self._other_views_disagree(pitch, ratio):
             return False
         self._ratios.append((pitch, ratio))
+        self.grounded = barometer is not False
         if gap is not None and barometer is not None and self.resets == resets:
             self._gaps.append(gap)  # bekleyen uzun okuma _longer'da; sıfırlamanınki hafızaya orada girdi
         return True
