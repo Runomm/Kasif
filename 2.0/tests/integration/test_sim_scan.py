@@ -50,19 +50,21 @@ def test_full_scan_keeps_the_chain_and_closes_a_loop(tmp_path: Path) -> None:
 
 @pytest.mark.slow
 def test_exploration_returns_home_when_no_stop_fits_the_time(tmp_path: Path, two_rooms: rooms.Room) -> None:
-    """İki oda, 150 s: ilk taramadan (~65 s) sonra hiçbir durağa gidip tarayıp dönmeye süre yetmez; drone başlangıçta
-    kalır ve keşif "başlangıca dönüldü" ile biter (~1,5 dk)."""
+    """İki oda, 150 s: ilk taramadan (~65 s) sonra hiçbir durağa gidip tarayıp dönmeye süre yetmez. Artan kısa sürede
+    yalnız yüzey turunun yakın bakışları yapılır; drone bütçesi dolmadan başlangıca döner (~2 dk)."""
     scene, start = two_rooms.make(Path("yok")), np.array(two_rooms.start)
     report = run.fly(scene, start, duration_s=150.0, folder=tmp_path, timeout_s=400.0)
     assert report.result == "bitti: başlangıca dönüldü"
     assert report.places == 1
-    assert report.path_m < 0.3
+    assert report.seconds < 150.0
+    assert report.path_m < 5.0
     assert report.collisions == 0
     assert report.area_m2 is not None
     assert report.area_m2 > 15.0
     journal = (tmp_path / "otopilot.jsonl").read_text(encoding="utf-8").splitlines()
     events = [json.loads(line)["event"] for line in journal]
     assert "durak" not in events
+    assert set(events[events.index("tarama") :]) <= {"tarama", "bakış", "yüzey", "dönüş", "son"}
     assert events[-2:] == ["dönüş", "son"]
 
 
