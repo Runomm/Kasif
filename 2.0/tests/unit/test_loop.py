@@ -241,3 +241,30 @@ def test_segment_bridge_only_in_the_replay_engine() -> None:
             loops.add(placement, IMAGE, seen, frame * SECONDS)
         assert 0 in loops.poses
         assert (1 in loops.poses) is bridge
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_a_big_jump_must_fit_the_map(linked: bool) -> None:
+    """Yarım metreden çok taşıyan döngü çevredeki eski karelere sorulur: birbirinin eşi iki yeri iki kare ayırt edemez.
+    Yeri doğru karede 1,5 m yana taşıyan döngü tutmaz; yeri gerçekten 1,5 m kaymış karede doğru döngü tutar. Kopmuş
+    parçanın karesinin şimdiki yeri telemetriden: bağlı son kareden beri yer değişimi."""
+    loops = fly(28, Drifting(), loop.Settings(search=False))
+    orbit, new, old = Orbit(), 27, 3
+    for i in loops.graph.poses:
+        loops.graph.poses[i] = truth(orbit, i)
+    if not linked:
+        loops.graph.edges = [e for e in loops.graph.edges if new not in (e.a, e.b)]
+    node, seen = loops._nodes[new], loops._nodes[old]
+    right = np.linalg.inv(truth(orbit, old)) @ truth(orbit, new)
+    wrong = right.copy()
+    wrong[:3, 3] += [1.5, 0.0, 0.0]
+    assert loops._fit(node, truth(orbit, new), seen) > 0.9
+    assert loops._believed(node) == pytest.approx(truth(orbit, new), abs=1e-6)
+    assert not loops._settles(seen, node, wrong)
+    shifted = truth(orbit, old) @ wrong  # kare gerçekten kaymış
+    if linked:
+        loops.graph.poses[new] = shifted
+    else:
+        moved = node.clues.moved + shifted[:3, 3] - truth(orbit, new)[:3, 3]
+        node.clues = dataclasses.replace(node.clues, moved=moved)
+    assert loops._settles(seen, node, right)

@@ -14,7 +14,11 @@ Benzetme: odada dolaşırken "burayı daha önce görmüştüm" deyip o anki tah
    - yön: göreli dönüş gimbalinkini LOOP_TURN_DEG içinde tutmalı (pusula zincirin kaymasından bağımsız);
    - dikey: yükselme barometreninkini ya da ToF'unkini LOOP_CLIMB_M içinde tutmalı;
    - kayma sınırı: döngünün istediği düzeltme, aradaki yolun olası kaymasından (DRIFT_M + yolun DRIFT_SHARE'i) büyük
-     olamaz.
+     olamaz;
+   - harita: DRIFT_M'den çok taşıyan döngü çevredeki eski karelere sorulur: yeni kare, döngünün koyduğu yerde onlarla
+     şimdiki yerindekinden (_believed) iyi uyuşmalı (_settles). Yukarıdaki denetimler yalnız iki kareye bakar;
+     birbirinin eşi iki yeri ayırt edemez. Şatoda iki eş pencere bölmesi karıştı, drone yerini 34 s boyunca 2,2 m
+     yanlış bildi (2026-12-19).
 3. Düzeltme: döngü poz grafiğine kırılabilir yay olarak eklenir ve grafik çözülür (kasif.graph; GNC-TLS yanlış
    döngüyü atar). Alt haritalar sonra kaydırılır (kasif.submaps; çağıran yapar). Ölçümü ICP'yle inceltmek denendi ve
    kaldırıldı: veri setlerinde döngünün ölçüm hatasını 3 kat büyüttü (FAZ5B; sahibinin kararı, 2026-12-13).
@@ -55,7 +59,13 @@ LOOP_TURN_DEG = 10.0  # döngünün göreli dönüşü gimbalinkini bu kadar tut
 LOOP_CLIMB_M = 0.3  # ... yükselmesi en yakın tanığınkini (barometre, ToF) bu kadar
 DRIFT_M = 0.5  # kayma sınırı: döngünün düzelttiği yer en çok DRIFT_M + aradaki yolun DRIFT_SHARE'i
 DRIFT_SHARE = 0.25  # (zincirin kayması veri setlerinde yolun %5–24'ü; VERI_TESTI)
+FIT_STEP = 4  # haritaya uyum: derinliğin her bu kadar pikselinden biri (126 × 70 nokta)
+FIT_FRAMES = 8  # ... karşılaştırılan en çok bu kadar eski kare
+FIT_M, FIT_FACING = 4.0, 0.5  # ... sorulan yere bundan yakın ve bakışı 60°'den yakın olanlar
+FIT_POINTS = 300  # ... bundan az ortak noktayla hüküm verilmez
+FIT_LEAST = 0.9  # iki yerden birinin çevresinde eski kare yoksa onun uyumu bu sayılır
 LOOP_GAP = 3  # kabul edilen döngüden sonra bu kadar anahtar kare yeni döngü aranmaz (sınırlı sıklık)
+WAITING = 4  # aranmayı bekleyen en çok bu kadar kare (canlıda arama boş vakitte; sığmayanın en eskisi atlanır)
 CHAIN_M, CHAIN_SHARE, CHAIN_DEG = 0.02, 0.10, 0.5  # zincir ölçümünün belirsizliği: yer 2 cm + adımın %10'u; yön
 LOOP_M, LOOP_SHARE, LOOP_DEG = 0.03, 0.10, 1.0  # döngü ölçümünün belirsizliği
 BRIDGE_M, BRIDGE_DEG = 0.3, 3.0  # parça köprüsü (telemetri): gevşek yay
@@ -87,11 +97,11 @@ class Event:
     new: int  # yeni kare
     old: int  # aday
     similarity: float
-    verdict: str  # "kabul", "derinlik", "yön", "dikey", "kayma" ya da "grafik" (GNC attı)
+    verdict: str  # "kabul", "derinlik", "yön", "dikey", "kayma", "harita" ya da "grafik" (GNC attı)
     agreement: float  # derinlik tutarlılığı: iki yönün küçüğü
     turn_deg: float  # göreli dönüşün gimbalinkinden farkı
     climb_m: float  # yükselmenin en yakın tanıktan farkı (tanık yoksa nan)
-    correction_m: float  # döngünün istediği yer düzeltmesi (grafiğin o anki tahminine göre; bağsızsa nan)
+    correction_m: float  # döngünün istediği yer düzeltmesi (karenin o anki yerine göre; yeri bilinmiyorsa nan)
     seconds: float  # doğrulama penceresinin süresi
 
 
@@ -106,6 +116,8 @@ class _Node:
     segment: int  # zincirin parçası: yaş kuralı yalnız aynı parçada
     image: Image | None = None  # Nested'in boyunda; aday olamayan karede None
     fingerprint: Floats32 | None = None
+    depth: Floats32 | None = None  # gördüğü, seyreltilmiş (FIT_STEP); haritaya uyum için
+    camera: Floats | None = None  # o derinliğin kamerası
 
 
 class Loops:
@@ -130,6 +142,8 @@ class Loops:
         self._last: int | None = None  # son düğüm
         self._bridged: int | None = None  # köprüsü (joined) olan son düğüm
         self._since = LOOP_GAP  # son kabul edilen döngüden beri anahtar kare
+        self._waiting: list[_Node] = []  # döngüsü aranacak kareler, eskiden yeniye
+        self._current: tuple[_Node, list[tuple[_Node, float]]] | None = None  # aranan kare ve kalan adayları
         self._size: tuple[int, int] | None = None  # karelerin kendi boyu (genişlik, yükseklik)
 
     @property
@@ -141,10 +155,49 @@ class Loops:
     def add(
         self, placement: Placement, image: Image, clues: Clues, seconds: float, weak: bool = False, bridge: bool = False
     ) -> bool:
-        """Zincirin yerleştirdiği kareyi grafiğe ekler ve döngü arar. seconds: karenin zamanı (s); weak ve bridge
-        (zayıf ve köprü karesi) aday olmaz. Grafik çözüldüyse (pozlar değişti) True: alt haritalar kaydırılmalı."""
-        if placement.verdict in ("şüpheli", "atlandı"):
+        """Zincirin yerleştirdiği kareyi grafiğe ekler ve döngü arar (attach, sonra bekleyen bütün aramalar). Grafik
+        çözüldüyse (pozlar değişti) True: alt haritalar kaydırılmalı."""
+        self.attach(placement, image, clues, seconds, weak, bridge)
+        moved = False
+        while self.pending:
+            moved |= self.search()
+        return moved
+
+    @property
+    def pending(self) -> bool:
+        """Aranmayı bekleyen döngü var mı."""
+        return self._current is not None or bool(self._waiting)
+
+    def search(self) -> bool:
+        """Bekleyen aramadan bir adım: sıradaki adayı Nested'le doğrular (~0,4 s). Döngü kapandıysa (pozlar değişti)
+        True. Canlı istasyon bunu boş vakitte çağırır: yeni kare aramayı beklemez (kasif.station)."""
+        if self._current is None:
+            if not self._waiting:
+                return False
+            node = self._waiting.pop()  # en yeni kare önce: kopan zincir onunla bağlanır
+            if self._since < LOOP_GAP:
+                self._waiting.clear()
+                return False
+            self._current = (node, self._candidates(node))
+        node, candidates = self._current
+        if not candidates:
+            self._current = None
             return False
+        old, similarity = candidates.pop(0)
+        if self._try(old, node, similarity):
+            self._current = None
+            return True
+        if not candidates:
+            self._current = None
+        return False
+
+    def attach(
+        self, placement: Placement, image: Image, clues: Clues, seconds: float, weak: bool = False, bridge: bool = False
+    ) -> None:
+        """Kareyi grafiğe ekler (~ms), döngü aramasını sıraya koyar. seconds: karenin zamanı (s); weak ve bridge (zayıf
+        ve köprü karesi) aday olmaz."""
+        if placement.verdict in ("şüpheli", "atlandı"):
+            return
         self._size = self._size or (image.shape[1], image.shape[0])
         world = self._attach(placement, clues)
         previous = None if self._last is None else self._nodes[self._last]
@@ -152,6 +205,12 @@ class Loops:
         node = _Node(placement.id, seconds, placement.pose, placement.joined, clues, path, placement.segment)
         if not (weak or bridge):
             node.image = _shrink(image)
+        if placement.result is not None:
+            depth, camera = placement.result.depth[-1], np.array(placement.result.intrinsics[-1], np.float64)
+            node.depth = np.where(np.isfinite(depth), depth, 0.0)[FIT_STEP // 2 :: FIT_STEP, FIT_STEP // 2 :: FIT_STEP]
+            camera[:2, 2] -= FIT_STEP // 2  # alınan ilk piksel
+            camera[:2] /= FIT_STEP
+            node.camera = camera
         self._nodes[placement.id] = node
         self._last = placement.id
         if placement.joined is not None:
@@ -160,8 +219,8 @@ class Loops:
         self._collect(placement.result)
         self._since += 1
         if not self.settings.search or node.image is None or node.fingerprint is None or self._since < LOOP_GAP:
-            return False
-        return self._close(node)
+            return
+        self._waiting = [*self._waiting[-(WAITING - 1) :], node]
 
     def _attach(self, placement: Placement, clues: Clues) -> Floats:
         """Düğümü grafiğe ekler, zincir ve köprü yaylarını kurar. Sonuç: dünyadaki ilk tahmini."""
@@ -210,23 +269,21 @@ class Loops:
             if node is not None and node.fingerprint is None and result.fingerprints is not None:
                 node.fingerprint = result.fingerprints[k]
 
-    def _close(self, node: _Node) -> bool:
-        """Aday arar ve doğrular; döngü bulunursa grafiği çözer."""
-        for old, similarity in self._candidates(node):
-            event, measured = self._verify(old, node, similarity)
-            if event.verdict != "kabul":
-                self.events.append(event)
-                continue
-            uncertainty = _information(measured, LOOP_M, LOOP_SHARE, LOOP_DEG)
-            edge = self.graph.link(old.id, node.id, measured, uncertainty, LOOP)
-            solution = self.graph.optimize(robust=self.settings.robust)
-            self.solutions.append(solution)
-            if edge in solution.rejected:
-                event = _with(event, "grafik")
+    def _try(self, old: _Node, node: _Node, similarity: float) -> bool:
+        """Adayı doğrular; döngüyse grafiğe bağlar ve grafiği çözer."""
+        event, measured = self._verify(old, node, similarity)
+        if event.verdict != "kabul":
             self.events.append(event)
-            self._since = 0
-            return True
-        return False
+            return False
+        uncertainty = _information(measured, LOOP_M, LOOP_SHARE, LOOP_DEG)
+        edge = self.graph.link(old.id, node.id, measured, uncertainty, LOOP)
+        solution = self.graph.optimize(robust=self.settings.robust)
+        self.solutions.append(solution)
+        if edge in solution.rejected:
+            event = _with(event, "grafik")
+        self.events.append(event)
+        self._since = 0
+        return True
 
     def _candidates(self, node: _Node) -> list[tuple[_Node, float]]:
         """Aday kareler, benzerlikten büyüğe: bakışı yakın, benzerliği eşiği geçen en çok CANDIDATES; aynı parçadakiler
@@ -265,11 +322,9 @@ class Loops:
         agreement = agreement_share(result)
         turn = angle(measured[:3, :3].T @ (old.clues.attitude.T @ new.clues.attitude))
         climb = self._climb(old, new, measured)
-        correction = math.nan
-        connected = self.graph.connected()
-        if old.id in connected and new.id in connected:
-            predicted = np.linalg.inv(self.graph.poses[old.id]) @ self.graph.poses[new.id]
-            correction = float(np.linalg.norm(predicted[:3, 3] - measured[:3, 3]))
+        believed, correction = self._believed(new), math.nan
+        if believed is not None and old.id in self.graph.connected():
+            correction = _distance(self.graph.poses[old.id] @ measured, believed)
         verdict = "kabul"
         if self.settings.verify:
             checks = (
@@ -279,8 +334,52 @@ class Loops:
                 ("kayma", correction > DRIFT_M + DRIFT_SHARE * abs(new.path - old.path)),
             )
             verdict = next((name for name, failed in checks if failed), "kabul")
+            if verdict == "kabul" and correction > DRIFT_M and not self._settles(old, new, measured):
+                verdict = "harita"
         seconds = time.perf_counter() - start
         return Event(new.id, old.id, similarity, verdict, agreement, turn, climb, correction, seconds), measured
+
+    def _believed(self, node: _Node) -> Floats | None:
+        """Karenin döngüden önceki yeri: grafiğe bağlıysa grafikteki; kopmuş parçadaysa bağlı son kareden beri
+        telemetrinin yer değişimiyle (yönü gimbalin). İkisi de yoksa None."""
+        linked = self.graph.connected()
+        if node.id in linked:
+            return self.graph.poses[node.id]
+        before = [n for n in self._nodes.values() if n.id in linked and n.time <= node.time]
+        last = max(before, key=lambda n: n.time, default=None)
+        if last is None or last.clues.moved is None or node.clues.moved is None:
+            return None
+        pose = np.eye(4)
+        pose[:3, :3] = node.clues.attitude
+        pose[:3, 3] = self.graph.poses[last.id][:3, 3] + node.clues.moved - last.clues.moved
+        return pose
+
+    def _settles(self, old: _Node, new: _Node, measured: Floats) -> bool:
+        """Yeni kare, döngünün koyduğu yerde eski karelerle şimdiki yerindekinden iyi uyuşuyor mu (modülün başında)."""
+        believed = self._believed(new)
+        places = (self.graph.poses[old.id] @ measured, believed)
+        then, now = (FIT_LEAST if p is None or math.isnan(f := self._fit(new, p, old)) else f for p in places)
+        return then > now
+
+    def _fit(self, node: _Node, pose: Floats, without: _Node) -> float:
+        """Kare pose'da olsaydı eski karelerle uyumu: tutan ÷ (tutan + çelişen) nokta, iki yönde (_compare). Aynı yeri
+        görmüş eski kare yoksa nan. without: sayılmayan kare (döngünün öteki ucu; onunla uyum zaten denetlendi)."""
+        linked, near = self.graph.connected(), []
+        for other in self._nodes.values():
+            young = other.segment == node.segment and other.time > node.time - self.settings.age_s
+            if other.depth is None or other is without or young or other.id not in linked:
+                continue
+            there = self.graph.poses[other.id]
+            apart, facing = _distance(there, pose), float(there[:3, 2] @ pose[:3, 2])
+            if apart < FIT_M and facing > FIT_FACING:
+                near.append((apart + 2.0 * (1.0 - facing), other.id))
+        agree = clash = 0
+        for _, number in sorted(near)[:FIT_FRAMES]:
+            other, there = self._nodes[number], self.graph.poses[number]
+            for a, at, b, seen_from in ((node, pose, other, there), (other, there, node, pose)):
+                counts = _compare(a, at, b, seen_from)
+                agree, clash = agree + counts[0], clash + counts[1]
+        return agree / (agree + clash) if agree + clash >= FIT_POINTS else math.nan
 
     def _climb(self, old: _Node, new: _Node, measured: Floats) -> float:
         """Döngünün yükselmesinin (dünyada, adayın grafikteki yönüyle) en yakın tanıktan farkı, m; tanık yoksa nan."""
@@ -320,6 +419,24 @@ def agreement_share(result: Result, tolerance: float = DEPTH_AGREE, stride: int 
         count = int(good.sum())
         shares.append(count / max(int(valid.sum()), 1) if count >= AGREE_PIXELS else 0.0)
     return min(shares)
+
+
+def _compare(a: _Node, pose: Floats, b: _Node, other: Floats) -> tuple[int, int]:
+    """a'nın (pose'da) gördüğü yüzeyler b'nin (other'da) görüntüsünde: kaçını b de aynı uzaklıkta görmüş, kaçının
+    arkasını görmüş (çelişki: b için orası boş). b'den gizli kalan nokta bir şey söylemez, sayılmaz."""
+    if a.depth is None or a.camera is None or b.depth is None or b.camera is None:
+        return 0, 0
+    v, u = np.nonzero(a.depth > 0.0)
+    z = a.depth[v, u].astype(np.float64)
+    rays = np.stack([(u - a.camera[0, 2]) / a.camera[0, 0] * z, (v - a.camera[1, 2]) / a.camera[1, 1] * z, z], axis=1)
+    points = (rays @ pose[:3, :3].T + pose[:3, 3] - other[:3, 3]) @ other[:3, :3]
+    points = points[points[:, 2] > 1e-6]
+    x = np.rint(points[:, 0] / points[:, 2] * b.camera[0, 0] + b.camera[0, 2]).astype(np.int64)
+    y = np.rint(points[:, 1] / points[:, 2] * b.camera[1, 1] + b.camera[1, 2]).astype(np.int64)
+    inside = (x >= 0) & (x < b.depth.shape[1]) & (y >= 0) & (y < b.depth.shape[0])
+    seen, far = b.depth[y[inside], x[inside]].astype(np.float64), points[inside, 2]
+    margin = DEPTH_AGREE * seen
+    return int((np.abs(seen - far) <= margin)[seen > 0.0].sum()), int((seen - far > margin).sum())
 
 
 def _information(measured: Floats, meters: float, share: float, degrees: float) -> Floats:

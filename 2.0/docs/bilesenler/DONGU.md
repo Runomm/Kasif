@@ -13,7 +13,7 @@ flowchart TD
     B --> C{"Yeterince eski, bakışı yakın, benzer mi?"}
     C -- hayır --> X1["Bırak"]
     C -- evet --> D["Nested'e 2 karelik pencere: göreli poz"]
-    D --> E{"Derinlik, yön, dikey, kayma sınırı tutuyor mu?"}
+    D --> E{"Derinlik, yön, dikey, kayma sınırı tutuyor mu? 0,5 m'den çok taşıyorsa: harita ne diyor?"}
     E -- hayır --> X2["Reddet (nedeni kaydedilir)"]
     E -- evet --> F["Döngü yayı: kırılabilir"]
     F --> G["Poz grafiğini çöz (GNC-TLS)"]
@@ -45,6 +45,11 @@ gimbalinki (uçuşta kuzey-doğu-aşağı). Yaylar:
   zemin; sahibinin kararı; açık), yön (pusula; sahibinin isteğiyle denendi; kapalı), eğim (yerçekimi; öneri;
   kapalı). 31 Ekim'deki ölçümleri FAZ5B'de, "Çapalar".
 
+**Ne zaman aranır** (2026-12-19): kare önce grafiğe eklenir (`attach`) ve haritaya çizilir; arama (`search`) boş vakitte,
+her adımda bir aday, en yeni kareden başlayarak yapılır. Arama ~1 s sürüyor; önce yapılınca kare haritaya o kadar geç
+giriyordu ([ISTASYON](ISTASYON.md)). Geride kalınırsa yalnız son 4 karenin araması bekletilir. `add` ikisini art arda yapar
+(kayıttan işlerken).
+
 **1. Tanıma.** Parmak izi, Nested'in metrik kolunun (ViT-L) son katmanındaki sınıf işareti. O kol kareleri tek tek
 işler: iz pencereden bağımsızdır ve her pencerede zaten hesaplanıyor (kanca; ek hesap yok). İzlerin hepsinde büyük
 bir ortak bileşen var (benzerlikler 0,95–1,00 arasına sıkışıyor); bu uçuşun izlerinin ortalaması çıkarılınca benzerlik
@@ -66,8 +71,27 @@ Kabul edilen bir döngüden sonra 3 anahtar kare döngü aranmaz (sınırlı sı
 - **dikey:** yükselme barometreninkini ya da ToF'unkini 30 cm içinde tutmalı (tanık yoksa denetim yok).
 - **kayma sınırı:** döngünün istediği düzeltme (grafiğin o anki tahminiyle ölçümün farkı) aradaki yolun olası
   kaymasını aşamaz: 0,5 m + yolun %25'i (zincirin kayması veri setlerinde yolun %5–24'ü).
+- **harita** (2026-12-19; `_settles`): yeri 0,5 m'den çok taşıyan döngü çevredeki eski karelere sorulur. Yeni kare önce
+  döngünün koyduğu yere, sonra şimdiki yerine konur; her birinde en yakın 8 eski kareyle karşılaştırılır (`_fit`): gördüğü
+  yüzeylerin kaçını onlar da aynı yerde görmüş, kaçının arkasını görmüş (orası onlar için boş). Döngünün yeri daha iyi
+  uyuşmuyorsa döngü reddedilir.
 Bu denetimler düz bir duvara paralel kaymayı yakalayamayabilir: derinlik değişmez (testte görüldü). O zaman son kat
 devreye girer.
+
+**Neden haritaya da soruluyor?** İlk dört denetim yalnız iki kareye bakar; birbirinin eşi iki yeri ayırt edemez. Benzetme:
+otelin ikinci katında asansörden inip üçüncü kattasın sanmak; kapılar aynı, ama koridorun ucundaki pencere yerinde değil.
+Şatoda iki eş pencere bölmesi karıştı: istasyon yerini bir anda 2,2 m yana taşıdı ve başka bir döngü düzeltene dek 34 saniye
+yanlış bildi (2026-12-19; 41 simülasyon uçuşunda bir kez). Olay yeniden üretildi (`sato_20261219\yanlis_yakala.py`):
+
+| | Döngünün yerinde uyum | Şimdiki yerinde uyum | Hüküm |
+|---|---|---|---|
+| Şatodaki yanlış döngü (gerçek hatası 2,9 m; eski dört denetimden geçiyor) | 0,89 | 0,98 | reddedilir |
+| Bir önceki karenin aynı yanlışı (2,7 m) | 0,79 | 0,98 | reddedilir |
+| Gerçek uçuşun en büyük doğru düzeltmesi (0,76 m) | 0,87 | 0,37 | kabul |
+| 121 doğru döngü, kare bilerek 0,7–3 m kaydırılınca | 0,97 | 0,52–0,75 | %97–98'i kabul |
+
+Kopmuş parçanın karesinde "şimdiki yer", bağlı son kareden beri telemetrinin yer değişimidir (`_believed`): zincir
+koptuğunda yanlış yere bağlanmak da aynı soruyla önlenir.
 
 **İnceltme denendi ve kaldırıldı** (sahibinin kararı, 2026-12-13): Nested'in ölçümünü ICP'yle inceltmek veri
 setlerinde döngünün ölçüm hatasını 3 kat büyüttü (EuRoC 8–12 → 31–33 cm), yolun hatası kötüleşti (FAZ5B).
@@ -103,7 +127,9 @@ Seçilmeyenler:
 | `CANDIDATES`, `SIMILARITY` | 3, 0,4 | En benzer kaç aday doğrulanır; ortalaması çıkarılmış izlerin benzerlik eşiği. |
 | `DEPTH_AGREE`, `AGREE_SHARE`, `AGREE_PIXELS` | %10, %40, 50 | Derinlik tutarlılığı (Map2SLAM). |
 | `LOOP_TURN_DEG`, `LOOP_CLIMB_M` | 10°, 0,3 m | Yön ve dikey denetim. Yönünki sahibinin kararıyla 10° (2026-12-13): 5°'te D uçuşunun doğru döngüleri 8,5–9,3°'de eleniyordu; 10°'de başa dönüş 1,87 → 0,60 m. Veri setlerinde doğru döngülerin farkı en çok 2,4°. |
-| `DRIFT_M`, `DRIFT_SHARE` | 0,5 m, %25 | Kayma sınırı. |
+| `DRIFT_M`, `DRIFT_SHARE` | 0,5 m, %25 | Kayma sınırı. `DRIFT_M`'den çok taşıyan döngü haritaya sorulur. |
+| `FIT_FRAMES`, `FIT_M`, `FIT_FACING` | 8, 4 m, 60° | Haritaya uyum: karşılaştırılan eski kareler. |
+| `FIT_STEP`, `FIT_POINTS`, `FIT_LEAST` | 4, 300, 0,9 | Derinliğin seyrekliği; hüküm için en az ortak nokta; çevresinde eski kare olmayan yerin uyumu. |
 | `LOOP_GAP` | 3 | Kabul edilen döngüden sonra bu kadar anahtar kare döngü aranmaz. |
 | `CHAIN_*`, `LOOP_*`, `BRIDGE_*` | 2 cm + %10, 0,5°; 3 cm + %10, 1°; 30 cm, 3° | Yayların belirsizliği. |
 | `HEIGHT_M`, `YAW_DEG`, `TILT_DEG` | 5 cm, 3°, 0,5° | Çapaların belirsizliği. |
@@ -114,8 +140,8 @@ Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştir
 ## Hata durumları
 
 - Parmak izi gelmeyen kare (motor vermiyorsa; ör. eski bir motor) aday olmaz ve döngü aramaz.
-- Yeri ilk kareye bağlı olmayan aday (köprüsüz parça) için kayma sınırı denetlenmez (tahmin yok); döngü o parçayı
-  grafiğe bağlar.
+- Yeri ilk kareye bağlı olmayan yeni karede (köprüsüz parça) kayma sınırı ve harita denetimi telemetrinin yer değişimiyle
+  yapılır; telemetri de yoksa ikisi atlanır. Döngü o parçayı grafiğe bağlar.
 - Doğrulama penceresinin süresi zincirin bütçesine eklenir. Faz 6'da ayrı iş parçacığına alınmadı: OpenBLAS
   düzeltmesi ve poz grafiğinin seyrek çözümüyle 31 Ekim'de döngü adımı en çok ~2 s ([ISTASYON](ISTASYON.md));
   uzun oturumda grafikle uzar (1000 anahtar karede 10,5 s; FAZ6A).
@@ -134,6 +160,8 @@ Eşikler başlangıç değeri (sahibinin sözü, 2026-12-07); veriyle iyileştir
   parçanın yeni kareleri denenmez;
 - **bilerek yanlış döngü:** Nested 1 m kaymış göreli poz verirse hiçbir döngü kabul edilmez (derinlik, kayma sınırı
   ya da GNC); doğrulama kapalıyken yanlış döngüler grafiğe girer, yol 30 cm'den çok kayar;
+- **büyük sıçrama haritaya uymalı** (`test_a_big_jump_must_fit_the_map`): yeri doğru karede 1,5 m yana taşıyan döngü
+  tutmaz, yeri gerçekten kaymış karede doğru döngü tutar; kopmuş parçada şimdiki yer telemetriden;
 - yön sınırı ayardan (`Settings.turn_deg`): 0,1°'de bütün döngüler "yön"le reddedilir;
 - aynı karenin iki kopyasında derinlik tutarlılığı tam;
 - çapalar grafiğe girer: ToF zemini ölçtüyse yükseklik (ToF + 2,3 cm), yön ve eğim ayarla.
