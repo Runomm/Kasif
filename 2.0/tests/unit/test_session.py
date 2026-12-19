@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -319,15 +320,32 @@ def test_connect_builds_the_session_and_close_stops_it(tmp_path: Path) -> None:
             assert line.recorder is not None
             assert line.folder == line.recorder.path
             wait_for(lambda: line.station.status().telemetry is not None)
+            commands = line.folder / "commands.jsonl"
+
+            def driven() -> bool:
+                assert line.manual is not None
+                line.manual.beat()  # pencere yaşıyor: basılı tuş geçerli
+                return commands.exists() and '"type":"stick"' in commands.read_text(encoding="utf-8")
+
             line.manual.press("Up")
-            line.manual.beat()
-            wait_for(lambda: bridge.drone.virtual_stick)  # klavye köprüye gerçekten çubuk yollar
+            wait_for(driven)  # klavye köprüye gerçekten çubuk yollar; yollanan da kayıtta
+            assert bridge.drone.virtual_stick
         finally:
             line.close()
         assert (line.folder / "meta.json").exists()
         assert (line.folder / "izleme.jsonl").exists()
         assert (line.folder / "elle.jsonl").exists()
+        assert '"name":"vs_enable"' in commands.read_text(encoding="utf-8")
+        assert not (line.folder / "harita.npz").exists()  # harita çizilmedi
         wait_for(lambda: not bridge.drone.virtual_stick)  # kapanınca klavye bıraktı
+
+
+def test_the_last_map_is_kept_with_the_recording(tmp_path: Path) -> None:
+    cubes, path = np.ones((3, 3)), np.zeros((2, 3))
+    session.keep_map(cast(Any, SimpleNamespace(overview=lambda: (cubes, path))), tmp_path)
+    with np.load(tmp_path / "harita.npz") as kept:
+        assert np.array_equal(kept["engeller"], cubes)
+        assert np.array_equal(kept["yol"], path)
 
 
 def test_connect_failure_leaves_no_empty_recording(tmp_path: Path) -> None:

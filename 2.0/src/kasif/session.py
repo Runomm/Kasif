@@ -14,6 +14,7 @@ kapanınca hepsi birlikte durur."""
 from __future__ import annotations
 
 import ctypes
+import functools
 import itertools
 import logging
 import os
@@ -214,8 +215,18 @@ def connect(
     folder = None if recorder is None else recorder.path
     session = assemble(engine, source, now, lambda: source.last_telemetry, camera, link=source, folder=folder)
     session.recorder = recorder
+    if folder is not None:
+        session.closers.append(functools.partial(keep_map, session.station, folder))
     session.title = "canlı: USB" if host == "127.0.0.1" else f"canlı: {host}"
     return session
+
+
+def keep_map(line: Station, folder: Path) -> None:
+    """Uçuşun haritası, pilotun gördüğü son hâliyle (engel küpleri ve yol; doğu, kuzey, yukarı, m): harita.npz.
+    Kayıttan oynatma bunu birebir vermez: canlıda hangi karenin yetiştiği gecikmeye bağlıdır."""
+    cubes, path = line.overview()
+    if len(path):
+        np.savez_compressed(folder / "harita.npz", engeller=cubes, yol=path)
 
 
 def replay(engine: Engine, folder: Path, speed: float) -> Session:

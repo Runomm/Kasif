@@ -3,6 +3,7 @@ uçtan uca: kimlik doğrulama, ping, saat farkı, kayıp kare koruması, yeniden
 (tests/conftest.py): kareler 30 kare/s, her 12 karede bir I-kare."""
 
 import contextlib
+import json
 import logging
 import socket
 import threading
@@ -375,7 +376,11 @@ def test_commands_go_only_over_an_authenticated_connection(tmp_path, encode_h264
     """Komut, kimliği doğrulanmış bağlantıdan gider; köprünün yanıtı (ack) numarasıyla saklanır. Bilinmeyen komutu köprü
     reddeder, bu günlüğe yazılır. Kaynak kapanınca komut yollanmaz."""
     rec = recording.load(recording_maker(tmp_path, encode_h264(300)))
-    with FakeBridge(rec) as bridge, LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+    with (
+        FakeBridge(rec) as bridge,
+        Recorder(tmp_path / "kayit", {}) as recorder,
+        LiveSource("127.0.0.1", bridge.control_port, key=bridge.key, recorder=recorder) as source,
+    ):
         assert source.wait_connected(5.0)
         assert source.hello is not None
         assert source.hello["drone_id"] == "sahte"
@@ -389,6 +394,10 @@ def test_commands_go_only_over_an_authenticated_connection(tmp_path, encode_h264
         {"type": "cmd", "id": tilt, "name": "gimbal", "args": {"pitch": -30.0}},
         {"type": "cmd", "id": unknown, "name": "uc", "args": {}},
     ]
+    written = (recorder.path / "commands.jsonl").read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(line) for line in written]
+    assert all(row.pop("t_pc") > 0 for row in rows)
+    assert rows == bridge.commands  # köprünün aldığı komutlar kayıtta, imzasız
     assert "köprü komutu yapmadı: bilinmeyen komut: uc" in caplog.text
     assert source.command("gimbal", {"pitch": 0.0}) is None
 

@@ -2,6 +2,7 @@
 kaydı bozmaz; canlı kaynağa hata yansımaz."""
 
 import errno
+import json
 import re
 import time
 from pathlib import Path
@@ -85,6 +86,21 @@ def test_written_recording_reads_back_exactly(tmp_path: Path, encode_h264) -> No
     assert list(rec.clock.t_pc) == [T0 + 0.5, T0 + 495.5]
     assert list(rec.clock.offset_ms) == [-208.668, -208.668]
     assert list(rec.clock.rtt_ms) == [13.352, 13.352]
+
+
+def test_commands_to_the_bridge_are_recorded(tmp_path: Path) -> None:
+    """Yollanan komut ve çubuk, yollandığı anla. Dosya ilk komutta açılır; kapandıktan sonra yazılmaz."""
+    with Recorder(tmp_path, {}) as recorder:
+        path = recorder.path / "commands.jsonl"
+        assert not path.exists()
+        recorder.sent(protocol.command(7, "vs_enable", {}), T0 + 0.26)
+        recorder.sent(protocol.stick(8, 0.3, 0.0, 0.0, -20.0), T0 + 100.0)
+    recorder.sent(protocol.command(9, "land", {}), T0 + 200.0)
+    assert [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] == [
+        {"type": "cmd", "id": 7, "name": "vs_enable", "args": {}, "t_pc": T0 + 0.3},
+        {"type": "stick", "seq": 8, "fwd": 0.3, "right": 0.0, "up": 0.0, "yaw_rate": -20.0, "t_pc": T0 + 100.0},
+    ]
+    assert recording.load(recorder.path).warnings == []  # okuyucu dosyaya takılmaz
 
 
 def test_h265_video(tmp_path: Path) -> None:

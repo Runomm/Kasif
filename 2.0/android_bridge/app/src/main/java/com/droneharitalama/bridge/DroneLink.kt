@@ -371,9 +371,11 @@ object DroneLink {
         put("sim", runCatching { SimulatorManager.getInstance().isSimulatorEnabled }.getOrDefault(false))
         // LEVEL_0..LEVEL_5 (ve LEVEL_10) -> sayı; LEVEL_NONE / UNKNOWN -> null
         put("gps_level", gpsLevel?.name?.removePrefix("LEVEL_")?.toIntOrNull() ?: JSONObject.NULL)
-        val sticks = listOf(stickLeftH, stickLeftV, stickRightH, stickRightV)
-        // kumanda çubukları −1…1: sol yatay, sol dikey, sağ yatay, sağ dikey (Mod 2'de sağ çubuk yatay hareket)
-        put("rc", if (sticks.all { it != null }) arr(*sticks.map { it!! / STICK_FULL }.toTypedArray()) else JSONObject.NULL)
+        // kumanda çubukları −1…1: sol yatay, sol dikey, sağ yatay, sağ dikey (Mod 2'de sağ çubuk yatay hareket). DJI bir
+        // çubuğu ilk kez oynayınca bildirebilir: gelmemiş olan 0 sayılır, biri öbürlerini gizlemesin. Hiçbiri gelmediyse
+        // null: PC otopilotu ve klavyeyi başlatmaz (pilotun devralması görülmezdi)
+        val rc = sticks()
+        put("rc", if (rc.any { it != null }) arr(*rc.map { it ?: 0.0 }.toTypedArray()) else JSONObject.NULL)
         put("pos_src", positioning ?: JSONObject.NULL)
         put("vision", visionUsed ?: JSONObject.NULL)
         val storage = (shown["storage"] as? CameraStorageInfos)?.currentCameraStorageInfo
@@ -647,6 +649,10 @@ object DroneLink {
     }
 
     // ---- Virtual Stick gönderim döngüsü + watchdog -------------------------------------
+    /** Kumandanın çubukları −1…1: sol yatay, sol dikey, sağ yatay, sağ dikey; henüz gelmemiş olan null. */
+    private fun sticks(): List<Double?> =
+        listOf(stickLeftH, stickLeftV, stickRightH, stickRightV).map { it?.div(STICK_FULL) }
+
     private fun toParam(s: Stick) = VirtualStickFlightControlParam().apply {
         rollPitchCoordinateSystem = FlightCoordinateSystem.BODY
         rollPitchControlMode = RollPitchControlMode.VELOCITY
@@ -673,6 +679,11 @@ object DroneLink {
 
     private fun vsTick() {
         try {
+            if (Protocol.touched(sticks())) {  // pilot devralır: PC'yi ve Wi-Fi'ı beklemeden
+                releaseControl("pilot kumandanın çubuğunu itti")
+                event("pilot", JSONObject().put("state", "released"))
+                return
+            }
             var s = stick
             when (Protocol.watchdog(SystemClock.elapsedRealtime(), lastStickAt, clientConnected, clientGoneAt)) {
                 Protocol.Watchdog.RELEASE -> {

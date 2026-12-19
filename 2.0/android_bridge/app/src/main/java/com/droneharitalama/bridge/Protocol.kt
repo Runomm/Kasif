@@ -8,6 +8,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlin.math.abs
 
 /**
  * İletişim sözleşmesi, sürüm 3: 2.0/docs/bilesenler/KOPRU.md. PC'deki karşılığı 2.0/src/kasif/protocol.py; iki taraftaki
@@ -33,6 +34,8 @@ object Protocol {
     const val TAG_BYTES = 16               // imzanın (HMAC-SHA256) kısaltılmış boyu: 128 bit
     const val PC_LABEL = "gs"              // imzalardaki yön etiketleri: PC'nin ve köprünün yazdıkları
     const val BRIDGE_LABEL = "bridge"
+
+    const val PILOT_STICK = 0.15           // kumandanın çubuğu bundan çok itilirse kontrol pilota (PC'de autopilot.py)
 
     const val MAX_HORIZONTAL_MPS = 3.0
     const val MAX_VERTICAL_MPS = 2.0
@@ -61,6 +64,9 @@ object Protocol {
         now - lastStickAt > STICK_TIMEOUT_MS -> Watchdog.HOVER
         else -> Watchdog.SEND
     }
+
+    /** Pilot kumandanın bir çubuğunu itti mi? Değerler −1…1; henüz hiç gelmemiş çubuk (null) itilmemiş sayılır. */
+    fun touched(sticks: List<Double?>): Boolean = sticks.any { it != null && abs(it) > PILOT_STICK }
 
     /**
      * Big-endian 32 bayt: imza, kodek, bayraklar, sıra numarası, genişlik, yükseklik, t_bridge, pts, uzunluk.

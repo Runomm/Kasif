@@ -131,6 +131,11 @@ class RecordingSwitch:
             self._keyframe = False
             self.recorder.packet(header, payload, t_pc)
 
+    def sent(self, line: bytes, t_pc: float) -> None:
+        with self._lock:
+            if self.recorder is not None:
+                self.recorder.sent(line, t_pc)
+
 
 @dataclass(frozen=True)
 class Look:

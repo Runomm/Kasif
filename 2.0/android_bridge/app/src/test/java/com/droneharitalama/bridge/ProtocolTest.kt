@@ -40,6 +40,14 @@ class ProtocolTest {
     }
 
     @Test
+    fun pilotStickTakesOver() {
+        assertFalse(Protocol.touched(listOf(null, null, null, null)))   // DJI daha hiç bildirmedi
+        assertFalse(Protocol.touched(listOf(0.0, 0.05, -0.15, null)))   // ölü bölge ve eşik: dokunulmadı
+        assertTrue(Protocol.touched(listOf(null, null, null, 0.2)))     // tek bildirilen çubuk da yeter
+        assertTrue(Protocol.touched(listOf(0.0, 0.0, -1.0, 0.0)))
+    }
+
+    @Test
     fun unsafeChoicesAreRefused() {
         assertFalse("NEVER" in Protocol.URGENT_STOP_MODES)   // kumandadan durdurma kapatılamaz
         assertEquals(listOf("HOVER", "LANDING", "GOHOME"), Protocol.FAILSAFE_ACTIONS)

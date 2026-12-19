@@ -34,13 +34,16 @@ log = logging.getLogger(__name__)
 
 
 class Sink(Protocol):
-    """Köprüden geleni yazan: kayıt cihazı (kasif.recorder) ya da onu açıp kapatan anahtar (kasif.capture)."""
+    """Köprüden geleni ve köprüye gideni yazan: kayıt cihazı (kasif.recorder) ya da onu açıp kapatan anahtar
+    (kasif.capture)."""
 
     def message(self, message: dict[str, Any], t_pc: float) -> None: ...
 
     def clock(self, sample: protocol.ClockSample) -> None: ...
 
     def packet(self, header: protocol.VideoHeader, payload: bytes, t_pc: float) -> None: ...
+
+    def sent(self, line: bytes, t_pc: float) -> None: ...
 
 
 CONNECT_TIMEOUT_S = 2.0
@@ -197,7 +200,10 @@ class LiveSource:
                         sock.sendall(channel.seal(protocol.ping(seq, now_ms())))
                         seq, next_ping = seq + 1, time.monotonic() + protocol.PING_PERIOD_MS / 1000
                     while channel is not None and not self._outgoing.empty():  # komutlar: yalnız bu iş parçacığı yazar
-                        sock.sendall(channel.seal(self._outgoing.get_nowait()))
+                        line = self._outgoing.get_nowait()
+                        sock.sendall(channel.seal(line))
+                        if self._recorder is not None:  # imzasız hâli: kayda anahtarla ilgili bir şey girmez
+                            self._recorder.sent(line, now_ms())
                     try:
                         data = sock.recv(65536)
                     except TimeoutError:

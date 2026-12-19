@@ -83,6 +83,8 @@ def test_capture_records_watches_and_places(
     assert copy.warnings == []
     assert copy.packets is not None
     assert bool(copy.packets.keyframe[0])
+    sent = [json.loads(line) for line in (path / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(row["name"], row["args"]) for row in sent] == [("gimbal", {"pitch": 20.0})]
     assert [event["drone_id"] for event in copy.events if event.get("type") == "hello"] == ["sahte"]
 
 

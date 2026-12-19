@@ -1,4 +1,5 @@
-"""Kayıt cihazı: canlı kaynağın köprüden aldığı her şeyi, alındığı anda diske yazar (docs/bilesenler/KAYIT.md).
+"""Kayıt cihazı: canlı kaynağın köprüden aldığı ve köprüye yolladığı her şeyi o anda diske yazar
+(docs/bilesenler/KAYIT.md).
 
 Biçim, kayıt okuyucunun (kasif.recording) okuduğu biçimdir; 1.0'ın kayıtlarıyla aynı. Tek fark clock.jsonl'da: her
 pong'un kendi örneği yazılır. 1.0 saniyede bir, süzülmüş farkı yazıyordu; süzülmüş fark örneklerden yeniden bulunur.
@@ -107,18 +108,26 @@ class Recorder:
                 self.counts["packets"] += 1
 
     def screen(self, t_pc: float, bright: bool) -> None:
-        """Masa testinin ekran işaretinde bir değişim (kasif.screen): PC saatiyle an ve ekranın yeni rengi. screen.jsonl
-        ilk değişimde açılır; yalnız masa testi kayıtlarında vardır."""
+        """Masa testinin ekran işaretinde bir değişim (kasif.screen): PC saatiyle an ve ekranın yeni rengi."""
+        self._row("screen", {"t_pc": round(t_pc, 1), "bright": bright})
+
+    def sent(self, line: bytes, t_pc: float) -> None:
+        """Köprüye yollanan bir komut (`cmd`) ya da sanal çubuk (`stick`) ve yollandığı an: commands.jsonl. Uçuşta ters
+        giden bir hareketin kimden geldiği (klavye, otopilot, pilot) buradan ayrılır."""
+        self._row("commands", {**protocol.decode(line), "t_pc": round(t_pc, 1)})
+
+    def _row(self, name: str, row: dict[str, Any]) -> None:
+        """Satırı name.jsonl'a yazar. Her kayıtta bulunmayan dosya: ilk satırda açılır."""
         with self._lock:
             if self._stopped:
                 return
-            if "screen" not in self._files:
+            if name not in self._files:
                 try:
-                    self._files["screen"] = (self.path / "screen.jsonl").open("wb")
+                    self._files[name] = (self.path / f"{name}.jsonl").open("wb")
                 except OSError as error:
                     self._fail(error)
                     return
-            self._write("screen", protocol.encode({"t_pc": round(t_pc, 1), "bright": bright}))
+            self._write(name, protocol.encode(row))
 
     def close(self) -> None:
         with self._lock:
