@@ -34,9 +34,10 @@ from pathlib import Path
 from typing import IO, Any, Protocol
 
 from kasif import autopilot, protocol
-from kasif.autopilot import HOLD, PERIOD_S, SPEED_MPS, TELEMETRY_STALE_MS, TURN_DPS, Sticks
+from kasif.autopilot import HOLD, PERIOD_S, TELEMETRY_STALE_MS, TURN_DPS, Sticks
 from kasif.sweep import HIGHEST_DEG, LOWEST_DEG
 
+SPEED_MPS = 0.3  # ok tuşlarının yatay hızı (sahibinin sınırı)
 CLIMB_MPS = 0.3  # W/S'nin dikey hızı
 GIMBAL_STEP_DEG = 10.0  # R/F'nin bir basışı
 GIMBAL_GAP_S = 1.0  # gimbal komutları arası en az bu kadar; basışlar sıraya girer. Köprü açıyı 1 s'de döndürür:
@@ -254,6 +255,9 @@ class Manual:
             self.said = "Otopilot bırakıldı: klavye devraldı."
             self.holding = False
         if keys and not self.holding:
+            if autopilot.blind(sample):
+                self.said = f"Klavye sürmedi: {autopilot.BLIND}."
+                return
             problem = autopilot.answer(self.link, self.link.command("vs_enable", {}))
             with self._lock:
                 if epoch != self._epoch:  # bu arada DUR geldi

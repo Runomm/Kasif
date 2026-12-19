@@ -60,7 +60,7 @@ SEE_M = 6.0  # taramanın göreceği en uzak yer: haritaya giren en uzak derinli
 RAYS = 90  # kazanç için ışın (4°'de bir)
 STRIDE = 2  # adaylar her bu kadar hücreden biri (0,4 m arayla)
 ESCAPE_M = 0.6  # drone'un yerinin ve başlangıcın bu kadar çevresinde bilinmeyene yakınlık aranmaz
-SPEED_MPS = 0.3  # yatay hız (sahibinin sınırı)
+SPEED_MPS = 0.2  # yatay hız: sabit ve yavaş (sahibinin isteği, 2026-12-19; sınırı 0,3): harita yetişir, dur-kalk olmaz
 SCAN_S = 70.0  # bir 360 tarama (simülasyonda 63–69 s)
 RESERVE_S = 30.0  # başlangıca dönüşte pay
 MIN_GAIN_M2 = 1.0  # bundan az yer gösterecek durağa gidilmez
@@ -328,6 +328,7 @@ VIEW_MIN_M, VIEW_MAX_M = 1.0, 3.0  # bakış noktası kümenin ortasına bu aral
 VIEW_STRIDE = 3  # bakış noktası adayları her bu kadar hücreden biri (0,6 m arayla)
 CLUSTER_M = 2.0  # küme bundan geniş yayılıyorsa ikiye bölünür (FUEL: büyük kümeler bölünür)
 MIN_CLUSTER = 3  # bundan az hücreli küme sayılmaz (gürültü)
+REFUSED_M = 0.5  # yolu kapanan bakış noktasının bu kadar yakınına yeniden gidilmez
 VIEWPOINTS = 3  # kümenin en iyi kaç bakış noktası tutulur; yerel inceltme bunlardan seçer
 REFINE = 3  # turun ilk kaç kümesi yerelde inceltilir (FUEL gibi)
 EXACT_TOUR = 8  # bu kadar kümeye kadar tur tam çözülür (Held–Karp); fazlasında en yakın komşu + 2-opt
@@ -389,7 +390,9 @@ def _split(cells: npt.NDArray[np.int64], cell: float) -> list[list[Cell]]:
     return _split(cells[along <= middle], cell) + _split(cells[along > middle], cell)
 
 
-def _views(grid: Grid, cluster: list[Cell], reach: Floats, hopeless: set[Cell] | frozenset[Cell]) -> list[View]:
+def _views(
+    grid: Grid, cluster: list[Cell], reach: Floats, hopeless: set[Cell] | frozenset[Cell], refused: tuple[Point, ...]
+) -> list[View]:
     """Kümenin en iyi VIEWPOINTS bakışı: kümenin ortasına VIEW_MIN_M–VIEW_MAX_M uzak, ulaşılabilir, güvenli hücrelerden;
     yön kümenin ortasına, süpürme kümenin açısal genişliğinin yarısı; kazanç dilimde görülecek bilinmeyen alan."""
     center = np.mean(np.array(cluster, np.float64), axis=0)
@@ -397,6 +400,9 @@ def _views(grid: Grid, cluster: list[Cell], reach: Floats, hopeless: set[Cell] |
     span_m = np.hypot(rows - center[0], cols - center[1]) * grid.cell
     ok = grid.safe & np.isfinite(reach) & (span_m >= VIEW_MIN_M) & (span_m <= VIEW_MAX_M)
     ok &= (rows % VIEW_STRIDE == 0) & (cols % VIEW_STRIDE == 0)
+    for point in refused:  # yolu kapanmış bakış noktalarının çevresi
+        i, j = grid.cell_of(point)
+        ok &= np.hypot(rows - i, cols - j) * grid.cell > REFUSED_M
     members = np.array(cluster, np.float64)
     views = []
     for i, j in zip(*np.nonzero(ok), strict=True):
@@ -475,17 +481,18 @@ def next_look(
     remaining_s: float,
     hopeless: set[Cell] | frozenset[Cell] = frozenset(),
     speed: float = SPEED_MPS,
+    refused: tuple[Point, ...] = (),
 ) -> Look | None:
     """Curious kipinde sonraki bakış (FUEL'in katmanları): sınır kümeleri ve en iyi bakışları; bütün kümeleri dolaşan
     en ucuz tur (bedel: yol ÷ hız + yön değişimi ÷ dönüş hızı); turun ilk REFINE kümesinin bakışları yerelde
     inceltilir. Koşul: bakışa gidip bakıp başlangıca dönmek kalan süreye RESERVE_S payla sığmalı; turun başı sığmazsa
-    sıradaki denenir."""
+    sıradaki denenir. refused: giderken yolu kapanan bakış noktaları; REFUSED_M yakınları seçilmez."""
     start, back_to = grid.cell_of(here), grid.cell_of(home)
     mask = passable(grid, start, back_to)
     reach, previous = distances(grid, start, mask)
     to_home, _ = distances(grid, back_to, mask)
     clusters = frontier_clusters(grid, hopeless)
-    options = [(views, cluster) for cluster in clusters if (views := _views(grid, cluster, reach, hopeless))]
+    options = [(views, cluster) for cluster in clusters if (views := _views(grid, cluster, reach, hopeless, refused))]
     if not options:
         return None
     nodes = [View(start, heading, 0.0, 0.0)] + [views[0] for views, _ in options]

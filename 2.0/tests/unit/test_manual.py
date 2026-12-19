@@ -13,8 +13,9 @@ from typing import Any
 
 import pytest
 
-from kasif import manual, protocol
-from kasif.autopilot import DROP_GRACE_S, HOLD, SPEED_MPS, TURN_DPS
+from kasif import autopilot, manual, protocol
+from kasif.autopilot import DROP_GRACE_S, HOLD, TURN_DPS
+from kasif.manual import SPEED_MPS
 
 NOW_MS = 10_000.0
 
@@ -119,6 +120,18 @@ def test_first_key_enables_the_virtual_stick_and_release_holds(make: Any) -> Non
     wait_for(lambda: len(link.sticks()) > count + 2)
     assert link.sticks()[-1] == HOLD  # bırakınca havada durur, sanal çubuk açık kalır
     assert link.commands() == ["vs_enable"]
+
+
+def test_without_the_remote_sticks_the_keyboard_does_not_drive(make: Any) -> None:
+    """Kumandanın çubukları telemetride yoksa pilotun devralması görülmez: sanal çubuk açılmaz. Gelince açılır."""
+    link = FakeLink()
+    link.last_telemetry = telemetry(rc=None)
+    hand = make(link)
+    hand.press("Up")
+    wait_for(lambda: autopilot.BLIND in hand.said)
+    assert link.commands() == []
+    link.last_telemetry = telemetry()
+    wait_for(lambda: hand.holding)
 
 
 def test_space_stops_everything_at_once(make: Any) -> None:

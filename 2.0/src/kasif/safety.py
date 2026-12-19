@@ -11,8 +11,10 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
 - bağlantı: telemetri 0,5 s gecikirse uyarı; 1,5 s'de dur (köprünün bekçisi de o an sanal çubuğu bırakır);
 - görüntü: 1 s kare gelmezse uyarı, 3 s'de dur;
 - harita geride: sıradaki anahtar kare 2 s beklerse yavaşla, 5 s'de dur;
-- konum: son bilinen yerden beri tahmini yol (DJI'ın hızı × geçen süre) 1 m'yi aşarsa yavaşla, 2 m'de dur. Hız
-  bilinmiyorsa 5 s'de uyarı. Harita iş parçacığı durduysa dur;
+- konum: son bilinen yerden beri alınan yol (DJI hızının tümlevi) 1 m'yi aşarsa yavaşla, 2 m'de dur. Yol bilinmiyorsa
+  5 s'de uyarı. Harita iş parçacığı durduysa dur. Önceden yol "o anki hız × geçen süre" sayılıyordu: bir süre duran
+  drone kalkınca bir anda 60 cm ileride sanılıyor, "dur" geliyor, durunca tehlike kalkıyordu (ilk gerçek uçuş,
+  2026-12-18);
 - zincir: zincir koptuysa (canlı motor) harita yeniden bağlanana kadar durur: elle uyarı, otonomda dur;
 - motor: pencere hata verdiyse uyarı (süreç kendini yeniden başlatır);
 - karanlık: seçici karanlık kare reddettiyse uyarı;
@@ -210,16 +212,14 @@ class Supervisor:
         if status.paused:
             level = "dur" if self.mode == AUTONOMOUS else "uyarı"
             found.append(Finding(level, "zincir", "Zincir koptu, harita durdu: son bilinen yere doğru yavaşça bak."))
-        speed = _speed(status)
-        if speed is None:
+        road = status.moved_m
+        if road is None:
             if status.lost_ms > lim.stale_warn_ms:
                 found.append(Finding("uyarı", "konum", f"Konum {_seconds(status.lost_ms)} önce bilindi."))
-        else:
-            drift = speed * status.lost_ms / 1000.0
-            if drift > lim.drift_stop_m:
-                found.append(Finding("dur", "konum", f"Konum kayboldu: son bilinen yerden ~{drift:.1f} m uzakta."))
-            elif drift > lim.drift_slow_m:
-                found.append(Finding("yavaşla", "konum", f"Konum eskiyor (~{drift:.1f} m): yavaşla."))
+        elif road > lim.drift_stop_m:
+            found.append(Finding("dur", "konum", f"Konum kayboldu: son bilinen yerden beri ~{road:.1f} m gidildi."))
+        elif road > lim.drift_slow_m:
+            found.append(Finding("yavaşla", "konum", f"Konum eskiyor (~{road:.1f} m): yavaşla."))
         if status.verdict == "şüpheli":
             found.append(Finding("uyarı", "güven", "Son bakışın yeri şüpheli: haritaya girmedi."))
         return found
@@ -243,31 +243,17 @@ class Supervisor:
         return []
 
     def _obstacles(self, status: Status, clearance: Clearance, state: Query) -> list[Finding]:
-        """Durma yolu: şimdiki yer (son bilinen yer + hız × konumun yaşı) ve hız yönünde, gecikme ve frenle durana
-        kadar gidilecek yol. Yolun her noktasında en yakın engel aranır. Bilinmeyen yer ancak oraya gidilirse tehlike:
-        bilinen bölgenin kıyısı yalnız yolun ilerisinde ve uçuş yüksekliğinin ±shore_band_m'sinde engel sayılır
-        (giderken kamera önün üstünü görmez; kıyı her yönde sayılınca drone yeni bir bölgeye girerken dur-kalk
-        yapıyordu, simülasyon 2026-12-14); durulan yerde yalnız dolu küpler. Kamera yalnız
-        önünü gördüğü için yerinde dönen drone gördüğü bölgenin kıyısında durur (arkası görülmedi); kıyı orada engel
-        sayılsaydı otopilot hiç ilerleyemezdi (simülasyon, 2026-12-14)."""
+        """Durma yolunda (braking) en yakın engel. Bilinmeyen yer ancak oraya gidilirse tehlike: bilinen bölgenin kıyısı
+        yalnız yolun ilerisinde ve uçuş yüksekliğinin ±shore_band_m'sinde engel sayılır (giderken kamera önün üstünü
+        görmez; kıyı her yönde sayılınca drone yeni bir bölgeye girerken dur-kalk yapıyordu, simülasyon 2026-12-14);
+        durulan yerde yalnız dolu kutular. Kamera yalnız önünü gördüğü için yerinde dönen drone gördüğü bölgenin
+        kıyısında durur (arkası görülmedi); kıyı orada engel sayılsaydı otopilot hiç ilerleyemezdi."""
         if status.position is None:
             return []
         lim = self.limits
-        velocity = _velocity(status)
-        here = np.array(status.position)
-        if velocity is not None and math.isfinite(status.lost_ms):
-            here = here + velocity * min(status.lost_ms, 2000.0) / 1000.0  # gecikme telafisi (PLAN)
-        speed = 0.0 if velocity is None else float(np.linalg.norm(velocity))
-        path = [here]
-        if speed > 0.1 and velocity is not None:
-            reach = speed * lim.reaction_s + speed**2 / (2.0 * lim.brake_mps2)
-            steps = np.arange(lim.step_m, reach + lim.step_m, lim.step_m)
-            path += [here + velocity / speed * step for step in steps]
-        points = np.array(path)
+        points = braking(np.array(status.position), _velocity(status), lim)
         kinds = np.asarray(state(points))
-        distance = np.asarray(clearance(points, band=lim.shore_band_m), dtype=np.float64)
-        if kinds[0] == FREE:
-            distance[0] = float(np.asarray(clearance(points[:1], shore=False), dtype=np.float64)[0])
+        distance = room(points, clearance, lim)
         if np.any(kinds == OCCUPIED):
             return [Finding("dur", "engel", "Yolda engel var.")]
         free = kinds == FREE
@@ -277,7 +263,7 @@ class Supervisor:
             found.append(Finding("dur", "engel", f"Engel {nearest:.2f} m'de: dur."))
         elif nearest < lim.obstacle_slow_m:
             found.append(Finding("yavaşla", "engel", f"Engel {nearest:.2f} m'de: yavaşla."))
-        if speed > 0.1 and np.any(kinds[1:] == UNKNOWN):
+        if np.any(kinds[1:] == UNKNOWN):
             found.append(Finding("uyarı", "bilinmeyen", "Gidilen yer haritada bilinmiyor: önce oraya bak."))
         return found
 
@@ -290,9 +276,24 @@ def _velocity(status: Status) -> Floats | None:
     return np.asarray(NED_TO_UP @ np.array(sample.velocity, dtype=np.float64))
 
 
-def _speed(status: Status) -> float | None:
-    velocity = _velocity(status)
-    return None if velocity is None else float(np.linalg.norm(velocity))
+def room(road: Floats, clearance: Clearance, limits: Thresholds) -> Floats:
+    """Durma yolunun her noktasında en yakın engele uzaklık: durulan yerde (ilk nokta) yalnız dolu kutular, ilerisinde
+    uçuş yüksekliğinin ±shore_band_m'sindeki kıyı da engel. Emniyet de otopilot da (yola çıkmadan) bunu sorar."""
+    out = np.array(clearance(road, band=limits.shore_band_m), dtype=np.float64)
+    out[0] = np.asarray(clearance(road[:1], shore=False), dtype=np.float64)[0]
+    return out
+
+
+def braking(here: Floats, velocity: Floats | None, limits: Thresholds) -> Floats:
+    """Durma yolunun noktaları (N, 3), ilki here: bu hızla giderken "dur" denirse tepki süresi ve frenle durana kadar
+    geçilecek yer. Yavaşsa (0,1 m/s: DJI hızının adımı) yalnız here."""
+    speed = 0.0 if velocity is None else float(np.linalg.norm(velocity))
+    if velocity is None or speed <= 0.1:
+        return here.reshape(1, 3)
+    reach = speed * limits.reaction_s + speed**2 / (2.0 * limits.brake_mps2)
+    steps = np.arange(0.0, reach + limits.step_m, limits.step_m)
+    out: Floats = here + velocity / speed * steps[:, None]
+    return out
 
 
 def _seconds(ms: float) -> str:

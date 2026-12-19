@@ -95,13 +95,13 @@ def test_video_gaps_and_map_backlog() -> None:
 
 
 def test_drift_since_the_last_known_position() -> None:
-    north = telem(vel=[1.0, 0.0, 0.0])
-    assert codes(Supervisor().check(status(telemetry=north, lost_ms=1500.0))) == {"konum": "yavaşla"}
-    assert codes(Supervisor().check(status(telemetry=north, lost_ms=2500.0))) == {"konum": "dur"}
-    hovering = telem(vel=[0.0, 0.0, 0.0])
-    assert codes(Supervisor().check(status(telemetry=hovering, lost_ms=30_000.0))) == {}  # yerinde duruyor
-    unknown = telem(vel=None)
-    assert codes(Supervisor().check(status(telemetry=unknown, lost_ms=6000.0))) == {"konum": "uyarı"}
+    """Konum, alınan yolla eskir. Uzun süre durduktan sonra kalkan drone'un yolu o anki hızla geçen sürenin çarpımı
+    değildir (ilk gerçek uçuşun hatası): 30 s durup 0,3 m/s'yle kalkınca kural işlemez."""
+    assert codes(Supervisor().check(status(moved_m=1.5))) == {"konum": "yavaşla"}
+    assert codes(Supervisor().check(status(moved_m=2.5))) == {"konum": "dur"}
+    north = telem(vel=[0.3, 0.0, 0.0])
+    assert codes(Supervisor().check(status(telemetry=north, moved_m=0.03, lost_ms=30_000.0))) == {}
+    assert codes(Supervisor().check(status(moved_m=None, lost_ms=6000.0))) == {"konum": "uyarı"}
 
 
 def test_unknown_position_and_stopped_map() -> None:
@@ -157,12 +157,6 @@ def test_obstacles_on_the_stopping_path() -> None:
     assert codes(Supervisor().check(near, wall_clearance, wall_state)) == {"engel": "yavaşla"}
     touching = status(position=(0.0, 0.85, 1.5))
     assert codes(Supervisor().check(touching, wall_clearance, wall_state)) == {"engel": "dur"}
-
-
-def test_latency_moves_the_position_to_now() -> None:
-    # son bilinen yer duvardan 0,6 m uzakta ama 0,4 s önce; o arada kuzeye 1 m/s: şimdi duvara 0,2 m
-    late = status(position=(0.0, 0.4, 1.5), lost_ms=400.0, telemetry=telem(vel=[1.0, 0.0, 0.0]))
-    assert codes(Supervisor().check(late, wall_clearance, wall_state))["engel"] == "dur"
 
 
 def test_moving_into_unknown_space_warns() -> None:

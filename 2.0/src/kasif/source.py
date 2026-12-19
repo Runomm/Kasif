@@ -41,7 +41,7 @@ class Frame:
     image: av.VideoFrame | None  # çözülmüş görüntü; kullanılamayan karede None
     attitude: Angles | None  # gövde roll, pitch, yaw; derece
     gimbal: Angles | None  # gimbal roll, pitch, yaw; derece
-    velocity: Angles | None = None  # hız, m/s, kuzey-doğu-aşağı (kare seçicinin yer değiştirmesi için)
+    velocity: Angles | None = None  # hız, m/s, haritanın kuzey-doğu-aşağısı (protocol.Telemetry)
     altitude: float | None = None  # m, kalkış noktasına göre (barometrik)
     tof: float | None = None  # m, aşağıdaki ilk yüzeye; DJI ToF'u kullanmıyorsa None
     # Ara değerlenmez: karenin anından önceki son telemetrinin değeri (köprü 3.0.0; eski kayıtlarda None)

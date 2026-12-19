@@ -235,11 +235,17 @@ def number(value: object, name: str) -> float:
 
 @dataclass(frozen=True)
 class Telemetry:
-    """Bir telem mesajının 2.0'ın şimdi kullandığı alanları; mesajın tamamı raw'da durur."""
+    """Bir telem mesajının 2.0'ın şimdi kullandığı alanları; mesajın tamamı raw'da durur.
+
+    İki kuzey var. DJI gövdenin yönünü ve hızı uçuş denetleyicisinin pusulasına göre, gimbalin yönünü gimbalin kendi
+    başlangıcına göre verir; aradaki açı uçuş boyunca sabit ama uçuştan uçuşa rastgele (kayıtlarda çoğu −10…0°, üçünde
+    76°, −134°, −78°). Harita gimbalin yönüyle kurulur. Bu yüzden hız burada haritanın eksenlerine çevrilir, burnun
+    yönü de oradan okunur (heading). İlk gerçek otonom uçuşta (2026-12-18) otopilot gövdenin yönüyle uçuyordu: seçtiği
+    noktanın 78° yanına gitti."""
 
     t: float  # köprü saati, ms: mesajın kurulduğu an
-    attitude: tuple[float, float, float] | None  # gövde roll, pitch, yaw; derece
-    gimbal: tuple[float, float, float] | None  # gimbal roll, pitch, yaw; derece
+    attitude: tuple[float, float, float] | None  # gövde roll, pitch, yaw; derece (yaw DJI'ın pusulasında)
+    gimbal: tuple[float, float, float] | None  # gimbal roll, pitch, yaw; derece (yaw haritanın eksenlerinde)
     flying: bool | None  # drone havada mı (DJI'ın söylediği); bilinmiyorsa None
     raw: dict[str, Any]
     # Değerin DJI'dan köprüye vardığı an (att_t, gimbal_t; KOPRU.md, K1). Değer mesajın anından 0–100 ms eski olabilir.
@@ -247,7 +253,7 @@ class Telemetry:
     attitude_t: float
     gimbal_t: float
     # Faz 2'de eklenen alanlar (telemetri sınırları; SINIRLAR.md). Bilinmiyorsa None.
-    velocity: tuple[float, float, float] | None = None  # m/s, kuzey-doğu-aşağı; DJI 0,1 m/s adımla verir
+    velocity: tuple[float, float, float] | None = None  # m/s, haritanın kuzey-doğu-aşağısı; DJI 0,1 m/s adımla verir
     altitude: float | None = None  # m, kalkış noktasına göre (barometrik; eksi olabilir)
     tof: float | None = None  # m, aşağıdaki ilk yüzeye; yalnız DJI ToF'u kullanırken (köprü öbür durumda null yollar)
     battery: float | None = None  # pil, %
@@ -256,6 +262,13 @@ class Telemetry:
     # sağ dikey (Mod 2'de sağ çubuk yatay hareket, sol yatay dönüş)
     positioning: str | None = None  # DJI'ın konum kaynağı: GPS, MVO (görüş), RTK, NONE, UNKNOWN
     vision: bool | None = None  # DJI görüşle konum tutuyor mu
+
+    @property
+    def heading(self) -> float | None:
+        """Burnun yönü haritanın eksenlerinde, kuzeyden saat yönünde °: gimbalinki. Mini 3'ün gimbali yatayda dönmez,
+        kamera hep burnun baktığı yere bakar. Gimbal bilinmiyorsa gövdenin yönü."""
+        source = self.gimbal or self.attitude
+        return None if source is None else source[2]
 
 
 def telemetry(message: dict[str, Any]) -> Telemetry:
@@ -275,7 +288,7 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
         message,
         _arrived(message, "att_t", t),
         _arrived(message, "gimbal_t", t),
-        velocity=_angles(message, "vel"),
+        velocity=_on_map(_angles(message, "vel"), attitude, gimbal),
         altitude=_optional(message, "alt"),
         tof=_optional(message, "tof"),
         battery=_optional(message, "bat"),
@@ -283,6 +296,19 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
         positioning=_text(message, "pos_src"),
         vision=_flag(message, "vision"),
     )
+
+
+def _on_map(
+    velocity: tuple[float, float, float] | None,
+    attitude: tuple[float, float, float] | None,
+    gimbal: tuple[float, float, float] | None,
+) -> tuple[float, float, float] | None:
+    """DJI'ın hızı (gövdenin kuzeyine göre) haritanın eksenlerinde: gimbal ile gövde arasındaki açı kadar döner."""
+    if velocity is None or attitude is None or gimbal is None:
+        return velocity
+    turn = math.radians(gimbal[2] - attitude[2])
+    north, east, down = velocity
+    return north * math.cos(turn) - east * math.sin(turn), north * math.sin(turn) + east * math.cos(turn), down
 
 
 def _sticks(message: dict[str, Any]) -> tuple[float, float, float, float] | None:

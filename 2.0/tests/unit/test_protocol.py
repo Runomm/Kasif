@@ -1,13 +1,14 @@
 """kasif.protocol: köprüyle sözleşme. Sabitler, video başlığının düzeni ve kimlik kanıtı köprünün kaynağından
 (Protocol.kt, ProtocolTest.kt) okunup karşılaştırılır; bir taraf değişip öteki unutulursa bu testler kırmızı yanar."""
 
+import math
 import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from kasif import protocol
+from kasif import autopilot, protocol
 
 BRIDGE = Path(__file__).resolve().parents[2] / "android_bridge/app/src"
 PACKAGE = "java/com/droneharitalama/bridge"
@@ -41,6 +42,9 @@ def test_constants_match_the_bridge() -> None:
     labels = dict(re.findall(r'const val (PC_LABEL|BRIDGE_LABEL) = "(\w+)"', kotlin()))
     assert labels == {"PC_LABEL": protocol.PC, "BRIDGE_LABEL": protocol.BRIDGE}
     assert protocol.PING_PERIOD_MS * 3 <= protocol.CLIENT_SILENCE_MS  # iki ping kaybolsa da bekçi tetiklenmez
+    stick = re.search(r"const val PILOT_STICK = ([\d.]+)", kotlin())
+    assert stick is not None
+    assert float(stick.group(1)) == autopilot.PILOT_STICK  # telefon ve PC aynı itişte bırakır
 
 
 def test_proof_matches_the_bridge() -> None:
@@ -419,3 +423,20 @@ def test_telemetry_carries_sticks_and_positioning() -> None:
 def test_broken_sticks_or_positioning_are_rejected(field: dict[str, Any], error: str) -> None:
     with pytest.raises(protocol.ProtocolError, match=re.escape(error)):
         protocol.telemetry({"type": "telem", "t": 5} | field)
+
+
+def test_velocity_and_heading_are_on_the_axes_of_the_map() -> None:
+    """DJI'ın hızı gövdenin kuzeyine, harita gimbalinkine göre; aradaki açı uçuştan uçuşa rastgele (ilk gerçek uçuşta
+    −78°). Burun yönünde giden drone haritada da burnun (kameranın) baktığı yöne gider; hızın boyu değişmez."""
+    message = {"type": "telem", "t": 1.0, "att": [0.0, 0.0, 70.0], "gimbal": [0.0, -15.0, -8.0]}
+    nose = math.radians(70.0)
+    sample = protocol.telemetry({**message, "vel": [0.3 * math.cos(nose), 0.3 * math.sin(nose), -0.1]})
+    assert sample.heading == -8.0
+    assert sample.velocity is not None
+    north, east, down = sample.velocity
+    assert math.degrees(math.atan2(east, north)) == pytest.approx(-8.0)
+    assert math.hypot(north, east) == pytest.approx(0.3)
+    assert down == -0.1
+    unknown = protocol.telemetry({"type": "telem", "t": 1.0, "vel": [0.3, 0.0, 0.0]})  # açı bilinmiyor
+    assert unknown.velocity == (0.3, 0.0, 0.0)
+    assert protocol.telemetry({"type": "telem", "t": 1.0, "att": [0.0, 0.0, 70.0]}).heading == 70.0
