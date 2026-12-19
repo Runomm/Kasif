@@ -58,6 +58,10 @@ flowchart LR
   - Telemetri DJI'ınki gibidir:
     - tutum ivmeden gelir (hızlanırken öne eğilir);
     - hız, yükseklik ve ToF 0,1'lik adımla verilir;
+    - gövdenin kuzeyi haritanınkinden 78° ayrı (`BODY_NORTH_DEG`; 2026-12-19): `att` ve `vel` ona göre gelir, gerçek
+      drone'daki gibi ([ILETISIM](ILETISIM.md), "İki kuzey"). Önceden ikisi aynıydı; gövdenin yönüne güvenen otopilot
+      burada kusursuz, gerçekte hedefin 78° yanına uçuyordu. Eski hata geri konunca keşif testi artık kalıyor (drone
+      başlangıcın 2,1 m uzağına dönüyor);
     - ToF algılayıcısı kameranın 2,3 cm altında (gerçek drone'da ölçüldü, `TOF_OFFSET_M`; 2026-12-16'ya dek kameranın
       tam altındaydı ve ölçek bu farkı boşuna ekliyordu);
     - ToF 8 m'den uzakta ölçmez;

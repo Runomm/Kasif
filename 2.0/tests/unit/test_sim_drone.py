@@ -114,19 +114,19 @@ def test_landing_and_takeoff_follow_the_ground_below() -> None:
 
 def test_telemetry_is_a_valid_bridge_message() -> None:
     """Sözleşme: köprünün telem mesajı gibi; protocol.telemetry onu kabul eder. Hız ve yükseklik 0,1 adımlı; ToF
-    menzil dışında yok."""
+    menzil dışında yok. Gövdenin kuzeyi gimbalinkinden ayrı (gerçek drone'daki gibi)."""
     d = sim.Drone(np.array([0.0, 0.0, -1.2]), yaw_deg=30.0)
     d.virtual_stick = True
     fly(d, 1.0, (0.5, 0.0, 0.0, 10.0))
     message = d.telemetry(1234.0, below=1.23)
     sample = protocol.telemetry(message)
     assert sample.t == 1234.0
+    assert sample.heading == pytest.approx(d.yaw_deg, abs=0.01)  # haritanın yönü gimbalden
     assert sample.attitude is not None
-    assert sample.attitude[2] == pytest.approx(d.yaw_deg, abs=0.01)
-    assert sample.gimbal is not None
-    assert sample.gimbal[2] == pytest.approx(d.yaw_deg, abs=0.01)
+    assert sample.attitude[2] == pytest.approx(d.yaw_deg + sim.BODY_NORTH_DEG, abs=0.01)  # gövdenin kuzeyi ayrı
+    assert all(round(v * 10) == pytest.approx(v * 10) for v in message["vel"])
     assert sample.velocity is not None
-    assert all(round(v * 10) == pytest.approx(v * 10) for v in sample.velocity)
+    assert np.allclose(sample.velocity, d.velocity, atol=0.08)  # okununca haritanın eksenlerinde (0,1'lik adım kadar)
     assert sample.tof == pytest.approx(1.2)
     assert sample.altitude == pytest.approx(0.0)
     assert d.telemetry(0.0, below=9.0)["tof"] is None

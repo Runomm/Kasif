@@ -34,6 +34,9 @@ LANDED_M = 0.05  # yere bu kadar yaklaşınca indi
 PARKED_M = 0.04  # yerde duran drone'un kamerası yerden bu kadar yukarıda (LANDED_M'nin altında: inmiş sayılır)
 BATTERY_S = 30 * 60.0  # dolu pil bu kadar uçuşta biter
 TOF_MAX_M = 8.0  # ToF'un menzili (bundan uzaksa ölçüm yok)
+BODY_NORTH_DEG = 78.0  # gövdenin kuzeyi haritanınkinden (gimbalinkinden) bu kadar ayrı: gerçekte her uçuşta başka, ilk
+# gerçek uçuşta 78° (ILETISIM, "İki kuzey"). İkisi aynıyken gövdenin yönüne güvenen otopilot burada kusursuz, gerçekte
+# hedefin yanına uçuyordu
 SENSOR_STEP = 0.1  # DJI hızı, yüksekliği ve ToF'u 0,1'lik adımla verir
 GRAVITY = 9.81
 
@@ -149,16 +152,19 @@ class Drone:
         pitch = -math.degrees(math.atan2(forward, GRAVITY))  # öne hızlanırken burun aşağı
         roll = math.degrees(math.atan2(right, GRAVITY))
         stamp = round(t_ms)
+        north, east, down = self.velocity
+        turn = math.radians(BODY_NORTH_DEG)  # DJI hızı gövdenin kuzeyine göre verir
+        speed = (north * math.cos(turn) - east * math.sin(turn), north * math.sin(turn) + east * math.cos(turn), down)
         height = float(self.start[2] - self.position[2]) + baro_drift_m
         return {
             "type": "telem",
             "t": stamp,
-            "att": [round(roll, 2), round(pitch, 2), round(self.yaw_deg, 2)],
+            "att": [round(roll, 2), round(pitch, 2), round(_wrap(self.yaw_deg + BODY_NORTH_DEG), 2)],
             "att_t": stamp,
             "gimbal": [0.0, round(self.gimbal_deg, 2), round(self.yaw_deg, 2)],
             "gimbal_t": stamp,
             "flying": self.flying,
-            "vel": [_step(v) for v in self.velocity],
+            "vel": [_step(v) for v in speed],
             "alt": _step(height),
             # ToF algılayıcısı kameranın TOF_OFFSET_M altında (gerçek drone'da ölçüldü; ölçek bunu ekler)
             "tof": None if below is None or below > TOF_MAX_M else _step(below - TOF_OFFSET_M),
