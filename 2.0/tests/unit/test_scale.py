@@ -49,6 +49,22 @@ def test_floor_is_the_lowest_crowded_level_not_a_table() -> None:
     assert floor_of(pose, table=0.7) == pytest.approx(1.6, abs=0.01)
 
 
+def test_a_table_top_with_lower_surfaces_in_view_is_not_the_floor() -> None:
+    """Kadrajı masa doldurur, zemin yalnız kenarda (kalabalık düzey sayılmayacak kadar az) görünürse en alçak kalabalık
+    düzey masadır: düzlemin altında bir yer göründüğü için ölçüm yok. İlk gerçek uçuşta (2026-12-18) böyle ölçümler
+    ölçeği 1,62'ye şişirdi. Altında hiçbir yer görünmüyorsa (yalnız masa) ayırt edilemez: düzlem döner."""
+    intrinsics, size = camera()
+    pose = look_at(np.array([0.0, 0.0, 1.4]), np.array([0.9, 0.0, 0.0]))
+    u, v = np.meshgrid(np.arange(size[0]) + 0.5, np.arange(size[1]) + 0.5)
+    rays = np.stack([u, v, np.ones_like(u)], axis=-1) @ np.linalg.inv(intrinsics).T @ pose[:3, :3].T
+    table, floor = (0.7 - 1.4) / rays[..., 2], -1.4 / rays[..., 2]  # masa 0,7 m'de
+    edge = u > size[0] * 0.97  # masanın bittiği dar kenar
+    depth = np.where(edge, floor, table).astype(np.float32)
+    assert scale.floor_height(depth, intrinsics, pose[:3, :3], UP) is None
+    only = scale.floor_height(table.astype(np.float32), intrinsics, pose[:3, :3], UP)
+    assert only == pytest.approx(0.7, abs=0.01)
+
+
 def test_no_floor_when_looking_up() -> None:
     pose = look_at(np.array([0.0, 0.0, 1.0]), np.array([2.0, 0.0, 2.5]))
     assert floor_of(pose) is None

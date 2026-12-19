@@ -7,10 +7,12 @@ doğru ölçen ikinci bir cetvel. İkisi aynı şeyi (kameranın zemine yüksekl
 - Nested'in yüksekliği (floor_height): karenin derinliğinden noktalar çıkarılır, gimbalin yönüyle dünyaya döndürülür
   (kamera merkezde kalır). Yukarı bakan ve ufkun en az MIN_FLOOR_DEG altında görülen yüzeyler arasında en alçak
   kalabalık düzey zemindir. O düzeyin noktalarına bir düzlem uydurulur; kameranın yüksekliği düzleme dik uzaklıktır
-  ("halı yolu"; sahibinin kararı, 2026-12-17). Gimbalin eğimi yalnız noktaları seçer: birkaç derece kayık olsa da
-  uzaklık değişmez. Eskiden yükseklik gimbalin yukarısına izdüşümdü; video ile telemetri arasındaki farkın payı
-  bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin 1,2 m'de ~5 cm kısa çıkıyordu (simülasyon, 2026-12-17). Zemin
-  yeterince görünmüyorsa ölçüm yok.
+  ("halı yolu"; sahibinin kararı, 2026-12-17). Düzlemin altında görünen bir yer varsa o düzlem zemin değil eşyadır
+  (masa): ölçüm yok. İlk gerçek uçuşta (2026-12-18) durağa giderken kamera masaları gördü, "zemin" ToF'un yarısı
+  çıktı, taşınan ölçek dört karede 1,06'dan 1,62'ye şişti ve harita %40 kaydı. Gimbalin eğimi yalnız noktaları seçer:
+  birkaç derece kayık olsa da uzaklık değişmez. Eskiden yükseklik gimbalin yukarısına izdüşümdü; video ile telemetri
+  arasındaki farkın payı bilinmezken gimbal eğilince eğim ~2° kayıyor, zemin 1,2 m'de ~5 cm kısa çıkıyordu
+  (simülasyon, 2026-12-17). Zemin yeterince görünmüyorsa ölçüm yok.
 - ToF'un yüksekliği: ToF + TOF_OFFSET_M (algılayıcı kameradan biraz aşağıda).
 - Oran (Scale.add) yalnız güvenilir anda alınır: ToF geçerli ve menzil içinde; altta eşya yok. Eşyayı iki tanık söyler:
   ToF'un barometreye göre farkı zemindeki değerinden sıçradıysa, ya da Nested'in zemini (o anki ölçekle) ToF'u
@@ -59,6 +61,8 @@ WIDE_M = 0.15  # zemin düzlemi önce bulunan düzeyin bu kadar çevresindeki no
 # zemin düzeyden ayrılır, dar bant onu keserdi
 TIGHT_M = 0.03  # ... sonra düzleme bu kadar yakın noktalarla yeniden (eşyanın kenarı ve gürültü dışarıda)
 MIN_BELOW_M = 0.2  # zemin kameradan en az bu kadar aşağıda aranır
+LOWER_M, LOWER_SHARE = 0.15, 0.01  # bulunan düzlemin bu kadar altında noktaların bu payı görünüyorsa düzlem eşyadır:
+# ilk gerçek uçuşta (351 anahtar kare) masalarda pay %6–18, gerçek zeminde %0,00 (145 ölçümün %98'i)
 MIN_FLOOR_DEG = 20.0  # zemin noktası ufkun en az bu kadar altında görülmeli: D uçuşunda kamera 2,2 m'de ileri
 # bakarken zemin 6 m'den ötede yatık görünüyordu, Nested onu kısa buldu, ölçek 1,42 çıktı (doğrusu ~1,08); aşağı bakışta
 # (C) doğru
@@ -143,7 +147,12 @@ def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floa
     center, normal = _plane(chosen)
     if abs(normal @ world_up) < np.cos(np.radians(FLAT_DEG)):  # düzlem yatay değil: zemin değil
         return None
-    return float(abs(center @ normal))  # kameranın (merkez) düzleme dik uzaklığı
+    distance = float(abs(center @ normal))  # kameranın (merkez) düzleme dik uzaklığı
+    seen = points[::3, ::3][valid[::3, ::3]]  # her yönde yüzey (duvar, masa altı) sayılır; dokuzda biri yeter
+    height = seen @ world_up
+    across_m = np.linalg.norm(seen - height[:, None] * world_up, axis=1)
+    lower = (height < -distance - LOWER_M) & (np.degrees(np.arctan2(-height, across_m)) >= MIN_FLOOR_DEG)
+    return None if np.mean(lower) > LOWER_SHARE else distance  # daha aşağısı görünüyor: bu düzlem eşya
 
 
 def _plane(points: Floats) -> tuple[Floats, Floats]:
