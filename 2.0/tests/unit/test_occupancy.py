@@ -43,10 +43,10 @@ def test_a_frame_marks_free_surface_and_leaves_the_rest_unknown() -> None:
 
 def test_new_looks_clear_a_wrong_wall_by_their_share() -> None:
     """Uzaktan yanlış dolu çizilen yer, arkası görüldükçe silinir (sahibinin kararı, 2026-12-18): yüzey oyunun payı
-    OCCUPIED_SHARE'in (0,3) altına inince boş. Bir yüzey oyu iki boş oya dayanır (1/3), üçüncüde silinir (1/4)."""
+    OCCUPIED_SHARE'i (0,2) geçmeyince boş. Bir yüzey oyu üç boş oya dayanır (1/4), dördüncüde silinir (1/5)."""
     space = Occupancy()
     space.add(0, wall(2.0), CAMERA, looking_north())
-    for count, expected in ((1, OCCUPIED), (2, OCCUPIED), (3, FREE)):
+    for count, expected in ((1, OCCUPIED), (2, OCCUPIED), (3, OCCUPIED), (4, FREE)):
         space.add(count, wall(4.0), CAMERA, looking_north())
         assert space.view().state(north(2.0))[0] == expected
     assert space.view().state(north(4.0))[0] == OCCUPIED

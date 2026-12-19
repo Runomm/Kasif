@@ -60,4 +60,5 @@ def test_every_packet_is_a_whole_frame_and_none_is_lost(recordings: list[recordi
             ("1345 ms boşluk ve ardından I-kare değil", 17),
         ],
         "20261202_195329_024": [("1346 ms boşluk ve ardından I-kare değil", 13)],
+        "20261218_220456_970": [("3992 ms boşluk ve ardından I-kare değil", 6)],  # ilk gerçek otonom uçuş
     }

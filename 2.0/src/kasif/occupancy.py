@@ -43,7 +43,8 @@ BLOCK = 16  # bloğun bir kenarındaki kutu (1,28 m): yalnız görülen yerde bl
 TRUNCATION_M = TRUNCATION_VOXELS * VOXEL_M  # yüzeyin iki yanında "dolu" sayılan pay: yüzey haritasındakiyle aynı
 OPEN_M = 4.0  # MAX_DEPTH_M'den uzak yüzeye giden ışın buraya kadar boş oyu verir (sahibinin onayı, 2026-12-14, soru 9)
 STRIDE = 4  # derinliğin her bu kadar pikselinden biri: 6 m'de 6 cm, kutudan sık
-OCCUPIED_SHARE = 0.3  # yüzey oylarının payı bunu geçerse kutu dolu
+OCCUPIED_SHARE = 0.2  # yüzey oylarının payı bunu geçerse kutu dolu. Gerçek değerli 9 dizide cismi boş sanma %1,9'dan
+# %2,7'ye çıkarken uzak sahte engel %15,8'den %9,9'a iner; 0,3'te %3,5 ve %7,7 (DOLULUK, "Pay")
 REACH_M = 1.0  # engel bu kadar uzağa kadar aranır; ötesi sonsuz
 POCKET_M, POCKET_UP_M = 0.5, 0.3  # kör cep. Yatayda: kameranın dikey görüşü (±20,5°) bu uzaklığa kadar, konum tutarken
 # ölçülen ±19 cm'lik iniş çıkışı kaplamıyor (ilk gerçek uçuş). Cepsiz, drone'un durduğu yerlerin %43'ünde her yön kapalı
