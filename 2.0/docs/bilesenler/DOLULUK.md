@@ -33,7 +33,8 @@ flowchart LR
 ## Nasıl çalışır
 
 1. **Oy** (`_vote`): karenin görüş alanındaki 8 cm'lik kutuların merkezi kameraya izdüşürülür, pikselinin derinliğiyle
-   karşılaştırılır. Yüzeyin 16 cm önünden 16 cm arkasına kadar "yüzey", daha önde "boş" oyu; arkası görülmez, oy yok.
+   karşılaştırılır. Derinlik önce karenin ölçek çarpanıyla çarpılır ([OLCEK_GRAFIGI](OLCEK_GRAFIGI.md)). Yüzeyin 8 cm
+   önünden 16 cm arkasına kadar "yüzey", daha önde "boş" oyu; arkası görülmez, oy yok.
    6 m'den uzak yüzey çizilmez ama ona giden ışın 4 m'ye kadar "boş" oyu verir (sahibinin onayı, 2026-12-14, soru 9).
 2. **Karar** (`_kinds`): yüzey oylarının payı %20'yi geçerse dolu; oyu varsa boş; yoksa bilinmiyor. Böylece uzaktan yanlış
    dolu çizilen yer yakından boş görüldükçe silinir (sahibinin kararı, 2026-12-18: kanepenin arkası). Eskiden 10 oydan
@@ -58,8 +59,9 @@ sanmak (tehlikeli) ve gerçek yüzeyden 0,3 m'den uzak boşluğu dolu sanmak (dr
 | Pay 0,3 | %3,5 | %7,7 | %73 |
 | Pay 0,5 | %8,1 | %3,6 | %80 |
 
-Tehlikeli hata daha pahalı olduğu için 0,3 değil 0,2 seçildi. İlk gerçek uçuşun haritalarında ikisi de drone'un geçtiği
-yerde sahte engel bırakmıyor.
+Tehlikeli hata daha pahalı olduğu için 0,3 değil 0,2 seçildi; sahibi onayladı (2026-12-19). İlk gerçek uçuşun
+haritalarında ikisi de drone'un geçtiği yerde sahte engel bırakmıyor. Bu iki tablo yalnız payın etkisidir; aynı gün
+eklenen iki yöntemle sayılar aşağıda, "Sahte engeli azaltmak".
 
 **%2,7 tehlikeli mi?** (sahibinin sorusu, 2026-12-19; `oda_hiz_20261219\pay_yakin.py`, aynı 9 dizi.) Emniyet tek kutuya değil
 uzaklığa bakar: en yakın dolu kutuya 25 cm kala durur, otopilot 35 cm kala yolu kapalı sayar. Bir cismin bir kutusu
@@ -76,12 +78,57 @@ Yani görünmez kalan cisim on binde 3'ten 5'e çıkıyor; buna karşılık saht
 Kalan risk ince cisimlerde: sandalye bacağı, kablo, cam. Işık yanlarından geçtiği için "boş" oyu toplarlar; bunu hiçbir
 pay çözmez (PLAN, "İnce engel testi").
 
-Uzak oyu az sayan ağırlıklar (1/z, 1/z²) denendi, yarar sağlamadı. Pay bir başlangıç değeri; sahibinin onayını bekliyor.
+### Sahte engeli azaltmak (2026-12-19)
+
+Sahibinin sorusu: "boş yer sahte engel yüzünden kapalı olma oranını daha ne kadar düşürebiliriz?" Önce nedeni arandı:
+sahte kutuların çoğu duvarların hemen önünde, duvarın ikinci bir kopyası gibi duruyordu. Nested aynı duvarı kareden kareye
+%3–15 farklı uzaklıkta görüyor. Buna iki yöntem bulundu, ikisi de kodda:
+
+1. **Ölçek grafiği** ([OLCEK_GRAFIGI](OLCEK_GRAFIGI.md)): kareler ortak gördükleri yüzeylere bakarak birbirine ayarlanır;
+   duvarın kopyaları üst üste biner.
+2. **İnce ön bant** (`FRONT_M`): yüzeyin önündeki "yüzey" payı 16 cm'den 8 cm'ye indi. Ölçülen yüzeyin 8–16 cm önü artık
+   boş oyu alır. Benzetme: duvarın önüne koyduğun emniyet şeridini daraltmak; duvarın yeri artık daha iyi bilindiği için
+   mümkün oldu.
+
+| Pay %20, 9 dizinin ortalaması | Eski kural | Gece onaylanan | + ölçek grafiği | + ince ön bant (**bugünkü**) |
+|---|---|---|---|---|
+| Boş yer sahte engel yüzünden kapalı | %44,1 | %32,3 | %26,1 | **%19,8** |
+| Kameranın geçtiği yer bile kapalı (orası kesin boş) | %12,6 | %1,9 | %2,3 | **%1,5** |
+| Boş yerin boş bilinen payı | %86,2 | %90,2 | %92,0 | **%93,3** |
+| Cismin bir noktası boş sanıldı | %1,9 | %2,7 | %2,4 | **%3,9** |
+| ... ve 25 cm yakınında dolu kutu da yok (asıl tehlike) | %0,03 | %0,05 | %0,02 | **%0,04** |
+| Görünmez kalan ince cisim | %0,03 | %0,08 | %0,08 | **%0,15** |
+
+Bedeli açık: ince ön bant cismin tek tek noktalarını daha çok kaçırıyor (%2,7 → %3,9). Asıl tehlike büyümüyor, çünkü
+komşu kutu duruyor ve emniyet kutuya değil uzaklığa bakıyor. İnce cisimde (sandalye bacağı) risk küçük ama ikiye katlandı.
+
+**Tatlı nokta %20–30.** Üç yöntem, %10'dan %60'a on bir payla denendi (`sato_20261219\egri.py`, `grafik.py`):
+
+![Payın altı ölçüye etkisi](../sunum/gorsel/doluluk_pay.svg)
+
+![Kazanç ve tehlike dengesi](../sunum/gorsel/doluluk_denge.svg)
+
+| Bugünkü yöntem | %10 | **%20** | %25 | %30 | %35 | %40 | %50 | %60 |
+|---|---|---|---|---|---|---|---|---|
+| Boş yer kapalı | %25,4 | **%19,8** | %18,3 | %17,5 | %15,9 | %14,9 | %11,5 | %10,9 |
+| 25 cm yakınında dolu yok | %0,03 | **%0,04** | %0,05 | %0,06 | %0,12 | %0,14 | %0,29 | %0,38 |
+| Görünmez ince cisim | %0,06 | **%0,15** | %0,20 | %0,20 | %0,47 | %0,59 | %1,12 | %1,58 |
+
+%30'a kadar tehlike hemen hemen düz gider, %35'te ikiye katlanır. %20'den %30'a çıkmanın kazancı yalnız 2,3 puan; bu yüzden
+onaylanan %20 duruyor, %30'un ötesi önerilmiyor.
+
+**Denenip bırakılanlar:** yakın bakışa öncelik ve uzak oyu az sayan ağırlıklar (1/z, 1/z²; yarar yok); cismin kenarındaki
+pikselleri atmak (sandalye bacakları kayboluyor); 4 m'den uzak yüzeyi saymamak (yarar yok); komşusundan az oy alan katmanı
+silmek (gerçek cisimleri de siliyor, cismin %15–36'sı boş sanılıyor); oyların TSDF gibi ortalaması (ince banda ek kazanç yok).
+
+Kalan %20'nin çoğu eşyaların ve duvarların çevresindeki 35 cm'lik şeritte: Nested'in karenin içindeki bükülmesinden. Tek
+çarpan onu düzeltemez.
 
 ## Önemli işlevler
 
-- `Occupancy.add`, `move`, `tidy`, `view`: yalnız harita iş parçacığı çağırır.
-- `View.state`, `View.clearance`, `View.obstacles`: her iş parçacığından.
+- `Occupancy.add`, `move`, `tidy`, `view`: yalnız harita iş parçacığı çağırır. `factor(kare)`: karenin ölçek çarpanı.
+- `View.state`, `View.clearance`, `View.obstacles`: her iş parçacığından. `View.closest(noktalar)`: yüzey en yakın kaç
+  metreden görüldü (planlayıcının yüzey turu; [PLANLAYICI](PLANLAYICI.md)).
 - `clearance(points, shore, band)`: `shore` bilinen bölgenin kıyısını da engel sayar; `band` kıyıyı yalnız noktanın
   yüksekliğinin ±band'ında arar (emniyetin yol denetimi).
 
@@ -90,7 +137,8 @@ Uzak oyu az sayan ağırlıklar (1/z, 1/z²) denendi, yarar sağlamadı. Pay bir
 | Ad | Değer | Neden |
 |---|---|---|
 | `CELL_M`, `BLOCK` | 8 cm, 16 kutu | Emniyetin eşiklerine (25 ve 50 cm) yeterince ince; blok yalnız görülen yerde açılır |
-| `OCCUPIED_SHARE` | 0,2 | Yukarıdaki tablo |
+| `OCCUPIED_SHARE` | 0,2 | Yukarıdaki tablo (sahibinin onayı, 2026-12-19) |
+| `FRONT_M` | 8 cm | Yüzeyin önündeki "yüzey" payı; 16'dan indi ("Sahte engeli azaltmak") |
 | `OPEN_M` | 4 m | Uzak yüzeye giden ışının boş oyu |
 | `POCKET_M`, `POCKET_UP_M` | 0,5 m, 0,3 m | Kör cep: 0,5 m'ye kadar kameranın ±20,5°'lik dikey görüşü ±19 cm'lik iniş çıkışı kaplamıyor |
 | `REACH_M` | 1 m | Uzaklık buraya kadar aranır |
@@ -102,7 +150,8 @@ Geçersiz derinlik (0, nan) oy vermez. Haritada hiç kare yoksa her yer bilinmiy
 ## Testler
 
 `tests/unit/test_occupancy.py`: bir karenin boş, yüzey ve bilinmeyeni; yanlış duvarın paya göre silinmesi (3 boş oya
-dayanır, dördüncüde silinir); uzak ışın; kör cep ve cepteki gerçek duvar; yer düzelince birebir aynı harita; görünüşün
+dayanır, dördüncüde silinir); uzak ışın; kör cep ve cepteki gerçek duvar; aynı duvarı farklı uzaklıkta gören karelerin tek
+duvar çizmesi; yüzeyin en yakın kaç metreden görüldüğü; yer düzelince birebir aynı harita; görünüşün
 sonradan değişmemesi; uzaklığın doğrudan aramayla aynı olması (kıyılı, bantlı).
 
 ## 25010

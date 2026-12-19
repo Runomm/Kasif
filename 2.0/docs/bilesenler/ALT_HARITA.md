@@ -40,6 +40,8 @@ Benzetme: yapboz. Her parça birkaç anahtar karenin gördüğü yerin TSDF'idir
    (doğruluğun ortancası 25 cm'den 70 cm'ye; 2026-12-10). Yeniden kurma tembel: parça "eskidi" diye işaretlenir,
    üyelerinin yeni yerleri saklanır; parça ağ istenince bir kez kurulur. Her döngüde hemen kurmak,
    sık döngülü EuRoC dizisini iki kattan çok yavaşlatıyordu.
+   Her karenin derinliği, ölçek grafiğinin çarpanıyla çarpılarak işlenir ([OLCEK_GRAFIGI](OLCEK_GRAFIGI.md);
+   2026-12-19): ağ ile uçuş haritası aynı duvarı aynı yere çizer.
 4. **Uçuşun sorguları** (durum, engel, uzaklık) parçalardan değil, aynı karelerin oylarını tutan doluluk haritasından
    yanıtlanır ([DOLULUK](DOLULUK.md); 2026-12-19). Önceki yol parçaların kıyısını ve arama ağaçlarını her karede yeniden
    hesaplıyor, istasyonu 0,8–2 s bekletiyordu.

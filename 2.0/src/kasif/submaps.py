@@ -17,8 +17,9 @@ işlenmez. Tek parça haritada bu, bütün karelerin baştan işlenmesi demekti.
 - Uçuşun soruları (durum, engel, uzaklık) parçalardan değil, aynı karelerin oylarını tutan doluluk haritasından
   yanıtlanır (kasif.occupancy): parçaların kıyısını ve ağaçlarını her karede yeniden hesaplamak 0,8–2 s sürüyordu
   (2026-12-19).
-- Ağ, yüzey noktaları ve sarı alan "birleşik haritadan": bütün kareler güncel yerleriyle yeniden işlenir. Kareler
-  bunun için saklanır (derinlik 16 bit); sonuç, harita değişene kadar önbellekte.
+- Ağ, yüzey noktaları ve sarı alan "birleşik haritadan": bütün kareler güncel yerleriyle ve ölçek çarpanlarıyla
+  (kasif.scale_graph; doluluk haritasında) yeniden işlenir. Kareler bunun için saklanır (derinlik 16 bit); sonuç,
+  harita değişene kadar önbellekte.
 
 Zincirden harita (add): tek parça haritadaki gibi (Map.add). Şüpheli ve atlanan kare çizilmez; poses'ta olmayan kare
 (yeri bilinmeyen: poz grafiğine bağlı değil) girmez. Parçanın ilk karesinin derinliği çapa olduğu ilk pencereden."""
@@ -145,7 +146,7 @@ class Atlas:
             members = {}
             for frame in (f for f in self._frames if f.submap == index):
                 local = np.linalg.inv(submap.base) @ submap.pending[frame.id]
-                fresh.integrate(frame.depth.astype(np.float32), frame.intrinsics, local, frame.color, frame.weak)
+                fresh.integrate(self._scaled(frame), frame.intrinsics, local, frame.color, frame.weak)
                 members[frame.id] = local
             submap.map, submap.members, submap.pending = fresh, members, None
             self.rebuilt += 1
@@ -189,10 +190,13 @@ class Atlas:
             for frame in self._frames:
                 submap = self.submaps[frame.submap]
                 pose = submap.base @ submap.members[frame.id]
-                depth = frame.depth.astype(np.float32)
-                whole.integrate(depth, frame.intrinsics, pose, frame.color, frame.weak)
+                whole.integrate(self._scaled(frame), frame.intrinsics, pose, frame.color, frame.weak)
             self._fused = whole
         return self._fused
+
+    def _scaled(self, frame: _Frame) -> Floats32:
+        """Saklanan derinlik, karenin güncel ölçek çarpanıyla."""
+        return frame.depth.astype(np.float32) * np.float32(self._space.factor(frame.id))
 
     def mesh(self, seen: int = MIN_SEEN) -> o3d.geometry.TriangleMesh:
         """Haritanın yüzeyi, üçgen ağı olarak (birleşik haritadan)."""
@@ -233,14 +237,15 @@ class Atlas:
             current = Submap(pose.copy(), fresh, segment)
             self.submaps.append(current)
         local = np.linalg.inv(current.base) @ pose
-        current.map.integrate(depth, intrinsics, local, image, weak)
+        self._space.add(frame, depth, intrinsics, pose)
+        scaled = depth * np.float32(self._space.factor(frame))
+        current.map.integrate(scaled, intrinsics, local, image, weak)
         current.members[frame] = local
         color: Image | None = None
         if image is not None:
             color = cv2.resize(image, depth.shape[::-1], interpolation=cv2.INTER_AREA).astype(np.uint8)
         stored = np.where(np.isfinite(depth), depth, 0).astype(np.float16)
         self._frames.append(_Frame(frame, len(self.submaps) - 1, stored, intrinsics, color, weak))
-        self._space.add(frame, depth, intrinsics, pose)
         self._fused = None
 
 

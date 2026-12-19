@@ -76,26 +76,49 @@ def test_the_drone_is_not_locked_in_its_own_blind_spot() -> None:
 
 
 def test_corrected_poses_move_the_votes_exactly() -> None:
-    """Döngü karelerin yerini düzeltince oylar taşınır: sonuç, yeni yerlerle baştan kurulan haritayla birebir aynı.
-    Taşıma parça parça yapılabilir; küçük düzeltme (MOVED_M) ve geri alınan düzeltme sıraya girmez."""
+    """Döngü karelerin yerini düzeltince oylar taşınır, ölçekler yeniden karşılaştırılır: sonuç, yeni yerlerle baştan
+    kurulan haritayla birebir aynı. İş parça parça yapılabilir; geri alınan düzeltme haritayı değiştirmez."""
+
+    def filled(space: Occupancy) -> dict[occupancy.Key, np.ndarray]:
+        return {key: votes for key, votes in space.view().blocks.items() if votes.any()}
+
+    def same(a: dict[occupancy.Key, np.ndarray], b: dict[occupancy.Key, np.ndarray]) -> bool:
+        return a.keys() == b.keys() and all(np.array_equal(votes, b[key]) for key, votes in a.items())
+
     old = {i: looking_north(0.1 * i) for i in range(4)}
     new = {i: looking_north(0.1 * i + (0.01 if i == 0 else 0.2), 0.1) if i else looking_north(0.01) for i in old}
     space = Occupancy()
     for i, pose in old.items():
         space.add(i, wall(3.0 - 0.1 * i), CAMERA, pose)
+    before = filled(space)
     space.move(new)
     assert space.stale
     space.move(old)
-    assert not space.stale
+    assert not space.tidy()
+    assert same(filled(space), before)
     space.move(new)
-    assert space.tidy(1)  # üç kare oynadı: ikisi kaldı
+    assert space.tidy(1)  # adım adım
     assert not space.tidy()
     fresh = Occupancy()
     for i in old:
-        fresh.add(i, wall(3.0 - 0.1 * i), CAMERA, new[i] if i else old[i])
-    ours = {key: votes for key, votes in space.view().blocks.items() if votes.any()}
-    assert ours.keys() == fresh.view().blocks.keys()
-    assert all(np.array_equal(votes, fresh.view().blocks[key]) for key, votes in ours.items())
+        fresh.add(i, wall(3.0 - 0.1 * i), CAMERA, new[i] if i else old[i])  # ilk karenin düzeltmesi MOVED_M'den küçük
+    assert not fresh.tidy()
+    assert same(filled(space), filled(fresh))
+
+
+def test_frames_that_disagree_on_a_wall_draw_one_wall() -> None:
+    """Nested aynı duvarı kareden kareye farklı uzaklıkta görür (3,0 ve 3,3 m): ölçek grafiği kareleri uzlaştırır,
+    duvarın önünde ikinci bir kopya kalmaz."""
+    space = Occupancy()
+    for i in range(6):
+        space.add(i, wall(3.0 if i % 2 else 3.3), CAMERA, looking_north(0.0, 0.05 * i))
+    assert not space.tidy()
+    assert [space.factor(i) for i in (0, 1)] == pytest.approx([0.95, 1.05], abs=0.015)
+    assert space.factor(99) == 1.0
+    line = north(*np.arange(2.5, 3.6, CELL_M))
+    solid = line[space.view().state(line) == OCCUPIED][:, 0]
+    assert solid.min() > 3.0
+    assert len(solid) <= 5
 
 
 def test_a_view_does_not_change_afterwards() -> None:
@@ -138,6 +161,18 @@ def test_clearance_matches_a_direct_search() -> None:
             expected[k] = direct(np.vstack([solid, level]) if shore else solid, points[k])
         assert view.clearance(points, shore=shore, band=band) == pytest.approx(expected, abs=1e-9)
     assert math.isinf(view.clearance(north(1.0), shore=False)[0])
+
+
+def test_closest_look_at_a_surface() -> None:
+    """Yüzeyin en yakın kaç metreden görüldüğü: uzaktaki bakıştan sonra yakından bakılınca küçülür; yüzey olmayan ve
+    hiç görülmeyen yerde sonsuz."""
+    space = Occupancy()
+    space.add(0, wall(5.0), CAMERA, looking_north())
+    assert space.view().closest(north(5.0))[0] == pytest.approx(5.0, abs=0.01)
+    space.add(1, wall(2.0), CAMERA, looking_north(3.0))
+    seen = space.view().closest(np.vstack([north(5.0, 4.0), [[0.0, 9.0, 0.0]]]))
+    assert seen[0] == pytest.approx(2.0, abs=0.01)
+    assert np.isinf(seen[1:]).all()
 
 
 def test_empty_map_is_unknown_everywhere() -> None:

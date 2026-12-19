@@ -109,7 +109,9 @@ girer: drone'un eline geçen harita) ve **ölçekli** (`map_sim3`; yalnız şeki
 
 **Boş alan ve engel mesafesi** (`space_*`, `clear_*`; `datasets.truth_map`, `mapping.compare_space`,
 `mapping.compare_clearance`): gerçek derinlikle, haritanın küpüyle (4 cm) bir gerçek harita daha kurulur; onun durumu
-bilinen küplerinin merkezleri haritaya çevrilip sorulur.
+bilinen küplerinin merkezleri haritaya çevrilip sorulur. Yüzeyin 8–16 cm önü iki ölçüye de girmez (`SOLID_TSDF`,
+2026-12-19): TSDF orayı kalın yüzey bandıyla "dolu" sayar ama orada cisim yok; uçuş haritasının bandı 8 cm'ye inince
+([DOLULUK](DOLULUK.md)) doğru "boş" cevabı hata sayılıyordu.
 
 - **Yanlış boş:** gerçekte dolu küplerin haritada boş görünen payı. Drone'u çarptıracak hata; en önemli ölçü.
 - **Boşun kesinliği:** haritanın boş dediklerinin gerçekte boş olanı. **Boşun tamlığı:** gerçek boşun haritada da boş

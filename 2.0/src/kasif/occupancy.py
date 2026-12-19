@@ -10,8 +10,10 @@ bölgenin kıyısı ve arama ağaçları her anahtar karede yeniden hesaplanıyo
 kapanınca 15 s'yi aşıyordu. İlk gerçek uçuşta (2026-12-18) bu süre boyunca görüntü de çubuk komutu da bekledi.
 
 - Oy (_vote): karenin görüş alanındaki kutuların merkezi kameraya izdüşürülür, pikselinin derinliğiyle karşılaştırılır.
-  Yüzeyin TRUNCATION_M önünden arkasına kadar "yüzey", daha önde "boş"; arkası görülmez, oy almaz. MAX_DEPTH_M'den uzak
-  yüzeye giden ışın OPEN_M'ye kadar boş oyu verir.
+  Yüzeyin FRONT_M önünden TRUNCATION_M arkasına kadar "yüzey", daha önde "boş"; arkası görülmez, oy almaz.
+  MAX_DEPTH_M'den uzak yüzeye giden ışın OPEN_M'ye kadar boş oyu verir.
+- Ölçek (kasif.scale_graph): kareler aynı duvarı farklı uzaklıkta görüyor; derinlikler ortak yüzeylerden birbirine
+  ayarlanır, oylar ayarlı derinlikle verilir. Çarpanı değişen karenin oyları, yeri düzelen kareninki gibi yenilenir.
 - Kör cep (_pocket): kamera kendi bulunduğu yeri, hemen üstünü ve altını göremez. Drone orada asılı durduğuna göre orası
   boştur: karenin çevresindeki (POCKET_M, POCKET_UP_M) oysuz kutular boş sayılır. Önceden bilinmiyor kalıyordu: ilk
   gerçek uçuşta (2026-12-18) planlayıcı drone'un yerinden çıkacak yol bulamadı, emniyet de kalkışta cebin kıyısını
@@ -34,13 +36,15 @@ from scipy.spatial import cKDTree
 
 from kasif.engine import Floats, Floats32
 from kasif.mapping import FREE, MAX_DEPTH_M, OCCUPIED, TRUNCATION_VOXELS, UNKNOWN, VOXEL_M, _key
+from kasif.scale_graph import ScaleGraph
 
 Votes = npt.NDArray[np.int32]  # (BLOCK, BLOCK, BLOCK, 3): yüzey oyları, boş oyları, kör cebinde olduğu kareler
 Key = tuple[int, int, int]
 
 CELL_M = 0.08  # kutunun kenarı
 BLOCK = 16  # bloğun bir kenarındaki kutu (1,28 m): yalnız görülen yerde blok açılır
-TRUNCATION_M = TRUNCATION_VOXELS * VOXEL_M  # yüzeyin iki yanında "dolu" sayılan pay: yüzey haritasındakiyle aynı
+TRUNCATION_M = TRUNCATION_VOXELS * VOXEL_M  # yüzeyin arkasında "dolu" sayılan pay: yüzey haritasındakiyle aynı
+FRONT_M = 0.08  # ... önünde: bir kutu. 16 cm'ken duvarın önü sahte engeldi (DOLULUK, "Sahte engeli azaltmak")
 OPEN_M = 4.0  # MAX_DEPTH_M'den uzak yüzeye giden ışın buraya kadar boş oyu verir (sahibinin onayı, 2026-12-14, soru 9)
 STRIDE = 4  # derinliğin her bu kadar pikselinden biri: 6 m'de 6 cm, kutudan sık
 OCCUPIED_SHARE = 0.2  # yüzey oylarının payı bunu geçerse kutu dolu. Gerçek değerli 9 dizide cismi boş sanma %1,9'dan
@@ -62,6 +66,7 @@ class _Frame:
     depth: Floats32
     intrinsics: Floats
     pose: Floats  # kameradan dünyaya
+    factor: float = 1.0  # derinliğin çarpanı (ölçek grafiği)
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,7 @@ class View:
 
     blocks: Mapping[Key, Votes]
     share: float = OCCUPIED_SHARE
+    looks: tuple[tuple[Floats32, Floats, Floats, float], ...] = ()  # kareler: derinlik, kamera, poz, çarpan
 
     def state(self, points: Floats) -> npt.NDArray[np.int8]:
         """Noktaların kutusunun durumu: UNKNOWN, FREE ya da OCCUPIED."""
@@ -109,6 +115,24 @@ class View:
         out[free] = best
         return out
 
+    def closest(self, points: Floats) -> Floats:
+        """Noktadaki yüzey en yakın kaç metreden görüldü (kameranın bakış ekseninde); hiç görülmediyse sonsuz. Yakından
+        görülen yüzey daha doğrudur (otopilotun yüzey turu; kasif.planner)."""
+        points = np.asarray(points, np.float64).reshape(-1, 3)
+        out = np.full(len(points), math.inf)
+        for depth, k, pose, factor in self.looks:
+            camera = (points - pose[:3, 3]) @ pose[:3, :3]
+            z = camera[:, 2]
+            ahead = np.flatnonzero((z > CELL_M) & (z < np.minimum(out, MAX_DEPTH_M)))
+            u = np.rint(camera[ahead, 0] / z[ahead] * k[0, 0] + k[0, 2]).astype(np.int64)
+            v = np.rint(camera[ahead, 1] / z[ahead] * k[1, 1] + k[1, 2]).astype(np.int64)
+            inside = (u >= 0) & (u < depth.shape[1]) & (v >= 0) & (v < depth.shape[0])
+            ahead = ahead[inside]
+            seen = depth[v[inside], u[inside]].astype(np.float64) * factor
+            hit = ahead[(seen > 0.0) & (np.abs(seen - z[ahead]) <= TRUNCATION_M)]
+            out[hit] = z[hit]
+        return out
+
     def obstacles(self) -> Floats:
         """Dolu kutuların merkezleri (N, 3)."""
         found = [np.zeros((0, 3))]
@@ -143,7 +167,9 @@ class Occupancy:
         self.share = share
         self._blocks: dict[Key, Votes] = {}
         self._frames: dict[int, _Frame] = {}
-        self._stale: dict[int, Floats] = {}  # yeri düzelen ama oyları daha yenilenmemiş kareler: yeni yerleri
+        self._scales = ScaleGraph()
+        self._stale: dict[int, tuple[Floats, float]] = {}  # yeri ya da çarpanı değişen ama oyları daha yenilenmemiş
+        # kareler: yeni yerleri ve çarpanları
 
     def add(self, frame: int, depth: Floats32, intrinsics: Floats, pose: Floats) -> None:
         """Karenin oylarını verir. depth: (h, w), m, optik eksen boyunca; geçersiz yerde 0 ya da nan. intrinsics:
@@ -155,36 +181,72 @@ class Occupancy:
         k[:2, 2] -= STRIDE // 2  # alınan ilk piksel
         k[:2] /= STRIDE
         self._frames[frame] = _Frame(small, k, pose.copy())
+        self._scales.add(frame, small, k, pose.copy())
+        self._rescale(fresh=frame)
         self._vote(self._frames[frame], 1)
 
     def move(self, poses: Mapping[int, Floats]) -> None:
         """Poz grafiği kareleri oynattı: yeri MOVED_M ya da MOVED_DEG'den çok değişenler sıraya girer (tidy yeniler)."""
+        moved = {}
         for number, frame in self._frames.items():
             new = poses.get(number)
             if new is None:
                 continue
-            if _apart(frame.pose, new):
-                self._stale[number] = new.copy()
-            else:
-                self._stale.pop(number, None)
+            pose, factor = self._stale.pop(number, (frame.pose, frame.factor))
+            target = new.copy() if _apart(frame.pose, new) else frame.pose
+            if target is not pose:
+                moved[number] = target
+            self._want(number, target, factor)
+        self._scales.move(moved)
 
     def tidy(self, limit: int | None = None) -> bool:
-        """Sıradaki karelerin oylarını yeni yerlerine taşır (en çok limit kare, yenilerden eskiye). Kalan varsa True."""
-        for number in sorted(self._stale, reverse=True)[:limit]:
+        """Boş vakitte yapılacak işler (en çok limit adım): yeri düzelen karelerin ölçeği yeniden karşılaştırılır, sonra
+        oyları yeni yerlerinde ve çarpanlarıyla yeniden verilir (yenilerden eskiye). Kalan varsa True."""
+        steps = 0
+        while self.stale and (limit is None or steps < limit):
+            steps += 1
+            if self._scales.loose:
+                self._scales.match()
+                if not self._scales.loose:
+                    self._rescale()
+                continue
+            number = max(self._stale)
             frame = self._frames[number]
             self._vote(frame, -1)
-            frame.pose = self._stale.pop(number)
+            frame.pose, frame.factor = self._stale.pop(number)
             self._vote(frame, 1)
-        return bool(self._stale)
+        return self.stale
+
+    def factor(self, frame: int) -> float:
+        """Karenin derinliğinin güncel çarpanı (ölçek grafiği); haritada olmayan karede 1."""
+        if frame in self._stale:
+            return self._stale[frame][1]
+        return self._frames[frame].factor if frame in self._frames else 1.0
+
+    def _rescale(self, fresh: int | None = None) -> None:
+        """Ölçek grafiğini çözer: yeni karenin (fresh; daha oy vermedi) çarpanı hemen, ötekilerinki sırayla (tidy)."""
+        for number, factor in self._scales.factors().items():
+            frame = self._frames[number]
+            if number == fresh:
+                frame.factor = factor
+            else:
+                self._want(number, self._stale.pop(number, (frame.pose, 1.0))[0], factor)
+
+    def _want(self, number: int, pose: Floats, factor: float) -> None:
+        """Karenin olması gereken yeri ve çarpanı; oylarının verildiğinden farklıysa sıraya girer."""
+        frame = self._frames[number]
+        if pose is not frame.pose or factor != frame.factor:
+            self._stale[number] = (pose, factor)
 
     def view(self) -> View:
         """Haritanın şimdiki hâli; sonraki değişiklikler onu etkilemez (değişen blok kopyalanır)."""
-        return View(dict(self._blocks), self.share)
+        looks = tuple((f.depth, f.intrinsics, f.pose, f.factor) for f in self._frames.values())
+        return View(dict(self._blocks), self.share, looks)
 
     @property
     def stale(self) -> bool:
-        """Oyları yeni yerine taşınmayı bekleyen kare var mı."""
-        return bool(self._stale)
+        """Boş vakti bekleyen iş var mı: yeniden karşılaştırma ya da oy yenileme."""
+        return bool(self._stale) or self._scales.loose
 
     def _change(self, key: Key, votes: Votes) -> None:
         """Bloğa oy ekler; okuyanların elindeki blok değişmesin diye kopyasına."""
@@ -208,11 +270,11 @@ class Occupancy:
     def _vote(self, frame: _Frame, sign: int) -> None:
         """Karenin oylarını ekler (sign = 1) ya da çıkarır (−1): aynı yerde aynı oylar çıkar, toplam tam döner."""
         self._pocket(frame, sign)
-        depth, k = frame.depth, frame.intrinsics
+        depth, k = frame.depth * np.float32(frame.factor), frame.intrinsics
         if not (depth > 0).any():
             return
         far = min(float(depth.max()), MAX_DEPTH_M) + TRUNCATION_M
-        keys = _blocks_in_view(frame, far)
+        keys = _blocks_in_view(frame, far)  # geçen ışın TRUNCATION_M arkaya dek oy verir
         if not len(keys):
             return
         rotation, origin = frame.pose[:3, :3], frame.pose[:3, 3]
@@ -230,8 +292,8 @@ class Occupancy:
         seen[inside] = depth[v[inside], u[inside]]
         gap = seen - z
         near = (seen > 0) & (seen <= MAX_DEPTH_M)
-        hit = near & (np.abs(gap) <= TRUNCATION_M)
-        clear = (near & (gap > TRUNCATION_M)) | ((seen > MAX_DEPTH_M) & (z <= OPEN_M))
+        hit = near & (gap >= -TRUNCATION_M) & (gap <= FRONT_M)
+        clear = (near & (gap > FRONT_M)) | ((seen > MAX_DEPTH_M) & (z <= OPEN_M))
         touched = (hit | clear).any(axis=1)
         for index in np.flatnonzero(touched):
             votes = np.zeros_like(EMPTY)

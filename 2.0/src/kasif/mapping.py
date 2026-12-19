@@ -51,6 +51,7 @@ BLOCK = 8  # bloğun bir kenarındaki küp
 BLOCKS = 20_000  # başlangıçta ayrılan blok yeri (gerekince büyür)
 GRAY = 0.5  # renksiz karede küplerin rengi
 FREE_TSDF = 0.99  # TSDF'i bundan büyük görülmüş küp boştur (yüzeyden en az kesme payı kadar önde)
+SOLID_TSDF = 0.5  # karşılaştırmada gerçeğin dolusu: yüzeyin en çok yarım kesme payı (8 cm) önü ve arkası
 RAY_STRIDE = 8  # boşluk için her bu kadar pikselden bir ışın (4 cm'lik küpte 6 m'de ışınlar arası ~13 cm, blok 32 cm)
 UNKNOWN, FREE, OCCUPIED = 0, 1, 2  # küpün durumu
 SIDES = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]])  # altı komşu
@@ -324,13 +325,15 @@ def save_points(points: Floats, path: Path) -> None:
 def compare_space(ours: Space, truth: Map, to_ours: Floats, samples: int = 200_000) -> dict[str, float]:
     """Boş ve dolu alanın karşılaştırılması (4b). Gerçek haritanın durumu bilinen küplerinden (en çok samples tanesi,
     eşit aralıkla) merkezleri haritanın koordinatına çevrilir (to_ours: 4 × 4, gerçekten haritaya; ölçekli olabilir) ve
-    haritada sorulur. Sonuç: yanlış boş (gerçekte dolu küplerin haritada boş görünen payı: drone'u çarptıracak hata),
-    boşun kesinliği (haritanın boş dediklerinin gerçekte boş olanı), boşun tamlığı (gerçek boşun haritada boş görünen
-    payı) ve bilinmeyen (gerçeği bilinen küplerin haritada bilinmeyen payı)."""
+    haritada sorulur. Yüzeyin hemen önü (SOLID_TSDF ile FREE_TSDF arası, 8–16 cm) hava ama duvarın dibidir: iki
+    cevap da doğru sayılır. Sonuç: yanlış boş (gerçekte dolu küplerin haritada boş görünen payı: drone'u çarptıracak
+    hata), boşun kesinliği (haritanın boş dediklerinin gerçekte boş olanı), boşun tamlığı (gerçek boşun haritada boş
+    görünen payı) ve bilinmeyen (gerçeği bilinen küplerin haritada bilinmeyen payı)."""
     keys, tsdf, weight = truth._voxels()
     known = np.flatnonzero(weight > 0)
     known = known[np.linspace(0, len(known) - 1, min(samples, len(known))).astype(int)] if len(known) else known
-    real = np.where(tsdf[known] >= FREE_TSDF, FREE, OCCUPIED)
+    value = tsdf[known]
+    real = np.select([value >= FREE_TSDF, value < SOLID_TSDF], [FREE, OCCUPIED], UNKNOWN)
     seen = ours.state(transformed(_cells(keys[known]).astype(np.float64) * truth.voxel, to_ours))
     nan = float("nan")
 
@@ -339,7 +342,7 @@ def compare_space(ours: Space, truth: Map, to_ours: Floats, samples: int = 200_0
 
     return {
         "false_free": share(seen == FREE, real == OCCUPIED),
-        "free_precision": share(real == FREE, seen == FREE),
+        "free_precision": share(real == FREE, (seen == FREE) & (real != UNKNOWN)),
         "free_recall": share(seen == FREE, real == FREE),
         "unknown": share(seen == UNKNOWN, np.ones(len(real), bool)),
     }
