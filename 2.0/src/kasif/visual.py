@@ -29,6 +29,7 @@ import numpy.typing as npt
 
 from kasif import evaluation
 from kasif.graph import LOOP
+from kasif.occupancy import CELL_M
 from kasif.planner import BAND_M
 
 if TYPE_CHECKING:
@@ -40,7 +41,6 @@ Floats32 = npt.NDArray[np.float32]
 Image = npt.NDArray[np.uint8]
 Color = tuple[int, int, int]
 
-CELL_M = 0.1  # istasyonun engel hücresi (Station.overview)
 HIDDEN_M = 0.3  # gerçek yüzeyin bu kadar arkasındaki sanal duvar çizilmez
 NEAR_M, FAR_M = 0.2, 8.0  # izdüşürülen engellerin uzaklık aralığı
 COLOR_NEAR_M, COLOR_FAR_M = 0.5, 5.0  # renk ölçeğinin uçları: yakın kırmızı, uzak mavi
@@ -74,6 +74,11 @@ def transformed(points: Floats, transform: Floats) -> Floats:
     """Noktalar (N, 3) 4 × 4 dönüşümle."""
     out: Floats = np.asarray(points, np.float64).reshape(-1, 3) @ transform[:3, :3].T + transform[:3, 3]
     return out
+
+
+def cell_of(shot: Any) -> float:
+    """Yazılmış engel hücrelerinin boyu; 2026-12-19'dan önceki kayıtlarda 0,1 m (dosyada yazmıyordu)."""
+    return float(shot["cell"]) if "cell" in shot else 0.1
 
 
 def walls_in_view(
@@ -265,8 +270,6 @@ class DataRecorder:
     def frame(self, index: int, image: Image, truth: Floats, closer: Loops, atlas: Atlas, segments: int) -> None:
         """Bir anahtar kare işlendi: index (dizideki sırası), image (RGB), truth (gerçek poz), closer ve atlas
         (istasyonun poz grafiği ve haritası), segments (zincirin parçası)."""
-        from kasif.station import cells  # istasyonun üstten görünüşündeki küpler
-
         poses = closer.poses
         path = np.array([poses[k][:3, 3] for k in sorted(poses)]).reshape(-1, 3)
         pose = poses.get(index, np.full((4, 4), np.nan))
@@ -284,7 +287,8 @@ class DataRecorder:
             truth=np.asarray(truth, np.float64),
             pose=pose,
             depth=np.zeros((0, 0), np.float16) if depth is None else depth.astype(np.float16),
-            obstacles=np.round(cells(atlas.obstacles(shore=False), CELL_M) / CELL_M).astype(np.int16),
+            obstacles=np.round(atlas.obstacles() / CELL_M).astype(np.int16),
+            cell=CELL_M,
             path=path.astype(np.float32),
             lines=np.array((f"zincir: {segments} parça, {loops} döngü", f"haritada {atlas.frames} kare")),
         )
@@ -384,7 +388,7 @@ def render_data(record: Path, out: Path, name: str) -> int:
     last = np.load(files[-1]) if files else None
     reach = [surface, truth[seen, :3, 3]]
     if last is not None and not len(surface):  # gerçek yüzey yok: kuş bakışının sınırı istasyonun haritasından
-        reach.append(transformed(last["obstacles"].astype(np.float64) * CELL_M, transform))
+        reach.append(transformed(last["obstacles"].astype(np.float64) * cell_of(last), transform))
     corners = flat(np.vstack(reach))
     extent = (np.percentile(corners, 0.5, axis=0) - 0.3, np.percentile(corners, 99.5, axis=0) + 0.3)
     spread = math.atan2(size[0] / 2, camera[0, 0])
@@ -411,7 +415,7 @@ def render_data(record: Path, out: Path, name: str) -> int:
             depth = depth_of.depth(pose, small_camera, small).astype(np.float32)
         else:
             depth = None
-        obstacles = transformed(shot["obstacles"].astype(np.float64) * CELL_M, transform)
+        obstacles = transformed(shot["obstacles"].astype(np.float64) * cell_of(shot), transform)
         left = walls_in_view(image, obstacles, pose, camera, depth, title)
         level = pose[:3, 3] @ up
         band = np.abs(surface @ up - level) <= BAND_M if len(surface) else np.zeros(0, bool)

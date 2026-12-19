@@ -25,8 +25,9 @@ import numpy as np
 import numpy.typing as npt
 
 from kasif.evaluation import camera_rotation
+from kasif.occupancy import CELL_M
 from kasif.replay import NED_TO_UP
-from kasif.visual import CELL_M, cubes, height_colors
+from kasif.visual import cubes, height_colors
 
 if TYPE_CHECKING:
     from kasif.session import Session

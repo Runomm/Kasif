@@ -144,7 +144,25 @@ def test_position_heading_and_clearance_are_in_east_north_up(flight: recording.R
     inside, unseen = line.clearance(np.stack([ahead, ahead * np.array([1.0, 1.0, -1.0])]))
     assert 0.0 < inside < 1.0
     assert unseen == 0.0
-    assert float(line.clearance(np.zeros(3))[0]) == 0.0  # kameranın kendi yeri görülmedi: bilinmiyor
+    assert float(line.clearance(np.zeros(3))[0]) > 0.0  # kameranın kendi yeri: görülmedi ama drone orada, boş
+
+
+def test_position_follows_the_velocity_between_keyframes(flight: recording.Recording) -> None:
+    """Harita kareyi geriden işler: son bilinen yere, o karenin anından beri DJI'ın hızıyla alınan yol eklenir (KDA:
+    kuzey, doğu, aşağı). Durup kalkan drone'un yolu "hız × geçen süre" sayılmaz (ilk gerçek uçuşun hatası)."""
+    line = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    keys = keyframes(flight, line)
+    for key in keys:
+        line.process(key)
+    before = line.status()
+    assert before.position is not None
+    last = keys[-1].frame
+    speeds = [(0.0, 0.0, 0.0)] * 100 + [(0.3, -0.1, 0.0)] * 10  # 10 s durur, 1 s gider
+    for k, velocity in enumerate(speeds, 1):
+        line.push(dataclasses.replace(last, t=line._last_frame_t + 100.0, index=last.index + k, velocity=velocity))
+    now = line.status()
+    assert now.position == pytest.approx(np.add(before.position, (-0.1, 0.3, 0.0)), abs=0.02)
+    assert now.moved_m == pytest.approx(math.hypot(0.3, 0.1), abs=0.02)
 
 
 class Failing(FakeEngine):
@@ -248,15 +266,6 @@ def test_heading_is_a_compass_angle() -> None:
     assert station.heading(np.array([0.0, 1.0, 0.0])) == pytest.approx(90.0)  # doğu
     assert station.heading(np.array([0.8, 0.0, 0.6])) == pytest.approx(0.0)  # kuzey, aşağı eğik
     assert station.heading(np.array([0.0, -1.0, 0.0])) == pytest.approx(270.0)  # batı
-
-
-def test_cells_match_unique_rows() -> None:
-    """Üstten görünüşün küpleri: np.unique(axis=0) ile aynı küpler, aynı sırada (eksi yerler de)."""
-    points = np.random.default_rng(0).uniform(-30.0, 30.0, (5000, 3))
-    points = np.vstack([points, points[:100] + 0.01])  # aynı küpe düşen kopyalar
-    expected = np.unique(np.round(points / 0.1), axis=0) * 0.1
-    assert np.allclose(station.cells(points, 0.1), expected)
-    assert station.cells(np.zeros((0, 3)), 0.1).shape == (0, 3)
 
 
 def test_repeated_playback_shifts_frames_and_telemetry(flight: recording.Recording) -> None:

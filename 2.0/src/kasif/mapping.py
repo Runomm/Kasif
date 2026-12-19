@@ -180,7 +180,18 @@ class Map:
         """Noktaların en yakın engele uzaklığı, m (engel: obstacles; shore: bilinen bölgenin kıyısı da engel). Boş
         olmayan (dolu ya da bilinmeyen) noktada 0. Engel yoksa sonsuz. Engellerin arama ağacı ilk sorguda kurulur,
         harita değişene kadar saklanır."""
-        return clearance(self, points, shore, self._trees)
+        out = np.zeros(len(points))
+        free = self.state(points) == FREE
+        if shore not in self._trees:
+            walls = self.obstacles(shore)
+            self._trees[shore] = o3d.geometry.KDTreeFlann(_cloud(walls)) if len(walls) else None
+        tree = self._trees[shore]
+        if free.any():
+            if tree is None:
+                out[free] = np.inf
+            else:
+                out[free] = [np.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points[free]]
+        return out
 
     def safe(self, position: Floats, radius: float) -> bool:
         """Güvenlik sorgusu: position (3,) boş ve en yakın engel en az radius (m) uzakta mı."""
@@ -241,30 +252,12 @@ class Map:
 
 
 class Space(Protocol):
-    """Durumu ve engel mesafesi sorulabilen harita: tek parça (Map) ya da alt haritalı (kasif.submaps.Atlas)."""
+    """Durumu ve engel mesafesi sorulabilen harita: tek parça (Map) ya da alt haritalı (kasif.submaps.Atlas; uzaklığı
+    kasif.occupancy.REACH_M'ye kadar)."""
 
     def state(self, points: Floats) -> npt.NDArray[np.int8]: ...
 
-    def obstacles(self, shore: bool = True) -> Floats: ...
-
     def clearance(self, points: Floats, shore: bool = True) -> Floats: ...
-
-
-def clearance(space: Space, points: Floats, shore: bool, trees: dict[bool, o3d.geometry.KDTreeFlann | None]) -> Floats:
-    """Map.clearance'ın hesabı (alt haritalı harita da kullanır). trees: engellerin arama ağacının önbelleği (shore →
-    ağaç); harita değişince boşaltılmalı."""
-    out = np.zeros(len(points))
-    free = space.state(points) == FREE
-    if shore not in trees:
-        walls = space.obstacles(shore)
-        trees[shore] = o3d.geometry.KDTreeFlann(_cloud(walls)) if len(walls) else None
-    tree = trees[shore]
-    if free.any():
-        if tree is None:
-            out[free] = np.inf
-        else:
-            out[free] = [np.sqrt(tree.search_knn_vector_3d(point, 1)[2][0]) for point in points[free]]
-    return out
 
 
 def compare(points: Floats, reference: Floats, near: float = NEAR_M) -> dict[str, float]:

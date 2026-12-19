@@ -26,10 +26,11 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
+from kasif.occupancy import CELL_M
 from kasif.planner import BAND_M
 from kasif.replay import NED_TO_UP
 from kasif.sim.scene import MeshScene
-from kasif.visual import CELL_M, PATH_COLOR, TRUE_COLOR, bird_view, header, text, walls_in_view
+from kasif.visual import PATH_COLOR, TRUE_COLOR, bird_view, cell_of, header, text, walls_in_view
 
 Floats = npt.NDArray[np.float64]
 Image = npt.NDArray[np.uint8]
@@ -118,7 +119,7 @@ class Recorder:
             "lines": np.array(self._describe()),
         }
         if obstacles is not self._obstacles:  # engeller yalnız harita değişince yazılır (çoğu anda aynı dizi)
-            fields["obstacles"] = np.round(obstacles / CELL_M).astype(np.int16)
+            fields["obstacles"], fields["cell"] = np.round(obstacles / CELL_M).astype(np.int16), np.array(CELL_M)
             self._obstacles = obstacles
         np.savez(self.folder / f"{self.count:05d}.npz", **fields)  # sıkıştırmasız: JPEG zaten sıkışık, hızlı
         self.costs["total"].append(time.perf_counter() - began)
@@ -164,7 +165,7 @@ def snapshot(path: Path, previous: Floats | None = None) -> Snapshot:
     """Bir anlık görüntüyü okur. Engelleri yazılmamışsa (harita değişmemiş) previous'unkiler (bir önceki)."""
     data = np.load(path)
     if "obstacles" in data:
-        obstacles = data["obstacles"].astype(np.float64) * CELL_M
+        obstacles = data["obstacles"].astype(np.float64) * cell_of(data)
     else:
         obstacles = np.zeros((0, 3)) if previous is None else previous
     decoded = cv2.imdecode(data["jpeg"], cv2.IMREAD_COLOR)

@@ -7,6 +7,10 @@ haritalar. Kaynak saniyede 30 kare verir; motor bir pencereye ~0,6 s harcar. Bu 
 Benzetme: garson ve aşçı. Garson masaları bekletmez; siparişler fişte birikir. Fiş birikirse harita dünyayı geriden
 görür; pilot yavaşlamalıdır (kasif.advisor).
 
+Aşçı pişen yemeği vitrine koyar (Shown): harita iş parçacığı her anahtar kareden sonra haritanın değişmez bir
+görünüşünü yayınlar. Emniyet, otopilot ve pencere yalnız vitrine bakar, haritayı beklemez. İlk gerçek uçuşta
+(2026-12-18) harita sorguları istasyonun kilidi altında 0,8–2 s sürüyordu; görüntü ve çubuk komutu da bekliyordu.
+
 Harita iki durumda baştan başlar: pilot isteyince (renew) ve zincir, haritaya hiçbir şey çizilmeden kopunca
 (process). İkincisinin nedeni: canlı motorda kopan zincir, ilk kareye bağlanana dek durur; bu kural çizilmiş haritayı
 korur. Çizilmiş bir şey yokken korunacak da yok: 4 Aralık'taki dış mekân uçuşunda zincir üçüncü karede (kamera yerden
@@ -40,6 +44,7 @@ from kasif.engine_process import EngineError
 from kasif.graph import LOOP
 from kasif.loop import Loops
 from kasif.loop import Settings as LoopSettings
+from kasif.occupancy import View
 from kasif.replay import NED_TO_UP, recorded_camera
 from kasif.scale import Scale
 from kasif.selector import LIVE, Keyframe, Limits, Selector
@@ -52,13 +57,12 @@ if TYPE_CHECKING:
 TRUSTED = frozenset({"güvenilir", "yeniden ölçüldü"})  # konumu bilinen hükümler (kasif.chain)
 DOUBTFUL = frozenset({"şüpheli", "atlandı"})  # haritaya güvenilir giremeyen bakış: yeniden bakılmalı
 REVISIT_DEG = 20.0  # sonraki güvenilir kare bu kadar yakın bir yöne bakınca yeniden bakılacak yön silinir
-OVERVIEW_CELL_M = 0.1  # üstten görünüşün engel noktaları bu boyda küplere seyreltilir
 AIRBORNE_M = 0.5  # yer koruması: yerden bu kadar yükselmeden anahtar kare alınmaz (DJI 0,5 m'de alçalmayı durdurur)
 SETTLED_MPS = 0.15  # ... ve dikey hız bunun altına inmeden (kalkış bitti, drone havada duruyor)
 STREAM_SIZE = (1280, 720)  # köprünün yayınının boyu (kayıtların kamerası bu boyda)
 UNKNOWN_POSE = np.full((4, 4), np.nan)  # poz grafiğinin bilmediği anahtar kare
-PACK_BITS = 21  # cells: küpün her sırası 21 bit (±1 milyon küp; 10 cm'de ±100 km)
-PACK_HALF = 1 << (PACK_BITS - 1)
+NOTHING = np.zeros((0, 3))
+TRACK_S = 60.0  # alınan yolun (hızın tümlevi) geçmişi: bir karenin anındaki değeri kare haritaya girince aranır
 JOURNAL_PERIOD_S = 0.5  # izleme günlüğüne bu aralıkla bir satır
 
 
@@ -110,7 +114,8 @@ class Status:
     rejected: dict[str, int]  # seçicinin reddettikleri, nedene göre
     engine_errors: int  # motorun hata verdiği pencere (süreç kendini yeniden başlatır)
     scale: float  # ToF'la bulunan ölçek (yoksa 1)
-    position: tuple[float, float, float] | None  # haritada son bilinen yer (doğu, kuzey, yukarı), m
+    position: tuple[float, float, float] | None  # haritada şimdiki yer (doğu, kuzey, yukarı), m: son bilinen yer +
+    # o andan beri DJI'ın hızıyla alınan yol
     heading_deg: float | None  # kameranın baktığı yön, kuzeyden saat yönünde
     telemetry: protocol.Telemetry | None  # son telemetri (ToF, hız, batarya, uçuyor mu)
     finished: bool  # kaynak bitti ve sıra boşaldı (kayıtta); canlıda bağlantı kapanınca
@@ -122,6 +127,7 @@ class Status:
     scale_ready: bool = True  # ölçek ToF'la doğrulandı (ya da ToF yok): harita çiziliyor (kasif.scale, ilk bayrak)
     scale_age_ms: float = math.inf  # ToF'un son kabul edilen ölçümünden beri geçen süre (hiç yoksa sonsuz)
     restarts: int = 0  # harita kaç kez baştan başladı
+    moved_m: float | None = None  # son bilinen yerden beri alınan yolun boyu (hızın tümlevi), m; bilinmiyorsa None
 
     def as_dict(self) -> dict[str, Any]:
         """İzleme günlüğünün satırı: JSON'a yazılabilir (sonsuz ve nan yerine None; telemetriden yalnız zamanı)."""
@@ -134,6 +140,18 @@ def _plain(value: Any) -> Any:
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
+
+
+@dataclass(frozen=True)
+class Shown:
+    """Vitrin: harita iş parçacığının son anahtar kareden sonra yayınladığı değişmez hâl."""
+
+    view: View = field(default_factory=lambda: View({}))  # doluluk haritası (KDA)
+    obstacles: Floats = field(default_factory=lambda: NOTHING)  # dolu kutular (doğu, kuzey, yukarı), m
+    path: Floats = field(default_factory=lambda: NOTHING)  # son bilinen yerler
+    place: tuple[Floats, float, float] | None = None  # son bilinen yer, kameranın yönü ve eğimi (°)
+    segments: int = 0
+    loops: int = 0
 
 
 class Station:
@@ -175,8 +193,8 @@ class Station:
         self._mapping = self.settings.mapping  # haritalamanın düğmesi
         self._aloft = False  # yer koruması: drone kalkıp havada durdu (inince sıfırlanır)
         self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
-        self._version = 0  # harita her değiştiğinde artar (üstten görünüşün önbelleği)
-        self._overview: tuple[int, Floats, Floats] | None = None  # (sürüm, engeller, yol)
+        self._shown = Shown()
+        self._track: deque[tuple[float, Floats]] = deque()  # (an, başlangıçtan beri yer değişimi: KDA ve yolun boyu)
         self.watch: DataRecorder | None = None  # haritalama sürecinin kaydı (ölçümde --gorsel; kasif.visual)
 
     # --- giriş iş parçacığı ---
@@ -189,9 +207,20 @@ class Station:
                 self._latest = frame
             self._frames += 1
             self._last_frame_t = max(self._last_frame_t, frame.t)
+            self._follow(frame)
             self._keyframes += len(keys)
             self._pending.extend(key.frame.t for key in keys)
         return keys
+
+    def _follow(self, frame: Frame) -> None:
+        """Alınan yolu DJI'ın hızıyla uzatır (anahtar kareler arasında yer tahmini). Kilit tutulurken."""
+        before, road = self._track[-1] if self._track else (frame.t, np.zeros(4))
+        seconds = (frame.t - before) / 1000.0
+        if frame.velocity is not None and 0.0 < seconds < 1.0:  # uzun boşlukta hız bilinmiyor: yol saymaz
+            road = road + np.array([*frame.velocity, math.hypot(*frame.velocity)]) * seconds
+        self._track.append((frame.t, road))
+        while frame.t - self._track[0][0] > TRACK_S * 1000.0:
+            self._track.popleft()
 
     @property
     def mapping_on(self) -> bool:
@@ -231,7 +260,7 @@ class Station:
         self.placements, self._revisit, self._paused = [], [], False
         self._trusted_t = self._scaled_t = -math.inf
         self._restarts += 1
-        self._version += 1
+        self._shown = Shown()
 
     def _new_chain(self, image: Image, scale: Scale | None) -> tuple[Chain, Loops]:
         size = (image.shape[1], image.shape[0])
@@ -277,7 +306,7 @@ class Station:
                 self._pending.popleft()
                 return None
             restarts = self._restarts
-            chain, loops, scale = self.chain, self.loops, self.scale
+            chain, loops, scale, atlas = self.chain, self.loops, self.scale, self.atlas
         image = key.frame.rgb()
         if chain is None or loops is None:
             chain, loops = self._new_chain(image, scale)
@@ -286,8 +315,8 @@ class Station:
         over = False  # harita bu kareyle baştan başlıyor
         try:
             placement = chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)
-            if placement.segment > 0 and placement.verdict == "yeni parça" and not self.atlas.frames:
-                over, scale = True, self._new_scale()
+            if placement.segment > 0 and placement.verdict == "yeni parça" and not atlas.frames:
+                over, scale, atlas = True, self._new_scale(), Atlas()
                 chain, loops = self._new_chain(image, scale)
                 placement = chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)  # motor çalışmaz
             if placement.result is not None:
@@ -304,30 +333,29 @@ class Station:
                     self._revisit.append(heading(key.view))
             return None
         picture = image if self.settings.colors else None
+        poses = loops.poses  # haritayı yalnız bu iş parçacığı değiştirir: kilit yalnız yayınlarken
+        if moved:
+            atlas.move(poses)
+        if scale is None or scale.ready:  # ilk bayrak doğrulanmadan çizilen harita yanlış boyda olurdu
+            atlas.add(placement, poses, picture, weak=key.weak, draw=not bridge)
+        shown = self._display([placement] if over else [*self.placements, placement], loops, poses, atlas)
+        if self.watch is not None:  # anahtar karenin görüntüsü, istasyonun pozu ve haritası
+            pose = poses.get(placement.id, UNKNOWN_POSE)
+            self.watch.frame(placement.id, image, pose, loops, atlas, shown.segments)
         with self._lock:
+            self._pending.popleft()
             if restarts != self._restarts:  # bu arada pilot yeni harita başlattı: bu kare eskisinindi
-                self._pending.popleft()
                 return None
             if over:
                 self._start_over(chain, loops, scale)
-            self.chain, self.loops = chain, loops
-            poses = loops.poses
-            if moved:
-                self.atlas.move(poses)
-            if self.scale is None or self.scale.ready:  # ilk bayrak doğrulanmadan çizilen harita yanlış boyda olurdu
-                self.atlas.add(placement, poses, picture, weak=key.weak, draw=not bridge)
+                self.atlas = atlas
+            self.chain, self.loops, self._shown = chain, loops, shown
             if placement.floor:
                 self._scaled_t = key.frame.t
-            self._version += 1
             self.placements.append(placement)
             self._mapped += 1
-            self._pending.popleft()
             self._weak += key.weak
             self._bridges += bridge
-            if self.watch is not None:  # anahtar karenin görüntüsü, istasyonun pozu ve haritası
-                segments = len({p.segment for p in self.placements})
-                pose = poses.get(placement.id, UNKNOWN_POSE)
-                self.watch.frame(placement.id, image, pose, loops, self.atlas, segments)
             self._mapped_t = key.frame.t
             if known(placement, poses):
                 self._trusted_t = key.frame.t
@@ -342,6 +370,39 @@ class Station:
             self._work_ms = (done - start) * 1000.0
             self._parts_ms = ((chained - start) * 1000.0, (looped - chained) * 1000.0, (done - looped) * 1000.0)
         return placement
+
+    def tidy(self) -> bool:
+        """Döngüden sonra yeri düzelen bir karenin oylarını taşır (harita iş parçacığı sıra boşken çağırır); sıra
+        bitince düzelen haritayı yayınlar. Kalan varsa True."""
+        atlas, shown = self.atlas, self._shown
+        if not atlas.stale:
+            return False
+        if atlas.tidy(1):
+            return True
+        view = atlas.view()
+        tidied = replace(shown, view=view, obstacles=view.obstacles() @ NED_TO_UP)
+        with self._lock:
+            if self.atlas is atlas:  # bu arada pilot yeni harita başlatmadı
+                self._shown = tidied
+        return False
+
+    def _display(self, placements: list[Placement], loops: Loops, poses: dict[int, Floats], atlas: Atlas) -> Shown:
+        """Vitrinin yeni hâli."""
+        seen = [poses[p.id] for p in placements if known(p, poses)]
+        place = None
+        if seen:
+            forward = seen[-1][:3, 2]  # kameranın bakış ekseni, KDA
+            pitch = math.degrees(math.asin(max(-1.0, min(1.0, -float(forward[2])))))
+            place = (NED_TO_UP @ seen[-1][:3, 3], heading(forward), pitch)
+        view = atlas.view()
+        return Shown(
+            view,
+            view.obstacles() @ NED_TO_UP,
+            np.array([NED_TO_UP @ pose[:3, 3] for pose in seen]).reshape(-1, 3),
+            place,
+            len({p.segment for p in placements}),
+            sum(e.kind == LOOP and e.weight > 0 for e in loops.graph.edges),
+        )
 
     def close_source(self) -> None:
         """Kaynak bitti ve sıra boşaldı."""
@@ -359,7 +420,8 @@ class Station:
         now = self._now()
         sample = self._telemetry()
         with self._lock:
-            position, heading, pitch = self._where()
+            shown = self._shown
+            position, heading, pitch, moved = self._where()
             return Status(
                 t=now,
                 frames=self._frames,
@@ -376,8 +438,8 @@ class Station:
                 verdict=self.placements[-1].verdict if self.placements else None,
                 problems=tuple(self.placements[-1].problems) if self.placements else (),
                 revisit=tuple(self._revisit),
-                segments=len({p.segment for p in self.placements}),
-                loops=0 if self.loops is None else sum(e.kind == LOOP and e.weight > 0 for e in self.loops.graph.edges),
+                segments=shown.segments,
+                loops=shown.loops,
                 weak=self._weak,
                 bridges=self._bridges,
                 rejected=dict(self.selector.rejected),
@@ -397,6 +459,7 @@ class Station:
                 scale_ready=self.scale is None or self.scale.ready,
                 scale_age_ms=now - self._scaled_t,
                 restarts=self._restarts,
+                moved_m=moved,
             )
 
     def request_keyframe(self) -> None:
@@ -407,10 +470,10 @@ class Station:
         """Noktaların (doğu, kuzey, yukarı; m) en yakın engele uzaklığı, m. Harita boşsa sonsuz. shore: bilinen
         bölgenin kıyısı da engel (kasif.mapping); band: kıyı yalnız noktanın yüksekliğinin ±band içinde (submaps)."""
         points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
-        with self._lock:
-            if not self.placements:
-                return np.full(len(points), math.inf)
-            return self.atlas.clearance(points @ NED_TO_UP, shore, band)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
+        shown = self._shown
+        if not shown.segments:
+            return np.full(len(points), math.inf)
+        return shown.view.clearance(points @ NED_TO_UP, shore, band)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
 
     @property
     def camera(self) -> Floats | None:
@@ -424,52 +487,29 @@ class Station:
 
     def overview(self) -> tuple[Floats, Floats]:
         """Üstten görünüş için engel noktaları (N × 3) ve yol (son bilinen yerler, M × 3); doğu, kuzey, yukarı, m.
-        Engeller 10 cm'lik küplere seyreltilir; harita değişmedikçe yeniden hesaplanmaz."""
-        with self._lock:
-            if self._overview is None or self._overview[0] != self._version:
-                points = np.zeros((0, 3))
-                path = np.zeros((0, 3))
-                if self.placements and self.loops is not None:
-                    points = cells(self.atlas.obstacles(shore=False) @ NED_TO_UP, OVERVIEW_CELL_M)
-                    poses = self.loops.poses
-                    seen = [NED_TO_UP @ poses[p.id][:3, 3] for p in self.placements if known(p, poses)]
-                    path = np.array(seen).reshape(-1, 3)
-                self._overview = (self._version, points, path)
-            return self._overview[1], self._overview[2]
+        Harita değişmedikçe aynı diziler döner."""
+        shown = self._shown
+        return shown.obstacles, shown.path
 
     def state(self, points: Floats) -> npt.NDArray[np.int8]:
         """Noktaların (doğu, kuzey, yukarı; m) haritadaki durumu: kasif.mapping.UNKNOWN, FREE ya da OCCUPIED."""
-        points = np.asarray(points, dtype=np.float64).reshape(-1, 3)
-        with self._lock:
-            if not self.placements:
-                return np.zeros(len(points), dtype=np.int8)  # hepsi bilinmiyor
-            return self.atlas.state(points @ NED_TO_UP)
+        return self._shown.view.state(np.asarray(points, dtype=np.float64).reshape(-1, 3) @ NED_TO_UP)
 
-    def _where(self) -> tuple[tuple[float, float, float] | None, float | None, float | None]:
-        """Son güvenilir yer (haritada doğu, kuzey, yukarı), kameranın yönü ve eğimi."""
-        if self.loops is None:
-            return None, None, None
-        poses = self.loops.poses
-        for placement in reversed(self.placements):
-            if known(placement, poses):
-                pose = poses[placement.id]
-                east, north, up = (NED_TO_UP @ pose[:3, 3]).tolist()
-                forward = pose[:3, 2]  # kameranın bakış ekseni, KDA
-                heading = math.degrees(math.atan2(forward[1], forward[0])) % 360.0
-                pitch = math.degrees(math.asin(max(-1.0, min(1.0, -float(forward[2])))))
-                return (east, north, up), heading, pitch
-        return None, None, None
-
-
-def cells(points: Floats, size: float) -> Floats:
-    """Noktaların düştüğü size boyundaki küplerin merkezleri, her küp bir kez (np.unique(axis=0) ile aynı sıra).
-    Küpün üç sırası tek bir tamsayıya paketlenir: tek boyutlu sıralama, satır sıralamasından ~7 kat hızlı (600 bin
-    noktada 1 s yerine 0,15 s; harita her değiştiğinde istasyonun kilidi bu kadar tutulur)."""
-    index = np.round(np.asarray(points, np.float64).reshape(-1, 3) / size).astype(np.int64) + PACK_HALF
-    key = (index[:, 0] << (2 * PACK_BITS)) | (index[:, 1] << PACK_BITS) | index[:, 2]
-    _, first = np.unique(key, return_index=True)
-    out: Floats = (index[first] - PACK_HALF).astype(np.float64) * size
-    return out
+    def _where(self) -> tuple[tuple[float, float, float] | None, float | None, float | None, float | None]:
+        """Şimdiki yer (son bilinen yer + o andan beri alınan yol), kameranın son bilinen yönü ve eğimi, alınan yolun
+        boyu. Kilit tutulurken."""
+        place = self._shown.place
+        if place is None:
+            return None, None, None, None
+        known, heading, pitch = place
+        east, north, up = known.tolist()
+        since = bisect.bisect_left(self._track, self._trusted_t, key=lambda entry: entry[0])
+        if since >= len(self._track):
+            return (east, north, up), heading, pitch, None
+        road = self._track[-1][1] - self._track[since][1]
+        shift = NED_TO_UP @ road[:3]
+        here = (east + float(shift[0]), north + float(shift[1]), up + float(shift[2]))
+        return here, heading, pitch, float(road[3])
 
 
 def recorded_tof(rec: recording.Recording) -> bool:
@@ -549,6 +589,10 @@ class Runner:
     def _mapper(self) -> None:
         try:
             while True:
+                with self._ready:
+                    empty = not self._queue
+                if empty and self.station.tidy():  # boş vakitte: döngüden sonra yeri düzelen karelerin oyları
+                    continue
                 with self._ready:
                     while not self._queue:
                         self._ready.wait()
