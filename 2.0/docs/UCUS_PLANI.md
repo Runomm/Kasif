@@ -9,8 +9,9 @@
 
 ## İkinci uçuş (~10 dk; düzeltmeler gerçek drone'da)
 
-Önce: dal `main`'e birleşmiş, köprü 3.0.2 kurulmuş, **dizüstü prizde** (pilde ekran kartı yavaşlar), zemin desenli, ışık
-açık. Parmakların kumandanın çubuklarında olsun.
+Hazır olanlar (2026-12-19): düzeltmeler `main`'de, köprü 3.0.2 telefonda. Uçuştan önce: **dizüstü prizde** (pilde ekran
+kartı yavaşlar) ve **telefonun hotspot'unda** (ortak bir Wi-Fi'da değil; [KOPRU](bilesenler/KOPRU.md), "Hangi ağda
+uçulur"), zemin desenli, ışık açık. Parmakların kumandanın çubuklarında olsun.
 
 | Adım | Ne yapılır | Beklenen |
 |---|---|---|

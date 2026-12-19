@@ -149,6 +149,22 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
 hızlandığını fark edip %0 a çekiyor"). Neden bir kısır döngüydü: giderken "dur" geliyor, durunca tehlike kalkıyor,
 otopilot aynı yere yeniden gidiyordu.
 
+**Neden 0,2 m/s?** (sahibinin sorusu, 2026-12-19: "0,5 m/s belki?"; `data\araclar\oda_hiz_20261219\`.) Sınırı fren değil
+haritanın gecikmesi koyar. İlk gerçek uçuşta drone "dur"dan sonra 0,6 s'de, ~9 cm'de durdu; ama bir kare haritaya ortanca
+1,6 s, %90'ı 3,1 s sonra girdi. Benzetme: sisli yolda hızı fren değil görüş belirler.
+
+| Seyir hızı | Harita yeni bir engeli görene dek yol | Yolun açık sayılması için önde | 1 m'yi |
+|---|---|---|---|
+| **0,2 m/s** | 32–62 cm | 56 cm | 5 s'de |
+| 0,3 m/s | 48–93 cm | 68 cm | 3 s'de |
+| 0,5 m/s | 80–155 cm | 93 cm | 2 s'de |
+
+Kazanç küçük: keşfin dörtte biri gidiş, gerisi dönüp bakmak. Replica dairesinde, Nested'le (yalnız fikir verir): 0,2'de üç
+koşu 194–211 s, 0,3'te 190 s, 0,5'te 140 ve 150 s. 0,5'te drone yolların çoğunda ~0,3'e ancak çıktı (duraklar 2–3 m arayla);
+9 m'lik yolda ~25 s kazandırdı. Hiçbirinde çarpma yok; haritanın hatasında hıza bağlı bir fark görülmedi. 0,5'in bir
+koşusunda dönüş yolu bulunamadı, drone başlangıcın 3,4 m ötesinde durdu (tek koşu: hızdan olduğu söylenemez).
+Plan: ikinci uçuş 0,2 ile; düzeltmeler tutarsa 0,3, sonra daha hızlısı. Değişen tek sayı `planner.SPEED_MPS`.
+
 **Yön** (2026-12-19): burnun yönü haritanın eksenlerinden, gimbalden okunur (`Telemetry.heading`; [ILETISIM](ILETISIM.md),
 "İki kuzey"). Gövdenin yönüyle aradaki açı uçuştan uçuşa rastgele; ilk gerçek uçuşta 78°'ydi ve Keşif seçtiği noktaların
 yanına gitti. Simülasyonda iki yön eşit olduğu için görünmemişti; testlerde artık 77° kayık.
@@ -184,7 +200,7 @@ değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede
 - `_slow`: "yavaşla"da dönüş yarı hızda, yatay hız bekçinin sınırında.
 - `Link`: köprüye giden yolun arayüzü (`kasif.live.LiveSource` uyar).
 - Simülasyonda uçtan uca: `kasif.sim.run.fly` (`scan` tek tarama), `python scripts/simulasyon.py --tarama [--ideal]`,
-  `--kesif DAKİKA [--sahne iki_oda] [--kip 360|curious]`
+  `--kesif DAKİKA [--sahne replica] [--kip 360|curious]`
   ([SIMULASYON](SIMULASYON.md)).
 
 ## Ayarlar
@@ -273,7 +289,8 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
     kalır, "başlangıca dönüldü";
   - curious kipi, iki odalı sahnede, 200 s (yavaş test): ilk taramadan sonra sınır kümelerine bakar (ya da süre
     yetmez), başlangıca döner, çarpışma yok.
-- Simülasyon koşuları (2026-12-14; ölçüler yalnız fikir verir):
+- Simülasyon koşuları (2026-12-14; ölçüler yalnız fikir verir; kutu oda ve iki oda yapay sahnelerdi, 2026-12-19'da
+  kaldırıldı):
 
   | Sahne, algı | Sonuç | Süre | Anahtar kare | Zincir | Döngü | Haritanın gerçek yüzeye uzaklığı |
   |---|---|---|---|---|---|---|
@@ -283,7 +300,7 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   | ICL, Nested; dış gök ve tuğla | 25 bakış | 69 s | 36 | tek parça | 1 | ortanca 12,4 cm, %90 48,9 cm |
   | İki oda, ideal; 8 dk keşif | 2 durak, başlangıca dönüldü | 186 s | 95 | tek parça | 8 | ortanca 2,3 cm, %90 20,3 cm |
 
-  **İki kipin karşılaştırması** (iki oda, ideal algı, 8 dakikalık bütçe, 2026-12-14; aynı kod sürümü):
+  **İki kipin karşılaştırması** (yapay iki oda, ideal algı, 8 dakikalık bütçe, 2026-12-14; aynı kod sürümü):
 
   | | 360 | Curious |
   |---|---|---|

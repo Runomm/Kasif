@@ -61,6 +61,21 @@ sanmak (tehlikeli) ve gerçek yüzeyden 0,3 m'den uzak boşluğu dolu sanmak (dr
 Tehlikeli hata daha pahalı olduğu için 0,3 değil 0,2 seçildi. İlk gerçek uçuşun haritalarında ikisi de drone'un geçtiği
 yerde sahte engel bırakmıyor.
 
+**%2,7 tehlikeli mi?** (sahibinin sorusu, 2026-12-19; `oda_hiz_20261219\pay_yakin.py`, aynı 9 dizi.) Emniyet tek kutuya değil
+uzaklığa bakar: en yakın dolu kutuya 25 cm kala durur, otopilot 35 cm kala yolu kapalı sayar. Bir cismin bir kutusu
+silinse de komşusu duruyorsa drone yine durur. Asıl tehlike, çevresinde hiç dolu kutu kalmamasıdır:
+
+| Kural | Cisim boş sanıldı | ... ve 25 cm yakınında dolu yok | Boş yer sahte engelle kapalı (35 cm) |
+|---|---|---|---|
+| Eski | %1,9 | %0,03 | %44 |
+| Pay 0,1 | %2,0 | %0,04 | %39 |
+| **Pay 0,2** | **%2,7** | **%0,05** | **%32** |
+| Pay 0,3 | %3,5 | %0,10 | %28 |
+
+Yani görünmez kalan cisim on binde 3'ten 5'e çıkıyor; buna karşılık sahte engelin kapattığı boş yer dörtte bir azalıyor.
+Kalan risk ince cisimlerde: sandalye bacağı, kablo, cam. Işık yanlarından geçtiği için "boş" oyu toplarlar; bunu hiçbir
+pay çözmez (PLAN, "İnce engel testi").
+
 Uzak oyu az sayan ağırlıklar (1/z, 1/z²) denendi, yarar sağlamadı. Pay bir başlangıç değeri; sahibinin onayını bekliyor.
 
 ## Önemli işlevler

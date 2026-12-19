@@ -1,19 +1,21 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-19 gece, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
+> 2026-12-19 öğleden sonra, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
 > hatırlatmalar, eski günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
-- **Şu an (2026-12-19 gece; Claude Opus 5.5, sahibi uyurken):** ilk gerçek otonom uçuş yapıldı (2026-12-18 22:05, 20 dk;
-  [UCUS_20261218](raporlar/UCUS_20261218.md)) ve incelendi. Keşif'in ilerlememesinin ve donukluğun altı nedeni bulundu,
-  düzeltildi. İş dalda (`claude/droneharitalama-devam-cbdb18`); `main`'e birleşmedi, gerçek drone'la denenmedi.
-  Ayrıntı "Gece çalışması (2026-12-19)"da; sahibine sorular "Sahibin kararını bekleyenler"in başında.
+- **Şu an (2026-12-19 öğleden sonra; Claude Opus 5.5):** gecenin işi sahibinin onayıyla `main`'e birleşti ve GitHub'a
+  gitti (`96d5c69`); köprü 3.0.2 telefona kuruldu, USB'den el sıkışma geçti. Yapay odalar kaldırıldı, yerlerine gerçekçi
+  sahneler geldi (dalda; `main`'e birleşmesi sahibinin onayında). Kararlar ve sorular "Sahibin kararları (2026-12-19)"da.
+- **Önceki (2026-12-19 gece; sahibi uyurken):** ilk gerçek otonom uçuş (2026-12-18 22:05, 20 dk;
+  [UCUS_20261218](raporlar/UCUS_20261218.md)) incelendi. Keşif'in ilerlememesinin ve donukluğun altı nedeni bulundu,
+  düzeltildi; gerçek drone'la denenmedi. Ayrıntı "Gece çalışması (2026-12-19)"da.
 - **Önceki (2026-12-18 gece; Claude Opus 5.5, devralan oturum):** uçuş hazırlığının kodu ve belgeleri bitti,
   commit'li; tam kapıda yalnız bilinen istisna kaldı. Sıra sahibinde.
   - Hepsi `main`'de (ileri sarma, sahibinin onayıyla, 2026-12-18 gece); istasyon artık asıl klasörden açılır.
-    GitHub'a gönderim sahibinin ayrı onayını bekliyor (`origin/main` = `54c6a08`).
+    GitHub'a 2026-12-19'da gönderildi.
   - Tam kapı (kalan tek test bilinen istisna, yeniden başlama süresi ≤ 10 s; sahibi kabul etti, 2026-12-09):
     - devralınan hâl (`66e18e7`): 745/746, 11,8 s, kapsam %95,59;
     - bu oturumun son hâli: 766/767, tek başına yinelenince 11,1 s, kapsam %95,70.
@@ -133,6 +135,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-18 akşam | `sleepy-newton-1d052f`, dal `claude/kasif-project-continuation-feb56e` (Claude Opus 5.5, ikinci hesap; kullanım sınırı, salıya dek yenilenmiyor) | Sıradaki oturum (başka hesap ya da model; ilk mesajı aşağıda) | `main` = `origin/main` = `54c6a08`; dal ondan ileride (simülasyonlu istasyon, klavye, köprü 3.0.1, haritalama düğmesi, devir notu), hepsi commit'li; `main`'e birleştirilmedi: tam kapı bu dalın son hâli için çalıştırılmadı (hızlı kapı geçti: 723 test, kapsam %91,76) | "Şimdi sıradaki (2026-12-18 akşam)" 1: gerçek uçuşa hazırlık (tam kapı → onayla `main`'e birleştirme ve gönderim → masa testi → uçuş planı). Sonra 2 (haritanın güncellenmesi), 3 (sentetik sahnelerden kurtulma), 4 (ICL gibi gerçekçi sahneler), 5 (belgeler) |
 | 2026-12-18 gece | Önceki satırın oturumu | `peaceful-ptolemy-c9a182`, dal `claude/droneharitalama-devam-cbdb18` (Claude Opus 5.5, ilk hesap; 17:15'te devraldı) | `main` = dalın son commit'i (ileri sarma, sahibinin onayıyla); `origin/main` = `54c6a08`. Devralınan dal (`66e18e7`) ileri sarılarak alındı, üstüne bu oturumun commit'leri | Sahibinin gönderim onayı, sonra masa testi ve uçuş ([UCUS_PLANI](UCUS_PLANI.md)); ardından "Şimdi sıradaki" 2 |
 | 2026-12-19 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `9587e31`, `origin/main` = `54c6a08`; gecenin işi dalda commit'li (son commit: git log) | Sabah soruları, birleştirme, köprü 3.0.2, ikinci uçuş, pazartesi sunumu |
+| 2026-12-19 öğleden sonra | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `96d5c69`; sonrası (gerçekçi odalar, belgeler) dalda commit'li | "Sahibin kararını bekleyenler" 4, 6, 8; ikinci uçuş; pazartesi sunumu |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -186,13 +189,17 @@ Kâşif projesinde (C:\Projects\DroneHaritalama) önceki oturumdan (Claude Opus 
 
 Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın yanına nerede kaldığı yazılır.
 
-**Şimdi sıradaki (2026-12-19 gece; Claude Opus 5.5):**
+**Şimdi sıradaki (2026-12-19; Claude Opus 5.5):**
 
-1. [ ] **Sahibinin sabah kararları** ("Sahibin kararını bekleyenler"in ilk maddesi): birleştirme, gönderim, köprü 3.0.2.
+1. [x] **Birleştirme, gönderim, köprü 3.0.2** (Claude, 2026-12-19; sahibinin onayıyla). Kalan kararlar: "Sahibin kararını
+   bekleyenler"in ilk maddesi.
 2. [ ] **İkinci gerçek uçuş** ([UCUS_PLANI](UCUS_PLANI.md), "İkinci uçuş"): kısa Tarama, sonra 3 dakikalık Keşif. Yön, ölçek ve
    akıcılık düzeltmeleri gerçek drone'da sınanır.
 3. [ ] **Pazartesi (2026-12-21) sunumu** ([PROJE.html](sunum/PROJE.html)).
-4. Sonra aşağıdaki listenin kalanı: 3 (sentetik sahneler), 4 (gerçekçi sahneler), 6 (zincir), 7–9.
+4. [ ] **Keşfin eve dönüşü** (Claude buldu, 2026-12-19): simülasyonda dokuz koşunun birinde dönüş yolu bulunamadı; drone
+   başlangıcın 3,4 m ötesinde durup "bitti" dedi (`kosular\20261219_144700_hiz50`). Havada tutunur, pilot devralır; tehlike
+   değil, eksik. Öneri: yol yoksa geldiği izden geri çekilip (`_retreat`) yeniden aramak.
+5. Sonra aşağıdaki listenin kalanı: 6 (zincir), 7–9.
 
 **Önceki sıra (2026-12-18 akşam)** (devir, Claude Opus 5.5). Sahibinin kararları: "Sahibin kararları
 (2026-12-18)". Öncelik gerçek uçuş testi: sahibi bir an önce uçmak istiyor.
@@ -204,7 +211,7 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
      parçalarda koşturur: 23 dk yerine 7 dk.
    - [x] **Uçuşu etkileyen hatalar** (Claude, 2026-12-18 gece): "Akşam çalışması (2026-12-18)".
    - [x] **`main`'e birleştirme** (Claude, 2026-12-18 gece; sahibinin onayı: "evet, birleştir"): ileri sarma.
-   - [ ] **GitHub'a gönderim:** sahibinin ayrı onayını bekliyor.
+   - [x] **GitHub'a gönderim** (Claude, 2026-12-19; sahibinin onayı: "evet, birleştir ve github'a gönder"): `96d5c69`.
    - [x] **İlk gerçek otonom uçuş** (sahibi, 2026-12-18 22:05; masa testi atlandı, sahibinin acelesi vardı).
    - [~] **Masa testi** (uçuş yerini büyük ölçüde tuttu: bağlantı, görüntü, gimbal, sanal çubuk, çubukla devralma çalıştı;
      klavye denenmedi) ([UCUS_PLANI](UCUS_PLANI.md), 1. basamak): telefon kumandada,
@@ -234,15 +241,15 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    - Başlangıç: [HARITA](bilesenler/HARITA.md), [ALT_HARITA](bilesenler/ALT_HARITA.md); simde ICL'de kanepeye uzaktan,
      sonra yakından bakan bir koşu.
    - Ölçü: karnedeki "sahte engel %" (`kasif.sim.run.Scorecard`) ve `--ciz3b`.
-3. [ ] **Sentetik sahnelerden kurtul** (sahibinin kararı: "şuanki oluşturduğumuz haritalardan kurtul hiçbir işe
-   yaramıyorlar"). Kutu oda, iki oda, doğal dokulu ev ve eşyalı büyük oda çıkacak:
-   - istasyonun kataloğundan (`kasif.sim.rooms.ROOMS`) ve `scripts\simulasyon.py`'den;
-   - `kasif.sim.homes` ve `kasif.sim.textures` ile testleri silinecek.
-   - ICL kalır.
-   - Sahibine sorulacak: testlerin mekanik düzeneği olarak (çarpma, kalkış, köprü) basit bir `MeshScene.box` kalabilir
-     mi? Önerim: kalsın, ama kullanıcıya görünmesin.
-   - Belgelerdeki ve Faz 7 sonuçlarındaki kutu sahne sonuçları "sentetik sahne" diye işaretlenmeli.
-4. [~] **ICL gibi gerçekçi sahneler bul ya da üret** (sahibinin kararı: "sorun büyük oranda veride").
+3. [x] **Sentetik sahnelerden kurtul** (Claude, 2026-12-19; sahibinin kararı: "şuanki oluşturduğumuz haritalardan kurtul
+   hiçbir işe yaramıyorlar"): kutu oda, iki oda, doğal dokulu ev ve eşyalı büyük oda istasyonun listesinden ve
+   `scripts\simulasyon.py`'den çıktı; `kasif.sim.homes`, `kasif.sim.textures` ve testleri silindi. Eski sonuçlar
+   [OTOPILOT](bilesenler/OTOPILOT.md)'ta "yapay" diye işaretli.
+   - Kutu oda yalnız testlerin düzeneği (`tests\conftest.py`); kalıp kalmayacağı sahibinin kararında.
+4. [x] **ICL gibi gerçekçi sahneler bul ya da üret** (Claude, 2026-12-19; sahibinin kararı: "sorun büyük oranda veride"):
+   Replica dairesinin iki yerleşimi ve gerçek bir yerin taraması olan şato salonu ([SIMULASYON](bilesenler/SIMULASYON.md),
+   "Odalar"). Nested'in tek karede gördüğü uzaklık / gerçek (ortanca): kutu 0,54, iki oda 0,70, ICL 0,87, Replica 0,82 ve
+   0,88, şato 0,92 (`data\araclar\oda_hiz_20261219\gercekcilik.py`).
    - [x] **Replica dairesi** eklendi (Claude, 2026-12-19; [SIMULASYON](bilesenler/SIMULASYON.md), "Odalar"): gerçek bir dairenin
      kopyası, 7,7 MB, CC BY 4.0; istasyonun oda listesinde ve `--sahne replica`. Başka yerleşimler aynı kaynaktan.
    - Adaylar; her indirme onayla (dosya, kaynak, boyut):
@@ -1455,6 +1462,27 @@ Günlükler ve betikler `data\araclar\ucus_hazirlik_20261218\`.
 **Denenmeyenler:** hepsi gerçek drone'la (masa testi); dizüstü pildeyken ekran kartının hızı (fişten çekilip ~1 dk ölçülecek:
 `data\araclar\ucus_hazirlik_20261218\pil_olcum.py`).
 
+## Sahibin kararları (2026-12-19)
+
+Sahibinin sözleri aynen; açık kalanlar "Sahibin kararını bekleyenler"de.
+
+- **Birleştirme ve gönderim:** "evet, birleştir ve github'a gönder."
+- **Köprü 3.0.2:** "evet, poco usb ile bağlı şuan."
+- **Ağ güvenliği** (soru): telefon kurumun Wi-Fi'ına bağlıyken dizüstüye hotspot verdi; sorun var mı, ikisi de
+  kurum ağına bağlansa olur mu, "isteyen herkes drone'a erişebilir mi?" Yanıt [KOPRU](bilesenler/KOPRU.md), "Hangi
+  ağda uçulur": hotspot güvenli ve önerilen; komut anahtarsız hiçbir ağda verilemez, ama görüntü şifrelenmiyor.
+- **Doluluk payı:** "bunu onaylamadanönce ne değişiklikler yaptığını, bunun potansiyel yan etkilerini ve neden önerdiğini
+  mantıklı bir şekilde açıklamanı ve beni ikna etmeni istiyorum."
+- **Hız:** "evet ama neden 0.2 m/s? daha hızlı gidemez miyiz? 0.5 m/s belki?"
+- **Kutu sahne:** "bu basit kutu sahne testinin amacı nedir? ben neden görmeyeyim? oda simlerinde neden kullanmayalım ki?"
+- **Tam kapı** (2026-12-19 15:16, yapay odalar kaldırıldıktan sonra; `oda_hiz_20261219\kapi.txt`): 781 testin **hepsi** geçti
+  (yeniden başlama süresi de), kapsam %96; ruff, biçim ve mypy temiz. Test sayısı 786'dan düştü: kaldırılan odaların
+  testleri gitti, yenileri geldi.
+- **Önbellek:** "şimdilik kalabilir ihtiyacımız olursa tekrar hesaplamak vakit alacaktır."
+- **Sim odaları:** "neden sim odaları dün gece istediğim gibi güncellenmemiş? hala aynı eski odalar mevcut". Claude'un
+  hatası: gece yalnız bir oda eklenmiş, eskiler "kutu kalsın mı" sorusunu bekliyor diye listede bırakılmıştı. Aynı gün
+  düzeltildi ("Sıradaki işler", eski liste 3 ve 4).
+
 ## Gece çalışması (2026-12-19)
 
 Claude Opus 5.5, aynı oturum; sahibi uyurken. Onayı (02:33): uçuşu incele, köprü ve kayıt işini bitir, sunumu güncelle,
@@ -2284,17 +2312,19 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
 ## Sahibin kararını bekleyenler
 
 - **Sabah soruları (2026-12-19; tek tek):**
-  1. Gecenin dalı `main`'e birleşsin mi? (Önerim: evet, uçuştan önce; istasyon `main`'den açılıyor.)
-  2. `main` GitHub'a gönderilsin mi? (Geceninkilerle ~35 commit yalnız bu bilgisayarda.)
-  3. Köprü 3.0.2 telefona kurulsun mu? (Telefon USB'yle takılınca ~1 dk.)
-  4. Doluluk haritası ve payı (%20) uygun mu? Karar 0005'e ek ([DOLULUK](bilesenler/DOLULUK.md), "Pay"): sahte engel %15,8 →
-     %9,9, buna karşılık cismi boş sanma %1,9 → %2,7.
-  5. Otopilotun hızı sabit 0,2 m/s iyi mi? (Sınırın 0,3.)
-  6. Testlerin mekanik düzeneği olarak basit bir kutu sahne kalsın mı (kullanıcıya görünmez)? Sentetik odalar bunu bekliyor.
-  7. Ölçüm önbelleği silinsin mi? (`data\araclar\ucus_20261218\onbellek`, 2,6 GB: EuRoC'un Nested pencereleri; yeniden
-     üretilebilir, ekran kartında ~20 dk.)
+  1. [x] Gecenin dalı `main`'e: "evet, birleştir ve github'a gönder" (yapıldı, `96d5c69`).
+  2. [x] GitHub: aynı yanıt (yapıldı).
+  3. [x] Köprü 3.0.2: "evet, poco usb ile bağlı şuan" (kuruldu, doğrulandı).
+  4. Doluluk haritası ve payı (%20) uygun mu? Sahibi onaylamadan önce açıklama istedi; ek ölçüm
+     [DOLULUK](bilesenler/DOLULUK.md), "%2,7 tehlikeli mi?". **Bekliyor.**
+  5. Otopilotun hızı 0,2 m/s: "evet ama neden 0.2 m/s? … 0.5 m/s belki?" Gerekçe ve ölçüm
+     [OTOPILOT](bilesenler/OTOPILOT.md), "Neden 0,2 m/s?". Öneri: ikinci uçuş 0,2, düzeltmeler tutarsa 0,3.
+  6. Testlerin düzeneği olarak basit bir kutu sahne kalsın mı? Sahibi amacını sordu (yanıtta açıklandı). **Bekliyor.**
+  7. [x] Ölçüm önbelleği (`data\araclar\ucus_20261218\onbellek`, 2,6 GB): "şimdilik kalabilir ihtiyacımız olursa tekrar
+     hesaplamak vakit alacaktır". Kalıyor.
+  8. Yeni odalar (bu dalın 2026-12-19 öğleden sonraki commit'leri) `main`'e birleşsin mi? **Bekliyor.**
 - **Gerçek uçuş (2026-12-18 gece):**
-  1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [ ] GitHub'a gönderilsin mi?
+  1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [x] GitHub'a gönderildi (2026-12-19).
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
   3. Uçuş planı uygun mu ([UCUS_PLANI](UCUS_PLANI.md))? "Yeni harita" ve U (GPS'siz kalkış) Claude'un eki: kalsın mı?
   4. `claude/ucus-tarama` dalı ve kopyası silinsin mi ("Git")?
@@ -2589,3 +2619,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-18 gece | Claude (Opus 5.5), ilk hesap | Devir alındı; tam kapı devralınan hâl için geçti (745/746 (kalan tek test bilinen istisna: yeniden başlama 11,8 s > 10 s), kapsam %95,59). Uçuş hazırlığı: uçarken USB'nin kullanılamayacağı bulundu (telefonun ucu kumandada), istasyon Wi-Fi'ya göre düzenlendi (adres kendiliğinden, vazgeçme, sade neden); klavyede ve DUR'da emniyet düzeltmeleri; GPS'siz kalkış izni (U); gerçek kayıtların provasında haritanın hiç başlamadığı iki durum bulundu: çizilmeden kopan zincirde harita artık baştan başlıyor ("Yeni harita" düğmesi de var), kayan barometre ölçeği kilitlemiyor, ilk ölçek yüksekliğe göre doğrulanıyor. Sanal çubuğun yönleri eski DJI simülatörü kayıtlarından doğrulandı. UCUS_PLANI yeniden yazıldı, ELLE_UCUS yeni, kalan belgeler güncellendi. Tam kapı son hâl için 766/767 (kalan tek test aynı bilinen istisna; tek başına yinelenince 11,1 s > 10 s), kapsam %95,70. Dalda konu konu commit; `main` ve GitHub sahibinin onayını bekliyor. |
 | 2026-12-18 gece (2) | Claude (Opus 5.5), ilk hesap | Sahibinin onayıyla uçuş hazırlığı `main`'e birleştirildi (ileri sarma); GitHub'a gönderilmedi. Sahibinin isteğiyle gereksiz skill'ler yalnız bu projede kapatıldı (`.claude/settings.json`: 8 eklenti, 32 kişisel skill; ponytail'in kopyaları sahibinin `/` menüsünde kalıyor). Ölçüm: 2.0 başladığından beri (25 Kasım) hiçbiri çağrılmamıştı. `claude-mem` ve ponytail eklentisi açık. |
 | 2026-12-19 gece | Claude (Opus 5.5), ilk hesap | Sahibinin gece talimatıyla (05:20–07:30 arası kullanım sınırı) ilk gerçek otonom uçuş incelendi ([UCUS_20261218](raporlar/UCUS_20261218.md)): altı neden bulundu ve düzeltildi (iki kuzey, masa, kör cep, dur-kalk, tek kilit, yavaş çizim); uçuş için doluluk haritası (`kasif.occupancy`), köprü 3.0.2 (kurulmadı), komut kaydı, Replica sahnesi (7,7 MB), simülasyonda ayrı gövde kuzeyi, pazartesi sunumu. Gerileme denetimi ölçek kuralının iki yan etkisini yakaladı: EuRoC V2_01'in başlangıcı (alt sınırla düzeldi) ve denenen üst sınırın dış mekânı kilitlemesi (kaldırıldı). Ölçek değişince çalıştırılacak araçlar: `data\araclar\ucus_20261218\masa_olc.py` (altı EuRoC dizisi, işlemcide), `data\araclar\ucus_hazirlik_20261218\olcek_inceleme.py` (gerçek uçuş aralıkları). Hepsi dalda; `main`, GitHub ve telefon değişmedi. |
+| 2026-12-19 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin sabah kararlarıyla: gecenin işi `main`'e ve GitHub'a (`96d5c69`); köprü 3.0.2 telefona kuruldu, yanlış anahtarın reddi gerçek telefonda ilk kez sınandı (8/8). Dört yapay oda kaldırıldı (`kasif.sim.homes`, `kasif.sim.textures`); Replica'nın ikinci yerleşimi ve şato salonu (gerçek tarama; dosyanın 1,6 katlık ölçek hatasını Nested yakaladı) eklendi; oda planı süslü tavanda ve oynak zeminde de okunuyor. Nested'le şatoda keşif: 7 durak, 23 m, çarpma yok, başlangıca döndü. Sahibinin sorularına ölçümler: doluluk payının emniyete etkisi, hızın etkisi, ağ güvenliği (DOLULUK, OTOPILOT, KOPRU). İndirme: 106 MB (44 MB'ı kalıyor; işe yaramayan üç sahne silindi). Betikler ve günlükler `data\araclar\oda_hiz_20261219\`. Tam kapı 781/781, kapsam %96. |

@@ -19,8 +19,8 @@ flowchart LR
 - **Kaynak:** `2.0/android_bridge`. 2026-11-25'te 1.0'dan birebir kopyalandı: git'in izlediği 20 dosya. Derleme
   çıktıları ve DJI anahtarı kopyalanmadı. 2026-11-26'da sözleşme sürüm 2'ye geçti (aşağıda, "Düzeltmeler"); aynı gün
   derlendi ve birim testleri geçti.
-- **Telefondaki uygulama:** köprü 3.0.1 (sözleşme sürüm 3), 2026-12-17'den beri POCO X3 Pro'da. Depodaki kod 3.0.2
-  (2026-12-19; derlendi, Kotlin testleri 14/14); telefona sahibiyle kurulacak.
+- **Telefondaki uygulama:** köprü 3.0.2 (sözleşme sürüm 3), 2026-12-19'dan beri POCO X3 Pro'da (sahibinin onayıyla
+  kuruldu; USB'den el sıkışma ve telemetri geçti, DJI kaydı başarılı). Depodaki kodla aynı.
   2.0'ın PC tarafı daha eski sürümlerle konuşmaz.
 - **Kural:** köprüde yapılan her değişiklik derlenip telefona kurulur. Depodaki kod ile telefondaki uygulama hep aynı
   kalır.
@@ -73,6 +73,24 @@ gösteriyor: drone'lu bütün kayıtlar Wi-Fi'dan, USB'den olan tek kayıt sahte
 **Hotspot kumandanın radyosunu bozuyor mu?** 2026-10-26'da masada, telefon kumandanın yanındayken "FAILSAFE: No RC
 Signal" görülmüştü. Sonraki gerçek uçuşlarda (28 Ekim – 4 Aralık, ~53 dk) uçarken hiç yinelenmedi; bağlantı kalitesi hep
 100.
+
+### Hangi ağda uçulur (sahibinin sorusu, 2026-12-19)
+
+Benzetme: köprünün kapısında iki şey ayrı. **Kilit** (anahtar) komutları korur ve ağdan bağımsızdır. **Perde** (Wi-Fi'ın
+şifresi) görüntüyü saklar; köprü görüntüyü kendisi şifrelemediği için perde ağın kendisidir.
+
+| Ağ | Yabancı komut verebilir mi | Yabancı görüntüyü izleyebilir mi | Çalışır mı |
+|---|---|---|---|
+| **Telefonun hotspot'u** (WPA2/WPA3), telefon ayrıca başka bir Wi-Fi'a bağlı olsa da | Hayır | Hotspot'un şifresini bilmeyen izleyemez | Evet; ilk gerçek uçuş böyle yapıldı. **Önerilen** |
+| Telefon da dizüstü de aynı kurum ağında | Hayır | Ağı yöneten ya da araya girebilen izleyebilir | Belirsiz: kurum ağları çoğu kez cihazların birbirini görmesini engeller, alt ağları ayrı olabilir (köprü reddeder); kalabalık ağ takılır; IP elle yazılır |
+| Şifresiz ağ (misafir, kafe) | Hayır | Yakındaki herkes | Kullanma |
+
+- Telefon kurum ağına bağlıyken dizüstüye hotspot verince görüntü ve komut yalnız telefonla dizüstü arasında gider; kurum
+  ağından yalnız internet geçer.
+- O sırada köprünün kapısı kurum ağından da görünebilir (bütün arayüzler dinlenir). Bağlanan anahtarı bilmeden 2 s'de
+  kapatılır. Yapabileceği en kötü şey kapıyı bağlantı yağmuruna tutmaktır: istasyon koparsa drone olduğu yerde durur, 1 s
+  sonra kontrol kumandaya geçer (aşağıda, "Emniyet").
+- Drone ile kumanda arasındaki radyo DJI'ındır, Wi-Fi'dan bağımsızdır.
 
 ### Sanal çubuğun yönleri
 
@@ -425,8 +443,8 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 ## 25010
 
 - **Bilgi güvenliği:** G1–G3 kapandı ([KALITE.md](../KALITE.md)). Kodda düzeltildi; Kotlin birim testleri (kanıt,
-  yerel ağ) geçti; 2026-11-27'de telefonda el sıkışma geçti (köprü 2.0.0 ve 2.0.1). Yanlış anahtarın reddi gerçek
-  köprüde denenmedi: mantığı Kotlin birim testinde, akışı sahte köprüyle sınandı.
+  yerel ağ) geçti; 2026-11-27'de telefonda el sıkışma geçti (köprü 2.0.0 ve 2.0.1). Yanlış anahtar gerçek telefonda da
+  reddedildi (2026-12-19, köprü 3.0.2, USB'den: 8 denemenin 8'i).
 - **Güvenilirlik (hata toleransı):** bekçi ve okuma zaman aşımı var; K2 ve K7 kodda düzeltildi.
 - **Uyumluluk (birlikte çalışabilirlik):** sözleşme testleri.
 - **Performans (zaman davranışı):** gecikme, titreşim ve kayıp ölçümleri.
@@ -447,7 +465,7 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
   telemetri, atlanan satır 0. Kotlin testleri 13/13. Kumanda takılıyken kullanılamaz (yukarıda, "Bağlantı yolları").
 - **3.0.1 gerçek drone'la uçtu** (2026-12-18, 20 dk): görüntü, telemetri, gimbal, sanal çubuk ve pilotun devralması çalıştı
   ([UCUS_20261218](../raporlar/UCUS_20261218.md)).
-- **3.0.2 (kurulmadı):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır (`Protocol.touched`,
+- **3.0.2 (kuruldu, 2026-12-19; gerçek uçuşta denenmedi):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır (`Protocol.touched`,
   `vsTick`). Bir çubuk hiç bildirilmediyse `rc`'de 0 sayılır, ötekileri gizlemez.
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
