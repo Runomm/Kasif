@@ -72,6 +72,13 @@ def _icl_missing(data: Path) -> str | None:
     return "ICL-NUIM'in modeli yok (data/veri_setleri/icl/living_room_model)"
 
 
+REPLICA = Path("veri_setleri") / "replicacad" / "Baked_sc2_staging_00.glb"  # Meta, ReplicaCAD (CC BY 4.0)
+
+
+def _replica_missing(data: Path) -> str | None:
+    return None if (data / REPLICA).exists() else f"ReplicaCAD'in sahnesi yok (data/{REPLICA.as_posix()})"
+
+
 ROOMS = (
     Room(
         "kutu",
@@ -97,6 +104,16 @@ ROOMS = (
         (-1.9, 0.0, -1.33),  # odanın açık yeri, yerden 1,2 m, engelden ≥ 1 m (2026-12-14'te ızgarayla bulundu)
         lambda data: MeshScene.load(_icl_model(data)),
         _icl_missing,
+    ),
+    Room(
+        "replica",
+        "Replica dairesi",
+        "7 × 13 m, tavan ~3 m; salon, hol, merdiven",
+        "Gerçek bir dairenin kopyası: eşya, doku ve ışık gerçekçi (ReplicaCAD).",
+        (-0.8, 2.6, -1.2),  # salonun açık yeri: her yönde en az 1,2 m boş (2026-12-19'da ızgarayla bulundu)
+        lambda data: MeshScene.load(data / REPLICA),
+        _replica_missing,
+        180.0,
     ),
     Room(
         "ev",

@@ -138,6 +138,12 @@ Pencerede "Sim modu" işaretlenince ([ARAYUZ](ARAYUZ.md)):
 - **Günlükler:** `data/simulasyon/istasyon/<an>_<oda>/` (gerçek değerler, izleme, emniyet, otopilot, elle uçuş).
 - **Odalar** (sahibinin kararı, 2026-12-18): kendi kurduğumuz sentetik odalar (kutu, iki oda, doğal dokulu ev, eşyalı
   büyük oda) yanıltıcı, kaldırılacak; ICL gibi gerçekçi sahneler kalır (DURUM, "Şimdi sıradaki" 3 ve 4).
+- **Replica dairesi** (2026-12-19; sahibinin isteği: "ICL gibi başka veri setleri bul"): Meta'nın ReplicaCAD'i, gerçek bir
+  dairenin sanatçı eliyle yapılmış kopyası; eşya, doku ve pişmiş ışık gerçekçi. 7 × 13 m, 64 bin üçgen; salon, hol,
+  merdiven. Dosya `data/veri_setleri/replicacad/Baked_sc2_staging_00.glb` (7,7 MB; depo dışı), kaynak
+  `huggingface.co/datasets/ai-habitat/ReplicaCAD_baked_lighting`, lisans CC BY 4.0, SHA-256
+  `2b758ebca567bbce6329184786622ebbc4e4a08be46b1dfbb1a82c6bb9be559e`. Aynı kaynakta başka yerleşimler de var (dosya
+  başına ~8 MB): `rooms.REPLICA` değişince okunur.
 
 ### Hatanın analizi (`kasif.sim.analysis`; Faz 7d)
 
