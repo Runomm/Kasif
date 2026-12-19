@@ -74,13 +74,67 @@ flowchart LR
   sorguları istasyonun tek kilidi altında hesaplanıyordu: ilk gerçek uçuşta çubuk komutu 77 kez 0,5 s'den uzun kesildi.
 - **Şimdiki yer** (`Status.position`, `moved_m`): son bilinen yer + o karenin anından beri DJI hızının tümlevi
   (`_follow`). "O anki hız × geçen süre" değil: duran drone kalkınca bir anda 60 cm ileride sanılıyordu.
-- **Boş vakit** (`tidy`): döngü karelerin yerini düzeltince oylar sıra boşken kare kare taşınır ([DOLULUK](DOLULUK.md)).
+- **Önce çiz, sonra ara** (`place`, `tidy`; 2026-12-19): anahtar kare zincire bağlanır bağlanmaz haritaya girer ve
+  yayınlanır; "burayı daha önce görmüş müydüm?" araması ([DONGU](DONGU.md)) sıra boşken, aday aday yapılır. Önceden arama
+  çizimden önceydi: karelerin %33–46'sında ~1 s sürüyor, hem o kare hem arkasındakiler bekliyordu. Yalnız kopan zincirin
+  karesi hemen aranır: yeri bilinmeden çizilemez. Kayıttan işlerken (`process`) sıra eskisi gibi, sonuç aynı.
+- **Boş vakit** (`tidy`): önce bekleyen döngü araması, sonra yeri ya da ölçeği düzelen karelerin oyları, kare kare
+  ([DOLULUK](DOLULUK.md), [OLCEK_GRAFIGI](OLCEK_GRAFIGI.md)).
+- **Son bakış** (`ahead`): son karenin gördüğü yüzeyler, haritadan bağımsız; emniyetin refleksi bunu sorar
+  ([EMNIYET](EMNIYET.md)).
 - **Motor hatası** (`EngineError`; süreç kendini yeniden başlatır): kare atlanır, sayılır, yönü yeniden bakılacaklara
   girer. Beklenmeyen bir hata harita iş parçacığını durdurur; `Status.error` emniyete görünür ("dur").
 
+### Haritanın gecikmesi nereden geliyor?
+
+Sahibinin sorusu (2026-12-19): "haritanın gecikmesi neyden kaynaklanıyor? nasıl düşürebiliriz?" Bir kare çekildikten sonra
+şu duraklardan geçip haritaya girer (dün geceki uçuşun 98 saniyesi, gerçek hızda, Nested'le; ortanca, %90):
+
+| Durak | Süre | Düşürülebilir mi? |
+|---|---|---|
+| Görüntünün telefondan gelmesi | 0,1–0,2 s | Hayır: DJI'ın yayını |
+| Kare seçicinin en net kareyi beklemesi | 0,21; 0,53 s | Denendi: bekleme 400'den 250 ms'ye inince ortanca değişmiyor, kareler %13 bulanıklaşıyor (`secici_bekleme.py`). Kaldı |
+| Nested'in penceresi | 0,61; 0,85 s | En büyük pay. TensorRT ~0,1 s kazandırır, bedeli yüksek (sahibinin kararı, 2026-12-13; [MOTOR](MOTOR.md)) |
+| Haritaya işleme | 0,07; 0,13 s | Zaten kısa |
+| Döngü araması | ~1 s, şatoda karelerin %33–46'sında | **Kalktı:** kare önce çizilir, arama boş vakitte |
+| Sırada bekleme | aramanın ve art arda gelen karelerin ardında | Aramayla birlikte azaldı |
+
+| Çekildikten haritaya | Önce | Şimdi |
+|---|---|---|
+| Dün geceki uçuş, gerçek hızda (ortanca / %90 / en çok) | 1,06 / 1,48 / 2,74 s | 1,00 / 1,40 / 2,18 s |
+| Şato, 3B pencere açık (sahibinin ilk denemesi → yeni kod) | 2,39 / 3,67 / 7,08 s | 1,64 / 2,89 / 6,38 s |
+| Şato, pencere kapalı (sahibinin ikinci denemesi) | 1,75 / 2,99 / 4,54 s | — |
+
+Yani 3B pencere açıkken bile eski kodun pencere kapalı hâlinden biraz hızlı; asıl kazanç donmaların gitmesi. Kalan süre
+Nested'in kendisi ve en net kareyi seçmek: daha hızlı uçmak için harita değil motor hızlanmalı.
+
+### Görsel odometri (VO) eklense ne değişir?
+
+Sahibinin sorusu (2026-12-19): "Visual Odometriyi yardımcı olarak kullanıyor muyuz? … çıkarmamız ile eklememiz arasında bir
+fark söz konusu mu?" **Bugün kullanılmıyor.** Karar 0004 onu ileride eklenecek hızlı yardımcı sayıyor. Anahtar karelerin
+yerini Nested bulur; VO'nun yapabileceği tek iş, iki anahtar kare arasındaki 1–3 saniyede "şimdi neredeyim?" tahminidir.
+Bugün o tahmin DJI'ın hızından geliyor. Benzetme: karanlıkta yürürken adımını saymak (DJI) ya da duvardaki lekelere bakmak
+(VO); ikisi de yalnız ışık yanana (sonraki kareye) dek gerekir.
+
+Denendi (`sato_20261219\vo_dene.py`): anahtar karenin köşeleri izlenir, 3B yerleri Nested'in derinliğinden, kameranın yeri
+PnP'yle. Anahtar kareden 1,5–3,5 s sonraki yer tahmininin hatası:
+
+| | Aradaki yol | DJI hızı (bugünkü) | VO | VO'nun izi kaybettiği |
+|---|---|---|---|---|
+| İlk gerçek uçuş, çok yavaş (0,1 m/s; 31 ölçüm) | 22 cm | 17 cm | **7 cm** | %26 |
+| EuRoC'un altı uçuşu, hızlı (1.311 ölçüm) | 136 cm | **2 cm** (gerçek hızdan, 0,1 adımla: iyimser) | 14 cm | %71 |
+
+Yavaş uçuşta VO açıkça iyi, çünkü DJI 0,1 m/s'nin altındaki hızı 0 gösteriyor: yolun dörtte üçü hiç sayılmıyor. Hızlı
+uçuşta ise kötü: noktalar görüntüden çıkıyor, ölçeği de Nested'inki kadar şaşıyor. Haritayı ve anahtar karelerin yerini iki
+durumda da değiştirmez. Eklenirse yeri belli: yavaşken ve izi sağlamken VO, yoksa DJI. Kazancı ~10 cm'lik tahmin; 31 ölçüm
+karar için az, ikinci uçuşun kaydıyla yeniden ölçülecek.
+
 ## Önemli işlevler
 
-- `Station.push` (giriş), `Station.process` (harita), `Station.status` (her yerden).
+- `Station.push` (giriş), `Station.place` ve `tidy` (harita, canlıda), `Station.process` (harita, kayıttan sırayla),
+  `Station.status` (her yerden).
+- `Station.ahead`: gidilen yönde son karenin gördüğü ilk yüzeye uzaklık. `Station.closest`: yüzey en yakın kaç metreden
+  görüldü (planlayıcının yüzey turu; [PLANLAYICI](PLANLAYICI.md)).
 - `Station.set_mapping`, `Station.renew`: pencerenin "Haritalamaya başla / durdur" ve "Yeni harita" düğmeleri.
 - `Station.clearance`, `Station.state`: haritada doğu-kuzey-yukarı noktalarla sorgu (harita KDA'dadır;
   `replay.NED_TO_UP` çevirir). `clearance`'ın `shore` seçeneği: bilinen bölgenin kıyısı da engel mi (emniyet durulan
@@ -133,6 +187,8 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
 - zayıf ve işlenemeyen bakışın yönü tutulur, yakın bir güvenilir bakış onu siler; bakış yönü pusula açısı;
 - art arda oynatma: her turda karelerin anı ve numarası bir tur kayar; telemetri şimdiki turun örneğini verir;
 - şimdiki yer: 10 s durup 1 s giden drone'da yalnız gidilen yol eklenir;
+- son bakış: gidilen yönde duvarın uzaklığı, yandaki duvar sayılmaz, alınan yol düşülür, eski kare sayılmaz;
+- döngü araması kare haritaya girdikten sonra; kopan zincirde hemen;
 - görselleştirmenin izleyicisi her işlenen anahtar karede kareyle, istasyonun pozuyla ve haritasıyla çağrılır.
 
 ## 25010

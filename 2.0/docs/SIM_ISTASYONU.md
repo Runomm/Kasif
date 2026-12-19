@@ -128,15 +128,20 @@ uçuşta elde tutulan kumandayla aynı olsun.
 
 ## 3B harita penceresi
 
-- **Düğme:** "3B harita". Ayrı bir pencere açar, saniyede 2 kez yenilenir.
+- **Düğme:** "3B harita". Ayrı bir pencere açar; harita değişince yeniden çizilir, bakış fareyi ~40 ms geriden izler.
 - **İçerik:**
   - istasyonun haritası: 8 cm'lik küpler, yüksekliğe göre renkli; tavana yakın olanlar kesilir, içi görünsün;
   - istasyonun bildiği yol ve kameranın görüş konisi.
   - Simde ek olarak odanın gerçek modeli, tavansız ve yarı saydam (`--ciz3b` videosundaki gibi). Bir de drone'un
     gerçek yeri: istasyonun sandığıyla arasındaki fark gözle görülür.
-- **Etkileşim:** fareyle sürükleyince döner, tekerlekle yakınlaşır, çift tıklayınca başa döner.
-- **Çizici:** Open3D'nin ekransız çizicisi (Filament, ekran kartında), kendi iş parçacığında. `--ciz3b`'nin
-  çizimiyle ortak bir modül (`kasif.view3d`): aynı kod, aynı görünüş.
+- **Etkileşim** (2026-12-19): sol tuşla sürükleyince döner (aşağı çekince harita üstten görünür), sağ tuşla kayar,
+  tekerlekle yakınlaşır, çift tıklayınca başa döner. Önceden dikey sürükleme tersti ve görüntü fareyi 0,5 s geriden
+  izliyordu.
+- **Çizici:** Open3D'nin ekransız çizicisi (Filament, ekran kartında), **ayrı bir süreçte** (2026-12-19). İstasyon ona
+  yalnız değişeni yollar (küpler, yol, koni, bakış); resim ortak bellekten döner. Benzetme: ressam artık aşçının
+  mutfağında değil, yan odada; aşçı ona yalnız notu uzatıyor. Önceden aynı süreçteydi: şatoda 125 bin küpün kurulması
+  1,7 s sürüyor, o sırada bütün istasyon donuyordu (uçuşun 515 saniyesinin 115'i). Küplerin artık yalnız görünen yüzleri
+  kurulur (1,7 s → 60 ms). `--ciz3b`'nin çizimiyle ortak modül (`kasif.view3d`): aynı kod, aynı görünüş.
 - **Eski kararın değişmesi:** ARAYUZ 3B pencereyi "seçilmeyen" diye yazmıştı (canlıda üstten görünüş yetiyor). Sahibi
   şimdi istiyor: eğitimde haritanın nasıl oluştuğunu görmek. Maliyet: ekran kartında birkaç yüz MB ve çizim süresi.
   Pencere kapalıyken hiç çizilmez.

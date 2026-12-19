@@ -269,8 +269,8 @@ class Watcher:
     def begin(self, name, camera, size, depth) -> None:
         self.calls.append(("begin", name, size, depth(0, (16, 12)) is not None))
 
-    def frame(self, index, image, truth, closer, atlas, segments) -> None:
-        self.calls.append(("frame", index, segments, atlas.frames))
+    def frame(self, index, image, truth, closer, obstacles, frames, segments) -> None:
+        self.calls.append(("frame", index, segments, frames))
 
     def end(self, indices, truth, closer, atlas, surface) -> None:
         self.calls.append(("end", len(indices), len(truth), surface is not None))

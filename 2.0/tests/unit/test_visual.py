@@ -103,7 +103,7 @@ def test_data_recorder_writes_the_mapping_and_draws_it(tmp_path: Path) -> None:
     for k, t in enumerate(truth):
         closer.poses = {j: poses[j] for j in range(k + 1)}
         atlas.frames = k + 1
-        recorder.frame(k, image, t, closer, atlas, 1)  # type: ignore[arg-type]
+        recorder.frame(k, image, t, closer, atlas.obstacles(), atlas.frames, 1)  # type: ignore[arg-type]
     surface = np.array([[2.0, y, 1.5] for y in np.arange(-1.0, 1.0, 0.02)])
     recorder.end(list(range(len(truth))), truth, closer, atlas, surface)  # type: ignore[arg-type]
     folder = tmp_path / "gorsel" / "tum_deneme"
@@ -115,22 +115,27 @@ def test_data_recorder_writes_the_mapping_and_draws_it(tmp_path: Path) -> None:
     assert len(list((folder / "kareler").glob("*.png"))) == len(truth)
 
 
-def test_cubes_have_six_flat_faces_and_height_colors() -> None:
-    """Küpler (üç boyutlu çizimde haritanın hücreleri): her biri 24 köşe ve 12 üçgen, yüzleri düz (köşe dikmeleri
-    eksen boyunca), renkleri köşelerinde; yükseklik rengi alçakta mavi, yüksekte kırmızı."""
-    centers = np.array([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
-    colors = visual.height_colors(np.array([0.0, 3.0]), 0.0, 3.0)
+def test_cubes_draw_only_the_faces_that_can_be_seen() -> None:
+    """Küpler (üç boyutlu çizimde haritanın hücreleri): yan yana iki hücrenin arasındaki yüzler ve alttaki yüzler
+    kurulmaz; yüzler düz, dışa bakar, hücrenin renginde. Yükseklik rengi alçakta mavi, yüksekte kırmızı."""
+    centers = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    colors = visual.height_colors(centers[:, 2], 0.0, 3.0)
     assert colors[0, 2] > colors[0, 0]  # alçak: mavi baskın
-    assert colors[1, 0] > colors[1, 2]  # yüksek: kırmızı baskın
+    assert colors[2, 0] > colors[2, 2]  # yüksek: kırmızı baskın
     mesh = visual.cubes(centers, 0.1, colors)
-    assert len(mesh.vertices) == 48
-    assert len(mesh.triangles) == 24
-    normals = np.abs(np.asarray(mesh.vertex_normals))
-    assert normals.max(axis=1) == pytest.approx(np.ones(48))  # her köşenin dikmesi bir eksen
-    vertices = np.asarray(mesh.vertices)
-    assert vertices[:24].min(axis=0) == pytest.approx([-0.05] * 3)
-    assert vertices[24:].max(axis=0) == pytest.approx([1.05, 2.05, 3.05])
-    assert np.asarray(mesh.vertex_colors)[24:] == pytest.approx(np.tile(colors[1], (24, 1)))
+    vertices, normals = mesh.vertex.positions.numpy(), mesh.vertex.normals.numpy()
+    triangles, tints = mesh.triangle.indices.numpy(), mesh.vertex.colors.numpy()
+    faces = 5 + 4 + 4  # tek küp: beş yüz; bitişik ikili: aradaki yüzler yok
+    assert len(vertices) == 4 * faces
+    assert len(triangles) == 2 * faces
+    assert (normals[:, 2] >= 0.0).all()  # alt yüz yok
+    a, b, c = (vertices[triangles[:, k]] for k in range(3))
+    facing = np.cross(b - a, c - a)
+    assert (np.einsum("ij,ij->i", facing, normals[triangles[:, 0]]) > 0.0).all()  # dışa bakıyor
+    alone = vertices[:, 2] > 2.0
+    half = 0.1 * visual.CUBE_SHARE / 2
+    assert vertices[alone].max(axis=0) == pytest.approx([1.0 + half, 2.0 + half, 3.0 + half], abs=1e-6)
+    assert tints[alone] == pytest.approx(np.tile(colors[2], (20, 1)), abs=1e-6)
 
 
 def test_recording_without_truth_draws_from_the_station_pose(tmp_path: Path) -> None:
@@ -148,7 +153,7 @@ def test_recording_without_truth_draws_from_the_station_pose(tmp_path: Path) -> 
     for k, pose in enumerate(seen):
         closer.poses = {j: seen[j] for j in range(k + 1) if np.isfinite(seen[j]).all()}
         atlas.frames = k + 1
-        recorder.frame(k, image, pose, closer, atlas, 1)  # type: ignore[arg-type]
+        recorder.frame(k, image, pose, closer, atlas.obstacles(), atlas.frames, 1)  # type: ignore[arg-type]
     recorder.end([0, 1, 2], seen, closer, atlas, None, up=np.array([0.0, 0.0, 1.0]), truth_known=False)  # type: ignore[arg-type]
     folder = tmp_path / "gorsel" / "kayit"
     final = np.load(folder / "son.npz")

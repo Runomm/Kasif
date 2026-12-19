@@ -94,6 +94,21 @@ def test_commands_and_the_virtual_stick_fly_the_drone(room: MeshScene) -> None:
         assert bridge.collisions == 0
 
 
+def test_a_frozen_program_does_not_throw_the_drone_forward(room: MeshScene) -> None:
+    """Program 3 s donarsa sanal drone kaçırdığı adımları sonradan koşmaz: gerçek drone çubuk kesilince 0,5 s'de
+    dururdu. Önceden donma boyunca komutla uçmuş gibi bir anda ileri atılıyordu (şato, 2026-12-19: 1,8 m)."""
+    with SimBridge(room, START) as bridge, LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+        assert source.wait_connected(5.0)
+        source.command("vs_enable", {})
+        wait_for(lambda: bridge.drone.virtual_stick)
+        fly(source, (0.4, 0.0, 0.0, 0.0), 1.0)
+        with bridge._physics:
+            before = bridge.drone.position.copy()
+            time.sleep(3.0)
+        fly(source, (0.4, 0.0, 0.0, 0.0), 0.5)
+        assert float(np.linalg.norm(bridge.drone.position - before)) < 0.6  # 0,5 s borç + 0,5 s uçuş: ~0,4 m
+
+
 def test_watchdog_releases_the_virtual_stick_when_the_station_is_gone(room: MeshScene) -> None:
     with SimBridge(room, START) as bridge:
         with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:

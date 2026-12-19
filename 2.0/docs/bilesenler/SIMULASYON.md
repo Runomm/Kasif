@@ -40,7 +40,10 @@ flowchart LR
 
 - **Sanal köprü** (`kasif.sim.bridge.SimBridge`): kimlik doğrulama, tek yer istasyonu, imzalı satırlar ve kareler sahte
   köprünün sunucusundan gelir (`kasif.fake_bridge.BridgeServer`; [SAHTE_KOPRU](SAHTE_KOPRU.md)). Bir döngü saniyede
-  30 kez fizik adımı atar, 10 kez telemetri yollar, 10 kez görüntü çizer. Görüntü telemetriden 120 ms geç varır:
+  30 kez fizik adımı atar, 10 kez telemetri yollar, 10 kez görüntü çizer. Program donarsa kaçan adımlar sonradan topluca
+  atılmaz (2026-12-19): gerçek drone'da köprünün bekçisi çubuk gelmeyince 0,5 s sonra durdurur, donma drone'u ileri
+  fırlatmaz. Önceden atılıyordu; sahibinin şato denemesinde 3B pencere programı 1,3 s dondurunca drone bir anda ilerledi,
+  istasyonun sandığı yer 2,9 m şaştı. Görüntü telemetriden 120 ms geç varır:
   gerçek uçuşta 95–190 ms, fark tahmincisi bunu bulmalı ([FARK](FARK.md)). Tahminci ilk dönüşe dek 185 ms sayar;
   o arada gimbal eğilirken karenin eğimi ~2° kayık alınıyor ve ideal algıda bile ölçek ara sıra %3–4 kayıyordu.
   Simülasyonun yakaladığı bu hata düzeltildi: zemin yüksekliği düzleme uzaklıkla ölçülüyor, eğimden etkilenmiyor

@@ -521,6 +521,9 @@ class FakeLive:
     def rotate(self, dx: float, dy: float) -> None:
         self.calls.append(("rotate", (dx, dy)))
 
+    def pan(self, dx: float, dy: float) -> None:
+        self.calls.append(("pan", (dx, dy)))
+
     def zoom(self, steps: float) -> None:
         self.calls.append(("zoom", steps))
 
@@ -551,9 +554,10 @@ def test_3d_map_window_follows_the_session_and_the_mouse(running: panel.Dashboar
         assert str(window.label["image"])  # görüntü gösteriliyor
         window.press(10, 10)
         window.motion(30, 5)
+        window.motion(40, 15, pan=True)
         window.wheel(240)
         window.reset()
-        assert made[0].calls == [("rotate", (20, -5)), ("zoom", 2.0), ("reset", None)]
+        assert made[0].calls == [("rotate", (20, -5)), ("pan", (10, 10)), ("zoom", 2.0), ("reset", None)]
         first = console.session
         console.session = None  # oturum kapandı (ör. oda değişiyor)
         window.tick()

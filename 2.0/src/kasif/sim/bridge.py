@@ -26,7 +26,7 @@ import cv2
 import numpy as np
 
 from kasif.fake_bridge import BridgeServer
-from kasif.sim.drone import Drone, Floats
+from kasif.sim.drone import STICK_TIMEOUT_S, Drone, Floats
 from kasif.sim.scene import Image, View
 
 PHYSICS_HZ = 30  # fizik adımı
@@ -149,7 +149,9 @@ class SimBridge(BridgeServer):
                 self._send_frame(stamp, payload, keyframe, self._size)
                 self.frames += 1
             tick += 1
-            wake += period
+            wake = max(wake + period, time.monotonic() - STICK_TIMEOUT_S)  # program donduysa kaçan adımlar ödenmez:
+            # gerçek drone çubuk kesilince 0,5 s'de durur. Ödenince sanal drone donma boyunca komutla uçmuş gibi bir
+            # anda ileri atılıyordu (şatoda 3 s'de 1,8 m, duvarın dibine; 2026-12-19)
             if self._closed.wait(max(0.0, wake - time.monotonic())):
                 return
 

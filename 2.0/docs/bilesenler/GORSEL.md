@@ -79,7 +79,19 @@ yerde böler, gereksizi siler. TSDF ağı yüzeyleri verir ama ince ayrıntıyı
 - Tur: kameraların baktığı yer (bakış ışınlarına en yakın nokta) çevresinde, kameralardan biraz yüksekte bir daire;
   bir drone'un sahneyi dönüp izlemesi gibi.
 
-Canlıda kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran kartını Nested'le paylaşamaz.
+**Ne zaman çalışır?** (sahibinin sorusu, 2026-12-19) Kendiliğinden hiç: uçuş bittikten sonra elle başlatılır. Canlıda
+kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran kartını Nested'le paylaşamaz. Üç adım: (1) uçuş ya da kayıt
+görselleştirme kaydıyla oynatılır (`--gorsel`; anahtar kareler, istasyonun bulduğu yerler, haritanın renkli ağı saklanır),
+(2) `scripts\splat.py KAYIT` lekeleri öğrenir, (3) sonuç görüntüleyicide döndürülür ya da film yapılır. Uçuşa, haritaya ve
+emniyete etkisi yoktur: yalnız göze güzel görünen son hâl.
+
+**Şato salonu, simülasyonda** (2026-12-19; 15 dakikalık curious keşif, 431 anahtar kare, yerler istasyonun bulduğu yerler;
+960 × 540, 10.000 adım, ~20 dakika, 2,6 milyon leke). Öğrenmeye girmeyen 12 karede PSNR'nin ortancası lekelerde **28,0 dB**,
+haritanın ağında 19,0 dB (yüksek iyi; her 10 dB, hatanın onda bire inmesi). Resimde solda gerçek kare, ortada splat, sağda ağ:
+
+![Şato salonu: gerçek kare, Gaussian splatting, haritanın ağı](../sunum/gorsel/sim_sato_splat.jpg)
+
+Drone'un az baktığı yer (kapının kenarı, sobanın üstü) filmde bulanık: splat görülmeyeni uyduramaz.
 
 ## Önemli işlevler
 
@@ -89,8 +101,9 @@ Canlıda kullanılmaz (sahibinin kararı): öğrenme dakikalar sürer ve ekran k
 - `visual.render_data(record, out, name)`: veri setinin kayıttan kareleri.
 - `visual.MeshView(mesh).render(pose, camera, size)`: renkli ağın görüntüsü (ışın izleme, hafif gölge); `depth`:
   aynı bakıştan derinlik.
-- `visual.cubes(centers, size, colors)`: hücrelerin küp ağı (yüzleri düz, 24 köşe ve 12 üçgen); `height_colors`:
-  yüksekliğin rengi (alçak mavi, yüksek kırmızı). Simülasyonun üç boyutlu çizimi kullanır ([SIMULASYON](SIMULASYON.md)).
+- `visual.cubes(centers, cell, colors)`: hücrelerin küp ağı; yalnız görünen yüzler kurulur (iki dolu kutunun arasındaki
+  yüz görünmez): 125 bin kutu 1,7 s yerine 60 ms (2026-12-19). `height_colors`: yüksekliğin rengi (alçak mavi, yüksek
+  kırmızı). Canlı 3B pencere ve simülasyonun videosu kullanır (`kasif.view3d`; [SIMULASYON](SIMULASYON.md)).
 - `visual.paint(mesh, images, poses, camera)`: ağın köşelerini karelerden boyar.
 - `splat.load`, `splat.train` (lekeler ve poz düzeltmeleri), `splat.align` (sınama pozunun hizalanması),
   `splat.correction` ve `splat.refined` (düzeltmenin dönüşümü, düzeltilmiş poz), `splat.render`, `splat.orbit`;

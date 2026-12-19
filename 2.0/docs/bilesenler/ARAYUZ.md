@@ -65,7 +65,10 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
   - **Tarama:** bulunduğu yerde tek 360; drone yerinden gitmez. **Keşif:** kip (360 ya da curious) ve süre.
     **Bırak:** otopilot bırakır. Otopilot başlarken haritalamayı kendisi açar.
   - **3B harita:** ayrı pencere (`kasif.view3d`): haritanın küpleri, yol, kameranın konisi; simde odanın gerçek modeli
-    de. Fareyle döner. Kapalıyken hiç çizilmez.
+    de. Sol tuşla sürükleyince döner (aşağı çekince üstten görünür), sağ tuşla kayar, tekerlekle yakınlaşır, çift tıkla
+    başa döner. Kapalıyken hiç çizilmez. Çizim ayrı bir süreçte (2026-12-19): istasyonu ve uçuşu bekletemez. Ölçüm
+    (şato, 15 dk, pencere açık ve sürekli dönerken): farenin hareketinden yeni resme 39 ms (%95 175 ms); istasyonun
+    0,75 s'yi aşan donması 97'den 0'a.
 - **Klavye:** tuşlar ana pencerede ve 3B pencerede çalışır; Boşluk ikisinde de DUR'dur. Tk bir pencerenin tuşlarını
   ötekine iletmez: 2026-12-18'e dek 3B harita öndeyken Boşluk hiçbir şey yapmıyordu.
 - **Üstten harita:** kuzey yukarıda, drone ortada (±6 m). Engel noktaları drone'un yüksekliğinin ±0,5 m'si içindeyse
@@ -128,7 +131,7 @@ görmek istedi (2026-12-17), ayrı ve isteğe bağlı bir pencere oldu.
   bulamıyor);
 - bağlantı satırı: adres ağın kapısını izler, elle yazılana dokunulmaz, "Vazgeç";
 - oda seçimi: nokta denetimi, burnun yönü, başlatma;
-- 3B pencere: oturumu ve fareyi izler, tuşları dinler;
+- 3B pencere: oturumu ve fareyi izler (dönme, kaydırma), tuşları dinler; çizim süreci: `tests/unit/test_view3d.py`;
 - komut satırı tek kaynak ister; `run` kaydı, hattı, bekçiyi ve pencereyi bağlar (sahte motor ve sahte pencereyle);
 - uçuştan sonraki özet: günlüklerden kararlar, tutmayan denetimler, düzeylerde geçen süre; telemetride çubuklar ve
   konum kaynağı (`--ozet`).

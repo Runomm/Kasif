@@ -39,7 +39,7 @@ import numpy.typing as npt
 
 from kasif import config, protocol, recording
 from kasif.chain import UP_NED, Chain, Placement, clues
-from kasif.engine import Engine, Floats, Image, scale_intrinsics
+from kasif.engine import Engine, Floats, Image, Result, scale_intrinsics
 from kasif.engine_process import EngineError
 from kasif.graph import LOOP
 from kasif.loop import Loops
@@ -62,6 +62,10 @@ SETTLED_MPS = 0.15  # ... ve dikey hız bunun altına inmeden (kalkış bitti, d
 STREAM_SIZE = (1280, 720)  # köprünün yayınının boyu (kayıtların kamerası bu boyda)
 UNKNOWN_POSE = np.full((4, 4), np.nan)  # poz grafiğinin bilmediği anahtar kare
 NOTHING = np.zeros((0, 3))
+GLANCE_STEP = 8  # refleks: son karenin derinliğinin her bu kadar pikselinden biri (63 × 35 nokta)
+GLANCE_M, GLANCE_S = 4.0, 10.0  # ... bu uzaklığa dek; bundan eski kare refleks sayılmaz
+CORRIDOR_M, CORRIDOR_UP_M = 0.35, 0.25  # drone'un geçeceği koridorun yarı genişliği ve yarı yüksekliği
+GLANCE_POINTS = 10  # koridorda en az bu kadar nokta: tek tük piksel engel sayılmaz
 TRACK_S = 60.0  # alınan yolun (hızın tümlevi) geçmişi: bir karenin anındaki değeri kare haritaya girince aranır
 JOURNAL_PERIOD_S = 0.5  # izleme günlüğüne bu aralıkla bir satır
 
@@ -154,6 +158,14 @@ class Shown:
     loops: int = 0
 
 
+@dataclass(frozen=True)
+class Glance:
+    """Son işlenen karenin kendi gördüğü: haritadaki yerinden bağımsız."""
+
+    t: float  # karenin anı, köprü saati, ms
+    points: Floats  # gördüğü yüzeyler, drone'un o anki yerine göre (KDA; yönler gimbalin), m
+
+
 class Station:
     """Canlı hattın çekirdeği. push giriş iş parçacığından, process harita iş parçacığından çağrılır; status ve
     clearance herhangi bir iş parçacığından. now: köprü saatinde şimdi (ms); telemetry: son telemetriyi veren işlev."""
@@ -194,6 +206,7 @@ class Station:
         self._aloft = False  # yer koruması: drone kalkıp havada durdu (inince sıfırlanır)
         self._latest: Frame | None = None  # son kullanılabilir kare (arayüzün görüntüsü)
         self._shown = Shown()
+        self._glance: Glance | None = None
         self._track: deque[tuple[float, Floats]] = deque()  # (an, başlangıçtan beri yer değişimi: KDA ve yolun boyu)
         self.watch: DataRecorder | None = None  # haritalama sürecinin kaydı (ölçümde --gorsel; kasif.visual)
 
@@ -297,7 +310,17 @@ class Station:
     # --- harita iş parçacığı ---
 
     def process(self, key: Keyframe) -> Placement | None:
-        """Anahtar kareyi zincire, poz grafiğine ve haritaya işler (motoru çalıştırır). Motor hata verirse kare atlanır
+        """Anahtar kareyi yerleştirir (place), sonra bekleyen döngü aramalarını da bitirir: kayıttan sırayla işlerken.
+        Canlıda Runner place'i çağırır, aramalar boş vakitte (tidy)."""
+        placement = self.place(key)
+        while self.loops is not None and self.loops.pending:
+            self._search()
+        return placement
+
+    def place(self, key: Keyframe) -> Placement | None:
+        """Anahtar kareyi zincire, poz grafiğine ve haritaya işler (motoru çalıştırır). Döngü burada aranmaz: arama ~1 s
+        sürüyor, kare haritaya o kadar geç giriyordu (2026-12-19). Yalnız zincir koptuysa hemen aranır: yeni parça bir
+        döngüyle bağlanmadan haritaya giremez. Motor hata verirse kare atlanır
         ve sayılır; süreç kendini yeniden başlatır (kasif.engine_process). Zincir, haritaya hiçbir şey çizilmeden
         koptuysa (ör. ölçek henüz doğrulanmadı) harita bu kareyle baştan başlar."""
         start = time.perf_counter()
@@ -321,8 +344,12 @@ class Station:
                 placement = chain.add(key.frame.index, image, seen, weak=key.weak, bridge=bridge)  # motor çalışmaz
             if placement.result is not None:
                 self.selector.distance_m = float(np.median(placement.result.depth[-1]))
+                self._glance = Glance(key.frame.t, _glanced(placement.result, seen.attitude))
             chained = time.perf_counter()
-            moved = loops.add(placement, image, seen, key.frame.t / 1000, weak=key.weak, bridge=bridge)
+            loops.attach(placement, image, seen, key.frame.t / 1000, weak=key.weak, bridge=bridge)
+            moved, broken = False, placement.verdict not in DOUBTFUL  # kopan zincirin karesi bağlanmadan çizilemez
+            while broken and loops.pending and placement.id not in loops.poses:
+                moved |= loops.search()
             looped = time.perf_counter()
         except EngineError:
             with self._lock:
@@ -341,7 +368,8 @@ class Station:
         shown = self._display([placement] if over else [*self.placements, placement], loops, poses, atlas)
         if self.watch is not None:  # anahtar karenin görüntüsü, istasyonun pozu ve haritası
             pose = poses.get(placement.id, UNKNOWN_POSE)
-            self.watch.frame(placement.id, image, pose, loops, atlas, shown.segments)
+            solid = shown.view.obstacles()  # yayınlanan harita: atlas.obstacles bekleyen bütün düzeltmeleri beklerdi
+            self.watch.frame(placement.id, image, pose, loops, solid, atlas.frames, shown.segments)
         with self._lock:
             self._pending.popleft()
             if restarts != self._restarts:  # bu arada pilot yeni harita başlattı: bu kare eskisinindi
@@ -371,9 +399,36 @@ class Station:
             self._parts_ms = ((chained - start) * 1000.0, (looped - chained) * 1000.0, (done - looped) * 1000.0)
         return placement
 
+    def _search(self) -> None:
+        """Bekleyen döngü aramasından bir adım; döngü kapandıysa harita kaydırılır ve yeni yerler yayınlanır."""
+        with self._lock:
+            restarts, loops, atlas = self._restarts, self.loops, self.atlas
+        if loops is None:
+            return
+        start = time.perf_counter()
+        try:
+            moved = loops.search()
+        except EngineError:
+            with self._lock:
+                self._engine_errors += 1
+            return
+        shown = None
+        if moved:
+            poses = loops.poses
+            atlas.move(poses)
+            shown = self._display(self.placements, loops, poses, atlas)
+        with self._lock:
+            chained, _, drawn = self._parts_ms
+            self._parts_ms = (chained, (time.perf_counter() - start) * 1000.0, drawn)
+            if shown is not None and restarts == self._restarts:
+                self._shown = shown
+
     def tidy(self) -> bool:
-        """Döngüden sonra yeri düzelen bir karenin oylarını taşır (harita iş parçacığı sıra boşken çağırır); sıra
-        bitince düzelen haritayı yayınlar. Kalan varsa True."""
+        """Boş vakitte bir iş (harita iş parçacığı sıra boşken çağırır): önce bekleyen döngü aramasından bir aday, sonra
+        yeri ya da ölçeği düzelen bir karenin oyları; hepsi bitince düzelen haritayı yayınlar. Kalan varsa True."""
+        if self.loops is not None and self.loops.pending:
+            self._search()
+            return True
         atlas, shown = self.atlas, self._shown
         if not atlas.stale:
             return False
@@ -475,6 +530,30 @@ class Station:
             return np.full(len(points), math.inf)
         return shown.view.clearance(points @ NED_TO_UP, shore, band)  # NED_TO_UP kendi tersidir: yukarıdan KDA'ya
 
+    def closest(self, points: Floats) -> Floats:
+        """Noktalardaki (doğu, kuzey, yukarı; m) yüzey en yakın kaç metreden görüldü; hiç görülmediyse sonsuz."""
+        return self._shown.view.closest(np.asarray(points, dtype=np.float64).reshape(-1, 3) @ NED_TO_UP)
+
+    def ahead(self, velocity: Floats) -> float:
+        """Gidilen yönde (doğu, kuzey, yukarı; yalnız yatayı) son karenin gördüğü ilk yüzeye uzaklık, m; görmüyorsa
+        sonsuz. Haritaya ve zincirin bulduğu yere bakmaz: yer yanlış sanılsa da drone'un önündekini bilir (emniyetin
+        refleksi; kasif.safety). Kareden beri alınan yol düşülür."""
+        way = (NED_TO_UP @ np.asarray(velocity, np.float64))[:2]  # NED_TO_UP kendi tersi
+        speed, glance = float(np.hypot(*way)), self._glance
+        if glance is None or speed < 1e-6 or self._now() - glance.t > GLANCE_S * 1000.0:
+            return math.inf
+        with self._lock:
+            since = bisect.bisect_left(self._track, glance.t, key=lambda entry: entry[0])
+            road = self._track[-1][1] - self._track[since][1] if since < len(self._track) else np.zeros(4)
+        north, east = way / speed
+        points = glance.points - road[:3]
+        along = points[:, 0] * north + points[:, 1] * east
+        aside = np.abs(points[:, 1] * north - points[:, 0] * east)
+        inside = along[(along > 0.0) & (aside < CORRIDOR_M) & (np.abs(points[:, 2]) < CORRIDOR_UP_M)]
+        if len(inside) < GLANCE_POINTS:
+            return math.inf
+        return float(np.partition(inside, GLANCE_POINTS - 1)[GLANCE_POINTS - 1])
+
     @property
     def camera(self) -> Floats | None:
         """Kameranın iç parametreleri (kalibrasyondan); yoksa None: Nested kestirir (3B haritada koni)."""
@@ -522,6 +601,18 @@ def known(placement: Placement, poses: dict[int, Floats]) -> bool:
     """Karenin haritadaki yeri biliniyor mu: poz grafiğinde ilk kareye bağlı ve şüpheli değil. Zincirin ilk karesi
     ("yeni parça") grafiğin köküdür; sonraki bir "yeni parça" ancak parça köprüsü ya da döngüyle bağlanınca bilinir."""
     return placement.id in poses and placement.verdict not in DOUBTFUL
+
+
+def _glanced(result: Result, attitude: Floats) -> Floats:
+    """Pencerenin son karesinin gördüğü yüzey noktaları, kameranın yerine göre (KDA)."""
+    depth, camera = result.depth[-1], result.intrinsics[-1]
+    v, u = np.mgrid[GLANCE_STEP // 2 : depth.shape[0] : GLANCE_STEP, GLANCE_STEP // 2 : depth.shape[1] : GLANCE_STEP]
+    z = depth[v, u].astype(np.float64)
+    good = np.isfinite(z) & (z > 0.0) & (z < GLANCE_M)
+    u, v, z = u[good], v[good], z[good]
+    rays = np.stack([(u - camera[0, 2]) / camera[0, 0] * z, (v - camera[1, 2]) / camera[1, 1] * z, z], axis=1)
+    out: Floats = rays @ np.asarray(attitude, np.float64).T
+    return out
 
 
 def heading(view: Floats) -> float:
@@ -591,7 +682,7 @@ class Runner:
             while True:
                 with self._ready:
                     empty = not self._queue
-                if empty and self.station.tidy():  # boş vakitte: döngüden sonra yeri düzelen karelerin oyları
+                if empty and self.station.tidy():  # boş vakitte: döngü araması, yeri düzelen karelerin oyları
                     continue
                 with self._ready:
                     while not self._queue:
@@ -599,7 +690,9 @@ class Runner:
                     key = self._queue.popleft()
                 if key is None or self._stop.is_set():
                     break
-                self.station.process(key)
+                self.station.place(key)
+            while not self._stop.is_set() and self.station.tidy():  # kaynak bitti: kalan aramalar ve düzeltmeler
+                pass
             self.station.close_source()
         except Exception as error:  # hat durur; hata emniyete ve arayüze görünür (Status.error)
             self.station.fail(error)

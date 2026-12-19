@@ -63,7 +63,7 @@ PLAN_SIZE = (560, 560)  # oda seçiminde planın en büyük boyu, piksel
 DRAG_PX = 10  # planda bundan uzun sürükleme drone'un burnunu çevirir
 WIFI_IP = "192.168.43.1"  # ağ yokken adres alanında duran örnek; ağ gelince kapısı (telefon) yazılır
 MAP3D_SIZE = (960, 540)  # 3B harita penceresinin boyu, piksel
-MAP3D_MS = 250  # 3B pencerenin yenilenmesi (çizim kendi iş parçacığında, 0,5 s'de bir)
+MAP3D_MS = 30  # 3B pencere yeni resme bu aralıkla bakar (çizim ayrı süreçte; yeni resim yoksa iş yok)
 LEVEL_COLORS = {"tamam": "#2e7d32", "uyarı": "#f9a825", "yavaşla": "#ef6c00", "dur": "#c62828"}  # şeridin rengi
 IDLE_COLOR = "#546e7a"  # bağlı değilken şeridin rengi
 SIM_COLOR = "#6a1b9a"  # sim kipinin rengi (mor): bağlantı satırı ve görüntünün etiketi
@@ -676,8 +676,9 @@ def _bind_keys(
 
 class Map3DWindow:
     """3B harita penceresi (kasif.view3d.Live; sahibinin isteği): istasyonun haritası küpler, yolu ve kameranın konisi;
-    simde odanın gerçek modeli ve drone'un gerçek yeri. Fareyle sürükleyince döner, tekerlekle yakınlaşır, çift
-    tıklayınca başa döner. Oturum değişince (oda değişimi) yenisinin haritasına geçer. Kapalıyken hiç çizilmez."""
+    simde odanın gerçek modeli ve drone'un gerçek yeri. Sol tuşla sürükleyince döner, sağ tuşla kayar, tekerlekle
+    yakınlaşır, çift tıklayınca başa döner. Oturum değişince (oda değişimi) yenisinin haritasına geçer. Kapalıyken hiç
+    çizilmez."""
 
     def __init__(
         self,
@@ -695,7 +696,9 @@ class Map3DWindow:
         self.label = tk.Label(self.window, bg="white", text="3B harita hazırlanıyor…", width=60, height=10)
         self.label.pack()
         tk.Label(
-            self.window, text="Fareyle sürükle: döndür · tekerlek: yakınlaş · çift tıkla: başa dön", fg="#546e7a"
+            self.window,
+            text="Sol tuş: döndür · sağ tuş: kaydır · tekerlek: yakınlaş · çift tık: başa dön",
+            fg="#546e7a",
         ).pack(fill="x")
         self.live: Any = None
         self._session: Session | None = None
@@ -704,6 +707,8 @@ class Map3DWindow:
         self._anchor: tuple[int, int] | None = None
         self.label.bind("<ButtonPress-1>", lambda event: self.press(event.x, event.y))
         self.label.bind("<B1-Motion>", lambda event: self.motion(event.x, event.y))
+        self.label.bind("<ButtonPress-3>", lambda event: self.press(event.x, event.y))
+        self.label.bind("<B3-Motion>", lambda event: self.motion(event.x, event.y, pan=True))
         self.label.bind("<MouseWheel>", lambda event: self.wheel(event.delta))
         self.label.bind("<Double-Button-1>", lambda event: self.reset())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
@@ -714,9 +719,10 @@ class Map3DWindow:
     def press(self, x: int, y: int) -> None:
         self._anchor = (x, y)
 
-    def motion(self, x: int, y: int) -> None:
+    def motion(self, x: int, y: int, pan: bool = False) -> None:
         if self.live is not None and self._anchor is not None:
-            self.live.rotate(x - self._anchor[0], y - self._anchor[1])
+            move = self.live.pan if pan else self.live.rotate
+            move(x - self._anchor[0], y - self._anchor[1])
         self._anchor = (x, y)
 
     def wheel(self, delta: int) -> None:

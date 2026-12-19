@@ -5,19 +5,27 @@ yakın olanlar kesilir ki içi görünsün), yolu ve kameranın görüş konisi;
 saydam gri) ve drone'un gerçek yeri (istasyonun sandığıyla arasındaki fark gözle görülür).
 
 Çizici Open3D'nin ekransız çizicisidir (Filament, ekran kartında; Renderer). İki yerde kullanılır: istasyonun canlı
-3B penceresi (Live: kendi iş parçacığında, saniyede 2 kez) ve koşunun kaydından üç boyutlu kareler
-(kasif.sim.visual.render_3d, `--ciz3b`). Aynı kod, aynı görünüş.
+3B penceresi (Live) ve koşunun kaydından üç boyutlu kareler (kasif.sim.visual.render_3d, `--ciz3b`). Aynı kod, aynı
+görünüş.
 
-Bakış bir yörüngedir: çerçevenin (sahnenin ya da haritanın) ortası çevresinde yön, yükseliş ve uzaklık. Pencerede
-fareyle sürükleyince döner, tekerlekle yakınlaşır, çift tıklayınca başa döner. Benzetme: masadaki maketin çevresinde
-dolaşarak bakmak.
+Canlı pencere AYRI BİR SÜREÇTE çizer (serve); istasyon yalnız değişeni yollar (harita, yer, bakış), resim ortak
+bellekten döner. Neden: çizim istasyonun sürecindeyken harita her değiştiğinde programın bütün iş parçacıkları 1,3 s
+donuyordu (Python'da aynı anda tek iş parçacığı yürür). Sahibinin şato uçuşunda (2026-12-19) 515 saniyenin 115'i donuk
+geçti, zincir üç kez koptu, drone yerini şaşırdı.
+
+Bakış bir yörüngedir: bakılan noktanın çevresinde yön, yükseliş ve uzaklık. Pencerede sol tuşla sürükleyince maket elle
+tutulmuş gibi döner, sağ tuşla kayar (bakılan nokta değişir), tekerlekle yakınlaşır, çift tıklayınca başa döner.
+Benzetme: masadaki maketin çevresinde dolaşarak bakmak.
 
 Eksenler: çizim dünyası (doğu, kuzey, yukarı), m."""
 
 from __future__ import annotations
 
 import logging
+import multiprocessing
 import threading
+from collections.abc import Callable
+from multiprocessing.shared_memory import SharedMemory
 from typing import TYPE_CHECKING, Any
 
 import cv2
@@ -41,14 +49,15 @@ FOV_DEG = 40.0  # bakışın görüş açısı
 EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE = -115.0, 52.0, 0.95  # bakış: doğudan açı, yükseklik, köşegen payı
 ELEVATION_RANGE = (5.0, 89.0)  # fareyle yükseliş bu aralıkta
 DISTANCE_RANGE = (0.25, 3.0)  # tekerlekle uzaklık (köşegenin katı) bu aralıkta
-TURN_PER_PX = 0.4  # sürüklemede piksel başına dönüş, derece
+TURN_PER_PX = 0.3  # sürüklemede piksel başına dönüş, derece
 ZOOM_STEP = 0.9  # tekerleğin bir adımı uzaklığı bu kadarla çarpar
 RENDER_TRIES, BLACK_MEAN = 5, 5.0  # boş (siyah) gelen görüntü bu kadar kez yeniden çizilir
 CEILING_CUT_M = 0.35  # tavana bu kadar yakın üçgen ve hücre çizilmez (içi görünsün)
 CELLS_CUT_M = 2.0  # simde hücreler zeminden bu yükseklikte kesilir: Nested'in tavanı alçak çıkabilir (ICL: 2,3 m)
 CONE_M = 0.8  # kameranın görüş konisinin boyu
 MIN_SPAN_M = 4.0  # gerçek uçuşta çerçeve en az bu kadar (harita küçükken bakış çok yaklaşmasın)
-PERIOD_S = 0.5  # canlı çizimin aralığı
+PERIOD_S = 0.25  # istasyonun durumuna bu aralıkla bakılır; bakış (fare) beklemeden yollanır
+HEADER = 64  # ortak belleğin başı: çizilen resmin sırası (int64); ardından iki resimlik yer (biri yazılır, biri okunur)
 NOMINAL = np.array([[962.962, 0.0, 642.418], [0.0, 961.113, 370.713], [0.0, 0.0, 1.0]])  # kalibrasyon yoksa
 # konide Mini 3'ünki (kalibrasyon/mini3-01): Nested kamerayı kendisi kestirir, koni yalnız yön gösterir
 
@@ -74,6 +83,7 @@ class Renderer:
         self._line = rendering.MaterialRecord()
         self._line.shader, self._line.line_width = "unlitLine", 3.0
         self.low, self.high = np.zeros(3), np.ones(3)  # çerçeve
+        self.shift = np.zeros(3)  # bakılan noktanın çerçevenin ortasından kayması
         self.azimuth, self.elevation, self.distance = EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE
 
     def room(self, corners: Floats, triangles: Ints) -> None:
@@ -91,7 +101,7 @@ class Renderer:
     def cells(self, centers: Floats, low: float, high: float) -> None:
         """Haritanın hücreleri (CELL_M'lik küpler), yüksekliğe göre renkli (low: mavi, high: kırmızı)."""
         if len(centers):
-            self._replace("harita", cubes(centers, CELL_M * 0.92, height_colors(centers[:, 2], low, high)), self._lit)
+            self._replace("harita", cubes(centers, CELL_M, height_colors(centers[:, 2], low, high)), self._lit)
         else:
             self._remove("harita")
 
@@ -142,7 +152,7 @@ class Renderer:
     def render(self) -> Image:
         """Bakış yörüngeden kurulur, görüntü çizilir (BGR). Filament'in ekransız çizicisi nesneler değişince ara sıra
         boş (siyah) görüntü döndürüyor (2026-12-17 gecesi karelerin ~%15'i): siyahsa yeniden çizilir."""
-        center = (self.low + self.high) / 2.0
+        center = (self.low + self.high) / 2.0 + self.shift
         azimuth, elevation = np.radians(self.azimuth), np.radians(self.elevation)
         direction = np.array(
             [np.cos(elevation) * np.cos(azimuth), np.cos(elevation) * np.sin(azimuth), np.sin(elevation)]
@@ -168,115 +178,248 @@ class Renderer:
             self._view.remove_geometry(name)
 
 
-class Live:
-    """İstasyonun canlı 3B haritası. Kendi iş parçacığında PERIOD_S'de bir çizer (Filament'i kuran iş parçacığı);
-    pencere image'i okur. rotate, zoom ve reset bakışı değiştirir (pencereden)."""
+def serve(connection: Any, name: str, size: tuple[int, int], make: Callable[[tuple[int, int]], Any] = Renderer) -> None:
+    """Çizim sürecinin gövdesi. connection'dan değişenler gelir (sözlük; Live._news ve "view", "close"); birikenlerin
+    yalnız sonuncusu çizilir. Resim name adlı ortak belleğe yazılır. Hata olursa metni connection'a yollanır."""
+    memory = SharedMemory(name=name)
+    count = np.ndarray((1,), np.int64, memory.buf)
+    pictures = np.ndarray((2, size[1], size[0], 3), np.uint8, memory.buf, HEADER)
+    try:
+        renderer = make(size)
+        while True:
+            news = dict(connection.recv())
+            while connection.poll(0):
+                news |= connection.recv()
+            if "close" in news:
+                break
+            _apply(renderer, news)
+            turn = int(count[0]) + 1
+            pictures[turn % 2] = renderer.render()
+            count[0] = turn
+        renderer.close()
+    except EOFError:  # istasyon kapandı
+        pass
+    except Exception as error:  # ekran kartı ya da Filament yok, çizim bozuldu: pencere söyler
+        connection.send(f"3B çizim durdu: {type(error).__name__}: {error}")
+    finally:
+        del count, pictures
+        memory.close()
 
-    def __init__(self, session: Session, size: tuple[int, int] = SIZE, period_s: float = PERIOD_S) -> None:
+
+def _apply(renderer: Any, news: dict[str, Any]) -> None:
+    """Değişenleri çiziciye işler."""
+    if "room" in news:
+        renderer.room(*news["room"])
+    if "frame" in news:
+        renderer.low, renderer.high = news["frame"]
+    if "cells" in news:
+        renderer.cells(*news["cells"])
+    if "path" in news:
+        renderer.path(news["path"])
+    if "cone" in news:
+        renderer.cone(*news["cone"])
+    if "marker" in news:
+        renderer.marker("gerçek", news["marker"], (0.2, 0.2, 0.2))
+    if "view" in news:
+        renderer.azimuth, renderer.elevation, renderer.distance, renderer.shift = news["view"]
+
+
+class Live:
+    """İstasyonun canlı 3B haritası: çizim sürecini kurar, değişenleri ona kendi iş parçacığından yollar; pencere
+    image'i okur. rotate, pan, zoom ve reset bakışı değiştirir (pencereden; hiçbiri beklemez)."""
+
+    def __init__(
+        self,
+        session: Session,
+        size: tuple[int, int] = SIZE,
+        period_s: float = PERIOD_S,
+        launch: Callable[..., Any] | None = None,
+    ) -> None:
+        """launch: serve'ü (bağlantı, bellek adı, boy) ile başlatan (testte iş parçacığı); verilmezse ayrı süreç."""
         self.session, self._size, self._period_s = session, size, period_s
-        self.image: Image | None = None
         self.error: str | None = None
+        self._launch = launch or _process
         self._lock = threading.Lock()
         self._view = [EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE]
-        self._halt = threading.Event()
+        self._shift = np.zeros(3)
+        self._turned = True  # bakış değişti, daha yollanmadı
+        self._span = MIN_SPAN_M  # çerçevenin köşegeni, m (kaydırmanın ölçüsü)
+        self._low, self._high = 0.0, 1.0  # simde sahnenin en alçak ve en yüksek yeri (renk ve tavan kesimi)
+        self._sent: dict[str, object] = {}  # son yollananlar
+        self._picture: Image | None = None
+        self._shown = 0  # _picture'ın sırası
+        self._halt, self._wake = threading.Event(), threading.Event()
+        self._memory: SharedMemory | None = None
+        self._worker: Any = None
+        self._link: Any = None
         self._thread = threading.Thread(target=self._run, name="kasif-3b", daemon=True)
 
     def start(self) -> Live:
+        width, height = self._size
+        self._memory = SharedMemory(create=True, size=HEADER + 2 * width * height * 3)
+        np.ndarray((1,), np.int64, self._memory.buf)[0] = 0
+        self._link, far = multiprocessing.get_context("spawn").Pipe()
+        self._worker = self._launch(far, self._memory.name, self._size)
         self._thread.start()
         return self
 
     def close(self) -> None:
         self._halt.set()
+        self._wake.set()
         if self._thread.is_alive():
             self._thread.join(timeout=10.0)
+        memory, self._memory = self._memory, None
+        if memory is not None:
+            memory.close()
+            memory.unlink()
+
+    @property
+    def image(self) -> Image | None:
+        """Son çizilen resim (BGR); daha çizilmediyse None. Yeni resim yoksa aynı dizi döner."""
+        if self._memory is not None:
+            count = int(np.ndarray((1,), np.int64, self._memory.buf)[0])
+            if count != self._shown:
+                shape = (2, self._size[1], self._size[0], 3)
+                self._picture = np.ndarray(shape, np.uint8, self._memory.buf, HEADER)[count % 2].copy()
+                self._shown = count
+        return self._picture
 
     def rotate(self, dx_px: float, dy_px: float) -> None:
-        """Fareyle sürükleme: sağa sürükleyince maket sağa döner, yukarı sürükleyince daha yukarıdan bakılır."""
+        """Sol tuşla sürükleme: maket elle tutulmuş gibi döner. Sağa çekince sağa döner, aşağı çekince üstü görünür."""
         low, high = ELEVATION_RANGE
         with self._lock:
             self._view[0] -= dx_px * TURN_PER_PX
-            self._view[1] = min(high, max(low, self._view[1] - dy_px * TURN_PER_PX))
+            self._view[1] = min(high, max(low, self._view[1] + dy_px * TURN_PER_PX))
+        self._look()
+
+    def pan(self, dx_px: float, dy_px: float) -> None:
+        """Sağ tuşla sürükleme: maket masada kayar; bakılan (çevresinde dönülen) nokta değişir."""
+        with self._lock:
+            azimuth, elevation = np.radians(self._view[0]), np.radians(self._view[1])
+            meters = 2.0 * self._view[2] * self._span * float(np.tan(np.radians(FOV_DEG / 2))) / self._size[1]
+            right = np.array([-np.sin(azimuth), np.cos(azimuth), 0.0])
+            ahead = np.array([-np.cos(azimuth), -np.sin(azimuth), 0.0]) / max(float(np.sin(elevation)), 0.3)
+            self._shift = self._shift + meters * (ahead * dy_px - right * dx_px)
+        self._look()
 
     def zoom(self, steps: float) -> None:
         """Tekerlek: artı yakınlaşır."""
         low, high = DISTANCE_RANGE
         with self._lock:
             self._view[2] = min(high, max(low, self._view[2] * ZOOM_STEP**steps))
+        self._look()
 
     def reset(self) -> None:
         with self._lock:
-            self._view = [EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE]
+            self._view, self._shift = [EYE_AZIMUTH_DEG, EYE_ELEVATION_DEG, EYE_DISTANCE], np.zeros(3)
+        self._look()
+
+    def _look(self) -> None:
+        self._turned = True
+        self._wake.set()
 
     def _run(self) -> None:
+        """Değişenleri yollar. Yalnız bu iş parçacığı yollar: çizici meşgulken yollama bekler, pencere beklememeli."""
         try:
-            renderer = Renderer(self._size)
-        except Exception as error:  # ekran kartı ya da Filament yok: pencere söyler
-            log.exception("3B çizici kurulamadı")
-            self.error = f"3B çizici kurulamadı: {error}"
-            return
-        try:
-            self._draw(renderer)
+            while not self._halt.is_set():
+                if self._link.poll(0):
+                    self.error = str(self._link.recv())
+                    return
+                news = self._news()
+                if self._turned:
+                    self._turned = False
+                    with self._lock:
+                        news["view"] = (*self._view, self._shift)
+                if news:
+                    self._link.send(news)
+                if self._wake.wait(self._period_s):
+                    self._wake.clear()
+            self._link.send({"close": True})
+            self._worker.join(timeout=5.0)
+        except (EOFError, OSError) as error:
+            self.error = f"3B çizim süreci kapandı: {error}"
         except Exception as error:
-            log.exception("3B çizim durdu")
-            self.error = f"3B çizim durdu: {error}"
+            log.exception("3B harita durdu")
+            self.error = f"3B harita durdu: {error}"
         finally:
-            renderer.close()
+            if self._worker.is_alive() and hasattr(self._worker, "terminate"):
+                self._worker.terminate()
 
-    def _draw(self, renderer: Renderer) -> None:
-        session = self.session
-        sim = session.sim
-        floor = top = 0.0
+    def _news(self) -> dict[str, Any]:
+        """Son yollanandan beri değişenler."""
+        session, sim = self.session, self.session.sim
+        out: dict[str, Any] = {}
+        points, path = session.station.overview()  # istasyonun dünyası (doğu, kuzey, yukarı)
+        status = session.station.status()
+        shift, offset = np.zeros(3), None
         if sim is not None:
-            corners = sim.scene.corners @ NED_TO_UP
-            renderer.room(corners, sim.scene.triangles)
-            floor, top = float(corners[:, 2].min()), float(corners[:, 2].max())
-        drawn: object = None
-        while True:
-            points, path = session.station.overview()  # istasyonun dünyası (doğu, kuzey, yukarı)
-            status = session.station.status()
-            shift = np.zeros(3)
-            if sim is not None:
-                offset = sim.offset()  # istasyonun dünyasından sahneye (KDA); ilk anahtar kareye dek yok
-                if offset is None:
-                    points, path = np.zeros((0, 3)), np.zeros((0, 3))
-                else:
-                    shift = NED_TO_UP @ offset
-            if points is not drawn:  # harita değişmedikçe küpler yeniden kurulmaz
-                cells = points + shift
-                if sim is not None:
-                    cells = cells[cells[:, 2] < min(top - CEILING_CUT_M, floor + CELLS_CUT_M)]
-                    low, high = floor, top
-                else:
-                    low, high = (float(cells[:, 2].min()), float(cells[:, 2].max())) if len(cells) else (0.0, 1.0)
-                renderer.cells(cells, low, high)
-                drawn = points
-            renderer.path(path + shift)
-            position, sample = status.position, status.telemetry
-            gimbal = None if sample is None or sample.gimbal is None else sample.gimbal[1]
-            if position is not None and status.heading_deg is not None and gimbal is not None:
-                rotation = NED_TO_UP @ camera_rotation(gimbal, status.heading_deg)
-                camera = session.station.camera
-                renderer.cone(np.asarray(position) + shift, rotation, NOMINAL if camera is None else camera)
-            if sim is not None:
-                renderer.marker("gerçek", NED_TO_UP @ sim.bridge.drone.position, (0.2, 0.2, 0.2))
+            if self._new("room", id(sim.scene)):
+                corners = sim.scene.corners @ NED_TO_UP
+                low, high = corners.min(axis=0), corners.max(axis=0)
+                out["room"] = (corners, sim.scene.triangles)
+                self._span, self._low, self._high = float(np.linalg.norm(high - low)), float(low[2]), float(high[2])
+            offset = sim.offset()  # istasyonun dünyasından sahneye (KDA); ilk anahtar kareye dek yok
+            if offset is None:
+                points, path = np.zeros((0, 3)), np.zeros((0, 3))
             else:
-                self._frame(renderer, points, path, position)
-            with self._lock:
-                renderer.azimuth, renderer.elevation, renderer.distance = self._view
-            self.image = renderer.render()
-            if self._halt.wait(self._period_s):
-                return
+                shift = NED_TO_UP @ offset
+        place = None if offset is None else tuple(np.round(offset, 3).tolist())
+        if self._new("cells", (id(points) if len(points) else None, place)):
+            cells = points + shift
+            if sim is not None:
+                cells = cells[cells[:, 2] < min(self._high - CEILING_CUT_M, self._low + CELLS_CUT_M)]
+                out["cells"] = (cells, self._low, self._high)
+            else:
+                heights = cells[:, 2] if len(cells) else np.array([0.0, 1.0])
+                out["cells"] = (cells, float(heights.min()), float(heights.max()))
+        if self._new("path", (id(path) if len(path) else None, place)):
+            out["path"] = path + shift
+        position, sample = status.position, status.telemetry
+        gimbal = None if sample is None or sample.gimbal is None else sample.gimbal[1]
+        if position is not None and status.heading_deg is not None and gimbal is not None:
+            here = np.asarray(position) + shift
+            if self._new("cone", (*np.round(here, 2).tolist(), round(status.heading_deg), round(gimbal))):
+                camera = session.station.camera
+                rotation = NED_TO_UP @ camera_rotation(gimbal, status.heading_deg)
+                out["cone"] = (here, rotation, NOMINAL if camera is None else camera)
+        if sim is not None:
+            real = NED_TO_UP @ sim.bridge.drone.position
+            if self._new("marker", tuple(np.round(real, 2).tolist())):
+                out["marker"] = real
+        elif "cells" in out or "path" in out or "cone" in out:
+            frame = _frame(points, path, position)
+            self._span = float(np.linalg.norm(frame[1] - frame[0]))
+            out["frame"] = frame
+        return out
 
-    @staticmethod
-    def _frame(renderer: Renderer, points: Floats, path: Floats, position: Any) -> None:
-        """Gerçek uçuşta çerçeve haritanın kendisi: en az MIN_SPAN_M, drone'un çevresinde büyür."""
-        parts = [np.asarray(points).reshape(-1, 3), np.asarray(path).reshape(-1, 3)]
-        if position is not None:
-            parts.append(np.asarray(position, np.float64).reshape(1, 3))
-        everything = np.vstack(parts)
-        if not len(everything):
-            everything = np.zeros((1, 3))
-        low, high = everything.min(axis=0), everything.max(axis=0)
-        middle = (low + high) / 2.0
-        half = np.maximum((high - low) / 2.0, MIN_SPAN_M / 2.0)
-        renderer.low, renderer.high = middle - half, middle + half
+    def _new(self, key: str, value: object) -> bool:
+        """Değer son yollanandan farklı mı; farklıysa yollanmış sayılır."""
+        if key in self._sent and self._sent[key] == value:
+            return False
+        self._sent[key] = value
+        return True
+
+
+def _process(connection: Any, name: str, size: tuple[int, int]) -> Any:
+    """serve'ü ayrı bir süreçte başlatır."""
+    process = multiprocessing.get_context("spawn").Process(
+        target=serve, args=(connection, name, size), name="kasif-3b", daemon=True
+    )
+    process.start()
+    connection.close()
+    return process
+
+
+def _frame(points: Floats, path: Floats, position: Any) -> tuple[Floats, Floats]:
+    """Gerçek uçuşta çerçeve (en küçük ve en büyük köşe) haritanın kendisi: en az MIN_SPAN_M, drone'un çevresinde
+    büyür."""
+    parts = [np.asarray(points).reshape(-1, 3), np.asarray(path).reshape(-1, 3)]
+    if position is not None:
+        parts.append(np.asarray(position, np.float64).reshape(1, 3))
+    everything = np.vstack(parts)
+    if not len(everything):
+        everything = np.zeros((1, 3))
+    low, high = everything.min(axis=0), everything.max(axis=0)
+    middle = (low + high) / 2.0
+    half = np.maximum((high - low) / 2.0, MIN_SPAN_M / 2.0)
+    return middle - half, middle + half

@@ -221,7 +221,8 @@ def chains(
                             atlases[kind].move(closer.poses)
                         atlases[kind].add(placements[-1], closer.poses)
                 if watched is not None:
-                    watched.frame(i, image, pose, closers[WATCHED], atlases[WATCHED], chain.segments)
+                    atlas = atlases[WATCHED]
+                    watched.frame(i, image, pose, closers[WATCHED], atlas.obstacles(), atlas.frames, chain.segments)
             scores[name] = chain_score(placements, truth, dark)
             if measure is not None:
                 scores[name] |= {"tof_scale": measure.value, "tof_samples": measure.count}

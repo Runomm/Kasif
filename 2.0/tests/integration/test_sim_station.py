@@ -82,7 +82,7 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path, box_room: rooms.Room) -
 
 @pytest.mark.gpu
 def test_live_3d_map_draws_the_room_and_the_map(tmp_path: Path, box_room: rooms.Room) -> None:
-    """Canlı 3B harita (kasif.view3d.Live) kendi iş parçacığında Filament'le çizer: oda, harita, koni; bakış döner."""
+    """Canlı 3B harita (kasif.view3d.Live) ayrı bir süreçte Filament'le çizer: oda, harita, koni; bakış hemen döner."""
     from kasif.view3d import Live
 
     site = rooms.Site.open(box_room, Path("yok"))
@@ -95,8 +95,10 @@ def test_live_3d_map_draws_the_room_and_the_map(tmp_path: Path, box_room: rooms.
         assert first is not None
         assert first.shape == (270, 480, 3)
         assert float(first.mean()) > 5.0  # siyah değil
+        wait_for(lambda: live.image is live.image, 1.0)  # açılışın çizimleri bitti
+        first = live.image
         live.rotate(200.0, 0.0)
-        wait_for(lambda: live.image is not first, 10.0)
+        wait_for(lambda: live.image is not first, 1.0)
         assert live.image is not None
         assert not np.array_equal(live.image, first)  # bakış döndü
         live.zoom(3.0)

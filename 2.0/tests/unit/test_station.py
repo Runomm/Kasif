@@ -165,6 +165,49 @@ def test_position_follows_the_velocity_between_keyframes(flight: recording.Recor
     assert now.moved_m == pytest.approx(math.hypot(0.3, 0.1), abs=0.02)
 
 
+def test_the_last_frame_knows_what_is_ahead(flight: recording.Recording) -> None:
+    """Refleks: son karenin kendi derinliğinden, gidilen yönde ilk yüzeye uzaklık; haritadaki yere bakmaz. Alınan yol
+    düşülür; kameranın bakmadığı yönde ve eski karede bilgi yok (sonsuz)."""
+    first = next(frame for frame in RecordingSource(flight) if frame.usable)
+    clock = [first.t]
+    line = station.Station(FakeEngine(pose), lambda: clock[0])
+    north = np.array([0.0, 0.3, 0.0])  # doğu, kuzey, yukarı
+    assert math.isinf(line.ahead(north))
+    camera = np.array([[380.0, 0.0, 252.0], [0.0, 380.0, 140.0], [0.0, 0.0, 1.0]])
+    wall = np.full((1, 280, 504), 2.0, np.float32)  # kuzeyde, 2 m'de
+    seen = Result([0], wall, wall, camera[None], np.eye(4)[None], (504, 280), 1.0, 0.0, 0.0)
+    line.push(first)
+    line._glance = station.Glance(first.t, station._glanced(seen, camera_rotation(0.0, 0.0)))
+    assert line.ahead(north) == pytest.approx(2.0)
+    assert math.isinf(line.ahead(-north))
+    assert math.isinf(line.ahead(np.array([0.3, 0.0, 0.0])))
+    for k in range(1, 11):  # 1 s kuzeye
+        line.push(dataclasses.replace(first, t=first.t + 100.0 * k, index=first.index + k, velocity=(0.3, 0.0, 0.0)))
+    assert line.ahead(north) == pytest.approx(1.7, abs=0.02)
+    clock[0] = first.t + 60_000.0
+    assert math.isinf(line.ahead(north))
+
+
+def test_loops_are_searched_after_the_frame_is_on_the_map(flight: recording.Recording) -> None:
+    """Canlıda kare haritaya döngü aramasını beklemeden girer (place); arama boş vakitte (tidy), bir aday bir adım.
+    Sonuç, aramayı hemen yapan process'inkiyle aynı."""
+    quick = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    steady = station.Station(FakeEngine(pose), lambda: 0.0, settings=station.Settings(carry=False))
+    for key, same in zip(keyframes(flight, quick), keyframes(flight, steady), strict=True):
+        before = quick.status().mapped
+        quick.place(key)
+        assert quick.status().mapped == before + 1
+        while quick.tidy():
+            pass
+        steady.process(same)
+    assert quick.loops is not None
+    assert steady.loops is not None
+    assert not quick.loops.pending
+    assert quick.loops.events == steady.loops.events or len(quick.loops.events) == len(steady.loops.events)
+    assert quick.loops.poses.keys() == steady.loops.poses.keys()
+    assert all(np.allclose(p, steady.loops.poses[i]) for i, p in quick.loops.poses.items())
+
+
 class Failing(FakeEngine):
     """Belli bir karede motor süreci hata verir (EngineProcess'in EngineError'ı)."""
 
@@ -249,8 +292,8 @@ def test_watch_records_every_keyframe_with_the_station_pose(flight: recording.Re
     haritasıyla çağrılır."""
     calls: list[tuple[int, bool, int]] = []
     watch = SimpleNamespace(
-        frame=lambda index, image, pose, closer, atlas, segments: calls.append(
-            (index, bool(np.isfinite(pose).all()), atlas.frames)
+        frame=lambda index, image, pose, closer, obstacles, frames, segments: calls.append(
+            (index, bool(np.isfinite(pose).all()), frames)
         )
     )
     line = station.Station(FakeEngine(pose), lambda: 0.0)
