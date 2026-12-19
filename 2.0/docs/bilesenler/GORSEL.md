@@ -27,7 +27,7 @@ sırasında kamera kaydeder, yorum sonra çizilir.
 
 - **Veri setinin kaydı** (`--gorsel`; `data/veri_testi/<an>/gorsel/<dizi>/`): anahtar kare başına bir anlık görüntü:
   kare (JPEG, kalite 95), gerçek poz, gerçek derinlik (160 piksel enli; gizleme sınaması için), istasyonun engelleri
-  (10 cm'lik hücreler, istasyonun dünyasında), poz grafiğinin bildiği yol, zincirin parça ve döngü sayısı. Dizinin
+  (8 cm'lik hücreler, istasyonun dünyasında), poz grafiğinin bildiği yol, zincirin parça ve döngü sayısı. Dizinin
   sonunda `son.npz` (istasyonun dünyasını gerçeğe oturtan katı dönüşüm, dünyanın yukarısı, gerçek yüzey, anahtar
   karelerin son pozları, kamera) ve `harita.ply` (son haritanın renkli ağı, istasyonun dünyasında).
 - **Kendi kayıtlarımız** (`scripts\istasyon.py <kayıt> --olc --gorsel`; `data/analiz/istasyon/gorsel/<kayıt>/`;

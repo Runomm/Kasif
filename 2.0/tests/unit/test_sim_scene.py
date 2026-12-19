@@ -39,6 +39,18 @@ def test_depth_is_exact_and_the_view_is_textured(room: MeshScene) -> None:
         assert (depth > 0).all()  # kapalı odada her piksel bir yüzey görür
 
 
+def test_z_up_file_stands_upright(tmp_path: Path) -> None:
+    """Yukarısı z olan dosya (Habitat'ın taramaları): 1 × 2, 3 yüksek kutu z_up ile dik durur; scale birimi çevirir."""
+    (tmp_path / "kutu.obj").write_text(
+        "v 0 0 0\nv 1 0 0\nv 1 2 0\nv 0 2 0\nv 0 0 3\nv 1 0 3\nv 1 2 3\nv 0 2 3\n"
+        "f 1 3 2\nf 1 4 3\nf 5 6 7\nf 5 7 8\nf 1 2 6\nf 1 6 5\nf 2 3 7\nf 2 7 6\nf 3 4 8\nf 3 8 7\nf 4 1 5\nf 4 5 8\n"
+    )
+    low, high = MeshScene.load(tmp_path / "kutu.obj", z_up=True).bounds
+    np.testing.assert_allclose(low, [0.0, 0.0, -3.0], atol=1e-6)  # KDA: dosyada y = kuzey, x = doğu, z = yukarı
+    np.testing.assert_allclose(high, [2.0, 1.0, 0.0], atol=1e-6)
+    assert MeshScene.load(tmp_path / "kutu.obj", z_up=True, scale=0.5).bounds[0][2] == pytest.approx(-1.5)
+
+
 def test_outside_is_sky_above_the_horizon_and_bricks_below() -> None:
     """Pencereden görünen dış (ışın yüzeye çarpmadı): ICL-NUIM'in görüntülerindeki gibi gök ve tuğla duvar."""
     colors = _outside(np.array([[0.0, 1.0, -1.0], [0.3, -0.5, -1.0], [-0.2, -0.1, 1.0]]))  # sahnede y yukarı

@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from kasif.sim import homes, icl
+from kasif.sim import icl
 from kasif.sim.drone import PARKED_M, TAKEOFF_M
 from kasif.sim.scene import MeshScene
 
@@ -27,8 +27,9 @@ Image = npt.NDArray[np.uint8]
 
 CLEAR_M = 0.5  # kalkış noktasının çevresinde duvar ve eşyaya en az bu kadar boşluk
 HEADROOM_M = 2.0  # kalkış noktasının üstünde en az bu kadar boşluk (tavan)
-FLOOR_TOL_M = 0.03  # zeminden bu kadar yüksek yüzey eşya sayılır
-CEILING_GAP_M = 0.03  # planın ışınları tavanın bu kadar altından atılır
+FLOOR_TOL_M = 0.05  # zeminden bu kadar yüksek yüzey eşya sayılır (şatonun eski taş zemini 4 cm oynuyor)
+CEILING_GAP_M = 0.03  # planın ve denetimin ışınları tavanın bu kadar altından atılır ...
+CUT_M = 2.4  # ... ama yerden bundan yüksekten değil: şato salonunun süslü tavanı planı örtmesin
 PLAN_CELL_M = 0.05  # planın çözünürlüğü
 EDGE_M = 0.04  # WALL_HEIGHTS'te yüzeye bu kadar yakın plan hücresi duvar (ya da uzun eşyanın kenarı) çizilir
 WALL_HEIGHTS = (1.2, 2.0)  # planda duvarların arandığı yükseklikler (yerden), m
@@ -72,30 +73,17 @@ def _icl_missing(data: Path) -> str | None:
     return "ICL-NUIM'in modeli yok (data/veri_setleri/icl/living_room_model)"
 
 
-REPLICA = Path("veri_setleri") / "replicacad" / "Baked_sc2_staging_00.glb"  # Meta, ReplicaCAD (CC BY 4.0)
+REPLICA = Path("veri_setleri") / "replicacad"  # Meta, ReplicaCAD (CC BY 4.0)
+LIVING, LOUNGE = REPLICA / "Baked_sc2_staging_00.glb", REPLICA / "Baked_sc1_staging_00.glb"
+CASTLE = Path("veri_setleri") / "habitat_test" / "skokloster-castle.glb"  # Habitat'ın test sahnesi (CC BY-NC 4.0)
+CASTLE_SCALE = 0.63  # dosya metre değil: 14 sandalyenin oturma yeri 0,76, masa 1,26 m çıkıyordu; böyle 0,48 ve 0,79 m
 
 
-def _replica_missing(data: Path) -> str | None:
-    return None if (data / REPLICA).exists() else f"ReplicaCAD'in sahnesi yok (data/{REPLICA.as_posix()})"
+def _needs(file: Path) -> Callable[[Path], str | None]:
+    return lambda data: None if (data / file).exists() else f"Sahne dosyası yok (data/{file.as_posix()})"
 
 
-ROOMS = (
-    Room(
-        "kutu",
-        "Kutu oda",
-        "4 × 5 m, tavan 2,6 m",
-        "İlk deneme: boş, desenli duvarlar.",
-        (0.0, 0.0, -1.2),
-        lambda data: MeshScene.box(),
-    ),
-    Room(
-        "iki_oda",
-        "İki oda",
-        "5 × 9 m, tavan 2,6 m; bölmede 2,2 m'lik geçiş",
-        "Çok duraklı keşif, kapıdan geçiş; masa ve dolap.",
-        (-2.5, -1.0, -1.2),  # güneydeki odanın ortasına yakın, masadan 1,8 m
-        lambda data: MeshScene.two_rooms(),
-    ),
+ROOMS = (  # yalnız gerçekçi sahneler (sahibinin kararı, 2026-12-18)
     Room(
         "icl",
         "ICL oturma odası",
@@ -111,25 +99,29 @@ ROOMS = (
         "7 × 13 m, tavan ~3 m; salon, hol, merdiven",
         "Gerçek bir dairenin kopyası: eşya, doku ve ışık gerçekçi (ReplicaCAD).",
         (-0.8, 2.6, -1.2),  # salonun açık yeri: her yönde en az 1,2 m boş (2026-12-19'da ızgarayla bulundu)
-        lambda data: MeshScene.load(data / REPLICA),
-        _replica_missing,
+        lambda data: MeshScene.load(data / LIVING),
+        _needs(LIVING),
         180.0,
     ),
     Room(
-        "ev",
-        "Doğal dokulu ev",
-        "10 × 8 m, tavan 2,7 m; 4 oda ve koridor, 2 m'lik kapılar",
-        "Doğal doku (parke, sıva, halı, kumaş, fayans) ve eşya; çok oda.",
-        (0.0, -2.5, -1.2),  # koridorun batısı: duvarlardan 1 m
-        lambda data: homes.house(),
+        "replica_2",
+        "Replica dairesi, 2. yerleşim",
+        "7 × 13 m, tavan ~3 m; salon, hol, merdiven",
+        "Aynı daire, eşyaları başka yerde: orta açık, oturma köşesi güneyde.",
+        (-1.0, -0.9, -1.2),  # her yönde en az 1,2 m boş (ızgarayla bulundu)
+        lambda data: MeshScene.load(data / LOUNGE),
+        _needs(LOUNGE),
+        180.0,
     ),
     Room(
-        "buyuk_oda",
-        "Eşyalı büyük oda",
-        "7 × 9 m, tavan 3,3 m (sahibinin odasının yalnız boyu)",
-        "Geniş ve yüksek oda, kenarlarda çok eşya; yerleşim uydurma.",
-        (0.0, 0.5, -1.2),  # ortadaki açık alan
-        lambda data: homes.big_room(),
+        "sato",
+        "Şato salonu",
+        "~9 × 12 m, tavan 4 m",
+        "Gerçek bir yerin taraması (Skokloster şatosu): fotoğraf dokusu, sandalyeler, tablolar; büyük ve yüksek.",
+        (-5.0, -3.3, -1.2),  # salonun kuzeybatısı: her yönde en az 1,2 m boş (ızgarayla bulundu)
+        lambda data: MeshScene.load(data / CASTLE, z_up=True, scale=CASTLE_SCALE),
+        _needs(CASTLE),
+        135.0,
     ),
 )
 
@@ -179,9 +171,19 @@ class Site:
             raise ValueError(f"{room.name}: önerilen nokta odanın içinde değil")
         return cls(room, scene, float(point[2] + down), float(point[2] - up))
 
+    @property
+    def cut_z(self) -> float:
+        """Planın ve denetimin yukarıdan baktığı yükseklik (KDA z'si)."""
+        return max(self.ceiling_z + CEILING_GAP_M, self.floor_z - CUT_M)
+
+    def surface_z(self, north: float, east: float) -> float:
+        """Noktada yukarıdan görülen ilk yüzey (KDA z'si): zemin ya da eşyanın üstü; odanın dışında sonsuz."""
+        top = np.array([[north, east, self.cut_z]])
+        return self.cut_z + float(self.scene.cast(top, np.array([[0.0, 0.0, 1.0]]))[0])
+
     def parked(self, north: float, east: float) -> Floats:
-        """Yerde duran drone'un yeri (KDA): zeminin PARKED_M üstü."""
-        return np.array([north, east, self.floor_z - PARKED_M])
+        """Yerde duran drone'un yeri (KDA): altındaki yüzeyin PARKED_M üstü."""
+        return np.array([north, east, self.surface_z(north, east) - PARKED_M])
 
     def airborne(self, north: float, east: float) -> Floats:
         """Kalkıştan sonraki yer (KDA): zeminin TAKEOFF_M üstü."""
@@ -189,16 +191,15 @@ class Site:
 
     def check(self, north: float, east: float) -> str | None:
         """Kalkış noktasının sorunu (sahibine gösterilen kısa bir cümle) ya da uygunsa None."""
-        top = np.array([[north, east, self.ceiling_z + CEILING_GAP_M]])
-        fall = float(self.scene.cast(top, np.array([[0.0, 0.0, 1.0]]))[0])
-        if not math.isfinite(fall):
+        surface = self.surface_z(north, east)
+        if not math.isfinite(surface):
             return "Odanın dışı: odanın içinde bir yere tıkla."
-        height = self.floor_z - (self.ceiling_z + CEILING_GAP_M + fall)  # vuran yüzeyin zeminden yüksekliği
+        height = self.floor_z - surface  # yüzeyin zeminden yüksekliği
         if height > FLOOR_TOL_M:
             return f"Eşyanın üstü ({_m(height)} m): drone yerden kalkar, zemine tıkla."
         if height < -FLOOR_TOL_M:
             return "Zemin odanınkinden alçak: odanın zeminine tıkla."
-        ground = np.array([[north, east, self.floor_z - FLOOR_TOL_M]])
+        ground = np.array([[north, east, surface - FLOOR_TOL_M]])
         room = float(self.scene.cast(ground, np.array([[0.0, 0.0, -1.0]]))[0])
         if not (math.isfinite(room) and room >= HEADROOM_M):  # sonsuz: üstü açık
             return f"Tavan yok ya da alçak: üstünde en az {_m(HEADROOM_M)} m boşluk olmalı."
@@ -224,10 +225,10 @@ class Site:
         east = low[1] + (np.arange(columns) + 0.5) * PLAN_CELL_M
         grid_n, grid_e = np.meshgrid(north, east, indexing="ij")
         flat = np.stack([grid_n.ravel(), grid_e.ravel()], axis=1)
-        top = np.column_stack([flat, np.full(len(flat), self.ceiling_z + CEILING_GAP_M)])
+        top = np.column_stack([flat, np.full(len(flat), self.cut_z)])
         fall = self.scene.cast(top, np.tile([0.0, 0.0, 1.0], (len(flat), 1)))
-        height = self.floor_z - (self.ceiling_z + CEILING_GAP_M + fall)
-        span = max(self.floor_z - self.ceiling_z, 1e-6)
+        height = self.floor_z - (self.cut_z + fall)
+        span = max(self.floor_z - self.cut_z, 1e-6)
         share = np.clip(height / span, 0.0, 1.0)[:, None]
         low_color, high_color = np.array(FURNITURE_LOW, np.float64), np.array(FURNITURE_HIGH, np.float64)
         colors = np.where(

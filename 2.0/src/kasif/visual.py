@@ -9,7 +9,7 @@
   yüzey yok (sahte engel ya da gerçek yüzeyin ölçemediği yer).
 
 Veri setleri (DataRecorder, render_data): veri testinin zinciri (datasets.chains, --gorsel) her anahtar karede bir
-anlık görüntü yazar: kare, gerçek poz, gerçek derinlik (küçük), istasyonun engelleri (10 cm'lik hücreler) ve bildiği
+anlık görüntü yazar: kare, gerçek poz, gerçek derinlik (küçük), istasyonun engelleri (8 cm'lik hücreler) ve bildiği
 yol. Dizinin sonunda istasyonun dünyasını gerçeğe oturtan katı dönüşüm (anahtar karelerin yolu üzerinden; veri
 testinin harita ölçüsündeki gibi), gerçek yüzey, son harita (renkli ağ) ve anahtar karelerin son pozları yazılır
 (Gaussian splatting'in girdisi, kasif.splat). Çizim kayıttan sonra: her anlık görüntüden iki panelli bir kare.

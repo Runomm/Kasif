@@ -171,7 +171,7 @@ class Sim:
 
 class Scorecard:
     """Simde karne (docs/SIM_ISTASYONU.md, "Simde karne"): oyundaki gibi bir geri bildirim, pilot neyi iyi yaptığını
-    görsün. Süre, drone'un gerçek yolu, uçuş yüksekliğinde bilinen alan, haritanın engel hücrelerinin (10 cm) gerçek
+    görsün. Süre, drone'un gerçek yolu, uçuş yüksekliğinde bilinen alan, haritanın engel hücrelerinin (8 cm) gerçek
     yüzeye uzaklığı (ortanca, %90), sahte engel payı (gerçek yüzeye FAKE_M'den uzak hücre), çarpışma ve zincir kopması.
     Kendi iş parçacığında: yol PERIOD_S'de bir, öteki ölçüler EVERY_S'de bir (alan ve uzaklık ağır). Ölçüler simindir,
     yalnız fikir verir (AGENTS, "Simülasyon")."""

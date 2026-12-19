@@ -5,8 +5,7 @@
 > [ELLE_UCUS](bilesenler/ELLE_UCUS.md)). Sahibinin kalıcı kuralı: kalite önce, kısa yol yok (AGENTS, "Kalite önce").
 >
 > **2026-12-18 güncellemesi** (sahibinin kararları; [DURUM](DURUM.md), "Sahibin kararları (2026-12-18)"):
-> - **Odalar:** kendi kurduğumuz sentetik odalar yanıltıcı bulundu ve kaldırılacak: kutu, iki oda, doğal dokulu ev,
->   eşyalı büyük oda. Yalnız ICL gibi gerçekçi sahneler kalır. Aşağıdaki "Odalar" bölümü buna göre yeniden yazılacak.
+> - **Odalar:** kendi kurduğumuz yapay odalar yanıltıcı bulundu ve kaldırıldı (2026-12-19); yalnız gerçekçi sahneler.
 > - **Haritalama:** canlı uçuşta "Haritalamaya başla/durdur" düğmesiyle; yapıldı (`2651c63`).
 > - **Bu belgede bitenler:**
 >   - sim kipi, oda seçimi, kalkış noktası;
@@ -25,7 +24,7 @@
   - "açıldığında video penceresinde sim görüntüsü";
   - "açıldıktan sonra istasyon yeniden başlatılana kadar kapatılamaz";
   - "uçuş sırasında sim moduna geçmek kesinlikle yasak".
-- **5 test odası**, "oyun gibi" seçilir; kalkış noktasını sahibi seçer.
+- **Test odaları** "oyun gibi" seçilir; kalkış noktasını sahibi seçer.
 - **Elle uçuş ve otopilot**, aralarında geçilebilir. Otopilotun iki kipi:
   - tarama (`6_sim_icl_tarama_3b.mp4` gibi);
   - keşif (`5_sim_iki_oda_kesif_3b.mp4` gibi).
@@ -38,7 +37,7 @@
 ```text
 scripts\istasyon.py (argümansız) ── pencere hemen açılır; Nested arka planda yüklenir
    │
-   ├─ [Sim modu] ──→ oda seçimi (5 oda) ──→ planda kalkış noktası ──→ Başla
+   ├─ [Sim modu] ──→ oda seçimi ──→ planda kalkış noktası ──→ Başla
    │                    sanal köprü (aynı süreçte, 127.0.0.1, boş bir kapı) + gerçek değerlerin günlüğü
    │
    └─ Köprü: (•) USB  ( ) Wi-Fi [IP]  [☑ Kaydet]  [Bağlan]
@@ -79,19 +78,9 @@ yalnız camdan görünen yol çizimdir. Simülatörden çıkmak için arabayı y
 
 ## Odalar
 
-| Oda | Boyu | Neyi sınar | Durum |
-|---|---|---|---|
-| Kutu oda | 4 × 5 m, tavan 2,6 m | ilk deneme; desenli duvarlar | var (`MeshScene.box`) |
-| İki oda | 5 × 9 m, bölmede 2,2 m'lik geçiş; masa ve dolap | çok duraklı keşif, kapıdan geçiş | var (`MeshScene.two_rooms`) |
-| ICL oturma odası | modelin sınırları ~9 × 5,5 m, tavan ~2,8 m; gerçek dokular (ICL-NUIM) | gerçekçi doku ve eşya | var (veri setinden; yoksa kart kapalı) |
-| Doğal dokulu ev | ~10 × 8 m, 4 oda ve koridor | doğal doku (parke, sıva, halı, kumaş); çok oda | yeni |
-| Eşyalı büyük oda | 7 × 9 m, tavan 3,3 m (sahibinin odasının yalnız boyu) | geniş ve yüksek oda, çok eşya | yeni |
+Liste ve kaynaklar [SIMULASYON](bilesenler/SIMULASYON.md), "Odalar"da: ICL oturma odası, Replica dairesinin iki yerleşimi, şato
+salonu. Hepsi gerçekçi; kendi kurduğumuz yapay odalar 2026-12-19'da kaldırıldı (sahibinin kararı, 2026-12-18).
 
-- **Dokular:** yeni iki odada dokular programla üretilir (indirme yok): ahşap parke, sıvalı duvar, halı, kumaş,
-  ahşap mobilya, fayans. Dokular dünyaya göre ölçeklenir (ör. parke tahtası ~12 cm); kutu odadaki gibi bir yüzeye
-  gerilmez.
-- **Gizlilik:** "eşyalı büyük oda" sahibinin odasının yalnız boyutlarını alır; yerleşim ve eşyalar uydurmadır. Oda
-  ölçülünce (sahibinin açık işi) boyut güncellenir.
 - **Seçim penceresi:** solda oda kartları (ad, boy, ne sınadığı), sağda seçili odanın üstten planı (uçuş yüksekliğindeki
   duvarlar ve eşyaların izi, yüksekliğe göre gölgeli). Planda tıklanan yer kalkış noktası, sürüklenen yön drone'un
   burnu. Nokta denetlenir: odanın içinde olmalı, zeminde olmalı (eşyanın üstü değil), çevresinde en az 0,5 m boşluk ve
@@ -141,7 +130,7 @@ uçuşta elde tutulan kumandayla aynı olsun.
 
 - **Düğme:** "3B harita". Ayrı bir pencere açar, saniyede 2 kez yenilenir.
 - **İçerik:**
-  - istasyonun haritası: 10 cm'lik küpler, yüksekliğe göre renkli; tavana yakın olanlar kesilir, içi görünsün;
+  - istasyonun haritası: 8 cm'lik küpler, yüksekliğe göre renkli; tavana yakın olanlar kesilir, içi görünsün;
   - istasyonun bildiği yol ve kameranın görüş konisi.
   - Simde ek olarak odanın gerçek modeli, tavansız ve yarı saydam (`--ciz3b` videosundaki gibi). Bir de drone'un
     gerçek yeri: istasyonun sandığıyla arasındaki fark gözle görülür.
@@ -212,7 +201,7 @@ artık bağlantıdan önce açılıyor ve oturum oda değişince yeniden kuruluy
 3. Klavyeyle uçuş.
 4. Otopilot düğmeleri.
 5. 3B harita penceresi ve simde karne.
-6. Yeni iki oda: doğal dokulu ev, eşyalı büyük oda.
+6. Yeni iki oda: doğal dokulu ev, eşyalı büyük oda (kaldırıldı, 2026-12-19).
 7. Belgeler, testler, kapı.
 
 Sonra (DURUM, "Şimdi sıradaki"):

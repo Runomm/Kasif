@@ -16,8 +16,7 @@ koşunun gerçek değerleri günlüğe yazılır ve analiz edilir.
 ## Girdi ve çıktı
 
 - **Girdi:**
-  - sahne: ICL-NUIM oturma odası (veri setinin dokulu ve ışığı pişmiş modeli), desenli kutu oda ya da iki oda (5 × 9
-    m, bölme duvarında 2,2 m'lik geçiş, bir masa ve bir dolap; çok duraklı keşfin sınaması);
+  - sahne: gerçekçi bir oda (aşağıda, "Odalar"); testlerde boyu kesin bilinen kutu oda;
   - başlangıç yeri (kuzey-doğu-aşağı, m) ve yönü;
   - köprü anahtarı;
   - yer istasyonundan komutlar (`cmd`: gimbal, dur, sanal çubuk aç ve kapa, kalkış, iniş, GPS'siz kalkış izni) ve
@@ -135,19 +134,58 @@ Pencerede "Sim modu" işaretlenince ([ARAYUZ](ARAYUZ.md)):
 
 - **Karne** (`Scorecard`; durum satırlarının başında): süre, drone'un gerçek yolu, uçuş yüksekliğinde bilinen alan,
   haritanın engel hücrelerinin gerçek yüzeye uzaklığı (ortanca ve %90), sahte engel payı (gerçek yüzeye 20 cm'den uzak
-  hücre), çarpışma, zincir kopması. Oyundaki gibi bir geri bildirim; 5 s'de bir ölçülür. Hücreler 10 cm'lik olduğu için
+  hücre), çarpışma, zincir kopması. Oyundaki gibi bir geri bildirim; 5 s'de bir ölçülür. Hücreler 8 cm'lik olduğu için
   kaba; anahtar karelerin kesin hataları oturum kapanınca `kareler.csv`'de.
 - **3B harita** penceresinde odanın gerçek modeli ve drone'un gerçek yeri de çizilir (`kasif.view3d`): istasyonun
   sandığıyla arasındaki fark gözle görülür.
 - **Günlükler:** `data/simulasyon/istasyon/<an>_<oda>/` (gerçek değerler, izleme, emniyet, otopilot, elle uçuş).
-- **Odalar** (sahibinin kararı, 2026-12-18): kendi kurduğumuz sentetik odalar (kutu, iki oda, doğal dokulu ev, eşyalı
-  büyük oda) yanıltıcı, kaldırılacak; ICL gibi gerçekçi sahneler kalır (DURUM, "Şimdi sıradaki" 3 ve 4).
-- **Replica dairesi** (2026-12-19; sahibinin isteği: "ICL gibi başka veri setleri bul"): Meta'nın ReplicaCAD'i, gerçek bir
-  dairenin sanatçı eliyle yapılmış kopyası; eşya, doku ve pişmiş ışık gerçekçi. 7 × 13 m, 64 bin üçgen; salon, hol,
-  merdiven. Dosya `data/veri_setleri/replicacad/Baked_sc2_staging_00.glb` (7,7 MB; depo dışı), kaynak
-  `huggingface.co/datasets/ai-habitat/ReplicaCAD_baked_lighting`, lisans CC BY 4.0, SHA-256
-  `2b758ebca567bbce6329184786622ebbc4e4a08be46b1dfbb1a82c6bb9be559e`. Aynı kaynakta başka yerleşimler de var (dosya
-  başına ~8 MB): `rooms.REPLICA` değişince okunur.
+### Odalar (`kasif.sim.rooms.ROOMS`)
+
+Yalnız gerçekçi sahneler (sahibinin kararı, 2026-12-18: "ICL gibi başka veri setleri bul … şuanki oluşturduğumuz
+haritalardan kurtul"). Kendi kurduğumuz dört yapay oda (kutu, iki oda, doğal dokulu ev, eşyalı büyük oda) 2026-12-19'da
+kaldırıldı.
+
+| `--sahne` | Oda | Boyu | Kaynak ve lisans |
+|---|---|---|---|
+| `icl` | ICL oturma odası | ~5 × 5 m, tavan 2,5 m | ICL-NUIM veri seti (dokusu ve ışığı pişmiş model) |
+| `replica` | Replica dairesi | 7 × 13 m, tavan 3 m; salon, hol, merdiven | Meta ReplicaCAD, CC BY 4.0: gerçek bir dairenin sanatçı eliyle yapılmış kopyası |
+| `replica_2` | Replica dairesi, 2. yerleşim | aynı daire, eşyaları başka yerde | aynı |
+| `sato` | Şato salonu | ~9 × 12 m, tavan 4 m | Habitat'ın test sahnesi, CC BY-NC 4.0: gerçek bir yerin (Skokloster şatosu, kral salonu) taraması, fotoğraf dokulu |
+
+Dosyalar depo dışında, `data/veri_setleri/` altında; yoksa odanın kartı kapalı görünür. Hepsi kaynağın özetiyle
+doğrulandı (SHA-256'nın başı):
+
+| Dosya | Boyu | SHA-256 |
+|---|---|---|
+| `replicacad/Baked_sc2_staging_00.glb` | 7,7 MB | `2b758ebca567…` |
+| `replicacad/Baked_sc1_staging_00.glb` | 5,7 MB | `a0c5c894f13a…` |
+| `habitat_test/skokloster-castle.glb` | 38,3 MB | `b14e29e17f5e…` |
+
+- ReplicaCAD: `huggingface.co/datasets/ai-habitat/ReplicaCAD_baked_lighting`, `stages_uncompressed/` klasörü (84 yerleşim;
+  dördü aynı dairenin farklı düzeni, `sc0…sc3`). Şato: `huggingface.co/datasets/ai-habitat/habitat_test_scenes`.
+- Seçilmeyen: aynı kaynaktaki `apartment_1` (gerçek daire taraması, 50 MB): zemini 1° eğik, görüntüsü çok karanlık, bir
+  yanı açık kalmış; drone taramanın dışına çıkabiliyor.
+- **Şatonun dosyası metre değildi; bunu Nested yakaladı.** İlk ölçümde Nested her şeyi gerçeğin 0,58'inde görüyordu, oysa
+  dokusu en gerçekçi sahne oydu. Dosyada 14 sandalyenin oturma yeri 0,76, masa 1,26 m çıktı (gerçekte ~0,48 ve ~0,79): dosya
+  1,6 kat büyük. `CASTLE_SCALE` (0,63) ile Nested'in oranı 0,92.
+- Yeni oda eklemek: `ROOMS`'a bir satır. Dosyanın yukarısı z ise `MeshScene.load(..., z_up=True)`, birimi metre değilse
+  `scale=...`. Önce `gercekcilik.py` ile Nested'in oranına bak: 0,8'in çok altındaysa ölçek ya da sahne yanlıştır.
+
+**Nested bu odaları ne kadar doğru görüyor?** (2026-12-19; tek kare, 8 yön × 3 eğim; Nested'in uzaklığı / gerçek, ortanca;
+`data\araclar\oda_hiz_20261219\gercekcilik.py`)
+
+| Oda | Hepsi | Aşağı (−35°) | Düz (0°) | Yukarı (+20°) | Gerçeğin %70'inden kısa görülen kare |
+|---|---|---|---|---|---|
+| Kutu oda (yapay) | **0,54** | 0,77 | 0,35 | 0,54 | %75 |
+| İki oda (yapay) | **0,70** | 0,85 | 0,61 | 0,69 | %50 |
+| ICL oturma odası | 0,87 | 0,91 | 0,92 | 0,58 | %33 |
+| Replica dairesi | 0,82 | 0,94 | 0,85 | 0,69 | %25 |
+| Replica, 2. yerleşim | 0,88 | 1,09 | 0,89 | 0,69 | %21 |
+| Şato salonu | **0,92** | 1,01 | 0,92 | 0,63 | %29 |
+
+Kutu odada düz bakışta duvar gerçeğin üçte birinde görünüyor; gerçekçi odalarda %85–92'sinde.
+- **Kutu oda yalnız testlerde** (`MeshScene.box`; `tests/conftest.py`'deki `box_room` ve `two_rooms`): boyu kesin bilindiği
+  için uzaklık, çarpma ve kalkış denetimi santimine kadar sınanır; dosya ve ekran kartı istemez. Haritalamayı ölçmez.
 
 ### Hatanın analizi (`kasif.sim.analysis`; Faz 7d)
 
@@ -192,7 +230,7 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
 
 - **Kayıt** (`Recorder`; `--gorsel`): yarım saniyede bir anlık görüntü (`kosular/<an>/kayit/`):
   - drone'un son karesi (JPEG), o karenin gerçek kamera pozu ve gerçek derinliği (160 × 90);
-  - istasyonun engelleri (üstten görünüş, 10 cm'lik hücreler; yalnız harita değişince) ve bildiği yol, istasyonun
+  - istasyonun engelleri (üstten görünüş, 8 cm'lik hücreler; yalnız harita değişince) ve bildiği yol, istasyonun
     bildiği son yer;
   - otopilotun, emniyetin ve zincirin durumu.
 
@@ -218,7 +256,7 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
 - **Üç boyutlu çizim** (`render_3d`; `--ciz3b KOŞU --sahne SAHNE`; sahibinin isteği, FUEL'in Rviz görüntüsü gibi;
   çizici istasyonun canlı 3B penceresiyle ortak: `kasif.view3d.Renderer`):
   yukarıdan eğik sabit bir bakış (`gorsel3b/`). Sahnenin gerçek modeli tavansız, yarı saydam gri; istasyonun her
-  andaki haritası yüksekliğe göre renkli 10 cm'lik küpler (zeminden 2 m'nin üstü kesilir: Nested'in tavanı gerçek
+  andaki haritası yüksekliğe göre renkli 8 cm'lik küpler (zeminden 2 m'nin üstü kesilir: Nested'in tavanı gerçek
   tavandan alçak çıkabilir, ICL'de 2,3 m); drone'un gerçek yolu ve kameranın görüş konisi. Çizici Open3D'nin
   ekransız çizicisi (Filament, ekran kartında). Filament nesneler değişince ara sıra siyah görüntü döndürüyor (ilk
   denemede karelerin ~%15'i): siyah gelen kare yeniden çizilir. Drone yerinde dururken iki aynı noktalı yol çizgisi
@@ -231,22 +269,21 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
   `frames`, `connected` okunur.
 - `Drone.stick`, `aim`, `takeoff`, `land`, `step`, `camera`, `telemetry`.
 - `SimBridge.truth`: karenin köprüye varış anı (ms) → gerçek kamera pozu.
-- `MeshScene.load(obj)`, `MeshScene.box(...)`, `view(pose, camera, size)`, `below(point)`, `clearance(point)`,
+- `MeshScene.load(dosya, z_up=False)`, `MeshScene.box(...)` (testler), `view(pose, camera, size)`, `below(point)`, `clearance(point)`,
   `distance(points)`.
 - `TruthEngine(scene, truth, camera)`: ideal algı; `truth` paket numarasından gerçek pozu verir; `run(window)`.
 - `run.session(...)`: sanal köprü, istasyon (ölçeğin çapalardan taşınması açık; aşağıda, "Bilinen sınırlar") ve
   bekçiyi kurar (`Sim`); `run.fly(scene, start, engine=None,
   duration_s=None, headings=8, folder=...)`: uçtan uca koşu; `run.scan` tek tarama. `Report`: sonuç, bakış, anahtar
   kare, zincirin parçası, döngü, emniyet olayları, haritanın gerçek yüzeye uzaklığı, durak, yol, bilinen alan.
-- `MeshScene.two_rooms()`: iki odalı sahne.
 - `analysis.collect(placements, poses, truth, times, scene, camera)`: her anahtar kare için `Sample` (koşullar ve
   hatalar); `write`, `read` (`kareler.csv`); `report(samples)`: inceleme (Markdown); `rho(factor, error)`: sıra
   ilişkisi. `Sim.samples()` hat durduktan sonra çağrılır.
 - `icl.read_exr`, `icl.prepare`.
 - `scripts/simulasyon.py`: sanal köprüyü 9000 ve 9001 kapılarında başlatır; istasyon `scripts/istasyon.py --canli
   127.0.0.1` ile bağlanır. Köprü anahtarı `kasif.local.toml`'dan okunur.
-- `scripts/simulasyon.py --tarama [--ideal] [--yon N] [--donus °/s]` ya da `--kesif DAKİKA [--sahne iki_oda]`: aynı
-  süreçte koşu; anahtar gerekmez (köprü kendi anahtarını üretir). Başlangıç yerleri betikte (ICL, kutu, iki oda).
+- `scripts/simulasyon.py --tarama [--ideal] [--yon N] [--donus °/s]` ya da `--kesif DAKİKA [--sahne replica]`: aynı
+  süreçte koşu; anahtar gerekmez (köprü kendi anahtarını üretir). Başlangıç yeri odanın tanımında (`rooms.ROOMS`).
 - `scripts/simulasyon.py --analiz [KOŞU ...]`: koşuların kayıtlarının incelemesi; koşu verilmezse kaydı olan hepsi.
 - `LiveSource.stick` (canlı kaynak; [ILETISIM](ILETISIM.md)): yer istasyonunun sanal çubuk komutu; otopilot kullanır.
 
@@ -340,7 +377,7 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   Nested'in gerçek odadaki davranışı ancak gerçek uçuşla bilinir.
 - **Dinamik:** dronun tepkisi basit bir modeldir; rüzgâr, DJI'ın kendi konum tutması ve kayması yok. Gerçek uçuşla
   ayarlanacak.
-- **Sahne:** tek gerçekçi sahne (ICL oturma odası) ve kutu oda. Pencerenin dışında model yok; dış, yönden çizilen
+- **Sahne:** üç yer, dört yerleşim (yukarıda, "Odalar"). Pencerenin dışında model yok; dış, yönden çizilen
   bir gök ve tuğla duvardır (derinliği yok, veri setinin derinliğinde de pencere boş). ICL'nin pişmiş ışığında tavanın
   köşeleri koyu.
 - **İdeal algı** yalnız mantığı sınar: Nested'in hatası, zincirin kopması ve sahte duvarlar orada görülmez.

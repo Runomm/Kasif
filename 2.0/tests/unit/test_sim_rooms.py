@@ -3,31 +3,34 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import open3d as o3d
 import pytest
 
+from kasif import config
 from kasif.sim import rooms
-from kasif.sim.drone import PARKED_M, TAKEOFF_M
-from kasif.sim.scene import MeshScene
+from kasif.sim.drone import PARKED_M, TAKEOFF_M, Drone
+from kasif.sim.scene import MeshScene, _merge
 
 
 @pytest.fixture(scope="module")
-def box() -> rooms.Site:
-    return rooms.Site.open(rooms.find("kutu"), Path("yok"))
+def box(box_room: rooms.Room) -> rooms.Site:
+    return rooms.Site.open(box_room, Path("yok"))
 
 
 @pytest.fixture(scope="module")
-def two() -> rooms.Site:
-    return rooms.Site.open(rooms.find("iki_oda"), Path("yok"))
+def two(two_rooms: rooms.Room) -> rooms.Site:
+    return rooms.Site.open(two_rooms, Path("yok"))
 
 
-def test_catalogue_keys_are_unique_and_found() -> None:
-    keys = [room.key for room in rooms.ROOMS]
-    assert len(keys) == len(set(keys))
-    assert rooms.find("iki_oda").name == "İki oda"
+def test_catalogue_has_only_realistic_rooms() -> None:
+    """Sahibinin kararı (2026-12-18): kendi kurduğumuz yapay odalar listede yok."""
+    assert [room.key for room in rooms.ROOMS] == ["icl", "replica", "replica_2", "sato"]
+    assert rooms.find("sato").name == "Şato salonu"
     with pytest.raises(KeyError):
-        rooms.find("mutfak")
+        rooms.find("kutu")
 
 
 def test_floor_and_ceiling_are_measured_at_the_suggested_point(box: rooms.Site) -> None:
@@ -69,21 +72,62 @@ def test_takeoff_point_needs_headroom() -> None:
     assert reason.startswith("Tavan yok ya da alçak")
 
 
-def test_open_sky_is_not_a_takeoff_point() -> None:
+def _solid(x: float, bottom: float, z: float, width: float, height: float, depth: float) -> tuple[Any, int]:
+    """Sahnenin koordinatında (y yukarı) bir dolu kutu: tabanı bottom'da, ortası (x, z)'de."""
+    part = o3d.geometry.TriangleMesh.create_box(width, height, depth, create_uv_map=True)
+    part.translate((x - width / 2, bottom, z - depth / 2))
+    return part, 0
+
+
+def test_ornate_ceiling_and_uneven_floor_are_not_furniture() -> None:
+    """Şato salonu gibi: 6 m'lik tavandan sarkan süs planı örtmez; 4 cm yüksek taş zemin eşya sayılmaz, drone taşın
+    üstünde durur; 30 cm'lik sedir eşyadır."""
+    parts = [_solid(0.0, 0.0, 0.0, 8.0, 6.0, 8.0), _solid(0.0, 4.0, 0.0, 6.0, 1.0, 6.0)]
+    parts += [_solid(2.0, 0.0, 0.0, 1.5, 0.04, 1.5), _solid(-2.0, 0.0, 0.0, 1.5, 0.3, 1.5)]  # doğuda taş, batıda sedir
+    scene = MeshScene(*_merge(parts), [None])
+    site = rooms.Site(rooms.Room("s", "S", "", "", (0.0, 0.0, -1.2), lambda data: scene), scene, 0.0, -4.0)
+    assert site.check(0.0, 0.0) is None
+    assert site.check(0.0, 2.0) is None
+    assert site.parked(0.0, 2.0)[2] == pytest.approx(-0.04 - PARKED_M, abs=1e-5)
+    assert str(site.check(0.0, -2.0)).startswith("Eşyanın üstü (0,3 m)")
+    plan = site.plan((300, 300))
+    for east, floor in ((0.2, True), (2.2, True), (-1.8, False)):  # ızgaradan uzak
+        x, y = plan.pixel(0.2, east)
+        assert (tuple(int(v) for v in plan.image[y, x]) == rooms.FLOOR) is floor
+
+
+def test_open_sky_is_not_a_takeoff_point(box_room: rooms.Room) -> None:
     """Tavanı olmayan yer (yalnız bir zemin): üstü açık."""
     floor = np.array([[-3.0, 0.0, -3.0], [3.0, 0.0, -3.0], [3.0, 0.0, 3.0], [-3.0, 0.0, 3.0]])  # sahnede y yukarı
     scene = MeshScene(floor, np.array([[0, 2, 1], [0, 3, 2]]), np.zeros((2, 3, 2)), np.zeros(2, np.int64), [None])
-    site = rooms.Site(rooms.find("kutu"), scene, 0.0, -2.6)
+    site = rooms.Site(box_room, scene, 0.0, -2.6)
     reason = site.check(0.0, 0.0)
     assert reason is not None
     assert reason.startswith("Tavan yok")
 
 
-def test_missing_dataset_room_cannot_be_opened(tmp_path: Path) -> None:
-    room = rooms.find("icl")
+@pytest.mark.parametrize(("key", "told"), [("icl", "ICL-NUIM"), ("sato", "skokloster-castle.glb")])
+def test_missing_dataset_room_cannot_be_opened(tmp_path: Path, key: str, told: str) -> None:
+    room = rooms.find(key)
     assert room.missing(tmp_path) is not None
-    with pytest.raises(ValueError, match="ICL-NUIM"):
+    with pytest.raises(ValueError, match=told):
         rooms.Site.open(room, tmp_path)
+
+
+@pytest.mark.parametrize("room", rooms.ROOMS, ids=lambda room: room.key)
+def test_downloaded_rooms_open_at_a_good_takeoff_point(room: rooms.Room) -> None:
+    """Veri setinden gelen odalar (depo dışında; yoksa atlanır): kurulur, önerilen nokta kalkışa uygun, kamera orada
+    dokulu bir yer görür."""
+    data = config.load().recordings.parent
+    if room.missing(data) is not None:
+        pytest.skip(str(room.missing(data)))
+    site = rooms.Site.open(room, data)
+    north, east, _ = room.start
+    assert site.check(north, east) is None
+    here = Drone(site.parked(north, east) - np.array([0.0, 0.0, TAKEOFF_M]), yaw_deg=room.yaw_deg)
+    rgb, depth = site.scene.view(here.camera(), np.array([[120.0, 0, 80], [0, 120, 45], [0, 0, 1]]), (160, 90))
+    assert (depth > 0).mean() > 0.95
+    assert rgb.std() > 20.0
 
 
 def test_plan_fits_and_maps_pixels_to_the_world(two: rooms.Site) -> None:

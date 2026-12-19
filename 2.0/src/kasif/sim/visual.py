@@ -3,7 +3,7 @@
 İki adım; çizim koşuyu yavaşlatmasın diye koşudan sonra yapılır. Benzetme: maç kaydı; oyun sırasında kamera kaydeder,
 yorum sonra çizilir.
 - Kayıt (Recorder): koşu sırasında her PERIOD_S'de bir anlık görüntü diske yazılır: drone'un son karesi (JPEG), o
-  karenin gerçek kamera pozu ve gerçek derinliği (küçük), istasyonun engelleri ve yolu (üstten görünüş; 10 cm'lik
+  karenin gerçek kamera pozu ve gerçek derinliği (küçük), istasyonun engelleri ve yolu (üstten görünüş; 8 cm'lik
   hücreler), istasyonun bildiği yer, otopilotun ve emniyetin durumu. Koşunun sonunda (finish) istasyonun dünyasını
   sahneye oturtan kayma ve gerçek duvarların uçuş yüksekliğindeki kesiti yazılır.
 - Çizim (render): her anlık görüntüden iki panelli bir kare (PNG; çizim parçaları kasif.visual'da): solda drone'un

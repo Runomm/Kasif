@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 import av
 import cv2
@@ -278,3 +279,29 @@ class BoardCamera:
 @pytest.fixture(scope="session")
 def board_camera() -> BoardCamera:
     return BoardCamera()
+
+
+# Simülasyon testlerinin düzeneği: boyu kesin bilinen iki oda. İstasyonun oda listesinde yoklar (sahibinin kararı,
+# 2026-12-18): uzaklığı, çarpmayı, kalkış denetimini sınarlar, haritalamayı ölçmezler.
+
+
+@pytest.fixture(scope="session")
+def box_room() -> Any:
+    """Boş kutu oda: 4 × 5 m, tavan 2,6 m."""
+    from kasif.sim import rooms  # Open3D yavaş yüklenir: yalnız isteyen testte
+    from kasif.sim.scene import MeshScene
+
+    return rooms.Room("kutu", "Kutu oda", "", "", (0.0, 0.0, -1.2), lambda data: MeshScene.box())
+
+
+@pytest.fixture(scope="session")
+def two_rooms() -> Any:
+    """İki oda: 5 × 9 m, ortasında bölme duvarı ve 2,2 m'lik bir geçiş; güneydekinde masa (0,75 m), kuzeydekinde dolap
+    (1,8 m)."""
+    from kasif.sim import rooms
+    from kasif.sim.scene import MeshScene
+
+    partition = ((-1.8, 0.0, 1.4, 0.15, 2.6), (1.8, 0.0, 1.4, 0.15, 2.6))  # x = doğu, z = −kuzey
+    furniture = ((1.2, 2.5, 0.8, 0.8, 0.75), (-1.4, -3.0, 1.0, 0.6, 1.8))
+    scene = lambda data: MeshScene.box(5.0, 9.0, 2.6, boxes=partition + furniture)  # noqa: E731
+    return rooms.Room("iki_oda", "İki oda", "", "", (-2.5, -1.0, -1.2), scene)

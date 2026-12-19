@@ -23,8 +23,8 @@ def wait_for(condition: Callable[[], bool], timeout: float) -> None:
         time.sleep(0.05)
 
 
-def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
-    site = rooms.Site.open(rooms.find("kutu"), Path("yok"))
+def test_keyboard_flight_in_the_box_room(tmp_path: Path, box_room: rooms.Room) -> None:
+    site = rooms.Site.open(box_room, Path("yok"))
     folder = tmp_path / "oturum"
     line = run.station_session(None, site, -1.0, 0.0, 0.0, folder)
     assert line.sim is not None
@@ -81,11 +81,11 @@ def test_keyboard_flight_in_the_box_room(tmp_path: Path) -> None:
 
 
 @pytest.mark.gpu
-def test_live_3d_map_draws_the_room_and_the_map(tmp_path: Path) -> None:
+def test_live_3d_map_draws_the_room_and_the_map(tmp_path: Path, box_room: rooms.Room) -> None:
     """Canlı 3B harita (kasif.view3d.Live) kendi iş parçacığında Filament'le çizer: oda, harita, koni; bakış döner."""
     from kasif.view3d import Live
 
-    site = rooms.Site.open(rooms.find("kutu"), Path("yok"))
+    site = rooms.Site.open(box_room, Path("yok"))
     line = run.station_session(None, site, 0.0, 0.0, 0.0, tmp_path / "oturum")
     live = Live(line, size=(480, 270), period_s=0.2).start()
     try:

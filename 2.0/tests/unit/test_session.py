@@ -80,8 +80,8 @@ def paths(tmp_path: Path) -> config.Paths:
 
 
 @pytest.fixture(scope="module")
-def box() -> rooms.Site:
-    return rooms.Site.open(rooms.find("kutu"), Path("yok"))
+def box(box_room: rooms.Room) -> rooms.Site:
+    return rooms.Site.open(box_room, Path("yok"))
 
 
 class FakeStation:

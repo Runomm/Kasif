@@ -2,12 +2,12 @@
 bağlanır.
 
 python scripts/simulasyon.py                    # ICL-NUIM oturma odası, 9000 ve 9001 kapılarında
-python scripts/simulasyon.py --sahne kutu       # desenli kutu oda
+python scripts/simulasyon.py --sahne sato       # şato salonu (odalar: kasif.sim.rooms)
 python scripts/istasyon.py --canli 127.0.0.1    # ikinci pencerede: istasyon sanal köprüye bağlanır
 python scripts/simulasyon.py --tarama          # aynı süreçte istasyon (Nested) ve otopilot: bir durakta 360 tarama
 python scripts/simulasyon.py --tarama --ideal  # ideal algıyla (gerçek derinlik ve konum; ekran kartı gerekmez)
-python scripts/simulasyon.py --kesif 10 --sahne iki_oda --ideal  # 10 dakikalık keşif (360 kipi), iki odalı sahnede
-python scripts/simulasyon.py --kesif 10 --sahne iki_oda --ideal --kip curious  # FUEL'in katmanlarıyla
+python scripts/simulasyon.py --kesif 10 --sahne replica --ideal  # 10 dakikalık keşif (360 kipi), Replica dairesinde
+python scripts/simulasyon.py --kesif 10 --sahne replica --ideal --kip curious  # FUEL'in katmanlarıyla
 python scripts/simulasyon.py --tarama --donus 10  # dönüşü yavaş tarama (hatanın dönüşle değişimi için)
 python scripts/simulasyon.py --analiz            # bütün koşuların anahtar kare kayıtları birlikte incelenir
 python scripts/simulasyon.py --analiz 20261214_101500 20261214_102300  # yalnız verilen koşular

@@ -74,8 +74,9 @@ class MeshScene:
         self._camera: tuple[bytes, tuple[int, int], Floats] | None = None  # (kamera, boy, piksellerin ışınları)
 
     @classmethod
-    def load(cls, path: Path) -> MeshScene:
-        """OBJ (MTL ve PNG dokularıyla)."""
+    def load(cls, path: Path, z_up: bool = False, scale: float = 1.0) -> MeshScene:
+        """OBJ (MTL ve PNG dokularıyla) ya da glTF (GLB). z_up: dosyanın yukarısı y değil z (Habitat'ın taramaları).
+        scale: dosyanın biriminden metreye (metre değilse)."""
         model = o3d.io.read_triangle_model(str(path))
         parts = [(info.mesh, info.material_idx) for info in model.meshes]
         textures = []
@@ -83,7 +84,10 @@ class MeshScene:
             image = material.albedo_img
             pixels = None if image is None else np.asarray(image)
             textures.append(pixels if pixels is not None and pixels.ndim == 3 and pixels.size else None)
-        return cls(*_merge(parts), textures)
+        vertices, triangles, uvs, materials = _merge(parts)
+        if z_up:
+            vertices = vertices[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])  # (x, y, z) → (x, z, −y)
+        return cls(vertices * scale, triangles, uvs, materials, textures)
 
     @classmethod
     def box(
@@ -94,9 +98,10 @@ class MeshScene:
         boxes: tuple[tuple[float, float, float, float, float], ...] = (),
         seed: int = 0,
     ) -> MeshScene:
-        """Kutu oda (testler ve ilk denemeler için): zemin y = 0'da, ortası x = z = 0'da; yüzeyler rastgele desenli
-        (Nested'in ve kare seçicinin tutunacağı doku). boxes: içindeki kutular, her biri (x, z, genişlik, derinlik,
-        yükseklik), sahnenin koordinatında."""
+        """Kutu oda, yalnız testlerin düzeneği: boyu kesin bilindiği için uzaklık, çarpma ve kalkış denetimi santimine
+        kadar sınanır. Haritalamayı ölçmez: Nested boyalı düz duvarı yanlış uzaklıkta görür (istasyonda yok; sahibinin
+        kararı, 2026-12-18). Zemin y = 0'da, ortası x = z = 0'da; yüzeyler rastgele desenli. boxes: içindeki kutular,
+        her biri (x, z, genişlik, derinlik, yükseklik), sahnenin koordinatında."""
         room = o3d.geometry.TriangleMesh.create_box(width, height, depth, create_uv_map=True)
         room.translate((-width / 2, 0.0, -depth / 2))
         parts = [(room, 0)]
@@ -107,14 +112,6 @@ class MeshScene:
         rng = np.random.default_rng(seed)
         textures: list[Image | None] = [_pattern(rng, (200, 170, 140)), _pattern(rng, (90, 120, 160))]
         return cls(*_merge(parts), textures)
-
-    @classmethod
-    def two_rooms(cls) -> MeshScene:
-        """İki oda (çok duraklı keşfin sınaması): 5 × 9 m, ortasında bölme duvarı ve 2,2 m'lik bir geçiş (0,8 m
-        kuralıyla dar kapıdan geçilemiyor); güneydeki odada bir masa, kuzeydekinde bir dolap."""
-        partition = ((-1.8, 0.0, 1.4, 0.15, 2.6), (1.8, 0.0, 1.4, 0.15, 2.6))  # x = doğu, z = −kuzey
-        furniture = ((1.2, 2.5, 0.8, 0.8, 0.75), (-1.4, -3.0, 1.0, 0.6, 1.8))
-        return cls.box(5.0, 9.0, 2.6, boxes=partition + furniture)
 
     def view(self, pose: Floats, intrinsics: Floats, size: tuple[int, int]) -> tuple[Image, Floats32]:
         rays = self._pixel_rays(intrinsics, size)

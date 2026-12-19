@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from kasif.sim import analysis, run
+from kasif.sim import analysis, rooms, run
 from kasif.sim.scene import MeshScene
 
 START = np.array([0.0, 0.0, -1.2])  # KDA: kutu odanın ortası, yerden 1,2 m
@@ -49,11 +49,11 @@ def test_full_scan_keeps_the_chain_and_closes_a_loop(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
-def test_exploration_returns_home_when_no_stop_fits_the_time(tmp_path: Path) -> None:
+def test_exploration_returns_home_when_no_stop_fits_the_time(tmp_path: Path, two_rooms: rooms.Room) -> None:
     """İki oda, 150 s: ilk taramadan (~65 s) sonra hiçbir durağa gidip tarayıp dönmeye süre yetmez; drone başlangıçta
     kalır ve keşif "başlangıca dönüldü" ile biter (~1,5 dk)."""
-    start = np.array([-2.5, -1.0, -1.2])
-    report = run.fly(MeshScene.two_rooms(), start, duration_s=150.0, folder=tmp_path, timeout_s=400.0)
+    scene, start = two_rooms.make(Path("yok")), np.array(two_rooms.start)
+    report = run.fly(scene, start, duration_s=150.0, folder=tmp_path, timeout_s=400.0)
     assert report.result == "bitti: başlangıca dönüldü"
     assert report.places == 1
     assert report.path_m < 0.3
@@ -67,11 +67,11 @@ def test_exploration_returns_home_when_no_stop_fits_the_time(tmp_path: Path) -> 
 
 
 @pytest.mark.slow
-def test_curious_exploration_looks_at_a_frontier_and_returns(tmp_path: Path) -> None:
+def test_curious_exploration_looks_at_a_frontier_and_returns(tmp_path: Path, two_rooms: rooms.Room) -> None:
     """Curious kipi, iki oda, 200 s: ilk taramadan sonra bir sınır kümesine gidip bakar ya da süre yetmezse kalır; her
     durumda başlangıca döner, çarpışma yok (~2–3 dk)."""
-    start = np.array([-2.5, -1.0, -1.2])
-    report = run.fly(MeshScene.two_rooms(), start, duration_s=200.0, mode="curious", folder=tmp_path, timeout_s=500.0)
+    scene, start = two_rooms.make(Path("yok")), np.array(two_rooms.start)
+    report = run.fly(scene, start, duration_s=200.0, mode="curious", folder=tmp_path, timeout_s=500.0)
     assert report.result == "bitti: başlangıca dönüldü"
     assert report.places >= 1
     assert report.collisions == 0

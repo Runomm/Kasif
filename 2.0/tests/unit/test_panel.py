@@ -460,7 +460,7 @@ def test_connection_bar_offers_the_phone_and_lets_go(
 
 
 def test_room_dialog_checks_the_point_and_starts_the_sim(
-    tk_root: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tk_root: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, box_room: rooms.Room
 ) -> None:
     """Oda seçimi: veri seti olmayan oda kapalı; seçilen odanın planı çizilir, önerilen nokta uygun; duvar dibi
     reddedilir ("Başla" kapanır); sürükleyince burun döner; "Başla" simi seçilen yerde ve yönde açar."""
@@ -472,6 +472,7 @@ def test_room_dialog_checks_the_point_and_starts_the_sim(
         return ""
 
     monkeypatch.setattr(console, "start_sim", start_sim)
+    monkeypatch.setattr(rooms, "ROOMS", (*rooms.ROOMS, box_room))  # boyu bilinen oda: hangi piksel duvar dibi, belli
     chooser = panel.choose_room(tk_root, console, Path("yok"))
     try:
         assert str(chooser.cards["icl"]["state"]) == "disabled"  # veri seti yok
@@ -479,7 +480,7 @@ def test_room_dialog_checks_the_point_and_starts_the_sim(
         chooser.cards["kutu"].invoke()
         chooser.window.update()
         assert str(chooser.begin["state"]) == "normal"  # önerilen nokta uygun
-        plan = rooms.Site.open(rooms.find("kutu"), Path("yok")).plan(panel.PLAN_SIZE)
+        plan = rooms.Site.open(box_room, Path("yok")).plan(panel.PLAN_SIZE)
         chooser.click(*plan.pixel(0.0, 1.9))  # doğu duvarının dibi
         assert str(chooser.begin["state"]) == "disabled"
         assert str(chooser.info["text"]).startswith("Duvara ya da eşyaya")

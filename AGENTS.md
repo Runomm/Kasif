@@ -49,8 +49,8 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
 - **Kalite önce:** tarih hedefi kaliteden ödün verdirmez; her zaman tam ve doğru çözüm uygulanır, kısa yola sapılmaz
   (sahibinin sözü, 2026-12-17).
 - **Simülasyon:** otonom uçuş önce simülasyonda sınanır, sonra gerçek uçuşta. Sahneler gerçekçi olmalı (ICL gibi);
-  kendi kurduğumuz sentetik sahneler (kutu oda, iki oda, doğal dokulu ev, eşyalı büyük oda) yanıltıcı, kaldırılacak
-  (sahibinin kararı, 2026-12-18: "sorun büyük oranda veride … ICL gibi başka veri setleri bul ya da üret"). Simülasyonun hata oranları yalnız
+  kendi kurduğumuz yapay sahneler yanıltıcıydı, kaldırıldı (sahibinin kararı, 2026-12-18: "sorun büyük oranda veride …
+  ICL gibi başka veri setleri bul ya da üret"; 2026-12-19'da yapıldı). Simülasyonun hata oranları yalnız
   fikir verir; sahibi aksini söylemedikçe kararlarda dikkate alınmaz, ama kayıtları tutulur ve analiz edilir: hata
   neye göre artıyor, neye göre azalıyor (sahibinin kuralı, 2026-12-13).
 - **Tanım:** Kâşif'i "tek kameralı" diye tanımlama; sahibi ikinci ve üçüncü kamera planlıyor.
@@ -126,7 +126,7 @@ ama geçmişte duruyor).
   ```
 
   Görsel listesinde yalnız `2.0/docs/sunum/gorsel/` altındaki görseller olmalı: simülasyondan ve açık veri
-  setlerinden (TUM, EuRoC, ICL-NUIM); sahibinin odası hiçbirinde yok (2026-12-17'de proje sunumunun görselleri
+  setlerinden (TUM, EuRoC, ICL-NUIM, Habitat'ın şato salonu); sahibinin odası hiçbirinde yok (2026-12-17'de proje sunumunun görselleri
   eklendi). Süzgeç aynı kaldıkça aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse
   süzgeç ya da geçmiş değişmiştir: zorlama, nedenini bul.
 - Köke yeni bir dosya eklenirse `KEEP` listesine de eklenir; yoksa public kopyaya girmez.
