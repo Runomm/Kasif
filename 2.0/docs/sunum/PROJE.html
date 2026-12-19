@@ -56,7 +56,7 @@
   Yedincisinde drone 18 Aralık'ta <b>ilk kez gerçek hayatta kendi uçtu</b>: dört tam taramayı kendi başına tamamladı,
   çubuğa dokununca kontrolü hemen bıraktı. Uçuş, simülasyonun göstermediği altı hatayı da ortaya çıkardı; aynı gece
   nedenleri bulunup düzeltildi (bölüm 8).
-  <span class="gecti">Kalite kapısı: 786 testin 785'i geçiyor, kapsam %96.</span>
+  <span class="gecti">Kalite kapısı: 781 testin hepsi geçiyor, kapsam %96.</span>
 </div>
 
 <h2>1. Ne yapıyor?</h2>
@@ -147,7 +147,7 @@ birkaç kez yapıyor. Adım sayar gibi çalışan ToF (yere uzaklık) ise "göz�
   <tr><td>6A. Canlı sistem</td><td>Yer istasyonu, emniyet bekçisi, arayüz, imzalı köprü</td><td>anahtar kare ortancada
     1,4 s'de haritada; 2 saatlik kayıt tek oturumda</td><td class="s">551 test</td></tr>
   <tr><td>7. Otonom tarama</td><td>Simülasyon, otopilot (360 ve curious), planlayıcı; ilk gerçek uçuş (sürüyor)</td>
-    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">786 test</td></tr>
+    <td>18 Aralık: 20 dk gerçek uçuş, 4 tam tarama, devralma 2/2; altı hata bulundu, düzeltildi</td><td class="s">781 test</td></tr>
 </table>
 <div class="kutu ornek"><b>Örnek.</b> Faz 5'in döngü kapaması drone uçuşlarında yolun hatasını yarıya indirdi:
 EuRoC'un drone dizilerinde 45,6 cm'den 23,9 cm'ye. Kendi oda uçuşumuzda aynı duvarın iki kez çizilmesi ("çift
@@ -183,20 +183,21 @@ doğrulanmadan harita çizilmiyor, otopilot kalkışta önce yere bakıyor.</p>
 yukarıdan, drone'un uçtuğu yükseklikte bir dilimi.</div>
 
 <h2 class="sayfa">6. Simülasyonda otonom keşif</h2>
-<p>Otonom uçuş önce simülasyonda sınanır, sonra gerçekte: sanal bir drone, sanal bir köprü ve gerçek
-istasyon. Drone iki odalı bir sahnede kendi kararıyla gezdi (ideal algı: derinlik ve konum kusursuz; mantık
-sınanıyor).</p>
-<figure><img src="gorsel/sim_kesif_3b.jpg" alt="İki odalı keşfin sonu">
-  <figcaption>Keşfin sonu (312. saniye): yarı saydam gri gerçek sahne, renkli küpler istasyonun haritası (yüksekliğe
-  göre), siyah çizgi drone'un yolu, kırmızı koni kameranın görüşü. İki oda, aradaki geçiş, masa ve dolap haritada.
-  Yol iki odayı dolaşıp başlangıca dönüyor.</figcaption>
+<p>Otonom uçuş önce simülasyonda sınanır, sonra gerçekte: sanal bir drone, sanal bir köprü ve gerçek istasyon. Odalar
+gerçek yerlerin taraması ya da kopyası; uzaklığı, gerçek uçuştaki gibi, Nested kameranın görüntüsünden çıkarıyor. Burada
+drone, gerçek bir şatonun taranmış salonunu kendi kararıyla gezdi: nereye bakacağını kendisi seçti, sonra eve döndü.</p>
+<figure><img src="gorsel/sim_sato_kesif.jpg" alt="Şato salonunda keşif: salon ve çıkan harita">
+  <figcaption>Solda salonun kendisi (tavanı kesik çizildi), sağda Kâşif'in uçarken çıkardığı harita: 8 cm'lik kutular,
+  yüksekliğe göre renkli. Kırmızı çizgi drone'un yolu, yeşil nokta kalkış yeri. Tarama: Skokloster şatosu, Erik Lernestål;
+  Habitat test sahneleri (CC BY-NC 4.0).</figcaption>
 </figure>
 <table>
-  <tr><th>Ölçü (iki oda, curious kipi, ideal algı)</th><th class="s">Değer</th></tr>
-  <tr><td>Süre (10 dakikalık bütçe)</td><td class="s">5,2 dk; başlangıca döndü</td></tr>
-  <tr><td>Durak, yol, bilinen alan</td><td class="s">8 durak, 13,5 m, 51 m²</td></tr>
-  <tr><td>Anahtar kare, zincir, döngü</td><td class="s">180; tek parça; 10 döngü</td></tr>
-  <tr><td>Çarpışma, dur komutu, kayıp kare</td><td class="s">0, 0, 0</td></tr>
+  <tr><th>Ölçü (şato salonu ~9 × 12 m, curious kipi, Nested)</th><th class="s">Değer</th></tr>
+  <tr><td>Süre (6 dakikalık bütçe)</td><td class="s">5,4 dk; başlangıca döndü</td></tr>
+  <tr><td>Durak, yol, bilinen alan</td><td class="s">6 durak, 21,7 m, 103 m²</td></tr>
+  <tr><td>Anahtar kare, zincir, döngü</td><td class="s">175; tek parça; 12 döngü</td></tr>
+  <tr><td>Çarpışma, emniyetin dur komutu</td><td class="s">0, 0</td></tr>
+  <tr><td>Haritanın gerçek yüzeye uzaklığı (ortanca)</td><td class="s">4,9 cm</td></tr>
 </table>
 <figure><img src="gorsel/sim_icl_tarama_3b.jpg" alt="ICL oturma odasında tarama">
   <figcaption>ICL oturma odasında yerinde 360 tarama, bu kez Nested'in kendi derinliğiyle: koltuklar, masa ve duvarlar
@@ -259,7 +260,7 @@ gaz verip kesiyor, sonra yerinde takılıyordu. Kayıt kare kare incelendi; alt�
   <tr><td>98 saniyede yarım saniyeden uzun takılma</td><td class="s">11</td><td class="s">0</td></tr>
 </table>
 <p>Düzeltilmiş kodla, gerçek bir dairenin simülasyondaki kopyasında (Replica) ve gerçek derinlik modeliyle keşif 4 durağa
-gitti, 87 m² tanıdı, hiçbir yere çarpmadan başlangıca döndü.</p>
+gitti, 87 m² tanıdı, hiçbir yere çarpmadan başlangıca döndü; şato salonundaki keşif bölüm 6'da.</p>
 <div class="kutu uyari"><b>Dürüst not.</b> Düzeltmeler aynı uçuşun kaydında, açık veri setlerinde ve simülasyonda sınandı;
 gerçek drone'la henüz değil. Simülasyon ilk hatayı gösteremezdi: sanal drone'un iki pusulası hep aynıydı, yerinde hiç
 kaymıyordu. Testlere artık 77° kayık pusula kondu.</div>
@@ -273,7 +274,6 @@ kameranın geçtiği yolun 30 cm yakınındaki sahte kutu 143'ten 43'e indi; dok
 Bedeli: gerçek cismin boş sanılan payı %1,9'dan %2,7'ye çıktı; denge bilerek temkinli seçildi.</p>
 <ol>
   <li>İkinci gerçek uçuş: kısa tarama, sonra 3 dakikalık keşif; düzeltmelerin gerçek drone'da sınanması.</li>
-  <li>Gerçekçi simülasyon sahneleri (kendi çizdiğimiz boş odalar Nested'i yanıltıyor).</li>
   <li>Yarı otonom elle uçuş: istasyon nereye gidileceğini söyler, pilot götürür, bakışları drone yapar.</li>
   <li>Faz 7'nin raporu ve kapanışı.</li>
 </ol>
@@ -282,11 +282,11 @@ Bedeli: gerçek cismin boş sanılan payı %1,9'dan %2,7'ye çıktı; denge bile
 <ul>
   <li><b>ISO/IEC 25010:2023</b> hedefleriyle (işlevsel uygunluk, performans, güvenilirlik, emniyet …) her faz bir
     kalite kapısından geçti: biçim, tip denetimi, testler, kapsam.</li>
-  <li><b>Bugün:</b> 786 test (ekran kartı testleri dahil), 785'i geçiyor; kapsam %96. Kalan tek test makineye bağlı
-    bir süre: motorun yeniden başlaması, eşik 10 s.</li>
+  <li><b>Bugün:</b> 781 test (ekran kartı testleri dahil), hepsi geçiyor; kapsam %96. Makineye bağlı bir süre testi
+    (motorun yeniden başlaması, eşik 10 s) bilgisayar yoğunken 1–4 s aşabiliyor.</li>
   <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
   <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan
-    ve açık veri setinden (TUM).</li>
+    ve açık veri setlerinden (TUM, Habitat).</li>
 </ul>
 <p class="alt">Videolar (ayrı dosyalar): simülasyonda iki odalı keşif (üç boyutlu ve iki boyutlu), ICL taraması,
 TUM'da haritalama süreci, Gaussian splatting turu.</p>
