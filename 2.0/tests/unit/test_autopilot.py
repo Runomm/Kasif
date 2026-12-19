@@ -196,6 +196,18 @@ def test_turn_takes_the_short_way_within_the_limit() -> None:
     assert abs((drone.last_telemetry.heading + 170.0 + 180.0) % 360.0 - 180.0) <= autopilot.HEADING_TOL_DEG
 
 
+def test_turn_slows_down_then_waits_for_the_map() -> None:
+    """Büyük dönüşte 15°'de bir kare gelir; harita geride kaldıkça dönüş yavaşlar, sonra bekler (Replica dairesinde
+    harita 5 s geride kalıp "dur" verdiriyordu)."""
+    station = FakeStation(queue=autopilot.QUEUE_MAX + 1)
+    turn = Autopilot(station, FakeWatch(), FakeDrone())._turn(120.0)  # type: ignore[arg-type]
+    assert next(turn) == (0.0, 0.0, 0.0, TURN_DPS / 2)
+    station.queue = autopilot.QUEUE_MAX + 2
+    assert next(turn) == HOLD
+    station.queue = 0
+    assert next(turn) == (0.0, 0.0, 0.0, TURN_DPS)
+
+
 def test_turn_rate_can_be_lowered_but_not_beyond_the_limit() -> None:
     drone = FakeDrone(yaw=0.0)
     pilot = Autopilot(FakeStation(), FakeWatch(), drone, turn_dps=10.0)  # type: ignore[arg-type]

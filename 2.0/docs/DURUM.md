@@ -242,7 +242,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    - Sahibine sorulacak: testlerin mekanik düzeneği olarak (çarpma, kalkış, köprü) basit bir `MeshScene.box` kalabilir
      mi? Önerim: kalsın, ama kullanıcıya görünmesin.
    - Belgelerdeki ve Faz 7 sonuçlarındaki kutu sahne sonuçları "sentetik sahne" diye işaretlenmeli.
-4. [ ] **ICL gibi gerçekçi sahneler bul ya da üret** (sahibinin kararı: "sorun büyük oranda veride").
+4. [~] **ICL gibi gerçekçi sahneler bul ya da üret** (sahibinin kararı: "sorun büyük oranda veride").
+   - [x] **Replica dairesi** eklendi (Claude, 2026-12-19; [SIMULASYON](bilesenler/SIMULASYON.md), "Odalar"): gerçek bir dairenin
+     kopyası, 7,7 MB, CC BY 4.0; istasyonun oda listesinde ve `--sahne replica`. Başka yerleşimler aynı kaynaktan.
    - Adaylar; her indirme onayla (dosya, kaynak, boyut):
      - ICL-NUIM'in ofis modeli (aynı veri seti; `kasif.sim.icl` okur);
      - Replica (Meta; gerçek odaların taranmış ağları, dokulu);
@@ -1487,6 +1489,10 @@ kalmıştı: yeni kaydın 4 s'lik görüntü boşluğu listeye eklendi, tek baş
 kalıyor (ör. otopilotun üç testi gövde yönüyle kalır).
 
 **Simülasyon** (iki oda, ideal algı, 5 dk): curious keşif 5 durak, 11,3 m yol, çarpışma 0; düzeltmelerden önce aynı koşuda 1 durak, 0 m.
+
+**Nested'le, gerçekçi sahnede** (Replica dairesi, curious, 6 dk; 2026-12-19): 4 durak, 8,7 m yol, 87 m² bilinen alan, çarpışma 0,
+zincir tek parça, 6 döngü, başlangıca döndü; haritanın gerçek yüzeye uzaklığı ortanca 5,5 cm. ICL odasında tek durak yetiyor
+(29 m², çarpışma 0). Simülasyon yalnız fikir verir.
 
 ## Gece günlüğü (2026-12-16/17)
 

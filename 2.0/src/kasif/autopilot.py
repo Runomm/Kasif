@@ -505,7 +505,7 @@ class Autopilot:
                 error = _wrap(math.degrees(math.atan2(east, north)) - sample.heading)
                 turn = max(-self._turn_dps, min(self._turn_dps, TURN_GAIN * error))
                 if abs(error) > FACE_DEG:
-                    yield (0.0, 0.0, 0.0, turn)
+                    yield (0.0, 0.0, 0.0, turn * self._pace())
                 elif self._blocked(here, (east / distance, north / distance)):
                     if not checked:  # yakını o yönde hiç görülmemiş olabilir: dur, bak, harita yetişsin
                         checked = True
@@ -589,12 +589,16 @@ class Autopilot:
             error = _wrap(heading - sample.heading)
             if abs(error) <= HEADING_TOL_DEG:
                 return
+            pace = self._pace()
+            if pace == 0.0:  # dönerken 15°'de bir kare alınır: harita yetişsin (adım sayılmaz)
+                yield HOLD
+                continue
             if budget is None:
                 budget = (abs(error) / limit * 2.0 + TURN_SLACK_S) / self._period_s
             steps += 1
             if steps > budget:
                 raise StuckError(f"dönüş bitmedi ({heading:.0f}°'ye {abs(error):.0f}° kaldı)")
-            yield (0.0, 0.0, 0.0, max(-limit, min(limit, TURN_GAIN * error)))
+            yield (0.0, 0.0, 0.0, max(-limit, min(limit, TURN_GAIN * error)) * pace)
 
     def _aim(self, pitch: float) -> Iterator[Sticks]:
         """Gimbali açıya çevir; varana kadar (en çok AIM_S) dur."""

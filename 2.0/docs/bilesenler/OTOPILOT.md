@@ -143,7 +143,7 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
 - sonra ileri, sabit 0,2 m/s; yaklaşırken hız kalan yolun 0,8 katı;
 - hız bir anda değil 0,2 m/s² ile değişir (`_ease`); emniyetin "dur"unda bir anda kesilir;
 - yöndeki sapma dönüş hızıyla düzeltilir; yol noktasına 0,15 m kala sonrakine geçilir;
-- harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`).
+- harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`); dönüş de böyle.
 
 İlk gerçek uçuşta (2026-12-18) hız 0,3 ile 0 arasında gidip geliyordu (sahibi: "%100 gaz veriyor ardından çok
 hızlandığını fark edip %0 a çekiyor"). Neden bir kısır döngüydü: giderken "dur" geliyor, durunca tehlike kalkıyor,
