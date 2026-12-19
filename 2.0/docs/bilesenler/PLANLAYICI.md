@@ -101,6 +101,33 @@ hedef sınıra bakılır.
 5. **Koşul:** bakışa gidip bakıp (12 s) başlangıca dönmek süreye 30 s payla sığmalı; turun başı sığmazsa sıradaki
    denenir; hiçbiri sığmazsa keşif biter.
 
+**8. Yüzey turu** (`next_detail`; 2026-12-19). Yukarıdaki iki kip yalnız uçuş yüksekliğindeki kesite bakar: kesitte
+bilinmeyen kalmayınca keşif biterdi. Sahibinin şato denemesinde 15 dakikanın 11'i dururken keşif bitti; salonun bir yanı
+"jagged" ve delikli kaldı, çünkü zemindeki delik ve yalnız uzaktan görülmüş duvar sayılmıyordu. Benzetme: odayı süpürüp
+bitirdin, süren kaldı; şimdi eğilip köşelere bakıyorsun.
+
+1. **Eksik hücreler** (`weak_cells`). Her hücrenin sütununa, zeminden uçuş yüksekliğinin 0,7 m üstüne dek bakılır. İki
+   durumda eksiktir:
+   - delik: hücre boş, ama altında hiç yüzey görülmemiş (zemin haritada yok);
+   - uzaktan görülmüş yüzey: yüzeyinin yarısı bile 3 m'den yakından görülmemiş (`Station.closest`). Derinliğin hatası
+     uzaklıkla büyür; uzaktan görülen duvar kaba ve tırtıklı çizilir.
+2. **Bakış noktaları** curious kipindeki gibi (`_views`): kümenin 1–3 m uzağında, güvenli hücreler. Kazanç, oradan
+   3 m'ye dek görülecek eksik alan; ışın ilk dolu hücrede durur ve onu da sayar (`facing`).
+3. **Seçim:** kazanç ÷ (gitme + 30 s bakma) en büyük olan. Global tur burada yok: eksiklerin hepsine yetecek süre yoktur,
+   önce büyükler kapansın.
+4. **Bırakma:** iki kez bakılıp hâlâ eksik görünen hücre (cam, siyah eşya) bir daha sayılmaz; 0,4 m²'den az kazançlı
+   bakışa gidilmez. Süre ya da eksik bitince başlangıca dönülür.
+
+Ölçüm (şato salonu, Nested'le, 15 dakikalık bütçe; gerçek yüzeyin haritada çizilen payı; `sato_20261219\kapsama.py`):
+
+| | Yüzey turundan önce | Sonra | Bakış |
+|---|---|---|---|
+| En kısa turla seçim (ilk deneme) | %93 (zemin 97, duvar ve eşya 89) | %96 (zemin 99, duvar ve eşya 93) | 11 |
+| **Kazanç ÷ süreyle seçim**, 1. koşu | %88 (zemin 93, duvar ve eşya 85) | **%99 (zemin 100, duvar ve eşya 98)** | 7 |
+| **Kazanç ÷ süreyle seçim**, 2. koşu | %81 (zemin 89, duvar ve eşya 75) | **%96 (zemin 99, duvar ve eşya 94)** | 10 |
+
+Önceki kodla drone keşfi 5. dakikada bitirip dönüyordu. Birinci koşuda bakacak yer kalmayınca 4,5 dakika erken döndü.
+
 ## Önemli işlevler
 
 - `survey(state, clearance, here, reach=None)`: kesit (`Grid`: durum, yatayda engel, 3B engel, bilinmeyene uzaklık;
@@ -111,6 +138,7 @@ hedef sınıra bakılır.
 - `gains`, `best_stop` (360 kipi; `visited`: önceki duraklar), `route`.
 - `frontier_clusters`, `_split`, `_views`, `_tour`, `_refine`, `next_look` (curious kipi; `Look`: nokta, yön,
   süpürme, kazanç, yol).
+- `weak_cells`, `facing`, `next_detail` (yüzey turu): eksik hücreler, bir bakışta görülecek eksikler, sonraki bakış.
 - Kullanan: `Autopilot` keşif görevi (`duration_s` ve `mode` verilince; [OTOPILOT](OTOPILOT.md)).
 
 ## Ayarlar
@@ -139,6 +167,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `CLUSTER_M`, `MIN_CLUSTER` | 2 m, 3 hücre | Curious: geniş küme bölünür; küçük küme sayılmaz |
 | `VIEWPOINTS`, `REFINE`, `EXACT_TOUR` | 3, 3, 8 | Curious: kümenin bakışı, inceltilen küme, tam çözülen tur |
 | `LOOK_S`, `SPAN_MAX_DEG`, `FOV_DEG` | 12 s, 40°, 67° | Curious: bakışın süresi, en çok süpürme, kameranın yatay görüşü |
+| `DETAIL_M`, `DETAIL_UP_M` | 3 m, 0,7 m | Yüzey turu: bundan yakından görülmüş yüzey tamam; sütunun üstü uçuş yüksekliğinin bu kadar üstü |
+| `DETAIL_GAIN_M2`, `DETAIL_S` | 0,4 m², 30 s | Yüzey turu: en az kazanç (duvarda 2 m) ve bir bakışın süresi |
 
 ## Hata durumları
 
@@ -165,6 +195,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 - Başlangıç kesitin dışındaysa yol kenarda biter; `reach` verilince kesit onu kapsar, yol başlangıca varır
   (`test_the_slice_reaches_a_far_home`; kesit burada 3 m).
 - Aynı yere yeniden durak konmaz.
+- Yüzey turu: zemini görülmemiş yer ve yalnız 5 m'den görülmüş duvar eksik, yakından görülmüş duvar değil; her bakış
+  eksiğin 1–3 m yakınından; yakından görülünce kapanır ve tur biter; yeterince bakılmış hücreye ve süre yokken gidilmez.
 - Curious: sınır kümeleri geçişin önünde, umutsuzlar sayılmaz; geniş küme bölünür; tur 8 düğümde tam (bütün sıralarla
   karşılaştırıldı), 12 düğümde sezgisel; sonraki bakış bilinmeyen odaya döner, yolu geçilebilir hücrelerden, süre
   yetmezse yok; yerel inceltme tek kümede en yakını, iki kümede zincirin ucuzunu seçer.
@@ -184,8 +216,8 @@ algı): curious 260 s'de 53,8 m², 360 409 s'de 51,6 m²; 120 s'de curious 48, 3
 - **Dar kapı:** 0,8 m'lik yatay sınırla drone 1,6 m'den dar bir geçişten geçemez; ev kapıları 0,8–0,9 m. Sahibinin
   kararı gerekiyor (DURUM). İki odalı sahnede geçiş 2,2 m.
 - **Tek yükseklik:** drone hep aynı yükseklikte uçar; kesit tek. Merdiven, yükseklik değişimi yok.
-- **Kazanç düzlemde:** görülecek alan uçuş yüksekliğindeki kesitte sayılıyor; yerin ve tavanın görülmesi ayrıca
-  ölçülmüyor.
+- **Kazanç düzlemde:** görülecek alan uçuş yüksekliğindeki kesitte sayılıyor. Zemini ve alçak duvarı yüzey turu
+  tamamlar; tavan ve yüksek duvarlar ayrıca ölçülmüyor.
 - **Sahte engel:** ilk gerçek uçuştaki sahte engellerin kaynağı masaların şişirdiği ölçekti, düzeltildi ([OLCEK](OLCEK.md)).
 - **Süre yalnız planlamada:** taramanın ortasında süre denetlenmiyor; emniyet duraklamaları süreyi uzatabilir (30 s pay
   bunun içindir).

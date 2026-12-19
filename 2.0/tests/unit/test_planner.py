@@ -194,6 +194,50 @@ def test_next_look_faces_the_unknown_room_within_the_time() -> None:
     assert planner.next_look(grid, HERE[:2], HERE[:2], 0.0, 900.0, everything) is None
 
 
+def test_detail_tour_visits_holes_and_walls_seen_only_from_afar() -> None:
+    """Yüzey turu: kesiti tamamen bilinen iki odada, zemini görülmemiş bir yer (delik) ve yalnız 5 m'den görülmüş batı
+    duvarı eksiktir. Her bakış eksiğe 1–3 m'den; yakından görülünce eksik kapanır ve tur biter."""
+    world, floor, hole = World(known_east=5.0), -1.2, (2.0, 3.0, 1.0, 2.0)
+    left = {"delik", "duvar"}
+
+    def state(points: np.ndarray) -> np.ndarray:
+        out = world.state(points)
+        ground = (points[:, 2] <= floor + 0.04) & (out == FREE)
+        missing = _inside(points[:, 0], points[:, 1], hole) & ("delik" in left)
+        out[ground] = np.where(missing[ground], UNKNOWN, OCCUPIED)
+        return out
+
+    def closest(points: np.ndarray) -> np.ndarray:
+        return np.where((points[:, 0] < -ROOM[0]) & ("duvar" in left), 5.0, 1.5)
+
+    queries = (state, world.clearance, closest)
+    grid = grid_of(world)
+    weak = planner.weak_cells(grid, state, closest, floor)
+    assert weak[grid.cell_of((2.5, 1.5))]  # delik
+    assert weak[grid.cell_of((-4.2, 0.0))]  # uzaktan görülmüş duvar
+    assert not weak[grid.cell_of((-2.0, 0.0))]
+    assert not weak[grid.cell_of((0.0, 3.2))]  # yakından görülmüş duvar
+    here, seen = HERE, []
+    for _ in range(8):
+        found = planner.next_detail(queries, here, HERE[:2], floor, 0.0, 900.0)
+        if found is None:
+            break
+        look, cells = found
+        here = look.position
+        assert cells
+        target = "delik" if here[0] > 0.0 or 45.0 < look.heading < 135.0 else "duvar"
+        place = (2.5, 1.5) if target == "delik" else (-4.1, here[1])
+        assert math.dist(here[:2], place) <= planner.VIEW_MAX_M + 0.5
+        seen.append(target)
+        left.discard(target)
+    assert left == set()
+    assert len(seen) == 2
+    left |= {"delik", "duvar"}
+    everything = {grid.key((int(i), int(j))) for i, j in np.argwhere(weak)}
+    assert planner.next_detail(queries, HERE, HERE[:2], floor, 0.0, 900.0, tried=everything) is None  # bakılmış
+    assert planner.next_detail(queries, HERE, HERE[:2], floor, 0.0, planner.RESERVE_S) is None  # süre yok
+
+
 def test_best_stop_does_not_scan_the_same_place_again() -> None:
     grid = grid_of(World())
     first = planner.best_stop(grid, HERE[:2], HERE[:2], 900.0)

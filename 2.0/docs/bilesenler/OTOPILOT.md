@@ -125,12 +125,16 @@ dönüş):
 1. Bulunduğu yerde 360 tarama (iki kipte de: ilk harita).
 2. Haritanın kesiti alınır; drone'un görüş alanında kalıp bilinmeyen kalan hücreler sayılır: iki bakışta bilinmeyen
    kalan umutsuzdur (pencere, cam).
-3. Planlayıcı sonraki hedefi ve yolunu verir. Hedef yoksa 5'e geçilir.
+3. Planlayıcı sonraki hedefi ve yolunu verir. Hedef yoksa 5'e geçilir (yüzey turu, sonra dönüş).
    - 360 kipi: kazanç ÷ süre en iyi durak (önceki durakların 1 m yakını hariç); orada tam tarama.
    - Curious kipi: sınır kümeleri, global tur ve yerel inceltmeyle sonraki bakış; orada yalnız kümeye bakılır
      (`_gaze`): gimbal düz, yön kümeye; küme genişse yön iki ucuna süpürülür.
 4. Drone yolu izler, hedefte tarar ya da bakar (2'ye).
-5. Başlangıca dönüş: haritada güvenli bir yolla.
+5. **Yüzey turu** (`_detail`; 2026-12-19, iki kipte de): gezecek yeni yer kalmadıysa ama süre varsa eksik yüzeylere
+   yakından bakılır: zemindeki delik, yalnız uzaktan görülmüş duvar ([PLANLAYICI](PLANLAYICI.md), 8). Her yönde iki eğim:
+   −30° (zemin, eşyalar) ve 0° (duvar). Zeminin yüksekliği uçuş boyunca ToF'un gördüğü en alçak yerdir; ToF yoksa tur
+   yapılmaz.
+6. Başlangıca dönüş: haritada güvenli bir yolla.
 
 Sonuç: "bitti: başlangıca dönüldü", "bitti: başlangıcın X m yakınına dönüldü" (başlangıç haritada 0,8 m kuralını
 tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinmiyor, dönülemedi".
@@ -143,7 +147,10 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
 - sonra ileri, sabit 0,2 m/s; yaklaşırken hız kalan yolun 0,8 katı;
 - hız bir anda değil 0,2 m/s² ile değişir (`_ease`); emniyetin "dur"unda bir anda kesilir;
 - yöndeki sapma dönüş hızıyla düzeltilir; yol noktasına 0,15 m kala sonrakine geçilir;
-- harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`); dönüş de böyle.
+- harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`); dönüş de böyle;
+- **yerinden emin değilse gitmez** (2026-12-19): son karenin hükmü "şüpheli" ise ya da zincir koptuysa drone durur ve
+  yeniden bakar; üç bakışta düzelmezse o yol bırakılır. Önceden yola devam ediyordu: sahibinin şato denemesinde
+  istasyonun sandığı yer 2,9 m geride kalmıştı (haritadaki kamera konisi), drone duvarın dibine dek düz gitti.
 
 İlk gerçek uçuşta (2026-12-18) hız 0,3 ile 0 arasında gidip geliyordu (sahibi: "%100 gaz veriyor ardından çok
 hızlandığını fark edip %0 a çekiyor"). Neden bir kısır döngüydü: giderken "dur" geliyor, durunca tehlike kalkıyor,
@@ -193,7 +200,8 @@ değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede
   simülasyon koşuları için; [SIMULASYON](SIMULASYON.md), "Hatanın analizi"), sahibinin sınırını aşarsa `ValueError`:
   - `start()`, `stop()`;
   - `done` (olay), `result`, `state` (arayüz için kısa durum), `views_done`, `relinks`, `stops` (taranan durak).
-- `_explore`, `_gaze`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yol izleme, şimdiki yer, geçilen yol.
+- `_explore`, `_gaze`, `_detail`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yüzey turu, yol izleme, şimdiki
+  yer, geçilen yol (ve zeminin yüksekliği).
 - `_blocked`, `_pace`, `_ease`, `_retreat`, `_think`: yol açık mı, haritaya göre hız, rampa, geri çekilme, planlama.
 - `Autopilot._fly`: denetim döngüsü; emniyet, pilot, telemetri.
 - `_scan`, `_turn`, `_aim`, `_look`, `_relink`: taramanın adımları (üreteç).
@@ -234,6 +242,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `RETREAT_M`, `RETREAT_MPS`, `RETREAT_S` | 1 m, 0,1 m/s, 15 s | Geri çekilme |
 | `TRAVEL_PITCH` | −15° | Giderken gimbal: önü ve yeri görsün |
 | `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
+| `DOUBTS` | 3 | Yer şüpheliyken bu kadar yeni bakışta düzelmezse yol bırakılır |
+| `DETAIL_PITCHES`, `DETAIL_LOOKS` | −30° ve 0°, 2 | Yüzey turunda her yöndeki eğimler; bu kadar bakışta yüzeyi çıkmayan yer bırakılır |
 | `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasına varış; yaklaşırken yavaşlama |
 
 ## Hata durumları
@@ -279,6 +289,8 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - sahte drone'un gövdesi haritadan 77° kayık: yol izleme, dönüş ve tarama yine hedefe varır (eski davranış üç testte
     kalır);
   - yol izleme: her yol noktasına önce yerinde döner, sonra sabit 0,2 m/s ile gider; harita geride kalınca yavaşlar, durur;
+  - yer şüpheliyken gidilmez: durup yeniden bakar, düzelince sürer, düzelmezse yolu bırakır
+    (`test_go_does_not_fly_on_a_doubtful_place`);
   - rampa; "dur"da hızın bir anda kesilmesi; kapalı yolda hiç gitmeden dönüş (önce bir taze bakış); engelden geri çekilme;
     planlama sürerken çubuğun kesilmemesi;
   - süre: başlangıç 10 m uzakta ve kalan süre dönüşe yetmiyorsa tarama ilk bakıştan önce kesilir.

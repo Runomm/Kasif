@@ -30,6 +30,14 @@ Sonraki durak (best_stop):
 3. Bedel: oraya gitme süresi (güvenli hücrelerde en kısa yol ÷ SPEED_MPS) + taramanın süresi (SCAN_S).
 4. Seçim: kazanç ÷ süre en büyük aday. Koşul: adaya gidip tarayıp başlangıca dönmek, kalan süreye RESERVE_S payla
    sığmalı. Kazancı MIN_GAIN_M2'den küçük aday sayılmaz; aday kalmazsa keşif biter.
+
+Yüzey turu (next_detail; sahibinin gözlemi, 2026-12-19: şatonun bir yanı "jagged" ve boşluklu kalmış, drone oraya
+hiç gitmemişti). Yukarıdaki iki kip yalnız uçuş yüksekliğindeki kesite bakar: kesitte bilinmeyen kalmayınca keşif
+biterdi, zemindeki delik ve yalnız uzaktan görülmüş (kaba) duvar sayılmazdı. Süre kaldıkça eksik sütunlara (weak)
+gidilir: altında hiç yüzey görülmemiş boş hücre ya da en yakın DETAIL_M'den uzaktan görülmüş yüzey. Bakış noktaları
+curious kipindeki gibi bulunur; sıra turla değil kazanç ÷ süreyle seçilir: eksiklerin hepsine yetecek süre yoktur, önce
+büyük delikler kapansın.
+
 Yol (route): güvenli hücrelerde en kısa yol (Dijkstra, 8 komşu), sonra doğru çizgiyle kısaltılır (güvenli kaldıkça)."""
 
 from __future__ import annotations
@@ -67,6 +75,12 @@ MIN_GAIN_M2 = 1.0  # bundan az yer gösterecek durağa gidilmez
 HOPELESS_LOOKS = 2  # bu kadar ayrı bakışta görülüp bilinmeyen kalan hücre umutsuzdur
 REVISIT_M = 1.0  # önceki durakların bu kadar yakınına durak konmaz
 REACH_MARGIN_M = 1.0  # kesit başlangıcı (reach) çevresindeki bu payla kapsar: 0,8 m kuralı kesitin içinde ölçülsün
+
+DETAIL_M = 3.0  # yüzey bundan yakından görülmediyse eksik: derinliğin hatası uzaklıkla büyür
+DETAIL_UP_M = 0.7  # eksikler zeminden, uçuş yüksekliğinin bu kadar üstüne dek aranır (kamera düz bakarken gördüğü)
+DETAIL_STEP_M = 0.08  # sütunda sorulan noktaların arası (haritanın kutusu)
+DETAIL_GAIN_M2 = 0.4  # bundan az eksik gösterecek bakışa gidilmez (duvarda 2 m, zeminde 0,4 m²'lik delik)
+DETAIL_S = 30.0  # bir eksiğe bakmanın süresi (iki eğim, geniş kümede üç yön)
 
 StateQuery = Callable[[Floats], npt.NDArray[np.int8]]
 
@@ -371,10 +385,15 @@ def frontier_clusters(grid: Grid, hopeless: set[Cell] | frozenset[Cell] = frozen
                 unknown[ri, rj] = False
     cross = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool)
     frontier = (grid.state == FREE) & ndimage.binary_dilation(unknown, structure=cross)
-    labels, count = ndimage.label(frontier, structure=np.ones((3, 3), bool))
+    return _clusters(frontier, grid.cell)
+
+
+def _clusters(cells: npt.NDArray[np.bool_], cell: float) -> list[list[Cell]]:
+    """Hücrelerin bağlı kümeleri; geniş küme bölünür, küçük küme sayılmaz."""
+    labels, count = ndimage.label(cells, structure=np.ones((3, 3), bool))
     out: list[list[Cell]] = []
     for k in range(1, count + 1):
-        out += _split(np.argwhere(labels == k), grid.cell)
+        out += _split(np.argwhere(labels == k), cell)
     return [cluster for cluster in out if len(cluster) >= MIN_CLUSTER]
 
 
@@ -390,11 +409,32 @@ def _split(cells: npt.NDArray[np.int64], cell: float) -> list[list[Cell]]:
     return _split(cells[along <= middle], cell) + _split(cells[along > middle], cell)
 
 
+def facing(grid: Grid, cell: Cell, heading: float, half_deg: float, targets: npt.NDArray[np.bool_]) -> set[Cell]:
+    """Hücreden, heading'in iki yanına half_deg'lik dilimde DETAIL_M'ye dek görülecek eksik (targets) hücreler
+    (kafesteki adlarıyla). Işın ilk dolu hücrede durur; o hücre de görülür (duvarın yüzü)."""
+    angles = np.radians(heading + np.arange(-half_deg, half_deg + 1.0, 360.0 / RAYS))
+    reach = np.arange(1, int(DETAIL_M / grid.cell) + 1)
+    ri = np.rint(cell[0] + np.cos(angles)[:, None] * reach).astype(np.int64)
+    rj = np.rint(cell[1] + np.sin(angles)[:, None] * reach).astype(np.int64)
+    inside = (ri >= 0) & (ri < grid.state.shape[0]) & (rj >= 0) & (rj < grid.state.shape[1])
+    ci, cj = np.where(inside, ri, 0), np.where(inside, rj, 0)
+    solid = ~inside | (grid.state[ci, cj] != FREE)
+    open_ = np.cumsum(solid, axis=1) - solid == 0  # önünde dolu hücre yok
+    seen = inside & open_ & targets[ci, cj]
+    return {grid.key((int(i), int(j))) for i, j in zip(ri[seen].tolist(), rj[seen].tolist(), strict=True)}
+
+
 def _views(
-    grid: Grid, cluster: list[Cell], reach: Floats, hopeless: set[Cell] | frozenset[Cell], refused: tuple[Point, ...]
+    grid: Grid,
+    cluster: list[Cell],
+    reach: Floats,
+    sight: Callable[[Cell, float, float], set[Cell]],
+    least_m2: float,
+    refused: tuple[Point, ...],
 ) -> list[View]:
     """Kümenin en iyi VIEWPOINTS bakışı: kümenin ortasına VIEW_MIN_M–VIEW_MAX_M uzak, ulaşılabilir, güvenli hücrelerden;
-    yön kümenin ortasına, süpürme kümenin açısal genişliğinin yarısı; kazanç dilimde görülecek bilinmeyen alan."""
+    yön kümenin ortasına, süpürme kümenin açısal genişliğinin yarısı; kazanç dilimde görülecek alan (sight: hücre, yön,
+    yarı dilim → görülecek hücreler), en az least_m2."""
     center = np.mean(np.array(cluster, np.float64), axis=0)
     rows, cols = np.mgrid[0 : grid.state.shape[0], 0 : grid.state.shape[1]]
     span_m = np.hypot(rows - center[0], cols - center[1]) * grid.cell
@@ -410,9 +450,8 @@ def _views(
         heading = float(np.degrees(np.arctan2(center[1] - j, center[0] - i)) % 360.0)
         offsets = (bearings - heading + 180.0) % 360.0 - 180.0
         span = float(min(SPAN_MAX_DEG, np.abs(offsets).max()))
-        seen = visible(grid, (int(i), int(j)), heading, span + FOV_DEG / 2) - hopeless
-        gain = len(seen) * grid.cell**2
-        if gain >= MIN_GAIN_M2:
+        gain = len(sight((int(i), int(j)), heading, span + FOV_DEG / 2)) * grid.cell**2
+        if gain >= least_m2:
             views.append(View((int(i), int(j)), heading, span, gain))
     views.sort(key=lambda view: -view.gain_m2)
     return views[:VIEWPOINTS]
@@ -491,25 +530,111 @@ def next_look(
     mask = passable(grid, start, back_to)
     reach, previous = distances(grid, start, mask)
     to_home, _ = distances(grid, back_to, mask)
+
+    def sight(cell: Cell, heading: float, half: float) -> set[Cell]:
+        return visible(grid, cell, heading, half) - hopeless
+
     clusters = frontier_clusters(grid, hopeless)
-    options = [(views, cluster) for cluster in clusters if (views := _views(grid, cluster, reach, hopeless, refused))]
+    options = [views for c in clusters if (views := _views(grid, c, reach, sight, MIN_GAIN_M2, refused))]
     if not options:
         return None
-    nodes = [View(start, heading, 0.0, 0.0)] + [views[0] for views, _ in options]
+    nodes = [View(start, heading, 0.0, 0.0)] + [views[0] for views in options]
     paths = [distances(grid, node.cell, mask)[0] for node in nodes]
     costs = np.array(
         [[paths[a][b.cell] / speed + _turn_s(nodes[a].heading, b.heading) for b in nodes] for a in range(len(nodes))]
     )
     order = _tour(costs)
-    head = _refine(grid, mask, nodes[0], [options[k - 1][0] for k in order[:REFINE]], speed)
+    head = _refine(grid, mask, nodes[0], [options[k - 1] for k in order[:REFINE]], speed)
     for view in [head, *(nodes[k] for k in order[1:])]:
         travel = float(reach[view.cell]) / speed
         if travel + LOOK_S + float(to_home[view.cell]) / speed + RESERVE_S > remaining_s:
             continue
-        east, north = grid.center(view.cell)
-        path = shorten(grid, path_to(grid, previous, view.cell), mask)
-        return Look((east, north, grid.up), view.heading, view.span, view.gain_m2, travel, path, len(options))
+        return _look(grid, previous, mask, view, travel, len(options))
     return None
+
+
+def _look(
+    grid: Grid,
+    previous: npt.NDArray[np.int64],
+    mask: npt.NDArray[np.bool_],
+    view: View,
+    travel: float,
+    clusters: int,
+) -> Look:
+    """Seçilen bakış, yoluyla."""
+    path = shorten(grid, path_to(grid, previous, view.cell), mask)
+    position = (*grid.center(view.cell), grid.up)
+    return Look(position, view.heading, view.span, view.gain_m2, travel, path, clusters)
+
+
+def weak_cells(
+    grid: Grid, state: StateQuery, closest: Callable[[Floats], Floats], floor: float
+) -> npt.NDArray[np.bool_]:
+    """Eksik hücreler: sütununda (floor'dan uçuş yüksekliğinin DETAIL_UP_M üstüne) hiç yüzey olmayan boş hücre (zemini
+    görülmemiş delik) ya da yüzeyinin yarısı bile DETAIL_M'den yakından görülmemiş hücre. floor: zeminin yüksekliği
+    (yukarı)."""
+    rows, cols = np.nonzero(grid.state != UNKNOWN)
+    heights = np.arange(floor - 2 * DETAIL_STEP_M, grid.up + DETAIL_UP_M, DETAIL_STEP_M)
+    east, north = grid.corner[0] + cols * grid.cell, grid.corner[1] + rows * grid.cell
+    quarter = grid.cell / 4
+    points = np.stack(
+        [
+            np.stack(np.broadcast_arrays((east + a)[:, None], (north + b)[:, None], heights), axis=-1)
+            for a, b in ((-quarter, -quarter), (quarter, quarter), (-quarter, quarter), (quarter, -quarter))
+        ],
+        axis=1,
+    )  # (hücre, 4 nokta, yükseklik, 3)
+    solid = (np.asarray(state(points.reshape(-1, 3))) == OCCUPIED).reshape(points.shape[:-1])
+    asked = np.zeros(solid.shape, bool)
+    asked[:, :2, ::3] = solid[:, :2, ::3]  # uzaklık seyrek sorulur: bütün karelere bakmak pahalı
+    near = np.zeros(solid.shape, bool)
+    near[asked] = closest(points[asked]) <= DETAIL_M
+    count = asked.sum(axis=(1, 2))
+    far = (count > 0) & (near.sum(axis=(1, 2)) < count / 2)
+    low = heights < grid.up - BAND_M
+    hole = (grid.state[rows, cols] == FREE) & ~solid[:, :, low].any(axis=(1, 2))
+    out = np.zeros(grid.state.shape, bool)
+    out[rows, cols] = far | hole
+    return out
+
+
+def next_detail(
+    queries: tuple[StateQuery, Callable[..., Floats], Callable[[Floats], Floats]],
+    here: tuple[float, float, float],
+    home: Point,
+    floor: float,
+    heading: float,
+    remaining_s: float,
+    tried: set[Cell] | frozenset[Cell] = frozenset(),
+    refused: tuple[Point, ...] = (),
+) -> tuple[Look, set[Cell]] | None:
+    """Yüzey turunda sonraki bakış ve orada görülecek eksik hücreler; eksik kalmadıysa ya da süre yetmiyorsa None.
+    queries: haritanın sorguları (state, clearance, closest; kasif.station). tried: yeterince bakılmış hücreler
+    (yakından bakılınca da yüzey vermeyen yer: cam, siyah eşya)."""
+    state, clearance, closest = queries
+    grid = survey(state, clearance, here, reach=home)
+    weak = weak_cells(grid, state, closest, floor)
+    for i, j in np.argwhere(weak).tolist():
+        if grid.key((i, j)) in tried:
+            weak[i, j] = False
+    start, back_to = grid.cell_of(here[:2]), grid.cell_of(home)
+    mask = passable(grid, start, back_to)
+    reach, previous = distances(grid, start, mask)
+    to_home, _ = distances(grid, back_to, mask)
+
+    def sight(cell: Cell, heading: float, half: float) -> set[Cell]:
+        return facing(grid, cell, heading, half, weak)
+
+    clusters, best = _clusters(weak, grid.cell), (0.0, 0.0, View(start, heading, 0.0, 0.0))
+    for view in (v for cluster in clusters for v in _views(grid, cluster, reach, sight, DETAIL_GAIN_M2, refused)):
+        travel = float(reach[view.cell]) / SPEED_MPS + _turn_s(heading, view.heading)
+        if travel + DETAIL_S + float(to_home[view.cell]) / SPEED_MPS + RESERVE_S <= remaining_s:
+            best = max(best, (view.gain_m2 / (travel + DETAIL_S), travel, view), key=lambda option: option[0])
+    rate, travel, view = best
+    if rate == 0.0:
+        return None
+    look = _look(grid, previous, mask, view, travel, len(clusters))
+    return look, sight(view.cell, view.heading, view.span + FOV_DEG / 2)
 
 
 def _refine(grid: Grid, mask: npt.NDArray[np.bool_], start: View, layers: list[list[View]], speed: float) -> View:

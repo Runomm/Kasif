@@ -6,6 +6,7 @@ from __future__ import annotations
 import itertools
 import math
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
@@ -13,7 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from kasif import autopilot
+from kasif import autopilot, planner
 from kasif.autopilot import HOLD, TURN_DPS, TURN_LIMIT_DPS, Autopilot, views
 from kasif.protocol import Telemetry
 from kasif.safety import AUTONOMOUS, MANUAL, Finding, Thresholds, Verdict
@@ -87,6 +88,10 @@ class FakeStation:
     link: Any = None  # isteğin bakışı bu sahte köprünün telemetrisinden
     ready_at: int = 0  # ölçek bu kadar anahtar karede doğrulanır (ilk bayrak; kasif.scale)
     gap: Any = None  # nokta (doğu, kuzey, yukarı) → en yakın engel, m; yoksa engel yok
+    verdict: str = "güvenilir"  # son bakışın hükmü
+    doubts: int = 0  # bu kadar istenen kareden sonra hüküm düzelir
+    state: Any = None  # haritanın sorguları: yalnız planlayıcı çağırır
+    closest: Any = None
 
     def clearance(self, points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
         return np.array([math.inf if self.gap is None else self.gap(point) for point in points])
@@ -94,6 +99,9 @@ class FakeStation:
     def request_keyframe(self) -> None:
         self.requests += 1
         self.keyframes += 1
+        self.doubts -= 1
+        if self.doubts == 0:
+            self.verdict = "güvenilir"
         if self.link is not None and self.link.last_telemetry is not None:
             _, pitch, yaw = (math.radians(v) for v in self.link.last_telemetry.gimbal)
             self.key_view = (math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), -math.sin(pitch))
@@ -109,6 +117,7 @@ class FakeStation:
             position=self.position,
             lost_ms=self.lost_ms,
             scale_ready=self.keyframes >= self.ready_at,
+            verdict=self.verdict,
         )
 
 
@@ -612,6 +621,75 @@ def test_go_slows_down_then_waits_for_the_map() -> None:
     for sticks in go:
         drone.stick(*sticks)
     assert math.dist((drone.east, drone.north), (0.0, 1.0)) <= autopilot.ARRIVE_M
+
+
+def test_go_does_not_fly_on_a_doubtful_place(quick: None) -> None:
+    """Son bakışın yeri tutmadıysa (şüpheli) drone gitmez: durup aynı yere yeniden bakar, yer bulununca sürer.
+    DOUBTS bakışta da bulunmazsa yol bırakılır (şatoda yeri 2,9 m yanlış sanılan drone duvarın dibine gitmişti)."""
+    station = FakeStation(verdict="şüpheli", doubts=2)
+    drone = MovingDrone(station)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])
+    for sticks in go:
+        if station.verdict == "şüpheli":
+            assert sticks == HOLD
+        drone.stick(*sticks)
+    assert station.requests == 2
+    assert math.dist((drone.east, drone.north), (0.0, 1.0)) <= autopilot.ARRIVE_M
+    lost = FakeStation(verdict="şüpheli", doubts=99)
+    pilot = Autopilot(lost, FakeWatch(), MovingDrone(lost))  # type: ignore[arg-type]
+    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])
+    arrived = None
+    while arrived is None:
+        try:
+            assert next(go)[0] == 0.0
+        except StopIteration as end:
+            arrived = end.value
+    assert arrived is False
+    assert lost.requests == autopilot.DOUBTS
+
+
+def test_detail_tour_looks_down_and_ahead_until_nothing_is_missing(
+    quick: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Yüzey turu: her eksiğe iki eğimle (aşağı, düz) bakılır; DETAIL_LOOKS kez bakılan hücre planlayıcıya "denendi"
+    diye gider; yolu kapalı bakış noktası bir daha istenmez; eksik kalmayınca tur biter. Zemin bilinmiyorsa tur yok."""
+    station = FakeStation(position=(0.0, 0.0, 0.0))
+    station.link = drone = MovingDrone(station)
+    look = planner.Look((0.0, 0.0, 0.0), 90.0, 0.0, 1.0, 0.0, [(0.0, 0.0)], 1)
+    asked: list[tuple[float, set[planner.Cell], tuple[planner.Point, ...]]] = []
+
+    def next_detail(queries, here, home, floor, heading, remaining, tried, refused):
+        asked.append((floor, set(tried), refused))
+        return (look, {(1, 2)}) if len(asked) < 4 else None
+
+    monkeypatch.setattr(planner, "next_detail", next_detail)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+
+    def tour() -> None:
+        for sticks in pilot._detail(time.monotonic() + 600.0, (0.0, 0.0, 0.0), []):
+            drone.stick(*sticks)
+
+    tour()
+    assert asked == []  # ToF yok: zemin bilinmiyor
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, tof=1.2)
+    pilot._remember()
+    blocked = iter([False])
+    go = pilot._go
+    monkeypatch.setattr(pilot, "_go", lambda path: go(path) if next(blocked, True) else closed())
+
+    def closed() -> Iterator[tuple[float, float, float, float]]:
+        yield HOLD
+        return False
+
+    tour()
+    assert [floor for floor, _, _ in asked] == pytest.approx([-1.2] * 4)
+    assert [tried for _, tried, _ in asked] == [set(), set(), set(), {(1, 2)}]
+    assert asked[1][2] == ((0.0, 0.0),)  # yolu kapanan nokta
+    pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
+    assert [p for p in pitches if p != autopilot.TRAVEL_PITCH] == [*autopilot.DETAIL_PITCHES] * 2
+    assert pilot.details == 2
 
 
 def test_scan_stops_when_it_is_time_to_return(quick: None) -> None:

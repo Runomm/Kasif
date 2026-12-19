@@ -3,6 +3,7 @@ duvar (doğu, kuzey, yukarı)."""
 
 import dataclasses
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -92,6 +93,30 @@ def test_video_gaps_and_map_backlog() -> None:
     assert codes(slow) == {"harita geride": "yavaşla"}
     assert slow.speed_mps == 0.3
     assert codes(Supervisor().check(status(wait_ms=6000.0))) == {"harita geride": "dur"}
+
+
+def test_reflex_stops_for_what_the_last_frame_saw() -> None:
+    """Refleks haritaya bakmaz: son karenin gidilen yönde gördüğü yüzey, durma yolu (0,2 m/s'de 21 cm) düşülünce
+    eşiklerden yakınsa yavaşla ya da dur. Yer yanlış sanılsa ya da hiç bilinmese de işler; duran drone'da susar."""
+    north = telem(vel=[0.2, 0.0, 0.0])
+
+    def judge(seen: float, **changes: Any) -> dict[str, str]:
+        asked: list[np.ndarray] = []
+
+        def ahead(velocity: np.ndarray) -> float:
+            asked.append(velocity)
+            return seen
+
+        verdict = Supervisor(AUTONOMOUS).check(status(**({"telemetry": north} | changes)), ahead=ahead)
+        assert all(velocity == pytest.approx([0.0, 0.2, 0.0]) for velocity in asked)  # doğu, kuzey, yukarı
+        return codes(verdict)
+
+    assert judge(1.0) == {}
+    assert judge(math.inf) == {}
+    assert judge(0.6) == {"engel": "yavaşla"}
+    assert judge(0.4) == {"engel": "dur"}
+    assert judge(0.4, position=None)["engel"] == "dur"
+    assert judge(0.4, telemetry=telem()) == {}
 
 
 def test_drift_since_the_last_known_position() -> None:
@@ -226,6 +251,9 @@ class Line:
 
     def state(self, points: np.ndarray) -> np.ndarray:
         return wall_state(points)
+
+    def ahead(self, velocity: np.ndarray) -> float:
+        return math.inf
 
 
 def test_watch_sends_one_stop_per_danger_when_autonomous() -> None:

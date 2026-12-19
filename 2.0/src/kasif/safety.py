@@ -18,6 +18,9 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
 - zincir: zincir koptuysa (canlı motor) harita yeniden bağlanana kadar durur: elle uyarı, otonomda dur;
 - motor: pencere hata verdiyse uyarı (süreç kendini yeniden başlatır);
 - karanlık: seçici karanlık kare reddettiyse uyarı;
+- refleks: engel kuralının haritasız hâli. Son karenin kendi derinliğinde, gidilen yönde drone'un geçeceği koridorda
+  yüzey varsa (durma yolu ve kareden beri alınan yol düşülür) aynı eşikler. Yer yanlış sanılırsa harita duvarı başka
+  yerde gösterir; refleks drone'un gördüğüne bakar (şato, 2026-12-19: yer 2,9 m yanlıştı, drone duvarın dibine gitti);
 - engel: durma yolunda (gecikme + fren) engel 0,5 m'den yakınsa yavaşla, 0,25 m'den yakınsa dur; yol bilinmeyen yere
   giriyorsa uyarı (bilinmeyen yer, yolun ilerisinde ve uçuş yüksekliğinin ±0,3 m'sinde engel sayılır; durulan yerde
   yalnız dolu küpler);
@@ -128,9 +131,16 @@ class Supervisor:
     _mapped: int = 0
     _turns: deque[bool] = field(default_factory=deque)  # son anahtar karelerde yön denetimi tutmadı mı
 
-    def check(self, status: Status, clearance: Clearance | None = None, state: Query | None = None) -> Verdict:
+    def check(
+        self,
+        status: Status,
+        clearance: Clearance | None = None,
+        state: Query | None = None,
+        ahead: Callable[[Floats], float] | None = None,
+    ) -> Verdict:
         """status: canlı hattın durumu; clearance ve state: haritanın sorguları (kasif.station.Station.clearance ve
-        state; doğu, kuzey, yukarı). Sorgular verilmezse engel kuralı atlanır."""
+        state; doğu, kuzey, yukarı); ahead: son karenin gidilen yönde gördüğü uzaklık (Station.ahead). Sorgular
+        verilmezse engel ve refleks kuralları atlanır."""
         self._remember(status)
         found = self._link(status) + self._battery(status)
         sample = status.telemetry
@@ -142,6 +152,8 @@ class Supervisor:
                 found += self._mapping(status) + self._place(status) + self._recent(status)
                 if clearance is not None and state is not None:
                     found += self._obstacles(status, clearance, state)
+                if ahead is not None:
+                    found += self._reflex(status, ahead)
         found.sort(key=lambda f: -LEVELS.index(f.level))
         level = found[0].level if found else "tamam"
         autonomous = self.mode == AUTONOMOUS
@@ -267,6 +279,18 @@ class Supervisor:
             found.append(Finding("uyarı", "bilinmeyen", "Gidilen yer haritada bilinmiyor: önce oraya bak."))
         return found
 
+    def _reflex(self, status: Status, ahead: Callable[[Floats], float]) -> list[Finding]:
+        """Son karenin gidilen yönde gördüğü yüzey, durma yolu düşülünce eşiklerden yakın mı (modülün başında)."""
+        lim, velocity = self.limits, _velocity(status)
+        if velocity is None or float(np.linalg.norm(velocity)) <= 0.1:  # duruyor (0,1: DJI hızının adımı)
+            return []
+        left = ahead(velocity) - _reach(float(np.linalg.norm(velocity)), lim)
+        if left < lim.obstacle_stop_m:
+            return [Finding("dur", "engel", "Son karede gidilen yönde çok yakın bir yüzey var: dur.")]
+        if left < lim.obstacle_slow_m:
+            return [Finding("yavaşla", "engel", "Son karede gidilen yönde yakın bir yüzey var: yavaşla.")]
+        return []
+
 
 def _velocity(status: Status) -> Floats | None:
     """DJI'ın hızı haritanın eksenlerinde (doğu, kuzey, yukarı), m/s; bilinmiyorsa None."""
@@ -290,10 +314,14 @@ def braking(here: Floats, velocity: Floats | None, limits: Thresholds) -> Floats
     speed = 0.0 if velocity is None else float(np.linalg.norm(velocity))
     if velocity is None or speed <= 0.1:
         return here.reshape(1, 3)
-    reach = speed * limits.reaction_s + speed**2 / (2.0 * limits.brake_mps2)
-    steps = np.arange(0.0, reach + limits.step_m, limits.step_m)
+    steps = np.arange(0.0, _reach(speed, limits) + limits.step_m, limits.step_m)
     out: Floats = here + velocity / speed * steps[:, None]
     return out
+
+
+def _reach(speed: float, limits: Thresholds) -> float:
+    """ "Dur"dan durana dek yol, m: tepki süresi ve fren."""
+    return speed * limits.reaction_s + speed**2 / (2.0 * limits.brake_mps2)
 
 
 def _seconds(ms: float) -> str:
@@ -352,7 +380,7 @@ class Watch:
         """Bir bakış: durum, karar, öğütler; gerekirse dur komutu."""
         status = self.station.status()
         try:
-            verdict = self.supervisor.check(status, self.station.clearance, self.station.state)
+            verdict = self.supervisor.check(status, self.station.clearance, self.station.state, self.station.ahead)
             self.error = None
         except Exception as error:  # denetçi bakamıyorsa güvenli taraf: dur
             self.error = f"{type(error).__name__}: {error}"

@@ -48,6 +48,7 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
 | Konum bilinmiyor (harita var ama zincir bağlanamadı) | elle | — | otonom |
 | Zincir koptu, harita durdu (canlı motor; yeniden bağlanana kadar) | elle | — | otonom |
 | Engel: durma yolunda en yakın engel | yol bilinmeyen yere giriyor | 0,5 m | 0,25 m ya da yolda dolu küp |
+| Refleks: son karenin gidilen yönde gördüğü yüzey (haritasız) | — | 0,5 m | 0,25 m |
 | Alttaki boşluk (ToF) | 0,7 m'den alçak | — | — (otonomda alçalma yasak) |
 | IMU: son 3 anahtar karenin 2'sinde yön denetimi tutmadı | elle | — | otonom |
 | Batarya | %20 | — | %10 |
@@ -76,6 +77,12 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   yönde. Bant dronun boyunu ve DJI'ın konum tutmasının (OPTI) kendiliğinden inip çıkmasını kapsar: sahibinin
   uyarısı, "düz gidiyoruz" sanırken drone yükselip alçalabilir. OPTI ölçülünce ayarlanır; sınır değerleriyle
   simülasyonda sınanır.
+- **Refleks** (2026-12-19; `Station.ahead`, `Supervisor._reflex`): engel kuralının haritasız hâli. Son karenin kendi
+  derinliğinde, gidilen yönde drone'un geçeceği koridorda (0,7 m geniş, 0,5 m yüksek) ilk yüzeye bakılır; kareden beri
+  alınan yol ve durma yolu düşülür; aynı eşikler. Benzetme: haritaya bakarak yürürken başını kaldırıp önüne de bakmak.
+  Neden: yer yanlış sanılırsa harita duvarı başka yerde gösterir. Sahibinin şato denemesinde (2026-12-19) istasyonun
+  sandığı yer 2,9 m yanlıştı; harita "önün açık" dedi, drone duvarın 39 cm yakınına gitti. Refleks yere bakmaz, yalnız
+  kameranın gördüğüne bakar. Sınırı: kamera gidilen yöne bakıyorsa işe yarar (otopilot giderken hep öyle).
 - **DJI'ın refleksleriyle uyum** (karar 0011): DJI zemine 0,5 m kala alçalmayı durdurur, altta beliren cisimde yükselir.
   Kâşif bunlardan önce davranır: 0,7 m'de uyarır, otonomda alçalmaya izin vermez.
 - **Uçmuyorken** (DJI "yerde" diyorsa) yalnız bağlantı ve batarya bakılır: masada haritanın geride kalması tehlike
@@ -95,6 +102,7 @@ henüz yok; bugün iki basamak (yavaşla, dur) yetiyor ve sınanabiliyor.
   komut verir.
 - `Supervisor._remember`: önceki çağrılardan sayaçları tutar (karanlık kare ve motor hatası son 2 s gösterilir; yön
   denetiminin son üç sonucu).
+- `Supervisor._reflex`: son karenin gidilen yönde gördüğü yüzey (yukarıda, "Refleks").
 - `Supervisor._obstacles`: durma yolu; dolu kutu, yakın engel, bilinmeyen yer. `braking`: durma yolunun noktaları; `room`:
   her noktada en yakın engel (durulan yerde yalnız dolu kutular).
 - `Thresholds`: bütün eşikler tek yerde.
@@ -137,6 +145,7 @@ yoldaki kıyı bandı `shore_band_m` = 0,3 m onun inip çıkmasına göre), fren
 - ToF 0,45 m: uyarı; otonomda alçalma yasak;
 - durma yolunda engel: 1 m/s'de duvara gider (dur), 0,3 m/s'de bulgu yok, duvara yakın havada (yavaşla, dur);
 - gecikme telafisi: 0,4 s önceki yer duvardan 0,6 m uzak, ama kuzeye 1 m/s: şimdi 0,2 m (dur);
+- refleks: harita boş dese de son karenin gördüğü yüzey durdurur; duran drone'da ve uzak yüzeyde bulgu yok;
 - bilinmeyen yere gidiş uyarısı; durulan yerde kıyı engel sayılmaz, gidilen yolda sayılır (yalnız uçuş bandında;
   kıyının bandın 0,29 m'si sayılır, 0,31 m'si sayılmaz: `test_submaps`); bulguların sıralanması;
 - bekçi: otonomda tehlike başına bir dur komutu, elle uçuşta komut yok, bakamayan bekçi "dur" der, kendi iş
