@@ -4,6 +4,7 @@ kipi, oda seçimi, otopilotun düğmeleri, klavye) ve komut satırı. Canlı hat
 
 from __future__ import annotations
 
+import ctypes
 import dataclasses
 import gc
 import json
@@ -275,6 +276,33 @@ def test_picture_is_given_once_per_frame(running: panel.Dashboard) -> None:
     assert line.runner.wait(30.0)  # kayıt bitti: yeni kare yok
     running.picture()
     assert running.picture() is None
+
+
+def test_picture_really_reaches_the_screen(tk_root: Any) -> None:
+    """Windows'un doğrudan çizimi: resmin pikselleri pencerede doğru renkte ve yerde (satırlar ters dönmemiş, kırmızı
+    ile mavi karışmamış). Pencere testte bir an görünür."""
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        pytest.skip("yalnız Windows'ta")
+    top = tkinter.Toplevel(tk_root)
+    try:
+        blank = tkinter.PhotoImage(master=top, width=64, height=48)
+        area = tkinter.Label(top, image=blank, borderwidth=0, highlightthickness=0)
+        area.pack()
+        top.update()
+        image = np.zeros((48, 64, 3), np.uint8)
+        image[:24] = (200, 30, 10)  # üst yarı mavi (BGR)
+        image[24:, 32:] = (10, 40, 220)  # sağ alt çeyrek kırmızı
+        panel.Picture(area).show(image)
+        context = windll.user32.GetDC(area.winfo_id())
+        seen = [windll.gdi32.GetPixel(context, x, y) for x, y in ((5, 5), (60, 44), (5, 44))]
+        windll.user32.ReleaseDC(area.winfo_id(), context)
+    finally:
+        top.destroy()
+    if seen[0] == -1:
+        pytest.skip("pencere ekranda değil")
+    colors = [(value >> 16 & 255, value >> 8 & 255, value & 255) for value in seen]  # COLORREF: 0x00BBGGRR
+    assert colors == [(200, 30, 10), (10, 40, 220), (0, 0, 0)]
 
 
 def test_idle_view_tells_what_to_do(tmp_path: Path) -> None:
