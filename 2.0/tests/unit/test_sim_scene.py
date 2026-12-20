@@ -61,7 +61,8 @@ def test_outdoors_the_ground_goes_on_beyond_the_scan(tmp_path: Path) -> None:
     assert scene.below(far) == pytest.approx(1.1, abs=0.01)
     image, depth = scene.view(Drone(far).camera(), CAMERA, SIZE)
     assert depth[-1].min() > 0  # alt satır zemini görüyor
-    assert (image[0] == SKY).all()  # üst satır gök
+    assert image[0].std(axis=0).max() == 0.0  # üst satır gök: düz, mavisi ağır
+    assert image[0, 0, 2] > image[0, 0, 0]
 
 
 def test_outside_is_sky_above_the_horizon_and_bricks_below() -> None:

@@ -220,16 +220,39 @@ sıfırdı, yükseklik DJI'a bırakılıyordu. İkinci akşam sahibi iki kez dev
 | İkinci uçuş, 10:01 | 1,1 → 0,6 m | 47 cm indi (30 s'de, dört kademe) | Aynı masanın kenarında dört kez |
 
 DJI yüksekliği alttaki yüzeye bakarak tutuyor. Yüzey bir anda değişince (14 geçiş) yanılmıyor; yavaş değişince "yükseldim"
-sanıp alçalıyor, sonra geri çıkmıyor, kendi dikey hızı da 0 görünüyor. Artık:
+sanıp alçalıyor, sonra geri çıkmıyor, kendi dikey hızı da 0 görünüyor. Artık otopilot **yerden yüksekliğini** korur:
 
-1. İstasyon iki kare arasındaki yüksekliği DJI'ın hızından değil altimetresinden izler ([ISTASYON](ISTASYON.md)).
-2. Otopilot haritadaki yüksekliğini başlangıçtakiyle karşılaştırır; 7 cm'den çok ayrıldıysa en çok 0,2 m/s'le geri çıkar ya
-   da iner (harita yokken altimetreyle). Emniyet "alçak" diyorsa inmez.
-3. Zemin azar azar yükseliyorsa (dışarıda yokuş) tutulan yükseklik de yükselir; altına birden masa girerse değişmez.
+1. Başlarken altimetreyi not eder; 7 cm'den çok ayrıldıysa en çok 0,2 m/s'le geri çıkar ya da iner. Emniyet "alçak" diyorsa
+   inmez.
+2. Zemini altimetre − ToF'tan bilir. Zemin azar azar değişiyorsa (yokuş, ya da altimetrenin kendisi kayıyor) yükseklik de
+   onunla değişir. Altına birden masa girerse ya da önü birden uçurum olursa değişmez.
+3. **Haritaya bakmaz.** İlk sürüm haritadaki yüksekliği tutuyordu: bahçede gerçek motorla harita dikeyde kaydı, drone da
+   onunla 0,9 m indi. Gerçek uçuşta altimetre 14 dakikada 0,4 m kaydı; onu da 2. madde düzeltir.
 
-Kayıtta denendi: ikinci uçuşta ilk "yukarı" komutu sahibinin devralmasından 29 s önce, drone 10 cm inmişken giderdi; son uçuşta
+| Durum (testlerde, 0,1 m'lik basamaklarla) | Yerden yüksekliği 1,4 m'den ne kadar ayrıldı |
+|---|---|
+| Kendiliğinden 2 s'de 30 cm iniş | En çok 25 cm, sonra ±11 cm |
+| %10 yokuş, 1 m yukarı ya da aşağı | ±15 cm |
+| Altına masa girmesi, 2 m'lik uçurum | ±10 cm |
+| Altimetrenin 14 dakikada 0,4 m kayması | ±15 cm |
+
+Kayıtta: ikinci uçuşta ilk "yukarı" komutu sahibinin devralmasından 29 s önce, drone 10 cm inmişken giderdi; son uçuşta
 alçalma hızlıydı, 0,2 s önce. Altimetre 0,1 m'lik basamakla okuduğu için ~15 cm'lik iniş yine görülebilir; sonra çıkar.
 15 cm'i aşan sapma günlüğe `yükseklik` diye yazılır.
+
+**Açık alan** (2026-12-20; gerçek yerlerin sahnelerinde, Nested'le bulundu). Telemetride GPS varsa otopilot açık alanda
+sayılır:
+
+1. **Yukarı bakılmaz.** Yukarı bakan karede çoğunlukla gök var, Nested tutunacak yüzey bulamıyor, zincir kopuyor.
+   Bahçede yerinde tarama, aynı 8 yön: −35/0/+20° ile 4, −35/0/+10° ile 2 kopma, −35/−10° ile hiç. Tarama 17 bakış.
+2. **Taramadan sonra 0,3 m alçalınır** (`_lower`). Yukarı bakılmayınca drone'un hemen üstündeki bant yakın çevrede
+   görülmemiş kalıyor; emniyet o banda da baktığı için her yol "bilinmeyen" diye kapanıyordu. Altı görüldü: bant kadar
+   inince uçulacak yerin tamamı görülmüş olur. Benzetme: alçak tavanlı bir yerde başını eğip gördüğün yerden yürümek.
+   Odada ve üstü zaten biliniyorsa inmez; emniyet "alçak" derse yarıda kalır.
+
+**Dönüş yolu kapanırsa** (2026-12-20): drone eskiden orada bitiriyordu (köyde başlangıca 10 m kala; gerçek uçuşta 2,4 m).
+Artık kapanan yerin 0,3 m yakınını atlayan yeni bir yol ister, en çok 5 kez. Her kapanmanın nedeni günlükte (`why`:
+"engel 0,24 m" ya da "bilinmeyen 0,11 m").
 
 ## Önemli işlevler
 
@@ -290,7 +313,11 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `KNOWN_SHARE` | 0,2 | Bundan az yeni yer gösterecek bakış keşfin ilk taramasında atlanır |
 | `LEVEL_TOL_M`, `LEVEL_GAIN`, `LEVEL_MPS`, `LEVEL_S` | 0,07 m, 1 1/s, 0,2 m/s, 0,5 s | Yükseklik tutma: payı, düzeltme hızı ve sınırı, süzme |
 | `SLOPE_M`, `SLOPE_SHARE` | 0,3 m, 0,05 | Zemin bundan az değişiyorsa eğimdir, izlenir; birden yükselen eşyadır |
+| `FURNITURE_M` | 1 m | Bundan çok alçalan yüzey eşyanın kenarı değil uçurumdur: zemin sayılmaz |
 | `BOLD_MARGIN_M` | 0,03 m | Brave'de `MARGIN_M`'nin yerine |
+| `LID_SHARE` | 0,3 | Üstteki bandın bu kadarı görülmediyse açık alanda alçalınır |
+| `END_M` | 0,5 m | Yolun sonuna bu kadar kala önü kapanırsa varılmış sayılır |
+| `RETURN_TRIES`, `SHUT_AHEAD_M` | 5, 0,4 m | Dönüş yolu kapanınca yeniden planlama |
 
 ## Hata durumları
 

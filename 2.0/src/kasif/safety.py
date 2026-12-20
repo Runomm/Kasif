@@ -262,8 +262,10 @@ class Supervisor:
         kıyısında durur (arkası görülmedi); kıyı orada engel sayılsaydı otopilot hiç ilerleyemezdi."""
         if status.position is None:
             return []
-        lim = self.limits
-        points = braking(np.array(status.position), _velocity(status), lim)
+        lim, velocity = self.limits, _velocity(status)
+        if velocity is not None and status.telemetry is not None and status.telemetry.tof is not None:
+            velocity[2] = max(velocity[2], 0.0)  # alçalırken altı ToF izler (_below); kamera tam altını hiç görmez
+        points = braking(np.array(status.position), velocity, lim)
         kinds = np.asarray(state(points))
         distance = room(points, clearance, lim)
         if np.any(kinds == OCCUPIED):

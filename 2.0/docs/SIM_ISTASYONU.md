@@ -120,8 +120,8 @@ uçuşta elde tutulan kumandayla aynı olsun.
 
 ## Otopilot düğmeleri
 
-- **Tarama:** bulunduğu yerde bir 360 tarama (otopilotun `duration_s=None`'u). Önce ölçek bakışı.
-- **Keşif:** kip ve süre. Kip curious (sınırlara bakış) ya da 360 (her durakta tam tarama); süre 0,5–30 dakika.
+- **Otopilot** (2026-12-20'den beri): kip seçilir (yerinde tarama, curious, brave), altında ne yapacağı yazar, Başlat'a
+  basılır; süre 0,5–30 dakika. Önceki iki düğme (Tarama, Keşif) ve 360 seçeneği kalktı ([ARAYUZ](bilesenler/ARAYUZ.md)).
 - **Bırak** (kırmızı) ya da Boşluk: otopilot bırakır, kumanda yönetir. Bir hareket tuşu ya da kumandanın çubuğu da
   bırakır.
 - Durum satırının başında otopilotun durumu; günlüğü oturumun klasöründe.

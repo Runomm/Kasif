@@ -117,6 +117,9 @@ henüz yok; bugün iki basamak (yavaşla, dur) yetiyor ve sınanabiliyor.
   kapalıyken (elle uçuş) etkisi yoktur; bu yüzden elle uçuşta bekçi komut yollamaz, gösterir. Bağlantı koparsa
   köprünün kendi bekçisi sanal çubuğu sıfırlar, sonra denetimi bırakır ([KOPRU](KOPRU.md)).
 
+**Alçalırken** (2026-12-20): durma yolunun dikey parçası aşağı doğruysa sayılmaz, altı ToF izler ("alttaki boşluk").
+Kamera drone'un tam altını hiç görmediği için alçalan drone "bilinmeyene" giriyor sanılıp durduruluyordu.
+
 ## Ayarlar
 
 Eşikler `kasif.safety.Thresholds`'ta; başlangıç değerleridir (sahibinin kuralı: eşikler veriyle iyileştirilir). Uçuş

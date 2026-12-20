@@ -287,8 +287,9 @@ Nedeni haritada değil, drone'un kendi hız ölçerindeydi.</p>
     saniyeye dek kopmada uçuş kendiliğinden sürer</td></tr>
   <tr><td>Aynı yere yeniden bakma</td><td>Her başlatmada 25 bakış baştan: otopilotun süresinin yarısı</td><td>Yalnız haritada
     boş kalan yönlere bakar</td></tr>
-  <tr><td>Masa kenarında hızlanma</td><td>Hız, alttaki yüzeye uzaklıkla hesaplanıyor; masa araya girince drone komuttan
-    1,5–1,9 kat hızlı gidiyor</td><td>Eşyanın üstünden geçmez, yanından dolanır</td></tr>
+  <tr><td>Masa kenarında alçalma</td><td>Drone yüksekliğini altındaki yüzeye bakarak tutuyor. Masanın kenarında ölçüm
+    yavaşça büyüyünce "yükseldim" sanıp 20–50 cm alçaldı; pilot iki kez bu yüzden devraldı</td><td>Yüksekliği artık
+    otopilot tutuyor; eşyanın üstünden geçmiyor, yanından dolanıyor</td></tr>
 </table>
 <div class="kutu uyari"><b>Dürüst not.</b> Bu düzeltmeler de uçuşların kaydında ve simülasyonda sınandı, gerçek drone'la henüz
 değil. Simülasyon hedefi geçmeyi de göstermemişti, çünkü sanal drone hızını kusursuz söylüyordu. Artık gerçek drone gibi
@@ -296,7 +297,7 @@ eksik söylüyor: eski kod orada da hedefinden 73 cm ötede duruyor, yeni kod 5�
 
 <h2 class="sayfa">10. Yer istasyonu ve sıradaki adımlar</h2>
 <p>İstasyonun penceresi artık uçuşun tamamını yönetiyor: Wi-Fi'dan bağlanma, akıcı görüntü, üstten ve 3B harita,
-"haritalamaya başla" düğmesi, klavyeyle uçuş, Tarama ve Keşif, her an DUR (Boşluk). Aynı pencerede sim kipi var: oda ve
+"haritalamaya başla" düğmesi, klavyeyle uçuş, üç otopilot kipi (yerinde tarama, curious, brave), her an DUR (Boşluk). Aynı pencerede sim kipi var: oda ve
 kalkış noktası seçilip aynı uçuş simülasyonda yapılır.</p>
 <p><b>Sahte engeller</b> bu sunumun önceki hâlinde açık sorundu. Yeni doluluk haritasında açık veri setinde (TUM ofis)
 kameranın geçtiği yolun 30 cm yakınındaki sahte kutu 143'ten 43'e indi. Asıl neden sonra bulundu: yapay zekâ aynı duvarı
@@ -310,7 +311,7 @@ noktalarının boş sanılan payı %1,9'dan %3,9'a çıktı; ama yakınında hi�
   yükselmeye başlamadan önceki düz yeri seçildi: %20.</figcaption>
 </figure>
 <ol>
-  <li>Üçüncü gerçek uçuş: hız ve bağlantı düzeltmelerinin gerçek drone'da sınanması.</li>
+  <li>Üçüncü gerçek uçuş: hız, yükseklik ve bağlantı düzeltmelerinin, sonra brave'in gerçek drone'da sınanması.</li>
   <li>Yarı otonom elle uçuş: istasyon nereye gidileceğini söyler, pilot götürür, bakışları drone yapar.</li>
   <li>Faz 7'nin raporu ve kapanışı.</li>
 </ol>
@@ -323,7 +324,7 @@ noktalarının boş sanılan payı %1,9'dan %3,9'a çıktı; ama yakınında hi�
     (motorun yeniden başlaması, eşik 10 s) bilgisayar yoğunken 1–4 s aşabiliyor.</li>
   <li><b>Her bileşenin</b> belgesi ve testi var; kararlar gerekçeleriyle yazılı (<code>docs/karar/</code>).</li>
   <li><b>Gizlilik:</b> sahibinin odasının görüntüsü depoya ve belgelere girmez; bu sunumdaki görseller simülasyondan
-    ve açık veri setlerinden (TUM, Habitat).</li>
+    ve açık veri setlerinden (TUM, Habitat, Zenodo).</li>
 </ul>
 <p class="alt">Videolar (ayrı dosyalar): simülasyonda iki odalı keşif (üç boyutlu ve iki boyutlu), ICL taraması,
 TUM'da haritalama süreci, Gaussian splatting turu.</p>

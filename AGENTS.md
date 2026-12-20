@@ -126,8 +126,8 @@ ama geçmişte duruyor).
   ```
 
   Görsel listesinde yalnız `2.0/docs/sunum/gorsel/` altındaki görseller olmalı: simülasyondan ve açık veri
-  setlerinden (TUM, EuRoC, ICL-NUIM, Habitat'ın şato salonu); sahibinin odası hiçbirinde yok (2026-12-17'de proje sunumunun görselleri
-  eklendi). Süzgeç aynı kaldıkça aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse
+  setlerinden (TUM, EuRoC, ICL-NUIM, Habitat'ın şato salonu, Zenodo'nun üç dış mekânı); sahibinin odası hiçbirinde
+  yok (2026-12-17'de proje sunumunun görselleri eklendi). Süzgeç aynı kaldıkça aynı commit'ler aynı kimliği alır; gönderim ileri sarmadır. Gönderim reddedilirse
   süzgeç ya da geçmiş değişmiştir: zorlama, nedenini bul.
 - Köke yeni bir dosya eklenirse `KEEP` listesine de eklenir; yoksa public kopyaya girmez.
 

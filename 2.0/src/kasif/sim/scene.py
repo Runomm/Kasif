@@ -26,6 +26,7 @@ Ints = npt.NDArray[np.int64]
 TO_NED = np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])  # sahne (y yukarı) → KDA
 DOWN = TO_NED.T @ np.array([0.0, 0.0, 1.0])  # KDA'nın aşağısı, sahnede
 GRAY = 128  # dokusu olmayan yüzeyin rengi
+EXPOSURE = 115.0  # dış mekânda karenin ortalama parlaklığı buna getirilir (0–255)
 GROUND_M, GROUND_TILE_M = 2000.0, 2.0  # dış mekânda taramanın bittiği yerden ufka süren zemin ve deseninin boyu
 SKY = np.array([205, 228, 248], np.uint8)  # odanın dışı, ufkun üstü: ICL-NUIM'in pencerelerindeki açık mavi gök
 BRICK, MORTAR = np.array([150, 72, 56], np.uint8), np.array([200, 192, 182], np.uint8)  # ufkun altı: tuğla duvar
@@ -110,12 +111,13 @@ class MeshScene:
         corners = np.array([[-1.0, 0.0, -1.0], [-1.0, 0.0, 1.0], [1.0, 0.0, 1.0], [1.0, 0.0, -1.0]]) * GROUND_M
         faces = np.array([[0, 1, 2], [0, 2, 3]])
         plane = corners + np.array([middle[0], vertices[:, 1].min() + below, middle[2]])
+        paint = (0.7 * np.array(ground) + 0.3 * _pattern(np.random.default_rng(0), ground)).astype(np.uint8)
         out = cls(
             np.vstack([vertices, plane]),
             np.vstack([triangles, faces + first]),
             np.concatenate([uvs, corners[faces][:, :, [0, 2]] / GROUND_TILE_M]),
             np.append(materials, [len(textures)] * 2),
-            [*textures, (0.7 * np.array(ground) + 0.3 * _pattern(np.random.default_rng(0), ground)).astype(np.uint8)],
+            [*textures, paint],
             outdoor=True,
         )
         low, high = (edge(vertices @ TO_NED.T, axis=0) for edge in (np.min, np.max))
@@ -170,6 +172,9 @@ class MeshScene:
             x, y = np.minimum(across.astype(np.int64), w - 1), np.minimum(down.astype(np.int64), h - 1)
             color[seen] = self._atlas[self._offsets[material] + y * w + x]
         color[~seen] = SKY if self._outdoor else _outside(directions[~seen])
+        if self._outdoor:  # kameranın pozlaması: gölgedeki ev karanlık kare sayılmasın
+            gain = min(2.5, max(0.7, EXPOSURE / max(float(color.mean()), 1.0)))
+            color = np.clip(color * gain, 0, 255).astype(np.uint8)
         depth = np.where(seen, t, 0.0).astype(np.float32)  # ışının kamerada z bileşeni 1: boyu derinliktir
         return color.reshape(size[1], size[0], 3), depth.reshape(size[1], size[0])
 

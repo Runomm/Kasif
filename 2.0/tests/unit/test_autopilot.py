@@ -6,7 +6,7 @@ from __future__ import annotations
 import itertools
 import math
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any
@@ -712,7 +712,7 @@ def test_detail_tour_looks_down_and_ahead_until_nothing_is_missing(
     assert asked == []  # ToF yok: zemin bilinmiyor
     assert drone.last_telemetry is not None
     drone.last_telemetry = replace(drone.last_telemetry, tof=1.2)
-    pilot._remember()
+    pilot._climb(drone.last_telemetry, descend=True)
     blocked = iter([False])
     go = pilot._go
     monkeypatch.setattr(pilot, "_go", lambda path: go(path) if next(blocked, True) else closed())
@@ -800,53 +800,72 @@ def test_outdoors_it_does_not_look_at_the_sky(quick: None) -> None:
     assert pilot._flat == -10.0
 
 
-def held(pilot: Autopilot, station: FakeStation, drone: FakeDrone, mapped: bool, sink: tuple[int, int]) -> list[float]:
-    """12 s'lik uçuşta drone'un yüksekliği (başlangıçta 0): sink adımları arasında (0,1 s'lik) drone kendiliğinden
-    0,15 m/s alçalır, otopilotun dikey çubuğuna uyar. Altimetre 0,1 m'lik basamaklarla, 0,4 m kaymış okur."""
-    z, rows = 0.0, []
-    for k in range(120):
+@pytest.mark.parametrize(
+    ("seen", "outdoors", "drop"), [(False, True, True), (True, True, False), (False, False, False)]
+)
+def test_outdoors_it_goes_down_to_the_height_it_has_seen(quick: None, seen: bool, outdoors: bool, drop: bool) -> None:
+    """Açık alanda yukarı bakılmaz: drone'un hemen üstü görülmedi, altı görüldü. Taramadan sonra bant kadar (0,3 m)
+    alçalır; üstü biliniyorsa ya da odadaysa alçalmaz."""
+    kind = autopilot.UNKNOWN + (0 if not seen else 1)
+    drone = FakeDrone()
+    station = FakeStation(position=(0.0, 0.0, 0.0), state=lambda points: np.full(len(points), kind), link=drone)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._base, height = 0.0, 0.0
+    if outdoors:
+        pilot._pitches = autopilot.OUTDOOR_PITCHES
+    for _ in pilot._lower():
+        height = max(height - 0.02, -0.3)
         assert drone.last_telemetry is not None
-        station.position = (0.0, 0.0, z) if mapped else None
-        sample = replace(drone.last_telemetry, altitude=round(z + 0.4, 1), tof=1.4)
-        z += 0.1 * (pilot._climb(sample, descend=True) - (0.15 if sink[0] <= k < sink[1] else 0.0))
+        drone.last_telemetry = replace(drone.last_telemetry, altitude=height)
+    assert pilot._base == (-planner.BAND_M if drop else 0.0)
+    assert (height < -0.1) is drop
+    assert station.requests == int(drop)  # yeni yüksekliğin karesi
+
+
+def held(
+    surface: Callable[[float], float],
+    seconds: float = 12.0,
+    sink: tuple[float, float] = (0.0, 0.0),
+    drift: float = 0.0,
+    descend: bool = True,
+) -> list[float]:
+    """Otopilotun tuttuğu drone'un yüksekliği (zeminin başı 0; drone 1,4 m'de başlar), 0,1 s'de bir. surface: o anda
+    altındaki yüzey; sink: drone'un kendiliğinden 0,15 m/s alçaldığı aralık, s; drift: altimetrenin kayması, m/s.
+    Altimetre (0,4 m kaymış başlar) ve ToF 0,1 m'lik basamaklarla okur."""
+    drone = FakeDrone()
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone)  # type: ignore[arg-type]
+    z, rows = 1.4, []
+    for k in range(round(10 * seconds)):
+        t = k / 10
+        assert drone.last_telemetry is not None
+        sample = replace(drone.last_telemetry, altitude=round(z + 0.4 + drift * t, 1), tof=round(z - surface(t), 1))
+        z += 0.1 * (pilot._climb(sample, descend) - (0.15 if sink[0] <= t < sink[1] else 0.0))
         rows.append(z)
     return rows
 
 
-@pytest.mark.parametrize("mapped", [True, False])
-def test_climbs_back_when_the_drone_sinks_by_itself(mapped: bool) -> None:
-    """Masa kenarında DJI drone'u 20–30 cm alçaltıp öyle bıraktı, sahibi iki kez devraldı (2026-12-19): otopilot
-    başladığı yüksekliğe geri çıkar. Harita yokken altimetreyle."""
-    drone, station = FakeDrone(), FakeStation()
-    rows = held(Autopilot(station, FakeWatch(), drone), station, drone, mapped, sink=(20, 40))  # type: ignore[arg-type]
-    assert min(rows) > -0.25  # tutmasaydı −0,30'da kalırdı
-    assert rows[-1] == pytest.approx(0.0, abs=0.11)  # altimetrenin basamağı
+def test_climbs_back_when_the_drone_sinks_by_itself() -> None:
+    """Masa kenarında DJI drone'u 20–50 cm alçaltıp öyle bıraktı, sahibi iki kez devraldı (2026-12-19): otopilot
+    başladığı yüksekliğe geri çıkar."""
+    rows = held(lambda t: 0.0, sink=(2.0, 4.0))
+    assert min(rows) > 1.4 - 0.25  # tutmasaydı 0,30 aşağıda kalırdı
+    assert rows[-1] == pytest.approx(1.4, abs=0.11)  # altimetrenin basamağı
 
 
-def test_height_follows_the_slope_but_not_a_table() -> None:
-    """Zemin azar azar yükselirse tutulan yükseklik de yükselir; drone'un altına masa girince değişmez. Emniyet
-    alçalmaya izin vermezse alçalmaz."""
-    drone, station = FakeDrone(), FakeStation(position=(0.0, 0.0, 0.0))
-    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
-    assert drone.last_telemetry is not None
-    level = drone.last_telemetry = replace(drone.last_telemetry, altitude=0.0, tof=1.4)
-    pilot._climb(level, descend=True)
-
-    def over(ground: float, steps: int) -> float:
-        drone.last_telemetry = replace(level, tof=1.4 - ground)
-        for _ in range(steps):
-            pilot._remember()
-        return pilot._level((0.0, 0.0, 0.0))[2]
-
-    over(0.0, 50)
-    assert over(0.75, 100) == 0.0  # masa
-    for k in range(60):  # 1 m'lik yokuş
-        height = over(k / 59, 10)
-    assert height == pytest.approx(1.0 - autopilot.SLOPE_M / 2, abs=0.05)
-    assert over(0.0, 300) == pytest.approx(0.85, abs=0.05)  # bir anda alçalan zemin: drone alçalmaz
-    station.position = (0.0, 0.0, 3.0)
-    assert all(pilot._climb(level, descend=False) == 0.0 for _ in range(20))
-    assert pilot._climb(level, descend=True) == -autopilot.LEVEL_MPS
+def test_the_height_above_the_ground_is_kept() -> None:
+    """Yokuşta drone zeminle birlikte çıkar ve iner; altına giren masa ve önündeki uçurum yüksekliğini değiştirmez;
+    altimetre kaysa da (gerçek uçuşta 14 dakikada 0,4 m) yerden yüksekliği aynı kalır. Emniyet izin vermezse inmez."""
+    up = held(lambda t: min(0.02 * t, 1.0), seconds=70.0)  # 0,2 m/s'le %10 yokuş
+    assert up[-1] == pytest.approx(2.4, abs=0.15)
+    down = held(lambda t: -min(0.02 * t, 1.0), seconds=70.0)
+    assert down[-1] == pytest.approx(0.4, abs=0.15)
+    assert min(held(lambda t: -min(0.02 * t, 1.0), seconds=70.0, descend=False)) > 1.35
+    table = held(lambda t: 0.75 if 4.0 <= t < 9.0 else 0.0)
+    assert max(abs(z - 1.4) for z in table) < 0.1
+    cliff = held(lambda t: -2.0 if t > 4.0 else 0.0)
+    assert max(abs(z - 1.4) for z in cliff) < 0.1
+    drifted = held(lambda t: 0.0, seconds=840.0, drift=0.4 / 840.0)
+    assert max(abs(z - 1.4) for z in drifted) < 0.15
 
 
 def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:

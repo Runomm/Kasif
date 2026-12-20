@@ -1,12 +1,17 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-20 gece, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
+> 2026-12-20 akşamüstü, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
 > hatırlatmalar, eski günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
-- **Şu an (2026-12-20 gece; Claude Opus 5.5, sahibi uyurken):** 19 Aralık akşamının dört gerçek uçuşu incelendi
+- **Şu an (2026-12-20 akşamüstü; Claude Opus 5.5):** sahibi uçarken gördüklerini yazdı; yedisi de ele alındı. En
+  önemlisi benim yanlış okuduğum: otopilotta drone **kendiliğinden alçalıyordu** (DJI masa kenarında 20–50 cm indiriyor);
+  yüksekliği artık otopilot tutuyor. **Brave** kipi yazıldı, pencerenin kipleri sadeleşti, üç gerçek dış mekân sahnesi
+  geldi, telefon uygulamasında drone'un pili büyük yazıyla. Hepsi dalda; **gerçek drone'la denenmedi**, köprü 3.0.3
+  kurulmadı. Ayrıntı "Gündüz çalışması (2026-12-20)"de.
+- **Önceki (2026-12-20 gece; sahibi uyurken):** 19 Aralık akşamının dört gerçek uçuşu incelendi
   ([UCUS_20261219](raporlar/UCUS_20261219.md)), yedi neden bulunup düzeltildi. En önemlileri: DJI hızı eksik söylüyor (yer hatası
   18–21'den 5–8 cm'ye, [HIZ](bilesenler/HIZ.md)); telefonla bağlantı kopunca keşif bitiyordu (köprü 3.0.3 derlendi, **telefona
   kurulmadı**); her başlatmada çevre baştan taranıyordu. Hepsi dalda, gerçek drone'la denenmedi. Sahibinin uçarken gördüğü
@@ -1508,6 +1513,27 @@ Sahibinin sözleri aynen; öğleden sonra ~16:05.
 - **Görsel odometri** (soru): "çıkarmamız ile eklememiz arasında bir fark söz konusu mu?" [ISTASYON](bilesenler/ISTASYON.md).
 - **Gaussian splat** (soru): "ne zaman çalışıyor … sim sonuçlarını görmek istiyorum." [GORSEL](bilesenler/GORSEL.md).
 
+## Gündüz çalışması (2026-12-20)
+
+Sahibinin uçarken gördükleri üzerine ([UCUS_20261219](raporlar/UCUS_20261219.md), "Sahibinin gördükleri"). Betikler
+`data\araclar\ucus_20261220\`, yalnız sahibine görüntüler `data\analiz\ucus_20261220\`.
+
+| Sahibinin sözü | Yapılan | Ölçü |
+|---|---|---|
+| "Alçalmaya başladı kendi kendine" | `Autopilot._climb`, `_level`; istasyon dikeyde altimetreyi izler; sanal drone'a aynı huy verildi | Kayıtta 21 ve 47 cm iniş; yeni denetim ikinci uçuşta devralmadan 29 s önce düzeltirdi |
+| "Bu sefer Wi-Fi telefona bağlı kaldı" | İki neden ayrıldı (dizüstü ağdan çıktı / ağ tıkandı); pencere hangisi olduğunu söyler | Tıkanınca telefon veriyi her 0,1 s'de üretmiş, 1–6 s geç varmış |
+| "Uygulamada drone'un bataryası" | Köprü 3.0.3'ün ekranında büyük yazı | Kotlin testleri 15/15; APK derlendi, kurulmadı |
+| "Brave … sürekli ileri gitmek isteyecek" | `planner.next_far`, `BOLD`, `TOLL`; [PLANLAYICI](bilesenler/PLANLAYICI.md) 9 | Gerçek uçuşun haritasında kahverengi, sarı (1,07 m) ve yeşil yeri seçti |
+| "Mod seçimlerimizi daha net" | Tek Başlat, üç kip, altında ne yapacağı; keşfin 360 kipi pencereden kalktı (koşularda var) | — |
+| "3 farklı dış mekân haritası" | `avlu`, `bahce`, `koy` (Zenodo, CC BY 4.0; indirme onaylı, 371 MB; Peirene seçilmedi) | [SIMULASYON](bilesenler/SIMULASYON.md), "Odalar" |
+
+**Dış mekân sahneleri üç tuzak gösterdi, üçü de gerçek dış uçuşunda çıkardı:** (1) Nested göğe yakın duvarların uzaklığını
+yazıyor: gök artık sonsuz ([MOTOR](bilesenler/MOTOR.md)); (2) yukarı bakış yalnız gök görüyor, zincir kopuyor: GPS varken
+yukarı bakılmıyor; (3) o zaman drone'un hemen üstü görülmemiş kalıyor: taramadan sonra 0,3 m alçalıyor
+([OTOPILOT](bilesenler/OTOPILOT.md), "Açık alan").
+
+DIS_SONUC
+
 ## Gece çalışması (2026-12-20)
 
 Sahibi uyurken, "gerisi sende" talimatıyla; indirme yapılmadı. Rapor: [UCUS_20261219](raporlar/UCUS_20261219.md). Betikler ve
@@ -2410,8 +2436,9 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
      hesaplamak vakit alacaktır". Kalıyor.
   8. [x] Yeni odalar `main`'e: "evet. GitHub'a da gönder." (yapıldı, `a8a9ef6`).
   9. İki akşamın işi (19 Aralık akşamı ve 20 Aralık gecesi) `main`'e birleşsin ve GitHub'a gitsin mi? **Bekliyor.**
-  10. Köprü 3.0.3 telefona kurulsun mu? **Bekliyor** (USB'den, kumanda takılı değilken).
-  11. Dar geçit: 0,8 m kuralı kalsın mı? **Bekliyor** ("Gece çalışması (2026-12-20)").
+  10. Köprü 3.0.3 telefona kurulsun mu? **Bekliyor** (USB'den, kumanda takılı değilken; pil ekranı da bunda).
+  11. [x] Dar geçit: temkinli kiplerde kural kalıyor ("temkinli hareketlerinden memnunum"), brave ~1 m'den geçer
+     (2026-12-20).
 - **Gerçek uçuş (2026-12-18 gece):**
   1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [x] GitHub'a gönderildi (2026-12-19).
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
