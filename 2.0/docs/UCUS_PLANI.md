@@ -52,7 +52,7 @@ kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
 1. **Piller:** drone, kumanda ve telefon en az %50. Kumandanınki unutuluyor: 28 Ekim'deki uçuşta DJI "kumandanın pili
    düşük" uyarısı verdi.
 2. **Telefon:** hotspot açık. Kumandayı tak; köprü uygulaması açılır, ekranında "sözleşme 3" yazar.
-3. **Kumanda:** kip anahtarı N'de (Normal). Sanal çubuk bugüne dek yalnız bu kipte denendi.
+3. **Kumanda:** kip anahtarı C'de (Cine; telemetride `T`). Bugüne kadarki bütün otopilot uçuşları bu kipte yapıldı.
 4. **Dizüstü:** telefonun hotspot'una bağlan. Hareketli duvar kâğıdını (Wallpaper Engine) ve tarayıcıyı kapat: ekran
    kartı yalnız istasyona kalsın.
 5. **İstasyon:** asıl klasörde
