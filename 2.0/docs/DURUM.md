@@ -1517,7 +1517,7 @@ istemez).
 | Ne | Neden | Ölçü |
 |---|---|---|
 | DJI hızı düzeltildi (`kasif.motion`) | 0,1 m/s basamağa kesik, GPS'siz %15 kısa; otopilot hedefini geçiyordu | Yer hatası ortanca 18 → 5 cm, en çok 64 → 29 (son uçuş); denetim uçuşunda 21 → 8, 84 → 51 |
-| Yol izleme: noktanın hizası (`_go`) | Geçilen noktaya dönüp 13 s dolanıyordu | Şatoda (sanal drone'a gerçek DJI'ın huyları verildi) hedeften 73 → 5 cm ötede duruyor |
+| Yol izleme: noktanın hizası (`_go`) | Geçilen noktaya dönüp 13 s dolanıyordu | Şatoda (sanal drone'a gerçek DJI'ın huyları verildi) hedeften 73 → 5–9 cm ötede duruyor |
 | Köprü 3.0.3 | Telefonla kopma 13 otopilot uçuşunun 8'ini bitirdi | Sim: 3 ve 8 s'lik kopmada keşif kendiliğinden sürdü, 14 s'likte "Keşif"le kaldığı yerden |
 | Bakılmış yere yeniden bakmama, keşfin hafızası | 13 tarama, 797 s; son üçünde her yer biliniyordu | Yeniden başlatmada 25 yerine 5 bakış (sim) |
 | Dönüş yolu ve sınırın içinden çıkma (`_closest`, `passable`) | İki keşif 790 ve 518 s kala "bitti" | Uçuşun o anındaki haritada yeniden hesaplandı: gidecek 3 küme varmış |
@@ -1526,7 +1526,10 @@ istemez).
 | Zayıf bağlantı uyarısı | Kopma öncesi pingler yavaşlıyor | 21:31 uçuşunda ilk kopmadan 84 s önce uyarırdı; sağlam uçuşlarda hiç |
 
 **Simülasyon artık gerçek DJI gibi:** sanal drone çubuğa 1,15 kat hızlı uyuyor, hızı kesik söylüyor. Eski kod bu drone'la
-şatoda uçuştaki gibi yalpaladı (ilerlerken yer hatası ortanca 56 cm), yeni kod 7 cm.
+şatoda uçuştaki gibi yalpaladı (ilerlerken yer hatası ortanca 56 cm), yeni kod 7–15 cm.
+
+**Sınama:** tam kapı 815/818, kalan üçü düzeltildi ve geçti (biri gerçek açık: istasyon kapanırken "sanal çubuğu kapat"
+yollanamayabiliyordu); bugün 819 test, kapsam %96. Kotlin testleri geçti. Sunum (`PROJE.html`, `PROJE.pdf`) yenilendi.
 
 **Sabah sahibine (2026-12-20):** (1) dal `main`'e birleşsin, GitHub'a gitsin mi; (2) köprü 3.0.3 telefona kurulsun mu;
 (3) dar geçit: 0,8 m kuralı 1,7 m'den dar yerden geçirmiyor, salondaki geçit ~1,2 m. Öneri: kural kalsın, üçüncü uçuşta
