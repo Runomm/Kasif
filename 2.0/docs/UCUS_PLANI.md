@@ -4,27 +4,28 @@
 > yazılmıştı: istasyon o zaman yalnız izliyordu. Artık klavye, haritalama düğmesi, tarama ve keşif var; sahibinin
 > kararıyla yazılımda kip kilidi yok (2026-12-17). Eski adımların hepsi aşağıda, yerleri değişti.
 
-> **2026-12-19:** ilk gerçek otonom uçuş yapıldı ([UCUS_20261218](raporlar/UCUS_20261218.md)). Sıradaki, aşağıdaki "İkinci
-> uçuş"; basamaklar genel plan olarak duruyor.
+> **2026-12-20:** ilk ([UCUS_20261218](raporlar/UCUS_20261218.md)) ve ikinci ([UCUS_20261219](raporlar/UCUS_20261219.md)) akşamın
+> uçuşları yapıldı. Sıradaki, aşağıdaki "Üçüncü uçuş"; basamaklar genel plan olarak duruyor.
 
-## İkinci uçuş (~10 dk; düzeltmeler gerçek drone'da)
+## Üçüncü uçuş (~10 dk; hız ve bağlantı düzeltmeleri gerçek drone'da)
 
-Hazır olanlar (2026-12-19): gecenin düzeltmeleri `main`'de, köprü 3.0.2 telefonda. Akşamın işi (yüzey turu, refleks, daha
-az sahte engel) sahibinin onayıyla `main`'e girince bu uçuşta sınanır. Uçuştan önce: **dizüstü prizde** (pilde ekran
-kartı yavaşlar) ve **telefonun hotspot'unda** (ortak bir Wi-Fi'da değil; [KOPRU](bilesenler/KOPRU.md), "Hangi ağda
-uçulur"), zemin desenli, ışık açık. Parmakların kumandanın çubuklarında olsun.
+**Uçmadan önce, bir kez (~5 dk):**
+
+1. Köprü 3.0.3'ü telefona kur (kumanda takılı değilken USB'den): uygulamanın ekranında "3.0.3" yazmalı.
+2. Telefonun kendi Wi-Fi'ı kapalı, hotspot'u **5 GHz**; dizüstünde kurum ağının "Otomatik bağlan"ı kapalı
+   ([KOPRU](bilesenler/KOPRU.md), "Kopmasın diye"). Dizüstü prizde ve telefona birkaç metre yakın.
+3. Işık açık, zemin desenli. Parmakların kumandanın çubuklarında olsun.
 
 | Adım | Ne yapılır | Beklenen |
 |---|---|---|
-| 1 | Bağlan, kumandayla kalk, 1,2–1,5 m'de dur | Görüntü telefondaki kadar akıcı |
-| 2 | Sağ çubuğu hafifçe it, bırak | Şeritte sorun yok; durum satırında hız görünür |
-| 3 | "Tarama" | 25 bakış, ~80 s; drone yerinde |
-| 4 | Haritada gözünle bak: drone'un baktığı yön ile yeşil okun yönü aynı mı | Aynı |
-| 5 | "Keşif", curious, 3 dk | Drone **baktığı yöne**, sabit ve yavaş gider; durak sayısı 2'yi geçer. Gezecek yer bitince durumda "yüzey turu" yazar: duvara ve yere yakından, kamerayı eğerek bakar |
-| 6 | Keşif sürerken çubuğa dokun | O an bırakır (telefon da kendisi bırakır) |
-| 7 | İn, istasyonu kapat | Kayıt klasöründe `commands.jsonl` ve `harita.npz` var |
+| 1 | Bağlan, kumandayla kalk, 1,5 m'de dur | Görüntü akıcı; "Telefonla bağlantı zayıf" yazmıyor |
+| 2 | "Keşif", curious, 3 dk | Önce 25 bakış; sonra duraklara **sabit ve yavaş** gider, vardığı noktanın çevresinde dönmez |
+| 3 | Giderken telefonun hotspot'unu 3–5 s kapatıp aç | Drone yarım saniyede havada durur; ağ gelince **kendiliğinden** sürer |
+| 4 | Çubuğa dokun, bırak, yeniden "Keşif" | O an bırakır. Yeniden başlayınca 25 bakışın çoğunu atlar, ~10 s'de yola çıkar |
+| 5 | İkinci salona elle geçir, "Keşif" 3 dk | Süre dolmadan "bitti" demez; başlangıcına döner |
+| 6 | "Yeni harita", sonra in, istasyonu kapat | Kayıt klasöründe `harita_1.npz` ve `harita.npz` var |
 
-5'te drone baktığı yöne değil yana gidiyorsa hemen çubuğa dokun: yön düzeltmesi tutmamış demektir, uçuş biter.
+Duvara ya da masaya istemediğin kadar yaklaşırsa çubuğa dokun ve anı söyle: kaçıncı dakikada olduğu yeter.
 
 **Üç basamak:** masa (uçmadan) → açık alan (komutlar ve emniyet) → oda (haritalama). Her basamak bir sonrakinin
 güvencesi: önce frene bakılır, sonra yola çıkılır, sonra dar sokağa girilir.

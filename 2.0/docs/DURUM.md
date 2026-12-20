@@ -1,12 +1,17 @@
 # Durum
 
 > Canlı dosya: şu anki durum, iş bölümü ve sıradaki işler; her oturumun sonunda güncellenir. Son güncelleme:
-> 2026-12-19 akşam, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
+> 2026-12-20 gece, Claude (Opus 5.5). Geçmiş (biten fazların işleri, eski kararlar, kapanmış
 > hatırlatmalar, eski günlük): [GECMIS.md](GECMIS.md).
 
 ## Özet
 
-- **Şu an (2026-12-19 akşam; Claude Opus 5.5):** sahibinin şato denemesinde gördüğü üç sorun (duvara gitme, eksik kalan
+- **Şu an (2026-12-20 gece; Claude Opus 5.5, sahibi uyurken):** 19 Aralık akşamının dört gerçek uçuşu incelendi
+  ([UCUS_20261219](raporlar/UCUS_20261219.md)), yedi neden bulunup düzeltildi. En önemlileri: DJI hızı eksik söylüyor (yer hatası
+  18–21'den 5–8 cm'ye, [HIZ](bilesenler/HIZ.md)); telefonla bağlantı kopunca keşif bitiyordu (köprü 3.0.3 derlendi, **telefona
+  kurulmadı**); her başlatmada çevre baştan taranıyordu. Hepsi dalda, gerçek drone'la denenmedi. Sahibinin uçarken gördüğü
+  hatalar daha yazılmadı. Ayrıntı "Gece çalışması (2026-12-20)"de.
+- **Önceki (2026-12-19 akşam):** sahibinin şato denemesinde gördüğü üç sorun (duvara gitme, eksik kalan
   yer, donan 3B pencere) ve sahte engelin asıl nedeni düzeltildi; dün geceki uçuşun kaydında ve şatoda ölçüldü. Dalda
   commit'li, `main`'e birleşmesi sahibinin onayında. Ayrıntı "Akşam çalışması (2026-12-19)"da.
 - **Önceki (2026-12-19 öğleden sonra):** gecenin işi sahibinin onayıyla `main`'e birleşti ve GitHub'a
@@ -140,6 +145,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-19 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `9587e31`, `origin/main` = `54c6a08`; gecenin işi dalda commit'li (son commit: git log) | Sabah soruları, birleştirme, köprü 3.0.2, ikinci uçuş, pazartesi sunumu |
 | 2026-12-19 öğleden sonra | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `96d5c69`; sonrası (gerçekçi odalar, belgeler) dalda commit'li | "Sahibin kararını bekleyenler" 4, 6, 8; ikinci uçuş; pazartesi sunumu |
 | 2026-12-19 akşam | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `a8a9ef6`; akşamın işi dalda commit'li (son commit: git log) | Birleştirme onayı; ikinci uçuş; pazartesi sunumu |
+| 2026-12-20 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `origin/main` = `a8a9ef6`; iki akşamın işi dalda commit'li (son commit: git log) | "Gece çalışması (2026-12-20)"in sabah soruları; köprü 3.0.3; üçüncü uçuş; pazartesi sunumu |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -197,15 +203,13 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
 
 1. [x] **Birleştirme, gönderim, köprü 3.0.2** (Claude, 2026-12-19; sahibinin onayıyla). Kalan kararlar: "Sahibin kararını
    bekleyenler"in ilk maddesi.
-2. [ ] **İkinci gerçek uçuş** ([UCUS_PLANI](UCUS_PLANI.md), "İkinci uçuş"): kısa Tarama, sonra 3 dakikalık Keşif. Yön, ölçek ve
-   akıcılık düzeltmeleri gerçek drone'da sınanır.
+2. [x] **İkinci gerçek uçuş** (sahibi, 2026-12-19 21:31–22:19, dört kayıt): yön, ölçek ve akıcılık düzeltmeleri tuttu
+   ([UCUS_20261219](raporlar/UCUS_20261219.md)). Sıradaki: köprü 3.0.3'ün kurulumu ve **üçüncü uçuş** ([UCUS_PLANI](UCUS_PLANI.md)).
 3. [ ] **Pazartesi (2026-12-21) sunumu** ([PROJE.html](sunum/PROJE.html)).
-4. [ ] **Görsel odometri** (sahibinin sorusu, 2026-12-19; karar 0004'ün hızlı yardımcısı): çok yavaş uçuşta yer tahmininin
-   hatasını 17'den 7 cm'ye indiriyor, hızlı uçuşta kötü ([ISTASYON](bilesenler/ISTASYON.md)). Öneri: ikinci uçuşun
-   kaydıyla yeniden ölç, kazanç sürerse "yavaşken VO, yoksa DJI" diye ekle (`sato_20261219\vo_dene.py`).
-5. [ ] **Keşfin eve dönüşü** (Claude buldu, 2026-12-19): simülasyonda dokuz koşunun birinde dönüş yolu bulunamadı; drone
-   başlangıcın 3,4 m ötesinde durup "bitti" dedi (`kosular\20261219_144700_hiz50`). Havada tutunur, pilot devralır; tehlike
-   değil, eksik. Öneri: yol yoksa geldiği izden geri çekilip (`_retreat`) yeniden aramak.
+4. [x] **Görsel odometri** (sahibinin sorusu, 2026-12-19; Claude, 2026-12-20): yeni uçuşta yeniden ölçüldü, **eklenmedi**.
+   Hata VO 16,5 cm (%46'sında izi kayboluyor), düzeltilmiş DJI hızı 12,6 cm ([ISTASYON](bilesenler/ISTASYON.md), "Görsel odometri").
+5. [x] **Keşfin eve dönüşü** (Claude, 2026-12-20): gerçek uçuşta iki kez görüldü ("bitti" 790 ve 518 s kala). Başlangıca en
+   yakın güvenli yer yetiyor; duvar ya da masa dibinde kalan drone oradan çıkabiliyor ([PLANLAYICI](bilesenler/PLANLAYICI.md)).
 6. Sonra aşağıdaki listenin kalanı: 6 (zincir), 7–9.
 
 **Önceki sıra (2026-12-18 akşam)** (devir, Claude Opus 5.5). Sahibinin kararları: "Sahibin kararları
@@ -1504,6 +1508,30 @@ Sahibinin sözleri aynen; öğleden sonra ~16:05.
 - **Görsel odometri** (soru): "çıkarmamız ile eklememiz arasında bir fark söz konusu mu?" [ISTASYON](bilesenler/ISTASYON.md).
 - **Gaussian splat** (soru): "ne zaman çalışıyor … sim sonuçlarını görmek istiyorum." [GORSEL](bilesenler/GORSEL.md).
 
+## Gece çalışması (2026-12-20)
+
+Sahibi uyurken, "gerisi sende" talimatıyla; indirme yapılmadı. Rapor: [UCUS_20261219](raporlar/UCUS_20261219.md). Betikler ve
+önbellek `data\araclar\ucus_20261219\` (dört uçuşun pencereleri `pencereler_N.pkl`, izleri `iz_N.pkl`: denemeler ekran kartı
+istemez).
+
+| Ne | Neden | Ölçü |
+|---|---|---|
+| DJI hızı düzeltildi (`kasif.motion`) | 0,1 m/s basamağa kesik, GPS'siz %15 kısa; otopilot hedefini geçiyordu | Yer hatası ortanca 18 → 5 cm, en çok 64 → 29 (son uçuş); denetim uçuşunda 21 → 8, 84 → 51 |
+| Yol izleme: noktanın hizası (`_go`) | Geçilen noktaya dönüp 13 s dolanıyordu | Şatoda (sanal drone'a gerçek DJI'ın huyları verildi) hedeften 73 → 5 cm ötede duruyor |
+| Köprü 3.0.3 | Telefonla kopma 13 otopilot uçuşunun 8'ini bitirdi | Sim: 3 ve 8 s'lik kopmada keşif kendiliğinden sürdü, 14 s'likte "Keşif"le kaldığı yerden |
+| Bakılmış yere yeniden bakmama, keşfin hafızası | 13 tarama, 797 s; son üçünde her yer biliniyordu | Yeniden başlatmada 25 yerine 5 bakış (sim) |
+| Dönüş yolu ve sınırın içinden çıkma (`_closest`, `passable`) | İki keşif 790 ve 518 s kala "bitti" | Uçuşun o anındaki haritada yeniden hesaplandı: gidecek 3 küme varmış |
+| Eşyanın üstünden geçmeme (`planner.low`) | Masanın kenarında drone komuttan 1,5–1,9 kat hızlı gidiyor; iki devralma da orada | Salonda ulaşılan alan 29 → 17 m², bakılabilen küme aynı |
+| "Yeni harita" eskisini saklıyor | İkinci uçuşun üç haritası kayboldu | `harita_1.npz`, … |
+| Zayıf bağlantı uyarısı | Kopma öncesi pingler yavaşlıyor | 21:31 uçuşunda ilk kopmadan 84 s önce uyarırdı; sağlam uçuşlarda hiç |
+
+**Simülasyon artık gerçek DJI gibi:** sanal drone çubuğa 1,15 kat hızlı uyuyor, hızı kesik söylüyor. Eski kod bu drone'la
+şatoda uçuştaki gibi yalpaladı (ilerlerken yer hatası ortanca 56 cm), yeni kod 7 cm.
+
+**Sabah sahibine (2026-12-20):** (1) dal `main`'e birleşsin, GitHub'a gitsin mi; (2) köprü 3.0.3 telefona kurulsun mu;
+(3) dar geçit: 0,8 m kuralı 1,7 m'den dar yerden geçirmiyor, salondaki geçit ~1,2 m. Öneri: kural kalsın, üçüncü uçuşta
+hız düzeltmesi tutarsa 0,5 m'ye izin konuşulur; (4) uçarken gördüğü hatalar.
+
 ## Akşam çalışması (2026-12-19)
 
 Claude Opus 5.5, aynı oturum. Sahibinin şato denemesinden (15:32 ve 15:49) üç gözlemi ve sorularıyla. Betikler ve ölçümler
@@ -2378,7 +2406,9 @@ Sahibi göz denetimini yaptı ve Faz 4'ün kararlarından bir kısmını verdi:
   7. [x] Ölçüm önbelleği (`data\araclar\ucus_20261218\onbellek`, 2,6 GB): "şimdilik kalabilir ihtiyacımız olursa tekrar
      hesaplamak vakit alacaktır". Kalıyor.
   8. [x] Yeni odalar `main`'e: "evet. GitHub'a da gönder." (yapıldı, `a8a9ef6`).
-  9. Akşamın işi (üç düzeltme, ölçek grafiği, yüzey turu) `main`'e birleşsin ve GitHub'a gitsin mi? **Bekliyor.**
+  9. İki akşamın işi (19 Aralık akşamı ve 20 Aralık gecesi) `main`'e birleşsin ve GitHub'a gitsin mi? **Bekliyor.**
+  10. Köprü 3.0.3 telefona kurulsun mu? **Bekliyor** (USB'den, kumanda takılı değilken).
+  11. Dar geçit: 0,8 m kuralı kalsın mı? **Bekliyor** ("Gece çalışması (2026-12-20)").
 - **Gerçek uçuş (2026-12-18 gece):**
   1. [x] Dal `main`'e birleşsin mi? Evet (2026-12-18 gece; yapıldı). [x] GitHub'a gönderildi (2026-12-19).
   2. İlk uçuş nerede? Önerim önce açık alan (klavye ve otopilot gerçek drone'u ilk kez sürecek), sonra oda.
@@ -2677,3 +2707,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-19 gece | Claude (Opus 5.5), ilk hesap | Sahibinin gece talimatıyla (05:20–07:30 arası kullanım sınırı) ilk gerçek otonom uçuş incelendi ([UCUS_20261218](raporlar/UCUS_20261218.md)): altı neden bulundu ve düzeltildi (iki kuzey, masa, kör cep, dur-kalk, tek kilit, yavaş çizim); uçuş için doluluk haritası (`kasif.occupancy`), köprü 3.0.2 (kurulmadı), komut kaydı, Replica sahnesi (7,7 MB), simülasyonda ayrı gövde kuzeyi, pazartesi sunumu. Gerileme denetimi ölçek kuralının iki yan etkisini yakaladı: EuRoC V2_01'in başlangıcı (alt sınırla düzeldi) ve denenen üst sınırın dış mekânı kilitlemesi (kaldırıldı). Ölçek değişince çalıştırılacak araçlar: `data\araclar\ucus_20261218\masa_olc.py` (altı EuRoC dizisi, işlemcide), `data\araclar\ucus_hazirlik_20261218\olcek_inceleme.py` (gerçek uçuş aralıkları). Hepsi dalda; `main`, GitHub ve telefon değişmedi. |
 | 2026-12-19 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin sabah kararlarıyla: gecenin işi `main`'e ve GitHub'a (`96d5c69`); köprü 3.0.2 telefona kuruldu, yanlış anahtarın reddi gerçek telefonda ilk kez sınandı (8/8). Dört yapay oda kaldırıldı (`kasif.sim.homes`, `kasif.sim.textures`); Replica'nın ikinci yerleşimi ve şato salonu (gerçek tarama; dosyanın 1,6 katlık ölçek hatasını Nested yakaladı) eklendi; oda planı süslü tavanda ve oynak zeminde de okunuyor. Nested'le şatoda keşif: 7 durak, 23 m, çarpma yok, başlangıca döndü. Sahibinin sorularına ölçümler: doluluk payının emniyete etkisi, hızın etkisi, ağ güvenliği (DOLULUK, OTOPILOT, KOPRU). İndirme: 106 MB (44 MB'ı kalıyor; işe yaramayan üç sahne silindi). Betikler ve günlükler `data\araclar\oda_hiz_20261219\`. Tam kapı 781/781, kapsam %96. |
 | 2026-12-19 akşam | Claude (Opus 5.5), aynı oturum | Sahibinin şato denemesindeki üç sorun çözüldü (3B çizim ayrı süreçte, refleks, yeri şüpheliyken gitmeme, yüzey turu). Sahte engelin asıl nedeni (karelerin ölçek farkı) bulundu: ölçek grafiği ve ince ön bant; pay eğrileri ve tatlı nokta grafiği. Döngü araması çizimden sonraya alındı. Yanlış döngü (iki eş pencere) yakalandı ve denetim eklendi. Görsel odometri denendi (eklenmedi), şatonun Gaussian splat'i çıkarıldı (28,0 dB), dün geceki uçuş üç kodla yeniden ölçüldü. Tam kapı 799/799 (biri uyarlanıp tek başına yinelendi), kapsam %96. |
+| 2026-12-20 gece | Claude (Opus 5.5), aynı oturum | 19 Aralık akşamının dört gerçek uçuşu incelendi ([UCUS_20261219](raporlar/UCUS_20261219.md)): DJI hızının eksik okunması (`kasif.motion`), yol noktasına geri dönme, kopan bağlantı (köprü 3.0.3 derlendi, kurulmadı), baştan tarama, erken biten keşif, masa kenarında hızlanma ve silinen haritalar bulundu ve düzeltildi. Görsel odometri yeni kayıtta ölçüldü, eklenmedi. Sanal drone gerçek DJI'ın hız huylarını aldı. Betikler `data\araclar\ucus_20261219\`. Hepsi dalda; `main`, GitHub ve telefon değişmedi; indirme yok. |
