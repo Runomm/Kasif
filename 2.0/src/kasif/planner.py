@@ -46,14 +46,14 @@ Yol (route): güvenli hücrelerde en kısa yol (Dijkstra, 8 komşu), sonra doğr
 
 from __future__ import annotations
 
-import heapq
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
-from scipy import ndimage
+from scipy import ndimage, sparse
+from scipy.sparse import csgraph
 
 from kasif.mapping import FREE, OCCUPIED, UNKNOWN
 
@@ -94,6 +94,22 @@ StateQuery = Callable[[Floats], npt.NDArray[np.int8]]
 
 
 @dataclass(frozen=True)
+class Margins:
+    """Güvenli hücrenin en az uzaklıkları, m."""
+
+    walls: float  # yatayda engelden
+    near: float  # her yönde (3B) engelden
+    shore: float  # bilinmeyenden
+
+
+CAREFUL = Margins(CLEARANCE_M, NEAR_M, SHORE_M)  # 360 ve curious
+# Brave: ~1 m'lik geçitten geçer (salondaki 1,07 m'lik geçit haritada 0,42 çıkıyor). Drone'un yarı genişliği 0,18 m.
+# Yatay uzaklık ayrıca aranmaz: hücreden hücreye ölçülür, 0,1 m eksik çıkar; 3B uzaklık onu da kapsar
+BOLD = Margins(0.0, 0.35, 0.4)
+TOLL = 3.0  # brave: engele yakın hücrenin yolu bu kata dek uzun sayılır; yol geçidin ortasından, açıkta uzaktan gider
+
+
+@dataclass(frozen=True)
 class Grid:
     """Haritanın uçuş yüksekliğindeki kesiti. Hücre (i, j)'nin merkezi: doğu = corner[0] + j·cell, kuzey = corner[1] +
     i·cell; yükseklik up."""
@@ -106,14 +122,18 @@ class Grid:
     clear: Floats  # her yönde (3B) dolu küpe uzaklık, m; boş olmayan hücrede 0
     unseen: Floats  # kesitte en yakın bilinmeyen hücreye uzaklık, m
     low: npt.NDArray[np.bool_]  # altında eşya var (drone'un üstünde durduğu eşyanın LEAVE_M yakını sayılmaz)
+    margins: Margins = CAREFUL
 
     @property
     def safe(self) -> npt.NDArray[np.bool_]:
-        free = (self.state == FREE) & ~self.low
-        safe: npt.NDArray[np.bool_] = (
-            free & (self.walls >= CLEARANCE_M) & (self.clear >= NEAR_M) & (self.unseen >= SHORE_M)
-        )
+        free, m = (self.state == FREE) & ~self.low, self.margins
+        safe: npt.NDArray[np.bool_] = free & (self.walls >= m.walls) & (self.clear >= m.near) & (self.unseen >= m.shore)
         return safe
+
+    @property
+    def room(self) -> Floats | None:
+        """Brave'in yolu bunu büyük tutmaya çalışır: engele uzaklık (CLEARANCE_M'den genişi eşit). Öbür kipte None."""
+        return None if self.margins is CAREFUL else np.minimum(self.clear, CLEARANCE_M)
 
     def cell_of(self, point: Point) -> Cell:
         rows, cols = self.state.shape
@@ -148,6 +168,7 @@ def survey(
     cell: float = CELL_M,
     reach: Point | None = None,
     floor: float = math.inf,
+    margins: Margins = CAREFUL,
 ) -> Grid:
     """here'in (doğu, kuzey, yukarı) çevresinde, onun yüksekliğinde haritanın kesiti. reach (doğu, kuzey; keşifte
     başlangıç) verilirse kesit onu da REACH_MARGIN_M payla kapsar: kesitin dışındaki nokta cell_of'ta kenara kırpılır,
@@ -185,7 +206,8 @@ def survey(
     if len(under):
         column = np.stack(np.broadcast_arrays(sub_e[..., None], sub_n[..., None], under), axis=-1)
         low = (np.asarray(state(column.reshape(-1, 3))) == OCCUPIED).reshape(n, n, -1).any(axis=-1)
-    out = Grid(corner, cell, up, grid, np.asarray(walls, np.float64), clear, np.asarray(unseen, np.float64), low)
+    far = np.asarray(walls, np.float64), clear, np.asarray(unseen, np.float64)
+    out = Grid(corner, cell, up, grid, *far, low, margins)
     labels, _ = ndimage.label(low, structure=np.ones((3, 3), bool))
     i, j = out.cell_of((east, north))
     if labels[i, j]:
@@ -197,42 +219,37 @@ def passable(grid: Grid, *anchors: Cell) -> npt.NDArray[np.bool_]:
     """Geçilebilir hücreler: güvenliler ve anchors'ın (drone'un yeri, başlangıç) ESCAPE_M çevresindeki boş hücrelerden
     bilinmeyene yakın olanlarla engele anchor'ın kendisinden yakın olmayanlar."""
     rows, cols = np.mgrid[0 : grid.state.shape[0], 0 : grid.state.shape[1]]
-    out = grid.safe
+    out, m = grid.safe, grid.margins
     for i, j in anchors:
         near = np.hypot(rows - i, cols - j) * grid.cell <= ESCAPE_M
-        roomy = (grid.walls >= min(CLEARANCE_M, grid.walls[i, j])) & (grid.clear >= min(NEAR_M, grid.clear[i, j]))
+        roomy = (grid.walls >= min(m.walls, grid.walls[i, j])) & (grid.clear >= min(m.near, grid.clear[i, j]))
         out |= near & roomy & (grid.state == FREE) & ~grid.low
     return out
 
 
 def distances(grid: Grid, start: Cell, mask: npt.NDArray[np.bool_]) -> tuple[Floats, npt.NDArray[np.int64]]:
-    """Geçilebilir hücrelerde (mask) start'tan her hücreye en kısa yolun boyu (m; ulaşılamayana sonsuz) ve önceki
-    hücre (düz sırayla; yoksa −1). Başlangıç hücresi geçilebilir olmasa da çıkılabilir (drone oradadır)."""
+    """Geçilebilir hücrelerde (mask) start'tan her hücreye en kısa yolun boyu (m; ulaşılamayana sonsuz; brave'de engele
+    yakın parça TOLL'la uzun sayılır) ve önceki hücre (düz sırayla; yoksa −1). Başlangıç hücresi geçilebilir olmasa da
+    çıkılabilir (drone oradadır)."""
     rows, cols = grid.state.shape
-    passable = mask
-    dist = np.full(rows * cols, np.inf)
-    previous = np.full(rows * cols, -1, np.int64)
-    first = start[0] * cols + start[1]
-    dist[first] = 0.0
-    heap = [(0.0, first)]
-    steps = [(di, dj, grid.cell * math.hypot(di, dj)) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
-    while heap:
-        d, index = heapq.heappop(heap)
-        if d > dist[index]:
-            continue
-        i, j = divmod(index, cols)
-        for di, dj, cost in steps:
-            ni, nj = i + di, j + dj
-            if not (0 <= ni < rows and 0 <= nj < cols) or not passable[ni, nj]:
-                continue
-            if di and dj and not (passable[i, nj] and passable[ni, j]):
-                continue  # köşeden kesme: iki yanı da güvenli olmalı
-            nd = d + cost
-            near = ni * cols + nj
-            if nd < dist[near]:
-                dist[near], previous[near] = nd, index
-                heapq.heappush(heap, (nd, near))
-    return dist.reshape(rows, cols), previous
+    leave = mask.copy()
+    leave[start] = True
+    toll = np.ones(mask.shape) if grid.room is None else 1.0 + TOLL * (1.0 - grid.room / CLEARANCE_M)
+    index = np.arange(rows * cols).reshape(rows, cols)
+    here, there, costs = [], [], []
+    for di, dj in ((di, dj) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj):
+        a = slice(max(0, -di), rows - max(0, di)), slice(max(0, -dj), cols - max(0, dj))  # çıkılan hücreler
+        b = slice(max(0, di), rows - max(0, -di)), slice(max(0, dj), cols - max(0, -dj))  # komşuları
+        open_ = leave[a] & mask[b]
+        if di and dj:  # köşeden kesme: iki yanı da güvenli olmalı
+            open_ &= mask[a[0], b[1]] & mask[b[0], a[1]]
+        here.append(index[a][open_])
+        there.append(index[b][open_])
+        costs.append(grid.cell * math.hypot(di, dj) * toll[b][open_])
+    edges = (np.concatenate(costs), (np.concatenate(here), np.concatenate(there)))
+    graph = sparse.csr_matrix(edges, shape=(rows * cols, rows * cols))
+    dist, previous = csgraph.dijkstra(graph, indices=index[start], return_predecessors=True)
+    return dist.reshape(rows, cols), np.where(previous < 0, -1, previous).astype(np.int64)
 
 
 def _closest(reach: Floats, target: Cell) -> Cell:
@@ -262,12 +279,16 @@ def shorten(grid: Grid, cells: list[Cell], mask: npt.NDArray[np.bool_]) -> list[
     kaldıkça) doğrudan gidilir. Sonuç: noktalar (doğu, kuzey), ilki başlangıç."""
     if not cells:
         return []
-    safe = mask
+    room = grid.room
     out, at = [grid.center(cells[0])], 0
     while at < len(cells) - 1:
         reach = at + 1
         for k in range(len(cells) - 1, at + 1, -1):
-            if _clear_line(safe, cells[at], cells[k]):
+            line = _line(cells[at], cells[k])
+            if not mask[line].all():
+                continue
+            # brave: kısa yol, kısalttığından daha dar bir yerden geçmesin
+            if room is None or room[line].min() >= min(room[cell] for cell in cells[at + 1 : k + 1]):
                 reach = k
                 break
         out.append(grid.center(cells[reach]))
@@ -355,12 +376,12 @@ def route(grid: Grid, here: Point, goal: Point) -> list[Point]:
     return shorten(grid, path_to(grid, previous, _closest(dist, target)), mask)
 
 
-def _clear_line(safe: npt.NDArray[np.bool_], a: Cell, b: Cell) -> bool:
-    """a'dan b'ye doğru çizgi yalnız güvenli hücrelerden geçiyor mu (yarım hücre arayla örneklenir)."""
+def _line(a: Cell, b: Cell) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+    """a'dan b'ye doğru çizginin hücreleri (yarım hücre arayla). a yok: drone oradadır, güvenli olmayabilir."""
     count = max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2 + 1
     rows = np.rint(np.linspace(a[0], b[0], count)).astype(np.int64)
     cols = np.rint(np.linspace(a[1], b[1], count)).astype(np.int64)
-    return bool(safe[rows, cols][1:].all())  # başlangıç hücresi güvenli olmayabilir (drone oradadır)
+    return rows[1:], cols[1:]
 
 
 # --- Curious kipi: FUEL'in katmanları (sınır kümeleri, bakış noktaları, global tur, yerel inceltme) ---
@@ -579,6 +600,63 @@ def next_look(
             continue
         return _look(grid, previous, mask, view, travel, len(options))
     return None
+
+
+# --- Brave kipi: başlangıçtan en uzağa götüren açıklık ---
+
+
+def _bearing(a: Cell, b: Floats) -> float:
+    """a hücresinden b'ye (satır, sütun) yön, kuzeyden saat yönünde °."""
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 360.0
+
+
+AWAY_BACK = 0.8  # uzaklıktan, oraya gitmek için uçulacak yolun bu kadarı düşülür: önünde açıklık dururken geri dönmez.
+# 0,5'te gerçek uçuşun haritasında önündeki 15 m²'lik alanı bırakıp 12 m gerideki 1 m²'lik cebe dönüyordu
+AWAY_GAIN = 0.2  # açıklığın göstereceği her m², bu kadar metre uzaklığa denk: geniş açıklık dar cepten iyidir
+
+
+def next_far(
+    grid: Grid,
+    here: Point,
+    home: Point,
+    remaining_s: float,
+    hopeless: set[Cell] | frozenset[Cell] = frozenset(),
+    speed: float = SPEED_MPS,
+    refused: tuple[Point, ...] = (),
+) -> Look | None:
+    """Brave kipinde sonraki bakış: her sınır kümesine (açıklığa) ulaşılabilen en yakın hücre; aralarından başlangıca en
+    uzak olan. Puan, m: başlangıçtan oraya yol − AWAY_BACK · şimdiki yerden yol − hücreden açıklığa kalan (çok kaldıysa
+    oradan geçilemiyor, yalnız bakılır) + AWAY_GAIN · görülecek alan. Süre koşulu curious'taki gibi."""
+    start, back_to = grid.cell_of(here), grid.cell_of(home)
+    mask = passable(grid, start, back_to)
+    reach, previous = distances(grid, start, mask)
+    to_home, _ = distances(grid, _closest(reach, back_to), mask)
+    rows, cols = np.mgrid[0 : grid.state.shape[0], 0 : grid.state.shape[1]]
+    ok = mask & np.isfinite(reach)
+    for point in refused:
+        i, j = grid.cell_of(point)
+        ok &= np.hypot(rows - i, cols - j) * grid.cell > REFUSED_M
+    tight = CLEARANCE_M - np.minimum(grid.clear, CLEARANCE_M)  # duvar dibinde değil, az geride ama açıkta durup baksın
+    clusters, best, travel = frontier_clusters(grid, hopeless), None, 0.0
+    top = -math.inf
+    for cluster in clusters:
+        center = np.mean(np.array(cluster, np.float64), axis=0)
+        gap = np.where(ok, np.hypot(rows - center[0], cols - center[1]) * grid.cell + tight, np.inf)
+        i, j = (int(k) for k in np.unravel_index(int(np.argmin(gap)), gap.shape))
+        if gap[i, j] > VIEW_MAX_M:
+            continue
+        beyond = visible(grid, (i, j), _bearing((i, j), center), 90.0) - hopeless
+        if not beyond:
+            continue
+        heading = _bearing(grid.key((i, j)), np.mean(np.array(sorted(beyond), np.float64), axis=0))  # ardına bak
+        gain = len(visible(grid, (i, j), heading, FOV_DEG / 2) - hopeless) * grid.cell**2
+        seconds = float(reach[i, j]) / speed
+        if gain < MIN_GAIN_M2 or seconds + LOOK_S + float(to_home[i, j]) / speed + RESERVE_S > remaining_s:
+            continue
+        score = float(to_home[i, j] - AWAY_BACK * reach[i, j] - gap[i, j]) + AWAY_GAIN * gain
+        if score > top:
+            top, best, travel = score, View((i, j), heading, 0.0, gain), seconds
+    return None if best is None else _look(grid, previous, mask, best, travel, len(clusters))
 
 
 def _look(

@@ -103,19 +103,19 @@ def test_pilot_scans_explores_and_releases(monkeypatch: pytest.MonkeyPatch, tmp_
     pilot = session.Pilot(station, None, object(), tmp_path / "otopilot.jsonl")  # type: ignore[arg-type]
     assert pilot.summary() == "Otopilot: kapalı"
     assert pilot.stop() == "Otopilot uçmuyor."
-    assert "0,5–30" in pilot.explore("360", 45.0).replace(".", ",")
-    assert pilot.explore("curious", 2.5) == "Keşif başladı: curious kipi, 2.5 dakika."
+    assert "0,5–30" in pilot.launch("curious", 45.0).replace(".", ",")
+    assert pilot.launch("curious", 2.5) == "Keşif başladı: Curious (ayrıntılı), 2.5 dakika."
     assert station.mapping_on  # otopilot haritalamak için uçar: haritalamayı açtı
     assert pilot.current is not None
     current = cast(FakeAutopilot, pilot.current)
     assert (current.duration_s, current.mode) == (150.0, "curious")
     assert pilot.flying
     assert pilot.summary() == "Otopilot: tarama: bakış 1/25"
-    assert pilot.scan() == "Otopilot zaten uçuyor."
+    assert pilot.launch(FULL, 45.0) == "Otopilot zaten uçuyor."
     assert pilot.stop() == "Otopilot bırakıldı."
     assert not pilot.flying
     assert pilot.summary() == "Otopilot: durduruldu"
-    assert pilot.scan() == "Tarama başladı: bulunduğu yerde 360."
+    assert pilot.launch(FULL, 45.0) == "Yerinde tarama başladı."  # süre kullanılmaz
     current = cast(FakeAutopilot, pilot.current)
     assert (current.duration_s, current.mode) == (None, FULL)
 
@@ -127,9 +127,9 @@ def test_exploration_remembers_the_map_and_resumes_after_a_lost_link(monkeypatch
     station = FakeStation()
     pilot = session.Pilot(station, None, object())  # type: ignore[arg-type]
 
-    def fly() -> Any:
+    def fly(mode: str = "curious") -> Any:
         pilot.stop()
-        pilot.explore("curious", 5.0)
+        pilot.launch(mode, 5.0)
         return cast(FakeAutopilot, pilot.current)
 
     first = fly()

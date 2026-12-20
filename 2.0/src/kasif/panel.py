@@ -43,11 +43,11 @@ import numpy.typing as npt
 
 from kasif import config, recording, station
 from kasif.advisor import Advice
-from kasif.autopilot import CURIOUS, FULL
+from kasif.autopilot import FULL
 from kasif.engine import Engine
 from kasif.manual import GIMBAL_STEP_DEG, MOVES, Manual, key_name
 from kasif.safety import Verdict
-from kasif.session import PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session, gateway
+from kasif.session import MODES, PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session, gateway
 from kasif.source import Frame
 
 Image = npt.NDArray[np.uint8]
@@ -74,6 +74,8 @@ KEYS_HELP = (
     "L iniş · U GPS'siz kalkış · Boşluk DUR (otopilot ve klavye bırakır)"
 )
 WEAK_LINK = "→ Telefonla bağlantı zayıf: dizüstünü telefona yaklaştır. Telefonun ağı 5 GHz bandında olsun."
+LEFT_LINK = "→ Dizüstü telefonun ağından çıktı (Windows başka bir ağa geçmiş olabilir): Wi-Fi'dan telefonu yeniden seç."
+LEFT_MS = 1500.0  # telemetri bu kadar gelmiyorsa dizüstünün ağına bakılır
 RENEW_QUESTION = (
     "Şimdiki harita bırakılıp buradan yeni bir harita başlatılsın mı?\n\nUçuşun kaydı sürer; eski harita kaydın "
     "klasöründe kalır (harita_1.npz, harita_2.npz…)."
@@ -243,7 +245,10 @@ class Dashboard:
         if session.card is not None:
             lines.insert(0, session.card())  # simde karne
         text = notes(verdict, advice)
-        if session.link is not None and session.link.clock.weak:
+        link = session.link
+        if link is not None and status.telemetry_age_ms > LEFT_MS and link.host not in ("127.0.0.1", gateway()):
+            text = f"{text}\n{LEFT_LINK}".lstrip()
+        elif link is not None and link.clock.weak:
             text = f"{text}\n{WEAK_LINK}".lstrip()
         return View(banner(verdict), text, lines, drawn)
 
@@ -307,8 +312,7 @@ class Controls:
     message: tk.Label  # bağlantı satırının iletisi
     mapping: tk.Button  # haritalamaya başla / durdur
     renew: tk.Button  # yeni harita
-    scan: tk.Button
-    explore: tk.Button
+    start: tk.Button  # otopilotu seçili kiple başlat
     release: tk.Button
     said: tk.Label  # otopilotun ve klavyenin iletisi
     keys: Keys  # klavyenin işleyicileri (testler olay vererek çağırır)
@@ -392,7 +396,7 @@ def build(
     text.pack(fill="x", padx=10)
     lines = tk.Label(root, justify="left", anchor="w", font=("Segoe UI", 10))
     lines.pack(fill="x", padx=10, pady=(4, 6))
-    mapping, renew, scan, explore, release, said = _pilot_row(root, console, confirm, lambda: keys)
+    mapping, renew, start, release, said = _pilot_rows(root, console, confirm, lambda: keys)
     tk.Label(root, text=KEYS_HELP, anchor="w", fg="#455a64", font=("Segoe UI", 9)).pack(fill="x", padx=10, pady=(0, 8))
     keys = _bind_keys(root, console, said, confirm)
     for widget in (shown, drawn, strip, text, lines):  # görüntüye tıklayınca yazı alanından çıkılır: tuşlar uçurur
@@ -429,9 +433,7 @@ def build(
 
     tick()
     play()
-    return Controls(
-        shown, drawn, strip, text, lines, sim, connect, message, mapping, renew, scan, explore, release, said, keys
-    )
+    return Controls(shown, drawn, strip, text, lines, sim, connect, message, mapping, renew, start, release, said, keys)
 
 
 def _button(root: tk.Misc, parent: tk.Misc, text: str, command: Callable[[], None], **options: Any) -> tk.Button:
@@ -534,19 +536,22 @@ def _pilot(console: Console) -> Pilot | None:
     return None if session is None else session.pilot
 
 
-def _pilot_row(
+def _pilot_rows(
     root: tk.Tk | tk.Toplevel,
     console: Console,
     confirm: Callable[[tk.Misc, str, str], bool],
     keys: Callable[[], Keys],
-) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
-    """Uçuşun satırı: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
-    gidince başlatır, istediğinde durdurur), "Yeni harita" (eskisini bırakıp buradan baştan), "Tarama" (bulunduğu
-    yerde 360), "Keşif" (kip ve süre), "Bırak", ileti. keys: klavyenin işleyicileri (3B harita penceresine de bağlanır;
-    satırdan sonra kurulur)."""
-    row = tk.Frame(root)
+) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
+    """Uçuşun satırları. Harita: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
+    gidince başlatır, istediğinde durdurur), "Yeni harita" (eskisini bırakıp buradan baştan), "3B harita", ileti.
+    Otopilot: kip (kasif.session.MODES), süre, "Başlat", "Bırak" ve altında seçili kipin ne yapacağı. keys: klavyenin
+    işleyicileri (3B harita penceresine de bağlanır; satırdan sonra kurulur)."""
+    row, flight = tk.Frame(root), tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
+    flight.pack(fill="x", padx=10)
     said = tk.Label(row, anchor="w")
+    does = tk.Label(root, anchor="w", justify="left", fg="#37474f")
+    does.pack(fill="x", padx=10, pady=(0, 4))
     mode = tk.StringVar(value=FULL)
     minutes = tk.StringVar(value=f"{PILOT_MINUTES:g}")
 
@@ -554,13 +559,16 @@ def _pilot_row(
         pilot = _pilot(console)
         said.config(text="Otopilot yalnız canlıda ve simde." if pilot is None else action(pilot))
 
-    def explore() -> None:
+    def launch() -> None:
         try:
             amount = float(minutes.get().replace(",", "."))
         except ValueError:
             said.config(text="Süreyi sayı olarak yaz.")
             return
-        tell(lambda pilot: pilot.explore(mode.get(), amount))
+        tell(lambda pilot: pilot.launch(mode.get(), amount))
+
+    def describe() -> None:
+        does.config(text=f"{MODES[mode.get()][0]}: {MODES[mode.get()][1]}")
 
     def toggle() -> None:
         session = console.session
@@ -585,17 +593,17 @@ def _pilot_row(
     mapping.pack(side="left", padx=(0, 4))
     renew = _button(root, row, "Yeni harita", start_over)
     renew.pack(side="left", padx=(0, 12))
-    scan = _button(root, row, "Tarama", lambda: tell(Pilot.scan))
-    scan.pack(side="left")
-    tk.Label(row, text="  ").pack(side="left")
-    start = _button(root, row, "Keşif", explore)
-    start.pack(side="left")
-    for value in (FULL, CURIOUS):
-        tk.Radiobutton(row, text=value, variable=mode, value=value, takefocus=0).pack(side="left")
-    tk.Spinbox(row, from_=PILOT_RANGE[0], to=PILOT_RANGE[1], width=4, textvariable=minutes).pack(side="left")
-    tk.Label(row, text="dk").pack(side="left", padx=(2, 8))
-    release = _button(root, row, "Bırak", lambda: tell(Pilot.stop), bg="#c62828", fg="white")
-    release.pack(side="left", padx=(0, 8))
+    tk.Label(flight, text="Otopilot:").pack(side="left")
+    for value, (name, _) in MODES.items():
+        tk.Radiobutton(flight, text=name, variable=mode, value=value, takefocus=0, command=describe).pack(side="left")
+    tk.Label(flight, text="süre").pack(side="left", padx=(8, 2))
+    tk.Spinbox(flight, from_=PILOT_RANGE[0], to=PILOT_RANGE[1], width=4, textvariable=minutes).pack(side="left")
+    tk.Label(flight, text="dk").pack(side="left", padx=(2, 8))
+    start = _button(root, flight, "Başlat", launch, bg=GO_COLOR, fg="white", width=10)
+    start.pack(side="left", padx=(0, 4))
+    release = _button(root, flight, "Bırak", lambda: tell(Pilot.stop), bg="#c62828", fg="white")
+    release.pack(side="left")
+    describe()
     shown: dict[str, Map3DWindow] = {}
 
     def open_map() -> None:  # tek pencere: açıksa öne gelir
@@ -607,7 +615,7 @@ def _pilot_row(
 
     _button(root, row, "3B harita", open_map).pack(side="left", padx=(0, 8))
     said.pack(side="left")
-    return mapping, renew, scan, start, release, said
+    return mapping, renew, start, release, said
 
 
 def _bind_keys(

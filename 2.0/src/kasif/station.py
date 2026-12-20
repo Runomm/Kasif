@@ -208,6 +208,7 @@ class Station:
         self._shown = Shown()
         self._glance: Glance | None = None
         self._track: deque[tuple[float, Floats]] = deque()  # (an, başlangıçtan beri yer değişimi: KDA ve yolun boyu)
+        self._altitude: float | None = None  # son karenin altimetresi (_follow)
         self.watch: DataRecorder | None = None  # haritalama sürecinin kaydı (ölçümde --gorsel; kasif.visual)
 
     # --- giriş iş parçacığı ---
@@ -226,11 +227,18 @@ class Station:
         return keys
 
     def _follow(self, frame: Frame) -> None:
-        """Alınan yolu DJI'ın hızıyla uzatır (anahtar kareler arasında yer tahmini). Kilit tutulurken."""
+        """Alınan yolu DJI'ın hızıyla uzatır (anahtar kareler arasında yer tahmini). Kilit tutulurken. Dikeyde hız değil
+        altimetre: drone masa kenarında 2 s'de 30 cm kendiliğinden alçalırken DJI'ın dikey hızı 0'dı (2026-12-19)."""
         before, road = self._track[-1] if self._track else (frame.t, np.zeros(4))
         seconds = (frame.t - before) / 1000.0
+        step = np.zeros(4)
         if frame.velocity is not None and 0.0 < seconds < 1.0:  # uzun boşlukta hız bilinmiyor: yol saymaz
-            road = road + np.array([*frame.velocity, math.hypot(*frame.velocity)]) * seconds
+            step = np.array([*frame.velocity, math.hypot(*frame.velocity)]) * seconds
+        if frame.altitude is not None:
+            if self._altitude is not None:
+                step[2] = self._altitude - frame.altitude  # KDA: aşağı artı
+            self._altitude = frame.altitude
+        road = road + step
         self._track.append((frame.t, road))
         while frame.t - self._track[0][0] > TRACK_S * 1000.0:
             self._track.popleft()

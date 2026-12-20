@@ -272,13 +272,33 @@ def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None
     assert again is points  # harita değişmedi: aynı vitrin
 
 
+def descendants(widget: Any) -> list[Any]:
+    """Pencere parçasının içindeki bütün parçalar."""
+    return [w for child in widget.winfo_children() for w in (child, *descendants(child))]
+
+
+@pytest.mark.parametrize(("way", "told"), [("10.0.0.1", True), (None, True), ("192.168.43.1", False)])
+def test_leaving_the_phones_network_is_told(
+    running: panel.Dashboard, monkeypatch: pytest.MonkeyPatch, way: str | None, told: bool
+) -> None:
+    """Telemetri kesilince iki neden ayrılır: dizüstü başka ağa geçti (kapısı telefon değil) ya da ağ tıkandı."""
+    line = running.console.session
+    assert line is not None
+    line.link = SimpleNamespace(host="192.168.43.1", clock=SimpleNamespace(weak=False))  # type: ignore[assignment]
+    monkeypatch.setattr(panel, "gateway", lambda: way)
+    status, verdict, advice = line.watch.check()
+    line.watch.latest = dataclasses.replace(status, telemetry_age_ms=3000.0), verdict, advice
+    assert (panel.LEFT_LINK in running.view().notes) is told
+    line.link = None
+
+
 def test_a_weak_link_is_told_before_it_breaks(running: panel.Dashboard) -> None:
     """Pingler gecikmeye başlayınca (10 s'de üçü 200 ms'den geç) pilot uyarılır. 19 Aralık'ın dört uçuşunda sağlam
     bağlantıda hiç uyarmadı, zayıf olanda ilk kopmadan 84 s önce uyardı."""
     line = running.console.session
     assert line is not None
     clock = Clock()
-    line.link = SimpleNamespace(clock=clock)  # type: ignore[assignment]
+    line.link = SimpleNamespace(host="127.0.0.1", clock=clock)  # type: ignore[assignment]
     clock.samples.extend(protocol.ClockSample(k * 500.0, 0.0, rtt) for k, rtt in enumerate([15.0] * 18 + [900.0] * 2))
     assert panel.WEAK_LINK not in running.view().notes
     clock.samples.append(protocol.ClockSample(10_000.0, 0.0, 400.0))
@@ -369,8 +389,8 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         assert not line.station.mapping_on
         settle(top)
         assert str(controls.mapping["text"]) == "Haritalamaya başla"
-        controls.scan.invoke()  # otopilot haritalamayı da açar
-        assert str(controls.said["text"]) == "Tarama başladı: bulunduğu yerde 360."
+        controls.start.invoke()  # ilk kip yerinde tarama; otopilot haritalamayı da açar
+        assert str(controls.said["text"]) == "Yerinde tarama başladı."
         assert line.station.mapping_on
         controls.renew.invoke()
         assert str(controls.said["text"]).startswith("Önce otopilotu bırak")
@@ -384,8 +404,13 @@ def test_window_builds_refreshes_and_routes_buttons_and_keys(
         assert not len(line.station.overview()[0])
         controls.renew.invoke()  # harita boş: sorulmaz
         assert line.station.status().restarts == 2
-        controls.explore.invoke()
-        assert str(controls.said["text"]) == "Keşif başladı: 360 kipi, 5 dakika."
+        for name, says in (("Curious (ayrıntılı)", "eksik kalan her yeri"), ("Brave (uzağa)", "en uzağa götüren")):
+            choices = [w for w in descendants(top) if w.winfo_class() == "Radiobutton" and w["text"] == name]
+            choices[0].invoke()  # kip seçilince altında ne yapacağı yazar
+            assert any(says in str(w["text"]) for w in descendants(top) if w.winfo_class() == "Label")
+            controls.start.invoke()
+            assert str(controls.said["text"]) == f"Keşif başladı: {name}, 5 dakika."
+            controls.release.invoke()
         keys = controls.keys
         assert keys.press(Key("Up")) == "break"
         assert hand.pressed == {"Up"}

@@ -786,6 +786,77 @@ def test_a_big_tilt_stops_halfway(quick: None) -> None:
     assert station.requests == 1
 
 
+def held(pilot: Autopilot, station: FakeStation, drone: FakeDrone, mapped: bool, sink: tuple[int, int]) -> list[float]:
+    """12 s'lik uçuşta drone'un yüksekliği (başlangıçta 0): sink adımları arasında (0,1 s'lik) drone kendiliğinden
+    0,15 m/s alçalır, otopilotun dikey çubuğuna uyar. Altimetre 0,1 m'lik basamaklarla, 0,4 m kaymış okur."""
+    z, rows = 0.0, []
+    for k in range(120):
+        assert drone.last_telemetry is not None
+        station.position = (0.0, 0.0, z) if mapped else None
+        sample = replace(drone.last_telemetry, altitude=round(z + 0.4, 1), tof=1.4)
+        z += 0.1 * (pilot._climb(sample, descend=True) - (0.15 if sink[0] <= k < sink[1] else 0.0))
+        rows.append(z)
+    return rows
+
+
+@pytest.mark.parametrize("mapped", [True, False])
+def test_climbs_back_when_the_drone_sinks_by_itself(mapped: bool) -> None:
+    """Masa kenarında DJI drone'u 20–30 cm alçaltıp öyle bıraktı, sahibi iki kez devraldı (2026-12-19): otopilot
+    başladığı yüksekliğe geri çıkar. Harita yokken altimetreyle."""
+    drone, station = FakeDrone(), FakeStation()
+    rows = held(Autopilot(station, FakeWatch(), drone), station, drone, mapped, sink=(20, 40))  # type: ignore[arg-type]
+    assert min(rows) > -0.25  # tutmasaydı −0,30'da kalırdı
+    assert rows[-1] == pytest.approx(0.0, abs=0.11)  # altimetrenin basamağı
+
+
+def test_height_follows_the_slope_but_not_a_table() -> None:
+    """Zemin azar azar yükselirse tutulan yükseklik de yükselir; drone'un altına masa girince değişmez. Emniyet
+    alçalmaya izin vermezse alçalmaz."""
+    drone, station = FakeDrone(), FakeStation(position=(0.0, 0.0, 0.0))
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    assert drone.last_telemetry is not None
+    level = drone.last_telemetry = replace(drone.last_telemetry, altitude=0.0, tof=1.4)
+    pilot._climb(level, descend=True)
+
+    def over(ground: float, steps: int) -> float:
+        drone.last_telemetry = replace(level, tof=1.4 - ground)
+        for _ in range(steps):
+            pilot._remember()
+        return pilot._level((0.0, 0.0, 0.0))[2]
+
+    over(0.0, 50)
+    assert over(0.75, 100) == 0.0  # masa
+    for k in range(60):  # 1 m'lik yokuş
+        height = over(k / 59, 10)
+    assert height == pytest.approx(1.0 - autopilot.SLOPE_M / 2, abs=0.05)
+    assert over(0.0, 300) == pytest.approx(0.85, abs=0.05)  # bir anda alçalan zemin: drone alçalmaz
+    station.position = (0.0, 0.0, 3.0)
+    assert all(pilot._climb(level, descend=False) == 0.0 for _ in range(20))
+    assert pilot._climb(level, descend=True) == -autopilot.LEVEL_MPS
+
+
+def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Brave en uzağa götüren açıklığı seçer (planner.next_far, dar pay); yüzey turu yapmadan başlangıca döner."""
+    drone = FakeDrone()
+    station = FakeStation(position=(0.0, 0.0, 0.0), link=drone)
+    asked: list[planner.Margins] = []
+    look = planner.Look((0.0, 0.0, 0.0), 0.0, 0.0, 5.0, 1.0, [(0.0, 0.0)], 1)
+    looks = [look, None]
+    grid = SimpleNamespace(cell_of=lambda point: (0, 0))
+    monkeypatch.setattr(planner, "survey", lambda *args, margins, **more: asked.append(margins) or grid)
+    monkeypatch.setattr(planner, "visible", lambda *args: set())
+    monkeypatch.setattr(planner, "unseen", lambda *args: 0.0)
+    monkeypatch.setattr(planner, "next_far", lambda *args, **more: looks.pop(0))
+    monkeypatch.setattr(planner, "route", lambda grid, here, goal: [here])
+    pilot = Autopilot(station, FakeWatch(), drone, duration_s=300.0, mode=autopilot.BRAVE)  # type: ignore[arg-type]
+    monkeypatch.setattr(pilot, "_detail", lambda *args: pytest.fail("brave'de yüzey turu yok"))
+    for sticks in pilot._explore(views(0.0), 300.0):
+        drone.stick(*sticks)
+    assert set(asked) == {planner.BOLD}
+    assert pilot.stops == 2
+    assert pilot._outcome == "bitti: başlangıca dönüldü"
+
+
 def test_go_turns_back_before_a_blocked_road(quick: None) -> None:
     """Yoldaki engel otopilotu hiç gitmeden durdurur ve yeniden planlatır (ilk gerçek uçuşta giderken "dur" gelip
     durunca kalkıyor, drone engele dur-kalk yaklaşıyordu). Engelin dibinden uzaklaşmak serbest."""
@@ -806,6 +877,23 @@ def test_go_turns_back_before_a_blocked_road(quick: None) -> None:
     station.position = (0.0, 0.2, 0.0)  # duvara 0,3 m
     assert pilot._blocked((0.0, 0.2, 0.0), (0.0, 1.0))
     assert not pilot._blocked((0.0, 0.2, 0.0), (0.0, -1.0))
+
+
+def test_almost_there_counts_as_arrived_when_the_rest_is_blocked(quick: None) -> None:
+    """Brave bilinmeyenin dibine gider; son 30 cm'si kapalı çıkıyordu (Replica, 2026-12-20). Bakılacak yer zaten önünde:
+    varılmış sayılır, yol reddedilmez."""
+    station = FakeStation(gap=lambda point: abs(1.3 - point[1]))  # yol 1 m, duvar 1,3 m kuzeyde
+    drone = MovingDrone(station)
+    station.link = drone
+    go = Autopilot(station, FakeWatch(), drone)._go([(0.0, 0.0), (0.0, 1.0)])  # type: ignore[arg-type]
+    arrived = None
+    while arrived is None:
+        try:
+            drone.stick(*next(go))
+        except StopIteration as end:
+            arrived = end.value
+    assert arrived is True
+    assert 1.0 - autopilot.END_M <= drone.north < 1.0
 
 
 def test_retreats_the_way_it_came_when_stopped_by_an_obstacle(quick: None) -> None:

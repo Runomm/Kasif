@@ -182,6 +182,78 @@ def test_the_path_goes_around_a_table_not_over_it() -> None:
     assert over(-1.5, (-2.0, 0.0)) == (True, pytest.approx(0.0, abs=0.2))  # masanın üstünden iner
 
 
+class Gap(World):
+    """İki oda da biliniyor; bölmede yalnız kuzeyin −0,55…0,55'inde geçit var (1,1 m: salondaki geçit 1,07 m)."""
+
+    WALLS = ((-0.1, 0.1, -3.0, -0.55), (-0.1, 0.1, 0.55, 3.0))
+
+    def state(self, points: np.ndarray) -> np.ndarray:
+        e, n = points[:, 0], points[:, 1]
+        out = np.full(len(points), FREE, np.int8)
+        solid = (
+            (np.abs(e) > ROOM[0]) | (np.abs(n) > ROOM[1]) | _inside(e, n, self.WALLS[0]) | _inside(e, n, self.WALLS[1])
+        )
+        out[solid] = OCCUPIED
+        return out
+
+    def clearance(self, points: np.ndarray, shore: bool = True) -> np.ndarray:
+        e, n = points[:, 0], points[:, 1]
+        out = np.minimum(ROOM[0] - np.abs(e), ROOM[1] - np.abs(n))
+        for e0, e1, n0, n1 in self.WALLS:
+            away = np.hypot(np.maximum(np.maximum(e0 - e, e - e1), 0.0), np.maximum(np.maximum(n0 - n, n - n1), 0.0))
+            out = np.minimum(out, away)
+        return np.where(self.state(points) == FREE, out, 0.0)
+
+
+def test_only_brave_goes_through_a_narrow_passage_and_through_its_middle() -> None:
+    """Sahibinin isteği (2026-12-20): 1,07 m'lik geçitten temkinli kipler geçmez, brave ortasından geçer."""
+    world, here, there = Gap(), (-2.0, -2.0), (2.0, 2.0)
+
+    def walk(margins: planner.Margins) -> list[planner.Point]:
+        grid = planner.survey(world.state, world.clearance, (*here, 0.0), margins=margins)
+        return planner.route(grid, here, there)
+
+    assert walk(planner.CAREFUL)[-1][0] < 0.0  # bölmenin berisinde kalır
+    path = walk(planner.BOLD)
+    assert math.dist(path[-1], there) < planner.CELL_M
+    line = np.concatenate([np.linspace(a, b, 50) for a, b in itertools.pairwise(path)])
+    crossing = line[np.abs(line[:, 0]) < 0.3]
+    assert np.abs(crossing[:, 1]).max() < 0.2  # geçidin ortasından
+    open_ = line[np.abs(line[:, 0]) > 1.2]
+    assert world.clearance(np.column_stack([open_, np.zeros(len(open_))])).min() > 0.6  # açıkta duvara sokulmaz
+
+
+class Hall(World):
+    """Doğu-batı uzanan salon: kuzeyi ve güneyi duvar, doğusu (6 m'den sonra) ve batıdaki küçük cep bilinmiyor."""
+
+    def state(self, points: np.ndarray) -> np.ndarray:
+        e, n = points[:, 0], points[:, 1]
+        out = np.full(len(points), FREE, np.int8)
+        out[(e > 6.0) | _inside(e, n, (-4.6, -3.0, 0.4, 2.0))] = UNKNOWN
+        out[(np.abs(n) > 2.0) | (e < -5.0)] = OCCUPIED
+        return out
+
+    def clearance(self, points: np.ndarray, shore: bool = True) -> np.ndarray:
+        away = np.minimum(2.0 - np.abs(points[:, 1]), points[:, 0] + 5.0)
+        return np.where(self.state(points) == FREE, away, 0.0)
+
+
+def test_brave_goes_for_the_opening_farthest_from_the_start() -> None:
+    """Başlangıçtan uzaktaki açıklık, arkada kalan cepten önce gelir; o reddedilirse cebe dönülür; süre gidip dönmeye
+    yetmiyorsa hiçbiri."""
+    world, here, home = Hall(), (2.0, 0.0), (-1.0, 0.0)
+    grid = planner.survey(world.state, world.clearance, (*here, 0.0), margins=planner.BOLD)
+    look = planner.next_far(grid, here, home, 900.0)
+    assert look is not None
+    assert look.position[0] > 5.0
+    assert look.heading == pytest.approx(90.0, abs=30.0)  # salonun doğusuna
+    shut = tuple((float(e), float(n)) for e in (4.5, 5.0, 5.5, 6.0) for n in np.arange(-2.0, 2.1, 0.5))
+    back = planner.next_far(grid, here, home, 900.0, refused=shut)
+    assert back is not None
+    assert back.position[0] < look.position[0]
+    assert planner.next_far(grid, here, home, planner.RESERVE_S) is None
+
+
 def test_a_home_too_close_to_a_wall_does_not_end_the_exploration() -> None:
     """Başlangıcın hücresine ulaşılamıyorsa dönüş ona en yakın güvenli yere sayılır: üç seçici de sürer (gerçek uçuşta
     keşif 790 s kala bitmişti)."""

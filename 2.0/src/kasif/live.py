@@ -98,6 +98,7 @@ class LiveSource:
     ) -> None:
         """key: köprüyle ortak gizli anahtar (config.bridge_key). recorder: köprüden gelen her şeyin yazılacağı kayıt;
         kaynak kapandıktan sonra çağıran kapatır."""
+        self.host = host
         self._address = (host, port)
         self._key = key
         self._retry_s = retry_s

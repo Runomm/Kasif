@@ -163,6 +163,15 @@ def test_position_follows_the_velocity_between_keyframes(flight: recording.Recor
     now = line.status()
     assert now.position == pytest.approx(np.add(before.position, (-0.1, 0.3, 0.0)), abs=0.02)
     assert now.moved_m == pytest.approx(math.hypot(0.3, 0.1), abs=0.02)
+    for k, altitude in enumerate((1.0, 0.9, 0.7), 1):  # DJI dikey hızı 0 söylerken alçalıyor: altimetre bilir
+        moment = line._last_frame_t + 100.0
+        line.push(
+            dataclasses.replace(last, t=moment, index=last.index + 200 + k, velocity=(0.0, 0.0, 0.0), altitude=altitude)
+        )
+        if k == 1:
+            now = line.status()
+    assert now.position is not None
+    assert line.status().position == pytest.approx(np.add(now.position, (0.0, 0.0, -0.3)), abs=1e-6)
 
 
 def test_the_last_frame_knows_what_is_ahead(flight: recording.Recording) -> None:

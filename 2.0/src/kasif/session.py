@@ -34,7 +34,7 @@ import numpy as np
 import numpy.typing as npt
 
 from kasif import calibration, config, live, protocol, recording
-from kasif.autopilot import FULL, Autopilot, Memory
+from kasif.autopilot import BRAVE, CURIOUS, FULL, Autopilot, Memory
 from kasif.engine import Engine
 from kasif.manual import Manual
 from kasif.recorder import Recorder
@@ -54,41 +54,54 @@ ADB_S = 10.0  # adb forward'ın süresi
 WAIT_STEP_S = 0.5  # bağlanmayı beklerken pencerenin kapanıp kapanmadığına bu aralıkla bakılır
 PILOT_MINUTES = 5.0  # pencerede keşfin varsayılan süresi
 PILOT_RANGE = (0.5, 30.0)  # keşfin süresi bu aralıkta, dakika (30 dk'lık uçuş bile uç bir senaryo: sahibinin sözü)
+# Pencerede seçilen kipler ve her birinin ne yaptığı (sahibinin isteği, 2026-12-20: "mod seçimlerimizi daha net ve
+# anlaşılır hale getirmeliyiz"). Keşfin 360 kipi pencerede yok: curious aynı işi daha kısa sürede yapıyor; koşularda var
+MODES = {
+    FULL: ("Yerinde tarama", "Bir yere gitmez: olduğu yerde dört bir yana bakar (~1,5 dk). Süre kullanılmaz."),
+    CURIOUS: (
+        "Curious (ayrıntılı)",
+        "Önce çevresine bakar, sonra haritada eksik kalan her yeri tamamlar. Engele 0,8 m'den fazla yaklaşmaz; süre "
+        "dolarken başladığı yere döner.",
+    ),
+    BRAVE: (
+        "Brave (uzağa)",
+        "Önce çevresine bakar, sonra hep en uzağa götüren açıklığa gider; eksikleri tamamlamaz. 1 m'lik geçitten geçer "
+        "(engele 0,35 m'ye dek): kumanda elinde olsun. Süre dolarken başladığı yere döner.",
+    ),
+}
 
 log = logging.getLogger(__name__)
 
 
 class Pilot:
-    """Pencereden otopilot (yalnız canlıda ve simde; [OTOPILOT](docs/bilesenler/OTOPILOT.md)): bulunduğu yerde
-    tarama ya da kip ve süreyle keşif; bırakır, durumunu söyler. Uçuş kararı pilotundur (AGENTS, "Uçuş"): düğmeye o
+    """Pencereden otopilot (yalnız canlıda ve simde; [OTOPILOT](docs/bilesenler/OTOPILOT.md)): seçilen kiple (MODES)
+    başlar, bırakır, durumunu söyler. Uçuş kararı pilotundur (AGENTS, "Uçuş"): düğmeye o
     basar; kumandanın çubuğuna ya da klavyenin bir uçuş tuşuna dokununca ya da "Bırak"a basınca otopilot bırakır."""
 
     def __init__(self, line: Station, watch: Watch, link: live.LiveSource, journal: Path | None = None) -> None:
         self.station, self.watch, self.link, self.journal = line, watch, link, journal
         self.current: Autopilot | None = None
-        self._memory: tuple[int, Memory] = (0, Memory())  # keşfin hafızası ve hangi haritanın (Status.restarts)
+        self._memory: tuple[object, Memory] = (None, Memory())  # keşfin hafızası; hangi haritanın ve kipin
 
     @property
     def flying(self) -> bool:
         return self.current is not None and not self.current.done.is_set()
 
-    def scan(self) -> str:
-        """Bulunduğu yerde bir 360 tarama."""
-        return self._launch(None, FULL) or "Tarama başladı: bulunduğu yerde 360."
-
-    def explore(self, mode: str, minutes: float) -> str:
-        """Kip ve süreyle keşif; sonucu bir cümleyle söyler."""
+    def launch(self, mode: str, minutes: float) -> str:
+        """Seçilen kiple (MODES) başlatır; sonucu bir cümleyle söyler. Yerinde taramada süre kullanılmaz."""
         low, high = PILOT_RANGE
+        if mode == FULL:
+            return self._launch(None, FULL) or "Yerinde tarama başladı."
         if not low <= minutes <= high:
             return f"Süre {low:g}–{high:g} dakika olmalı."
-        return self._launch(minutes * 60.0, mode) or f"Keşif başladı: {mode} kipi, {minutes:g} dakika."
+        return self._launch(minutes * 60.0, mode) or f"Keşif başladı: {MODES[mode][0]}, {minutes:g} dakika."
 
     def _launch(self, duration_s: float | None, mode: str) -> str | None:
         if self.flying:
             return "Otopilot zaten uçuyor."
         self.station.set_mapping(True)  # otopilot haritalamak için uçar
-        number, (last, memory) = self.station.status().restarts, self._memory
-        if number != last:  # yeni harita: eski hücrelerin ve yerlerin anlamı kalmadı
+        number, (last, memory) = (self.station.status().restarts, mode), self._memory
+        if number != last:  # yeni harita: eski hücrelerin ve yerlerin anlamı kalmadı; yeni kip: yeniden baksın
             memory = Memory()
         elif self.current is None or not self.current.cut:  # yalnız bağlantının kestiği keşif eski başlangıcına döner
             memory.home = None
