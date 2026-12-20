@@ -158,6 +158,13 @@ class ProtocolTest {
     }
 
     @Test
+    fun batteryIsWrittenForThePilot() {
+        assertEquals("Drone pili %53  ~13 dk", Protocol.batteryText(53, 801))
+        assertEquals("Drone pili %98", Protocol.batteryText(98, 0))      // yerdeyken DJI süre vermiyor
+        assertEquals("Drone pili —", Protocol.batteryText(null, 801))    // drone bağlı değil: eski süre de yazılmaz
+    }
+
+    @Test
     fun linesAreReadWithALimit() {
         val input = ByteArrayInputStream("{\"a\":1}\n\nşey".toByteArray(Charsets.UTF_8))
         assertEquals("{\"a\":1}", Protocol.readLine(input))

@@ -27,7 +27,8 @@ android {
         versionName '3.0.3' // sözleşme 2: kimlik doğrulama, sıra numarası; 2.0.1: değerlerin anı (K1); 3: her mesaj imzalı;
         // 3.0.1: USB'den (adb forward) bağlantı da kabul (G1; sahibinin kararı, 2026-12-17)
         // 3.0.2: pilot kumandanın çubuğunu itince sanal çubuğu köprü kendisi bırakır (2026-12-18)
-        // 3.0.3: kısa ağ kopmasında sanal çubuk açık kalır (10 s), yavaş ağda kontrol görüntüyü beklemez (2026-12-20)
+        // 3.0.3: kısa ağ kopmasında sanal çubuk açık kalır (10 s), yavaş ağda kontrol görüntüyü beklemez; ekranda
+        // drone'un pili büyük yazıyla (2026-12-20)
         manifestPlaceholders['API_KEY'] = djiApiKey
         buildConfigField 'String', 'MSDK_VERSION', "\"${msdkVersion}\""
         buildConfigField 'String', 'DRONE_ID', '"mini3-01"'

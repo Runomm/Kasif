@@ -74,6 +74,15 @@ object Protocol {
     /** Pilot kumandanın bir çubuğunu itti mi? Değerler −1…1; henüz hiç gelmemiş çubuk (null) itilmemiş sayılır. */
     fun touched(sticks: List<Double?>): Boolean = sticks.any { it != null && abs(it) > PILOT_STICK }
 
+    const val BATTERY_LOW = 30    // drone'un pili bunun altında turuncu ...
+    const val BATTERY_EMPTY = 20  // ... bunun altında kırmızı yazılır
+
+    /** Ekranın köşesindeki büyük yazı: drone'un kalan pili ve DJI'ın tahmin ettiği uçuş süresi (sahibinin isteği, 2026-12-20). */
+    fun batteryText(percent: Int?, remainingS: Int?): String {
+        val minutes = remainingS?.takeIf { percent != null && it > 0 }?.let { "  ~${it / 60} dk" } ?: ""
+        return "Drone pili ${percent?.let { "%$it" } ?: "—"}$minutes"
+    }
+
     /**
      * Big-endian 32 bayt: imza, kodek, bayraklar, sıra numarası, genişlik, yükseklik, t_bridge, pts, uzunluk.
      * Sıra numarası köprünün DJI'dan aldığı her karede bir artar ve 65 536'da başa döner. Köprünün attığı kareler

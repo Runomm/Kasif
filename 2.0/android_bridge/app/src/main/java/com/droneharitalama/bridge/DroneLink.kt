@@ -447,6 +447,10 @@ object DroneLink {
         put("hms", hmsJson(healthInfos))
     }
 
+    /** Drone'un kalan pili (%) ve DJI'ın tahmin ettiği kalan uçuş süresi (s); bilinmiyorsa null. */
+    fun batteryLeft(): Pair<Int?, Int?> =
+        (if (productConnected) battery else null) to (shown["lowbat"] as? LowBatteryRTHInfo)?.remainingFlightTime
+
     fun statusText(): String {
         val a = attitude?.value
         val v = velocity

@@ -2,6 +2,7 @@ package com.droneharitalama.bridge
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -25,10 +26,12 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
+    private lateinit var battery: TextView
 
     private val refresh = object : Runnable {
         override fun run() {
             status.text = buildStatus()
+            showBattery()
             handler.postDelayed(this, 500)
         }
     }
@@ -37,6 +40,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         status = findViewById(R.id.status)
+        battery = findViewById(R.id.battery)
 
         findViewById<Button>(R.id.btnRelease).setOnClickListener {
             DroneLink.releaseControl("telefondaki buton")
@@ -70,6 +74,17 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         handler.removeCallbacks(refresh)
         super.onPause()
+    }
+
+    private fun showBattery() {
+        val (percent, seconds) = DroneLink.batteryLeft()
+        battery.text = Protocol.batteryText(percent, seconds)
+        battery.setTextColor(when {
+            percent == null -> Color.LTGRAY
+            percent <= Protocol.BATTERY_EMPTY -> Color.rgb(255, 82, 82)
+            percent <= Protocol.BATTERY_LOW -> Color.rgb(255, 171, 64)
+            else -> Color.WHITE
+        })
     }
 
     private fun localIps(): List<String> = runCatching {
