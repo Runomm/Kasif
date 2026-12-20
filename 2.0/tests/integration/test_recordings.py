@@ -61,4 +61,9 @@ def test_every_packet_is_a_whole_frame_and_none_is_lost(recordings: list[recordi
         ],
         "20261202_195329_024": [("1346 ms boşluk ve ardından I-kare değil", 13)],
         "20261218_220456_970": [("3992 ms boşluk ve ardından I-kare değil", 6)],  # ilk gerçek otonom uçuş
+        # ikinci akşam: telefonla bağlantının koptuğu yerler (docs/raporlar/UCUS_20261219.md)
+        "20261219_220423_939": [
+            ("3929 ms boşluk ve ardından I-kare değil", 15),
+            ("1400 ms boşluk ve ardından I-kare değil", 25),
+        ],
     }

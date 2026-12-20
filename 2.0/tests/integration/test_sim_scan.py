@@ -64,7 +64,7 @@ def test_exploration_returns_home_when_no_stop_fits_the_time(tmp_path: Path, two
     journal = (tmp_path / "otopilot.jsonl").read_text(encoding="utf-8").splitlines()
     events = [json.loads(line)["event"] for line in journal]
     assert "durak" not in events
-    assert set(events[events.index("tarama") :]) <= {"tarama", "bakış", "yüzey", "dönüş", "son"}
+    assert set(events[events.index("tarama") :]) <= {"tarama", "bakış", "bakılmış yer", "yüzey", "dönüş", "son"}
     assert events[-2:] == ["dönüş", "son"]
 
 

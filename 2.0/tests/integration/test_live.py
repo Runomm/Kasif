@@ -420,6 +420,18 @@ def test_the_stick_is_sent_in_the_ruler_of_dji(tmp_path, encode_h264, recording_
     assert (sent["up"], sent["yaw_rate"]) == (0.3, 20.0)
 
 
+def test_the_last_command_is_sent_before_closing(tmp_path, encode_h264, recording_maker) -> None:
+    """Kapanmadan hemen önce verilen komut (sanal çubuğu kapat) yollanır. Köprü 3.0.3 çubuğu 10 s açık tuttuğu için
+    yollanamayan komut drone'u o kadar süre programın elinde bırakırdı."""
+    rec = recording.load(recording_maker(tmp_path, encode_h264(300)))
+    with FakeBridge(rec) as bridge:
+        for count in range(1, 6):
+            with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+                assert source.wait_connected(5.0)
+                source.command("vs_disable", {})
+            wait_for(lambda count=count: len(bridge.commands) == count)
+
+
 def test_commands_left_from_an_old_connection_are_dropped() -> None:
     """Köprü yokken komut yollanmaz. Kuyrukta kalmış eski bir komut, yeni bir bağlantı denenmeden önce atılır: sonradan
     beklenmedik bir anda gitmesin."""

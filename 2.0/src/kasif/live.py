@@ -209,11 +209,8 @@ class LiveSource:
                     if channel is not None and time.monotonic() >= next_ping:  # bekçi için "buradayım", saat sorusu
                         sock.sendall(channel.seal(protocol.ping(seq, now_ms())))
                         seq, next_ping = seq + 1, time.monotonic() + protocol.PING_PERIOD_MS / 1000
-                    while channel is not None and not self._outgoing.empty():  # komutlar: yalnız bu iş parçacığı yazar
-                        line = self._outgoing.get_nowait()
-                        sock.sendall(channel.seal(line))
-                        if self._recorder is not None:  # imzasız hâli: kayda anahtarla ilgili bir şey girmez
-                            self._recorder.sent(line, now_ms())
+                    if channel is not None:
+                        self._send_waiting(sock, channel)
                     try:
                         data = sock.recv(65536)
                     except TimeoutError:
@@ -240,11 +237,21 @@ class LiveSource:
                             video.start()
                             self.trouble = None
                             self._authenticated.set()
+                if channel is not None:  # kapanırken verilen son komut da gitsin: sanal çubuğu kapat
+                    self._send_waiting(sock, channel)
             finally:
                 self._authenticated.clear()
                 stop.set()
                 if video is not None:
                     video.join()
+
+    def _send_waiting(self, sock: socket.socket, channel: protocol.Channel) -> None:
+        """Sıradaki komutları yollar; sokete yalnız kontrol iş parçacığı yazar."""
+        while not self._outgoing.empty():
+            line = self._outgoing.get_nowait()
+            sock.sendall(channel.seal(line))
+            if self._recorder is not None:  # imzasız hâli: kayda anahtarla ilgili bir şey girmez
+                self._recorder.sent(line, now_ms())
 
     def _greet(self, sock: socket.socket, handshake: protocol.Handshake, line: bytes, received: float) -> int | None:
         """El sıkışma satırı: köprünün sorusu, günlük satırı ("meşgul", "kimlik doğrulanamadı") ya da hello. Hello'yu
