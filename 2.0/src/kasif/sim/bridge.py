@@ -34,7 +34,8 @@ TELEMETRY_HZ = 10  # DJI'ın telemetrisi
 SIZE = (1280, 720)  # Mini 3'ün yayını
 CAMERA = np.array([[962.962, 0.0, 642.418], [0.0, 961.113, 370.713], [0.0, 0.0, 1.0]])  # kalibrasyon/mini3-01
 DRONE_RADIUS_M = 0.15  # yüzeye bundan yaklaşan drone çarpmış sayılır
-LIFT_M = 0.001  # kalkışta ve inişte gövde alttaki yüzeyin DRONE_RADIUS_M'den bu kadar üstünde denetlenir
+LIFT_M = 0.03  # kalkışta ve inişte gövde alttaki yüzeyin DRONE_RADIUS_M'den bu kadar üstünde denetlenir: 30°'ye dek
+# yokuşta zemin yandan çarpma sayılmasın (bahçede drone hiç kalkamıyordu, 2026-12-20)
 RELEASE_S = 10.0  # yer istasyonu koptuktan bu kadar sonra sanal çubuk bırakılır (köprünün bekçisi, Protocol.kt)
 # nogps_lock etkisiz (sanal drone kilitsiz kalkar); pilot iç mekân kalkışının sırasına simde de alışsın diye var
 COMMANDS = frozenset({"gimbal", "stop", "vs_enable", "vs_disable", "takeoff", "land", "land_confirm", "nogps_lock"})
@@ -166,7 +167,7 @@ class SimBridge(BridgeServer):
         probe = drone.position
         if drone.climb_to is not None:
             below = self.scene.below(probe)
-            if below is not None and below < DRONE_RADIUS_M:
+            if below is not None and below < DRONE_RADIUS_M + LIFT_M:
                 probe = probe - np.array([0.0, 0.0, DRONE_RADIUS_M - below + LIFT_M])  # KDA: yukarı eksi
         return self.scene.clearance(probe) < DRONE_RADIUS_M
 

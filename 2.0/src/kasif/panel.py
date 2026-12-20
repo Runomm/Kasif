@@ -550,7 +550,7 @@ def _pilot_rows(
     row.pack(fill="x", padx=10, pady=(0, 4))
     flight.pack(fill="x", padx=10)
     said = tk.Label(row, anchor="w")
-    does = tk.Label(root, anchor="w", justify="left", fg="#37474f")
+    does = tk.Label(root, anchor="w", justify="left", fg="#37474f", wraplength=PREVIEW[0] + MAP_SIZE[0])
     does.pack(fill="x", padx=10, pady=(0, 4))
     mode = tk.StringVar(value=FULL)
     minutes = tk.StringVar(value=f"{PILOT_MINUTES:g}")

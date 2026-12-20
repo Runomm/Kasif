@@ -190,6 +190,16 @@ doğrulandı (SHA-256'nın başı):
     Nested düz bakışta düzeldi (avlu 0,63 → 0,77), aşağı bakışta bozuldu (0,77 → 0,55); eklenmedi.
   - Seçilmeyen: Korint'teki Peirene çeşmesi (Zenodo 10325487, 81 MB, lidarla ölçülmüş; dosyası duruyor): en güzel dokulu
     sahne, ama zemini 1 m'lik basamaklı; 1,4 m'de uçan drone'a gidecek yer kalmıyor.
+- Dış mekânda ilk uçuşlar (2026-12-20):
+
+  | Brave, gerçek bir yerin sahnesinde | Algı | Süre | En uzak | Yol | Çarpma | Sonu |
+  |---|---|---|---|---|---|---|
+  | Altburg köyü | İdeal | 4 dk | 7,8 m | 15,6 m | 0 | Başlangıca döndü |
+  | Mannheim avlusu | İdeal | 4 dk | 7,8 m | 15,3 m | 0 | Başlangıca döndü |
+  | Londra bahçesi | **Gerçek motor** | 5 dk | 9,6 m | 18,0 m | 0 | Başlangıcın 5,0 m yakınında bitti |
+  | Şato (oda), brave / curious | İdeal | 5 dk | 8,3 / 7,1 m | 25,7 / 20,3 m | 0 / 0 | Başlangıca döndü |
+
+  Gerçek motorla harita kayıyor (yer hatası ortanca 1,6 m): DURUM, "Gündüz çalışması (2026-12-20)".
 - Yeni oda eklemek: `ROOMS`'a bir satır. Dosyanın yukarısı z ise `MeshScene.load(..., z_up=True)`, birimi metre değilse
   `scale=...`. Önce `gercekcilik.py` ile Nested'in oranına bak: 0,8'in çok altındaysa ölçek ya da sahne yanlıştır.
 

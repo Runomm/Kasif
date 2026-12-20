@@ -151,6 +151,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-19 öğleden sonra | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `96d5c69`; sonrası (gerçekçi odalar, belgeler) dalda commit'li | "Sahibin kararını bekleyenler" 4, 6, 8; ikinci uçuş; pazartesi sunumu |
 | 2026-12-19 akşam | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `a8a9ef6`; akşamın işi dalda commit'li (son commit: git log) | Birleştirme onayı; ikinci uçuş; pazartesi sunumu |
 | 2026-12-20 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `origin/main` = `a8a9ef6`; iki akşamın işi dalda commit'li (son commit: git log) | "Gece çalışması (2026-12-20)"in sabah soruları; köprü 3.0.3; üçüncü uçuş; pazartesi sunumu |
+| 2026-12-20 akşamüstü | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `a8a9ef6`; iki akşamın ve bugünün işi dalda commit'li (son commit: git log) | Birleştirme onayı; köprü 3.0.3'ün kurulumu; üçüncü uçuş (UCUS_PLANI); dışarıda harita kayması; pazartesi sunumu |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -1532,7 +1533,19 @@ yazıyor: gök artık sonsuz ([MOTOR](bilesenler/MOTOR.md)); (2) yukarı bakış
 yukarı bakılmıyor; (3) o zaman drone'un hemen üstü görülmemiş kalıyor: taramadan sonra 0,3 m alçalıyor
 ([OTOPILOT](bilesenler/OTOPILOT.md), "Açık alan").
 
-DIS_SONUC
+| Brave, gerçek bir yerin sahnesinde | Algı | Süre | En uzak | Yol | Çarpma | Sonu |
+|---|---|---|---|---|---|---|
+| Altburg köyü | İdeal | 4 dk | 7,8 m | 15,6 m | 0 | Başlangıca döndü |
+| Mannheim avlusu | İdeal | 4 dk | 7,8 m | 15,3 m | 0 | Başlangıca döndü |
+| Londra bahçesi | **Gerçek motor** | 5 dk | 9,6 m | 18,0 m | 0 | Başlangıcın 5,0 m yakınında bitti |
+| Şato (oda), brave / curious | İdeal | 5 dk | 8,3 / 7,1 m | 25,7 / 20,3 m | 0 / 0 | Başlangıca döndü |
+
+**Açık sorun: dışarıda gerçek motorla harita kayıyor.** Bahçede yer hatası ortanca 1,6 m (şatoda 5–15 cm), haritanın
+gerçek yüzeye uzaklığı ortanca 33 cm. Uçuş bundan etkilenmedi (yükseklik artık haritaya bakmıyor, çarpma yok) ama harita
+kaba. Olası nedenler: sahnenin dokusu bulanık; düz bakışta Nested uzaklığı %25–35 kısa görüyor. Öneri: açık alanda GPS
+konumunu poz grafiğine çapa yapmak; önce 4 Aralık'ın gerçek dış uçuşunda (D) ölçülür.
+
+**Sınama:** SINAMA_SONUC
 
 ## Gece çalışması (2026-12-20)
 
@@ -2738,3 +2751,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-19 öğleden sonra | Claude (Opus 5.5), aynı oturum | Sahibinin sabah kararlarıyla: gecenin işi `main`'e ve GitHub'a (`96d5c69`); köprü 3.0.2 telefona kuruldu, yanlış anahtarın reddi gerçek telefonda ilk kez sınandı (8/8). Dört yapay oda kaldırıldı (`kasif.sim.homes`, `kasif.sim.textures`); Replica'nın ikinci yerleşimi ve şato salonu (gerçek tarama; dosyanın 1,6 katlık ölçek hatasını Nested yakaladı) eklendi; oda planı süslü tavanda ve oynak zeminde de okunuyor. Nested'le şatoda keşif: 7 durak, 23 m, çarpma yok, başlangıca döndü. Sahibinin sorularına ölçümler: doluluk payının emniyete etkisi, hızın etkisi, ağ güvenliği (DOLULUK, OTOPILOT, KOPRU). İndirme: 106 MB (44 MB'ı kalıyor; işe yaramayan üç sahne silindi). Betikler ve günlükler `data\araclar\oda_hiz_20261219\`. Tam kapı 781/781, kapsam %96. |
 | 2026-12-19 akşam | Claude (Opus 5.5), aynı oturum | Sahibinin şato denemesindeki üç sorun çözüldü (3B çizim ayrı süreçte, refleks, yeri şüpheliyken gitmeme, yüzey turu). Sahte engelin asıl nedeni (karelerin ölçek farkı) bulundu: ölçek grafiği ve ince ön bant; pay eğrileri ve tatlı nokta grafiği. Döngü araması çizimden sonraya alındı. Yanlış döngü (iki eş pencere) yakalandı ve denetim eklendi. Görsel odometri denendi (eklenmedi), şatonun Gaussian splat'i çıkarıldı (28,0 dB), dün geceki uçuş üç kodla yeniden ölçüldü. Tam kapı 799/799 (biri uyarlanıp tek başına yinelendi), kapsam %96. |
 | 2026-12-20 gece | Claude (Opus 5.5), aynı oturum | 19 Aralık akşamının dört gerçek uçuşu incelendi ([UCUS_20261219](raporlar/UCUS_20261219.md)): DJI hızının eksik okunması (`kasif.motion`), yol noktasına geri dönme, kopan bağlantı (köprü 3.0.3 derlendi, kurulmadı), baştan tarama, erken biten keşif, masa kenarında hızlanma ve silinen haritalar bulundu ve düzeltildi. Görsel odometri yeni kayıtta ölçüldü, eklenmedi. Sanal drone gerçek DJI'ın hız huylarını aldı. Betikler `data\araclar\ucus_20261219\`. Hepsi dalda; `main`, GitHub ve telefon değişmedi; indirme yok. |
+| 2026-12-20 akşamüstü | Claude (Opus 5.5), aynı oturum | Sahibi uçarken gördüklerini yazdı. Kendiliğinden alçalma bulundu (DJI masa kenarında iniyor; ilk raporda yanlış okunmuştu), yükseklik denetimi yazıldı. Brave kipi, pencerenin sadeleşen kipleri, köprüde pil ekranı, dönüş yolunun yeniden planlanması. Zenodo'dan dört tarama indirildi (371 MB, onaylı), üçü sahne oldu; gök, yukarı bakış ve üst bant tuzakları bulundu ve kapatıldı. Dışarıda gerçek motorla harita kayması açık kaldı. |

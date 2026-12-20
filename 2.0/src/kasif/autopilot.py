@@ -607,9 +607,10 @@ class Autopilot:
         self._note("alçalıyor", by=planner.BAND_M)
         self.state = "gördüğü yüksekliğe iniyor"
         end = time.monotonic() + 2.0 * planner.BAND_M / LEVEL_MPS + AIM_S
-        while self._base + self._rise - self._above() < -2 * LEVEL_TOL_M and time.monotonic() < end:
+        while self._base + self._rise - self._above() < -LEVEL_TOL_M and time.monotonic() < end:
             yield HOLD
-        yield from self._fresh()  # yeni yüksekliğin kör cebi haritaya girsin
+        yield from self._look()  # dursun; sonra yeni yüksekliğin kör cebi haritaya girsin. İnerken alınan kare yarı
+        yield from self._fresh()  # yolda kalıyor, plan yüksekliğinin altı görülmemiş çıkıyordu (köy, 2026-12-20)
 
     def _survey(self, here: tuple[float, float, float], home: tuple[float, float, float]) -> planner.Grid:
         """Haritanın uçuş yüksekliğindeki kesiti, kipin paylarıyla; başlangıcı da kapsar."""

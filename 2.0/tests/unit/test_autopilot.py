@@ -819,7 +819,8 @@ def test_outdoors_it_goes_down_to_the_height_it_has_seen(quick: None, seen: bool
         drone.last_telemetry = replace(drone.last_telemetry, altitude=height)
     assert pilot._base == (-planner.BAND_M if drop else 0.0)
     assert (height < -0.1) is drop
-    assert station.requests == int(drop)  # yeni yüksekliğin karesi
+    assert station.requests >= int(drop)  # yeni yüksekliğin karesi
+    assert drop or station.requests == 0
 
 
 def held(
