@@ -108,6 +108,7 @@ object BridgeServer {
         var claimed = false
         try {
             sock.tcpNoDelay = true
+            sock.trafficClass = Protocol.CONTROL_TRAFFIC_CLASS
             sock.soTimeout = Protocol.AUTH_TIMEOUT_MS
             val input = BufferedInputStream(sock.getInputStream())
             val output = sock.getOutputStream()

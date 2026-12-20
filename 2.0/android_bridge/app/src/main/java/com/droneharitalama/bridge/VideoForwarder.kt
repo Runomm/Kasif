@@ -110,6 +110,7 @@ object VideoForwarder {
                 clientAddress = sock.remoteSocketAddress.toString()
                 Log.i(TAG, "video istemcisi: $clientAddress")
                 sock.tcpNoDelay = true
+                sock.sendBufferSize = Protocol.VIDEO_BUFFER_BYTES
                 val out = BufferedOutputStream(sock.getOutputStream(), 256 * 1024)
                 // Yer istasyonu 9000'den koparsa video da biter
                 while (client === c && BridgeServer.clientInet == sock.inetAddress && BridgeServer.session === session) {

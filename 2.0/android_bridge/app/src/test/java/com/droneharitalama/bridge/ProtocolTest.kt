@@ -35,8 +35,10 @@ class ProtocolTest {
         assertEquals(Watchdog.HOVER, Protocol.watchdog(now = 10_000, lastStickAt = 9_400, clientConnected = true, clientGoneAt = 0))
         // yer istasyonu az önce koptu -> henüz bırakma, hover
         assertEquals(Watchdog.HOVER, Protocol.watchdog(now = 10_000, lastStickAt = 9_000, clientConnected = false, clientGoneAt = 9_500))
-        // yer istasyonu 1 s'den uzun süredir yok -> kontrol pilota
-        assertEquals(Watchdog.RELEASE, Protocol.watchdog(now = 10_000, lastStickAt = 8_000, clientConnected = false, clientGoneAt = 8_900))
+        // kısa kopma (5 s) -> hâlâ hover: ağ dönünce keşif sürer
+        assertEquals(Watchdog.HOVER, Protocol.watchdog(now = 20_000, lastStickAt = 14_000, clientConnected = false, clientGoneAt = 15_000))
+        // yer istasyonu 10 s'den uzun süredir yok -> kontrol pilota
+        assertEquals(Watchdog.RELEASE, Protocol.watchdog(now = 20_000, lastStickAt = 8_000, clientConnected = false, clientGoneAt = 9_900))
     }
 
     @Test

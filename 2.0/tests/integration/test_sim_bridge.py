@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -14,11 +15,14 @@ import pytest
 
 from kasif import calibration
 from kasif.live import LiveSource
+from kasif.sim import bridge as bridge_module
 from kasif.sim.bridge import CAMERA, SimBridge
 from kasif.sim.drone import PARKED_M, TAKEOFF_M
 from kasif.sim.scene import MeshScene
 
 START = np.array([0.0, 0.0, -1.2])  # KDA: kutu odanın ortası, yerden 1,2 m
+KOTLIN = "android_bridge/app/src/main/java/com/droneharitalama/bridge"
+PROTOCOL_KT = Path(__file__).resolve().parents[2] / KOTLIN / "Protocol.kt"
 
 
 def wait_for(condition: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -109,7 +113,31 @@ def test_a_frozen_program_does_not_throw_the_drone_forward(room: MeshScene) -> N
         assert float(np.linalg.norm(bridge.drone.position - before)) < 0.6  # 0,5 s borç + 0,5 s uçuş: ~0,4 m
 
 
-def test_watchdog_releases_the_virtual_stick_when_the_station_is_gone(room: MeshScene) -> None:
+def test_a_short_drop_keeps_the_virtual_stick(room: MeshScene) -> None:
+    """Ağ kısa süre kopunca drone havada durur, sanal çubuk açık kalır: yeniden bağlanan istasyon kaldığı yerden sürer.
+    Süre köprününkiyle aynı (Protocol.kt); 1 s iken 19 Aralık'ın uçuşlarında otopilot sekiz kez bitmişti."""
+    found = re.search(r"RELEASE_TIMEOUT_MS = (\d+)L", PROTOCOL_KT.read_text(encoding="utf-8"))
+    assert found is not None
+    assert int(found.group(1)) == 1000.0 * bridge_module.RELEASE_S
+    with SimBridge(room, START) as bridge:
+        with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+            assert source.wait_connected(5.0)
+            source.command("vs_enable", {})
+            wait_for(lambda: bridge.drone.virtual_stick)
+            fly(source, (0.3, 0.0, 0.0, 0.0), 0.5)
+        time.sleep(1.5)  # kopuk
+        assert float(np.linalg.norm(bridge.drone.velocity)) < 0.02
+        with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
+            assert source.wait_connected(5.0)
+            before = bridge.drone.position.copy()
+            fly(source, (0.3, 0.0, 0.0, 0.0), 1.0)  # yeniden açmadan
+            assert float(np.linalg.norm(bridge.drone.position - before)) > 0.1
+
+
+def test_watchdog_releases_the_virtual_stick_when_the_station_is_gone(
+    room: MeshScene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bridge_module, "RELEASE_S", 1.0)
     with SimBridge(room, START) as bridge:
         with LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source:
             assert source.wait_connected(5.0)

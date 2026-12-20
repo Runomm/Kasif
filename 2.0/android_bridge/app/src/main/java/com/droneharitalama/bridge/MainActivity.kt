@@ -2,6 +2,8 @@ package com.droneharitalama.bridge
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -76,11 +78,17 @@ class MainActivity : AppCompatActivity() {
             .flatMap { nif -> nif.inetAddresses.toList().filterIsInstance<Inet4Address>().map { "${it.hostAddress} (${nif.name})" } }
     }.getOrDefault(emptyList())
 
+    /** Telefonun kendisi bir Wi-Fi ağına (istemci olarak) bağlı mı; hotspot vermek bunu değiştirmez. */
+    private fun onWifi(): Boolean = getSystemService(ConnectivityManager::class.java).let { manager ->
+        manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+
     private fun buildStatus(): String = buildString {
         if (BridgeServer.keyMissing) appendLine("ANAHTAR YOK: local.properties'e BRIDGE_KEY yazılıp yeniden derlenmeli")
         appendLine("TELEFON IP (yer istasyonuna verilecek adres):")
         localIps().ifEmpty { listOf("ağ yok") }.forEach { appendLine("  $it") }
-        appendLine("kontrol :${Protocol.CONTROL_PORT}  video :${Protocol.VIDEO_PORT}  sözleşme ${Protocol.VERSION}")
+        appendLine("köprü ${BuildConfig.VERSION_NAME}  sözleşme ${Protocol.VERSION}  kontrol :${Protocol.CONTROL_PORT}  video :${Protocol.VIDEO_PORT}")
+        if (onWifi()) appendLine("UYARI: telefon bir Wi-Fi ağına bağlı. Uçarken kapat: hotspot onunla aynı kanalı paylaşır, düşebilir.")
         appendLine()
         appendLine("yer istasyonu: ${BridgeServer.clientAddress ?: "bağlı değil"}  (${BridgeServer.messagesIn} mesaj, ${BridgeServer.badLines} atlanan, ${BridgeServer.badSignatures} imzasız)")
         appendLine("video: ${VideoForwarder.clientAddress ?: "bağlı değil"}  ${VideoForwarder.packetsSent} paket, ${VideoForwarder.dropped} taşma")

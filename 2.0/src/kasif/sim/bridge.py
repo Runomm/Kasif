@@ -35,7 +35,7 @@ SIZE = (1280, 720)  # Mini 3'ün yayını
 CAMERA = np.array([[962.962, 0.0, 642.418], [0.0, 961.113, 370.713], [0.0, 0.0, 1.0]])  # kalibrasyon/mini3-01
 DRONE_RADIUS_M = 0.15  # yüzeye bundan yaklaşan drone çarpmış sayılır
 LIFT_M = 0.001  # kalkışta ve inişte gövde alttaki yüzeyin DRONE_RADIUS_M'den bu kadar üstünde denetlenir
-RELEASE_S = 1.0  # yer istasyonu koptuktan bu kadar sonra sanal çubuk bırakılır (köprünün bekçisi)
+RELEASE_S = 10.0  # yer istasyonu koptuktan bu kadar sonra sanal çubuk bırakılır (köprünün bekçisi, Protocol.kt)
 # nogps_lock etkisiz (sanal drone kilitsiz kalkar); pilot iç mekân kalkışının sırasına simde de alışsın diye var
 COMMANDS = frozenset({"gimbal", "stop", "vs_enable", "vs_disable", "takeoff", "land", "land_confirm", "nogps_lock"})
 
@@ -180,7 +180,8 @@ class SimBridge(BridgeServer):
         return np.asarray(cv2.resize(image, self._size, interpolation=cv2.INTER_LINEAR), np.uint8)
 
     def _watchdog(self, now: float) -> None:
-        """Köprünün bekçisi: yer istasyonu 1 s'den uzun yoksa sanal çubuk bırakılır, drone havada durur."""
+        """Köprünün bekçisi: yer istasyonu RELEASE_S'den uzun yoksa sanal çubuk bırakılır; drone çubuksuz kalınca
+        zaten durmuştur (STICK_TIMEOUT_S)."""
         if self.connected:
             self._gone_at = None
         elif self._gone_at is None:

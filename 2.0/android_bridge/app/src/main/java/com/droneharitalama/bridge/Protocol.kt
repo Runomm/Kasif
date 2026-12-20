@@ -24,11 +24,17 @@ object Protocol {
     const val TELEMETRY_PERIOD_MS = 100L   // 10 Hz
     const val STICK_PERIOD_MS = 50L        // 20 Hz (DJI önerisi 5–25 Hz)
     const val STICK_TIMEOUT_MS = 500L      // stick gelmezse hover
-    const val RELEASE_TIMEOUT_MS = 1000L   // yer istasyonu koptuktan sonra Virtual Stick kapanır
+    const val RELEASE_TIMEOUT_MS = 10000L  // yer istasyonu kopunca Virtual Stick bu kadar sonra kapanır; drone 0,5 s'de
+                                           // havada durmuştur, çubuğa dokunan pilot beklemeden devralır. 1 s iken kısa
+                                           // ağ kopmaları keşfi bitiriyordu (2026-12-19)
     const val CLIENT_SILENCE_MS = 1500     // bu süre mesaj gelmezse yer istasyonu kopmuş sayılır (PC 500 ms'de bir ping atar)
     const val AUTH_TIMEOUT_MS = 2000       // PC bu sürede kimliğini kanıtlamazsa bağlantı kapanır
     const val MAX_LINE_BYTES = 65536       // 64 KB; daha uzun satır bozuk sayılır, bağlantı kapanır (K8)
     const val VIDEO_QUEUE_FRAMES = 15      // ~0,5 s; ağ yavaşlarsa kareler bundan fazla bayatlamasın (K3)
+    const val VIDEO_BUFFER_BYTES = 65536   // soketin yollama tamponu: ~0,15 s'lik görüntü. Sistemin seçtiği megabaytlık
+                                           // tampon yavaş ağda saniyelerce bayat görüntü biriktiriyor, telemetri ve
+                                           // çubuk onun arkasında bekliyordu (gidiş-dönüş 2,6 s; 2026-12-19)
+    const val CONTROL_TRAFFIC_CLASS = 0xB8 // kontrol satırları Wi-Fi'da görüntünün önüne geçsin (DSCP EF)
     const val KEY_BYTES = 32               // ortak gizli anahtar
     const val NONCE_BYTES = 16             // her bağlantıda yeni, rastgele soru
     const val TAG_BYTES = 16               // imzanın (HMAC-SHA256) kısaltılmış boyu: 128 bit

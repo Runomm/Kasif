@@ -88,9 +88,21 @@ Benzetme: köprünün kapısında iki şey ayrı. **Kilit** (anahtar) komutları
 - Telefon kurum ağına bağlıyken dizüstüye hotspot verince görüntü ve komut yalnız telefonla dizüstü arasında gider; kurum
   ağından yalnız internet geçer.
 - O sırada köprünün kapısı kurum ağından da görünebilir (bütün arayüzler dinlenir). Bağlanan anahtarı bilmeden 2 s'de
-  kapatılır. Yapabileceği en kötü şey kapıyı bağlantı yağmuruna tutmaktır: istasyon koparsa drone olduğu yerde durur, 1 s
-  sonra kontrol kumandaya geçer (aşağıda, "Emniyet").
-- Drone ile kumanda arasındaki radyo DJI'ındır, Wi-Fi'dan bağımsızdır.
+  kapatılır. Yapabileceği en kötü şey kapıyı bağlantı yağmuruna tutmaktır: istasyon koparsa drone olduğu yerde durur,
+  10 s sonra kontrol kumandaya geçer (aşağıda, "Emniyet").
+- Drone ile kumanda arasındaki radyo DJI'ındır, Wi-Fi'dan bağımsızdır. Ama 2,4 GHz bandını ve telefonla aynı yeri paylaşır.
+
+**Kopmasın diye (2026-12-20):** 19 Aralık akşamı dizüstü telefonun ağından dört kez 7–20 s düştü, iki dakika da çok
+yavaşladı ([UCUS_20261219](../raporlar/UCUS_20261219.md)). Uçmadan önce:
+
+1. **Telefonun kendi Wi-Fi'ını kapat** (kurum ağına bağlı olmasın). Telefon aynı anda bir ağa bağlıyken dizüstüye de ağ
+   verirse ikisi tek kanalı paylaşır; telefon kurumun başka bir vericisine geçtikçe dizüstü düşebilir. Mobil veri açık
+   kalabilir. (Uçuşta telefonun bağlı olup olmadığı kayıttan bilinmiyor; olası neden.)
+2. **Hotspot'u 5 GHz yap** (hotspot ayarlarında "AP bandı"). Uçuşta 2,4 GHz'deydi: kumandanın radyosu ve binanın bütün
+   ağları da orada.
+3. **Dizüstünde kurum ağının "Otomatik bağlan"ını kapat**, hotspot'unkini aç (Ayarlar → Ağ ve internet → Wi-Fi →
+   Bilinen ağları yönet). İki kopmada Windows kendiliğinden kurum ağına geçti, sahibi elle geri aldı.
+4. Dizüstü telefona yakın dursun (birkaç metre). Pencerede "Telefonla bağlantı zayıf" yazarsa uçmadan önce düzelt.
 
 ### Sanal çubuğun yönleri
 
@@ -161,7 +173,9 @@ geçemez. Denetim arayüz adlarına (wlan0, rmnet…) bakmaz, çünkü adlar ür
 
 1. Sanal çubuk açıkken 500 ms çubuk mesajı gelmezse hız sıfırlanır (drone havada durur) ve `watchdog/hover` olayı
    yollanır.
-2. Köprü 1,5 s hiç mesaj almazsa PC'yi kopmuş sayar. 1 s sonra sanal çubuk kapanır, kontrol kumandaya geçer
+2. Köprü 1,5 s hiç mesaj almazsa PC'yi kopmuş sayar. Drone zaten havada duruyordur (madde 1). 10 s içinde PC dönmezse
+   sanal çubuk kapanır, kontrol kumandaya geçer (3.0.3; önceden 1 s'ydi, kısa kopmalar keşfi bitiriyordu). Pilot
+   beklemez: çubuğa dokunduğu an köprü bırakır
    (`watchdog/released`). PC bu yüzden 0,5 s'de bir ping atar.
 3. Hız sınırları köprüde de uygulanır: yatay 3 m/s, dikey 2 m/s, dönüş 60 °/s. Sayı olmayan değer (NaN) 0 sayılır.
 4. Pilot kumandada Duraklat'a basarsa ya da DJI yetkiyi geri alırsa sanal çubuk düşer ve `authority` olayı yollanır.
@@ -328,7 +342,8 @@ Köprü `kasif.toml` okumaz; ayarları derleme anında belirlenir.
 
 ## Hata durumları
 
-- **PC 1,5 s sessiz kalırsa:** bağlantı kapatılır; sanal çubuk 1 s sonra bırakılır.
+- **PC 1,5 s sessiz kalırsa:** bağlantı kapatılır; sanal çubuk 10 s sonra bırakılır. PC o süre içinde dönerse uçuş
+  kaldığı yerden sürer.
 - **Yerel ağdan gelmeyen bağlantı:** hemen kapatılır, sayılır.
 - **Kimliğini kanıtlayamayan bağlantı:** "kimlik doğrulanamadı" yanıtıyla kapatılır, sayılır.
 - **Kimliği kanıtlanmamış adresten video bağlantısı:** hemen kapatılır, sayılır.
@@ -465,8 +480,14 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
   telemetri, atlanan satır 0. Kotlin testleri 13/13. Kumanda takılıyken kullanılamaz (yukarıda, "Bağlantı yolları").
 - **3.0.1 gerçek drone'la uçtu** (2026-12-18, 20 dk): görüntü, telemetri, gimbal, sanal çubuk ve pilotun devralması çalıştı
   ([UCUS_20261218](../raporlar/UCUS_20261218.md)).
-- **3.0.2 (kuruldu, 2026-12-19; gerçek uçuşta denenmedi):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır (`Protocol.touched`,
-  `vsTick`). Bir çubuk hiç bildirilmediyse `rc`'de 0 sayılır, ötekileri gizlemez.
+- **3.0.2 (kuruldu, 2026-12-19):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır
+  (`Protocol.touched`, `vsTick`). Bir çubuk hiç bildirilmediyse `rc`'de 0 sayılır, ötekileri gizlemez. Gerçek uçuşta üç kez
+  çalıştı (2026-12-19 akşamı).
+- **3.0.3 (derlendi, 2026-12-20; telefona kurulmadı):** ikinci akşamın kopmalarından sonra üç değişiklik
+  ([UCUS_20261219](../raporlar/UCUS_20261219.md)). Sanal çubuk yer istasyonu kopunca 1 değil 10 s sonra kapanır. Video
+  soketinin yollama tamponu 64 KB: sistemin seçtiği büyük tampon yavaş ağda 3,7 s'lik bayat görüntü biriktiriyor,
+  telemetri onun arkasında bekliyordu. Kontrol satırları Wi-Fi'da öncelikli (DSCP EF). Son ikisinin etkisi gerçek
+  telefonda ölçülmedi.
 - Video için yalnız adres denetleniyor. Aynı ağda adres taklidi (ARP sahteciliği) yapabilen biri görüntüyü alabilir;
   koşulu yukarıdakiyle aynı.
 - Anahtar APK'ya gömülü; APK paylaşılmamalı. Anahtar sızarsa iki dosyadaki satırlar silinir, `scripts/anahtar.py`
