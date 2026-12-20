@@ -11,7 +11,8 @@
 
 **Uçmadan önce, bir kez (~5 dk):**
 
-1. Köprü 3.0.3'ü telefona kur (kumanda takılı değilken USB'den): uygulamanın ekranında "3.0.3" yazmalı.
+1. Köprü 3.0.3'ü telefona kur (kumanda takılı değilken USB'den): uygulamanın ekranında "3.0.3" ve görüntünün köşesinde
+   büyük yazıyla drone'un pili yazmalı.
 2. Telefonun kendi Wi-Fi'ı kapalı, hotspot'u **5 GHz**; dizüstünde kurum ağının "Otomatik bağlan"ı kapalı
    ([KOPRU](bilesenler/KOPRU.md), "Kopmasın diye"). Dizüstü prizde ve telefona birkaç metre yakın.
 3. Işık açık, zemin desenli. Parmakların kumandanın çubuklarında olsun.
@@ -19,10 +20,10 @@
 | Adım | Ne yapılır | Beklenen |
 |---|---|---|
 | 1 | Bağlan, kumandayla kalk, 1,5 m'de dur | Görüntü akıcı; "Telefonla bağlantı zayıf" yazmıyor |
-| 2 | "Keşif", curious, 3 dk | Önce 25 bakış; sonra duraklara **sabit ve yavaş** gider, vardığı noktanın çevresinde dönmez |
+| 2 | "Curious", 3 dk, Başlat | Önce 25 bakış; sonra duraklara **sabit ve yavaş** gider, vardığı noktanın çevresinde dönmez. **Alçalmaz:** en çok ~15 cm iner, kendisi geri çıkar |
 | 3 | Giderken telefonun hotspot'unu 3–5 s kapatıp aç | Drone yarım saniyede havada durur; ağ gelince **kendiliğinden** sürer |
-| 4 | Çubuğa dokun, bırak, yeniden "Keşif" | O an bırakır. Yeniden başlayınca 25 bakışın çoğunu atlar, ~10 s'de yola çıkar |
-| 5 | İkinci salona elle geçir, "Keşif" 3 dk | Süre dolmadan "bitti" demez; başlangıcına döner |
+| 4 | Çubuğa dokun, bırak, yeniden Başlat | O an bırakır. Yeniden başlayınca 25 bakışın çoğunu atlar, ~10 s'de yola çıkar |
+| 5 | Geçidin 2–3 m önüne elle getir; **"Brave"**, 4 dk, Başlat. Parmakların çubukta | Geçide döner, **ortasından** yavaşça geçer, öbür salonda ilerler, geri dönmek istemez |
 | 6 | "Yeni harita", sonra in, istasyonu kapat | Kayıt klasöründe `harita_1.npz` ve `harita.npz` var |
 
 Duvara ya da masaya istemediğin kadar yaklaşırsa çubuğa dokun ve anı söyle: kaçıncı dakikada olduğu yeter.
@@ -31,7 +32,7 @@ Duvara ya da masaya istemediğin kadar yaklaşırsa çubuğa dokun ve anı söyl
 güvencesi: önce frene bakılır, sonra yola çıkılır, sonra dar sokağa girilir.
 
 **Kurallar** (AGENTS):
-- Uçuş kararı sahibinindir; ajanlar uçurmaz. Otopilotu (Tarama, Keşif) pilot başlatır.
+- Uçuş kararı sahibinindir; ajanlar uçurmaz. Otopilotu (tarama, curious, brave) pilot başlatır.
 - Pilot kumandayı hiç bırakmaz. Dört fren var: kumandanın çubuğu, kumandada Duraklat, Boşluk (DUR), "Bırak".
 - Kayıtlar depo dışında kalır (`2.0\data\kayitlar`); rapora yalnız sayılar ve şematik çizimler girer.
 
@@ -105,10 +106,10 @@ araba, çalı). Rüzgâr hafif. Alacakaranlık değil: aşağı bakan kamera ı�
 | A2 | Klavye: ↑ ↓ ← → A D W S, her biri ~1 s | Her tuş doğru yöne; bırakınca drone durur |
 | A3 | Frenler: ↑ basılıyken (a) kumandanın çubuğu, (b) Boşluk, (c) Duraklat | Üçünde de hemen bırakır; klavye geri almaz |
 | A4 | **Önce** kamerayı yere eğ (F'ler, −40°), **sonra** "Haritalamaya başla", A ya da D ile yavaşça dön | "Ölçek bekleniyor" ~5 bakışta kalkar, harita çizilir |
-| A5 | "Tarama" (yerinde 360, ~1–2 dk) | Biter; drone yerinde kalır (± 0,5 m); "1 parça" |
-| A6 | İkinci bir Tarama başlat, ortasında Boşluk | Hemen bırakır |
-| A7 | Klavyeyle 2 m'ye çık; yine Tarama | Harita büyür; nesnelerin uzaklığı gözle doğru |
-| A8 | İstersen "Keşif", curious, 2 dk | Gider, bakar, başlangıca döner |
+| A5 | "Yerinde tarama", Başlat (~1–2 dk) | Biter; drone yerinde kalır (± 0,5 m); "1 parça" |
+| A6 | İkinci bir yerinde tarama, ortasında Boşluk | Hemen bırakır |
+| A7 | Klavyeyle 2 m'ye çık; yine yerinde tarama | Harita büyür; nesnelerin uzaklığı gözle doğru |
+| A8 | İstersen "Brave", 5 dk: açık alanda en az 5 m engelsiz yön varken | En uzağa götüren açıklığa gider, süre dolarken döner |
 | A9 | L ile iniş; drone isterse yeniden L | İner; kayıt ve günlükler klasörde |
 
 **Haritanın iki altın kuralı** (4 Aralık'ın uçuşu bugünkü istasyona oynatılarak öğrenildi: ikisine de uyulmamıştı,
@@ -130,7 +131,7 @@ Nested uzaklığı 2–3 kat yanlış bulabilir (DURUM, Faz 3 madde 6).
 | O1 | Kumandayla kalk, desenli zeminin üstünde 1 m'de, çubuklara dokunmadan 60 s (sahibinin açık işi 3) | Konum kaynağı `MVO`; kayma ölçülür |
 | O2 | 0,7 m'nin altına yavaşça in, geri çık | "alçak" uyarısı; DJI 0,5 m'de durdurur |
 | O3 | Kalkış tahtasının üstünde 1–2 m yana kay, geri gel (E uçuşu; açık iş 2) | Hız ve yatay denetimleri yanlış alarm vermez |
-| O4 | Odanın ortasında "Haritalamaya başla", "Tarama" | Harita duvarları gösterir; karenin haritaya girişi %95'te ≤ 3 s |
+| O4 | Odanın ortasında "Haritalamaya başla", yerinde tarama | Harita duvarları gösterir; karenin haritaya girişi %95'te ≤ 3 s |
 | O5 | Bir masanın ya da kutunun üstünden 0,8 m'de yavaşça geç | Zincir "altta eşya" der, kopmaz |
 | O6 | Gövdeyle bir kez hızlı dön (~45°/s) | "Yavaş dön" öğüdü |
 | O7 | Elle 5–10 dk tur ya da (sahibi isterse) Keşif | Çökme yok; "dur"ların nedeni gerçek |

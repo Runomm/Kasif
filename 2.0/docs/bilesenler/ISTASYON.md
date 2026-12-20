@@ -74,6 +74,8 @@ flowchart LR
   sorguları istasyonun tek kilidi altında hesaplanıyordu: ilk gerçek uçuşta çubuk komutu 77 kez 0,5 s'den uzun kesildi.
 - **Şimdiki yer** (`Status.position`, `moved_m`): son bilinen yer + o karenin anından beri DJI hızının tümlevi
   (`_follow`). "O anki hız × geçen süre" değil: duran drone kalkınca bir anda 60 cm ileride sanılıyordu.
+  Dikeyde hız değil altimetrenin farkı alınır (2026-12-20): drone masa kenarında 2 s'de 30 cm kendiliğinden alçalırken
+  DJI'ın dikey hızı 0'dı. Altimetre haritanın yüksekliğiyle ±5 cm uyuşuyor (dakikalar içinde kayar, kareler düzeltir).
 - **Önce çiz, sonra ara** (`place`, `tidy`; 2026-12-19): anahtar kare zincire bağlanır bağlanmaz haritaya girer ve
   yayınlanır; "burayı daha önce görmüş müydüm?" araması ([DONGU](DONGU.md)) sıra boşken, aday aday yapılır. Önceden arama
   çizimden önceydi: karelerin %33–46'sında ~1 s sürüyor, hem o kare hem arkasındakiler bekliyordu. Yalnız kopan zincirin

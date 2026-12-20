@@ -17,7 +17,9 @@ Benzetme: arabanın gösterge paneli: hız, yakıt, uyarı ışıkları. Ayrınt
 │ Emniyet şeridi: DUR: Bağlantı koptu …  (renkli) │
 │ • öteki gerekçeler   → pilot öğütleri          │
 │ Durum satırları: (simde karne), otopilot, klavye, bağlantı, yükseklik, harita… │
-│ [Haritalamaya başla] [Yeni harita] [Tarama] [Keşif] ○360 ○curious [5] dk [Bırak] [3B harita] │
+│ [Haritalamaya başla] [Yeni harita] [3B harita]  ileti                                        │
+│ Otopilot: (•) Yerinde tarama ( ) Curious (ayrıntılı) ( ) Brave (uzağa)  süre [5] dk [Başlat] [Bırak] │
+│ Seçili kipin ne yapacağı: "Brave (uzağa): Önce çevresine bakar, sonra …"                     │
 │ Klavyenin yardımı                              │
 └───────────────────────────────────────────────┘
 ```
@@ -63,8 +65,10 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
     bağlanamayınca ya da yanlış yerde başlanınca işe yarar ("durdur, başlat" zinciri sıfırlamaz). Harita doluysa onay
     sorar; otopilot uçarken çalışmaz (yolu şimdiki haritaya göre). Eskisi kaydın klasörüne yazılır (`harita_1.npz`…;
     2026-12-20).
-  - **Tarama:** bulunduğu yerde tek 360; drone yerinden gitmez. **Keşif:** kip (360 ya da curious) ve süre.
-    **Bırak:** otopilot bırakır. Otopilot başlarken haritalamayı kendisi açar.
+  - **Otopilot** (2026-12-20; sahibinin isteği: "daha net ve anlaşılır"): önce kip seçilir, altında ne yapacağı yazar, sonra
+    **Başlat**. Kipler [OTOPILOT](OTOPILOT.md)'ta. Önceden iki düğme (Tarama, Keşif) ve iki seçenek (360, curious)
+    vardı; seçenek Tarama'yı etkilemiyordu, bu hiçbir yerde yazmıyordu. **Bırak:** otopilot bırakır. Otopilot başlarken
+    haritalamayı kendisi açar.
   - **3B harita:** ayrı pencere (`kasif.view3d`): haritanın küpleri, yol, kameranın konisi; simde odanın gerçek modeli
     de. Sol tuşla sürükleyince döner (aşağı çekince üstten görünür), sağ tuşla kayar, tekerlekle yakınlaşır, çift tıkla
     başa döner. Kapalıyken hiç çizilmez. Çizim ayrı bir süreçte (2026-12-19): istasyonu ve uçuşu bekletemez. Ölçüm

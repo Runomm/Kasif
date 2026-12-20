@@ -483,7 +483,9 @@ koduna bakar. Video ile telemetri arasındaki fark bunun alt sınırını veriyo
 - **3.0.2 (kuruldu, 2026-12-19):** pilot kumandanın çubuğunu 0,15'ten çok itince köprü sanal çubuğu kendisi bırakır
   (`Protocol.touched`, `vsTick`). Bir çubuk hiç bildirilmediyse `rc`'de 0 sayılır, ötekileri gizlemez. Gerçek uçuşta üç kez
   çalıştı (2026-12-19 akşamı).
-- **3.0.3 (derlendi, 2026-12-20; telefona kurulmadı):** ikinci akşamın kopmalarından sonra üç değişiklik
+- **3.0.3 (derlendi, 2026-12-20; telefona kurulmadı):** ekranda görüntünün köşesinde drone'un kalan pili ve DJI'ın tahmin
+  ettiği süre, büyük yazıyla (sahibinin isteği): %30'un altında turuncu, %20'nin altında kırmızı. İkinci akşamın
+  kopmalarından sonra üç değişiklik daha
   ([UCUS_20261219](../raporlar/UCUS_20261219.md)). Sanal çubuk yer istasyonu kopunca 1 değil 10 s sonra kapanır. Video
   soketinin yollama tamponu 64 KB: sistemin seçtiği büyük tampon yavaş ağda 3,7 s'lik bayat görüntü biriktiriyor,
   telemetri onun arkasında bekliyordu. Kontrol satırları Wi-Fi'da öncelikli (DSCP EF). Son ikisinin etkisi gerçek

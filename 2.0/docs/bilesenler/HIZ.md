@@ -99,3 +99,5 @@ kaybetti. Bedava düzeltme daha iyi olduğu için VO eklenmedi ([ISTASYON](ISTAS
   olabilir.
 - Çubuksuz ve 0,1 m/s'nin altında sürüklenme görülmez; bunu yalnız sonraki anahtar kare düzeltir.
 - Çubuğun gecikmesi bütün uçuş için tek sayı; ağ yavaşlarsa kestirim o kadar erken davranır.
+- Yalnız yatay. DJI'ın dikey hızı kendiliğinden alçalmayı hiç göstermiyor (2 s'de 30 cm inerken 0); yükseklik altimetreden
+  izlenir ([ISTASYON](ISTASYON.md), [OTOPILOT](OTOPILOT.md) "Yükseklik").

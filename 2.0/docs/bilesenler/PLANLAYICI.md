@@ -57,9 +57,9 @@ Her hücrede:
 
 - güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m, **altında eşya yok**;
 - altında eşya var (`low`; 2026-12-20): zeminden 0,4 m'den yüksek bir yüzeyin üstü. Drone masanın üstünden geçmez,
-  yanından dolanır. Neden: DJI hızı alttaki yüzeye uzaklıkla ölçeklenir. Masanın kenarında ToF masayı, kamera zemini görünce
-  hız yanlış çıkar: 19 Aralık'ta yedi geçişte drone komuttan ortanca 1,5, en çok 1,9 kat hızlı gitti, 58 cm'ye dek fazla
-  yol aldı; zeminin üstünde oran 1,02. Sahibinin iki devralması da masa üstündeydi. Bedeli: o salonda ulaşılabilen alan 29'dan
+  yanından dolanır. İki neden: masanın kenarında DJI kendiliğinden 20–50 cm alçalıyor (sahibinin iki devralması bu
+  yüzdendi; [OTOPILOT](OTOPILOT.md), "Yükseklik"); hızı da alttaki yüzeye uzaklıkla ölçeklediği için yedi geçişte komuttan
+  ortanca 1,5 kat hızlı gitti, zeminin üstünde oran 1,02. Bedeli: o salonda ulaşılabilen alan 29'dan
   17 m²'ye iniyor, bakılabilen sınır kümesi azalmıyor. Drone zaten bir eşyanın üstündeyse o eşyanın 1 m yakını serbesttir:
   inebilsin. Zemin bilinmiyorsa (ToF yok) kural işlemez;
 - geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki, engele o yerden daha yakın olmayan boş
@@ -79,7 +79,7 @@ yetmez: harita, 6 m'den uzaktaki yüzeye giden ışında aradaki boşluğu da i�
 bilinmeyen kalır. İlk sürüm tek bakışla umutsuz sayıyordu; iki odalı sahnede curious kipi öbür odayı hiç
 hedeflemedi. Aynı yerde yeniden taramak yeni bir şey göstermez: önceki durakların 1 m yakınına durak konmaz.
 
-**5. Yol ve süre:** geçilebilir hücrelerde en kısa yollar (Dijkstra, 8 komşu; köşeden kesmeden), biri drone'un yerinden
+**5. Yol ve süre:** geçilebilir hücrelerde en kısa yollar (Dijkstra, `scipy`; 8 komşu; köşeden kesmeden), biri drone'un yerinden
 biri başlangıçtan. Yol doğru parçalarına kısaltılır (çizgi geçilebilir kaldıkça). Gitme süresi yol ÷ 0,2 m/s.
 
 **6. Seçim** (`best_stop`):
@@ -137,6 +137,24 @@ bitirdin, süren kaldı; şimdi eğilip köşelere bakıyorsun.
 
 Önceki kodla drone keşfi 5. dakikada bitirip dönüyordu. Birinci koşuda bakacak yer kalmayınca 4,5 dakika erken döndü.
 
+**9. Brave kipi** (`next_far`; sahibinin isteği, 2026-12-20): "sürekli ileri gitmek isteyecek … gördüğü açıklıktan daha da
+ileri". Curious'un sınır kümeleri burada **açıklık** sayılır; fark seçimde ve payda:
+
+1. **Dar geçit:** engelden 0,8 değil 0,35 m (3B) yeter. Drone'un yarı genişliği 0,18 m.
+2. **Ortadan geçme:** engele yakın hücrenin yolu 4 kata dek uzun sayılır (`TOLL`): yol dar yerde ortadan, açıkta
+   duvardan uzaktan gider. Çizgi kısaltılırken de daha dar bir yerden geçirilmez.
+3. **Seçim:** her açıklığa ulaşılabilen en yakın (ama açıkta duran) hücre bulunur. Puan = başlangıçtan oraya yol − 0,8 ×
+   şimdiki yerden yol − açıklığa kalan + 0,2 × görülecek m². Önünde açıklık varken geri dönmez; önü kapanınca gördüğü
+   en uygun açıklığa döner.
+
+Sahibinin gerçek uçuşunun haritasında denendi (harita uçuşun o anındaki hâli; sahibinin işaretlediği yerler):
+
+| An | Drone nerede | Curious nereye giderdi | Brave nereye gidiyor |
+|---|---|---|---|
+| 3:25 | İlk salonun ortası | 2,8 m öteye, 4 m² görmeye | **Kahverengi** açıklığa, 12 m² |
+| 4:22 | Sarı geçidin önü | Olduğu yere, 1 m² | **Sarı** geçitten (1,07 m) öbür salona, 16 m² |
+| 8:22 | Öbür salonda, elle geçirilmiş | 2,6 m öteye, 4 m² | **Yeşil** alana, 14 m² |
+
 ## Önemli işlevler
 
 - `survey(state, clearance, here, reach=None)`: kesit (`Grid`: durum, yatayda engel, 3B engel, bilinmeyene uzaklık;
@@ -165,6 +183,9 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `NEAR_M` | 0,5 m | Her yönde en az; emniyetin "yavaşla" eşiği |
 | `SHORE_M` | 0,5 m | Bilinmeyenden en az |
 | `ESCAPE_M` | 0,6 m | Drone'un yerinin çevresinde bilinmeyene yakınlık aranmaz |
+| `BOLD` | 0,35 m engelden (3B), 0,4 m bilinmeyenden | Brave'in payları; öbür kiplerinki `CAREFUL` |
+| `TOLL` | 3 | Brave: engele yakın hücrenin yolu bu kata dek uzun sayılır |
+| `AWAY_BACK`, `AWAY_GAIN` | 0,8, 0,2 m/m² | Brave: geri uçulacak yolun cezası, geniş açıklığın ödülü |
 | `RAISED_M`, `LEAVE_M` | 0,4 m, 1 m | Bundan yüksek yüzeyin üstünden geçilmez; üstündeki drone'un inebileceği çevre |
 | `SEE_M`, `RAYS` | 6 m, 90 | Taramanın göreceği en uzak yer (haritanın en uzak derinliği); ışın sayısı |
 | `STRIDE` | 2 | Adaylar 0,4 m arayla |

@@ -50,7 +50,9 @@ flowchart LR
   (2026-12-17; [OLCEK](OLCEK.md)).
 - **Sanal drone** (`kasif.sim.drone.Drone`):
   - Hız komutu gövde ekseninde gelir (ileri, sağ, yukarı, dönüş hızı) ve köprünün sınırlarıyla kırpılır (3 m/s, 2 m/s,
-    60°/s). Gerçek drone gibi yatayda 1,15 kat hızlı uyar ([HIZ](HIZ.md); 2026-12-20).
+    60°/s). Gerçek drone gibi yatayda 1,15 kat hızlı uyar ([HIZ](HIZ.md); 2026-12-20); GPS'li dış mekânda tam uyar.
+  - Eşyanın üstünden zemine geçince 2 s'de 24 cm kendiliğinden alçalır, dikey hızı 0 gösterir: gerçek drone'un huyu
+    (2026-12-19). Önceden sanal drone yüksekliğini kusursuz tutuyordu, bu yüzden hata simülasyonda görünmedi.
   - Drone komuta birinci dereceden bir gecikmeyle ulaşır (0,35 s): gaz pedalına basınca araba yavaş yavaş hızlanır.
   - Köprünün iki bekçisi aynen var:
     - stick 0,5 s gelmezse drone havada durur;

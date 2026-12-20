@@ -6,8 +6,17 @@ Sahibinin hedefi (2026-12-13): drone verilen sürede kendi uçarak taransın ([O
 bileşen hedefin ilk adımıdır (Faz 7b): drone bir durakta, yerinde durarak dört bir yana bakar ve haritayı kurdurur.
 Keşif görevi (Faz 7c) de buradadır: süre verilince drone tarar, sonraki durağı planlayıcıya seçtirir
 ([PLANLAYICI](PLANLAYICI.md)), oraya gider, yeniden tarar; durak kalmayınca ya da süre yetmeyince başlangıca döner.
-İki kip var (sahibinin kararı, 2026-12-13): 360 (her durakta tam tarama) ve curious (FUEL'in katmanları: yalnız hedef
-sınır kümesine bakış).
+Pencerede üç kip var (sahibinin isteği, 2026-12-20: "mod seçimlerimizi daha net ve anlaşılır hale getirmeliyiz"):
+
+| Kip | Nereye gider | Ne zaman biter | Engele en az |
+|---|---|---|---|
+| **Yerinde tarama** | Hiçbir yere: 25 bakışla dört bir yanına bakar | Bakışlar bitince (~1,5 dk) | — |
+| **Curious** (ayrıntılı) | Önce tarar, sonra haritada eksik kalan **her** yere; en son yüzeylerin deliklerine | Eksik kalmayınca ya da süre dolarken başlangıca döner | 0,8 m |
+| **Brave** (uzağa) | Önce tarar, sonra hep **başlangıçtan en uzağa** götüren açıklığa; eksikleri tamamlamaz | Açıklık kalmayınca ya da süre dolarken başlangıca döner | 0,35 m: ~1 m'lik geçitten geçer |
+
+Benzetme: curious evi süpüren biri, hiçbir köşeyi atlamaz; brave önce evin planını çıkaran biri, kapı gördükçe ilerler,
+köşelere sonra bakar. Keşfin eski "360" kipi (her durakta tam tarama) pencereden kalktı: curious aynı işi daha kısa sürede
+yapıyor. Koşularda duruyor (`--kip 360`).
 
 Benzetme: karanlık bir odada durup el feneriyle dört bir yana bakmak. Feneri bir yönde aşağıdan yukarı, sonrakinde
 yukarıdan aşağı gezdirirsin; her bakış bir öncekiyle örtüşür, hiçbir köşe kaçmaz.
@@ -32,7 +41,7 @@ flowchart LR
 - **Çıktı:**
   - sanal çubuk (`LiveSource.stick`), saniyede 10 kez:
     - taramada yalnız dönüş hızı (°/s); giderken ileri hız (m/s);
-    - dikey hız hep sıfır.
+    - dikey hız yalnız yüksekliği tutmak için (aşağıda, "Yükseklik").
   - komutlar: `vs_enable` (başta), `gimbal` (eğim değişince), `vs_disable` (bırakırken);
   - sonuç (`result`): "bitti" ya da bırakma nedeni; tamamlanan bakış sayısı; olay günlüğü (JSON satırları).
 
@@ -202,6 +211,26 @@ Seçilmeyen yol: durakta sürekli dönmek (ör. 20°/s'de üç tam tur, her turd
 değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede zincir bir kez koptu. Yılan düzeninde kopmadı
 (aşağıda, "Testler").
 
+**Yükseklik** (`_climb`, `_level`; 2026-12-20): otopilot başladığı yüksekliği kendisi tutar. Önceden dikey çubuk hep
+sıfırdı, yükseklik DJI'a bırakılıyordu. İkinci akşam sahibi iki kez devraldı, çünkü drone **kendiliğinden alçalıyordu**:
+
+| Devralma | Altimetre | Haritadan | Ne oldu |
+|---|---|---|---|
+| Son uçuş, 5:48 | 0,5 → 0,2 m | 21 cm indi (2,5 s'de) | Masanın kenarında dururken altındaki ölçüm 0,7'den 1,3 m'ye **yavaşça** büyüdü |
+| İkinci uçuş, 10:01 | 1,1 → 0,6 m | 47 cm indi (30 s'de, dört kademe) | Aynı masanın kenarında dört kez |
+
+DJI yüksekliği alttaki yüzeye bakarak tutuyor. Yüzey bir anda değişince (14 geçiş) yanılmıyor; yavaş değişince "yükseldim"
+sanıp alçalıyor, sonra geri çıkmıyor, kendi dikey hızı da 0 görünüyor. Artık:
+
+1. İstasyon iki kare arasındaki yüksekliği DJI'ın hızından değil altimetresinden izler ([ISTASYON](ISTASYON.md)).
+2. Otopilot haritadaki yüksekliğini başlangıçtakiyle karşılaştırır; 7 cm'den çok ayrıldıysa en çok 0,2 m/s'le geri çıkar ya
+   da iner (harita yokken altimetreyle). Emniyet "alçak" diyorsa inmez.
+3. Zemin azar azar yükseliyorsa (dışarıda yokuş) tutulan yükseklik de yükselir; altına birden masa girerse değişmez.
+
+Kayıtta denendi: ikinci uçuşta ilk "yukarı" komutu sahibinin devralmasından 29 s önce, drone 10 cm inmişken giderdi; son uçuşta
+alçalma hızlıydı, 0,2 s önce. Altimetre 0,1 m'lik basamakla okuduğu için ~15 cm'lik iniş yine görülebilir; sonra çıkar.
+15 cm'i aşan sapma günlüğe `yükseklik` diye yazılır.
+
 ## Önemli işlevler
 
 - `views(start_deg, headings, pitches)`: bir duraktaki bakışlar, sırasıyla (yön, eğim).
@@ -258,6 +287,9 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `AIM_M` | 0,6 m | Yol çizgisinde nişan alınan en yakın nokta |
 | `AIM_STEP_DEG` | 40° | Gimbal bundan çok dönecekse yarı yolda da bakar: 45°'yi aşan sıçramada zincir kopar |
 | `KNOWN_SHARE` | 0,2 | Bundan az yeni yer gösterecek bakış keşfin ilk taramasında atlanır |
+| `LEVEL_TOL_M`, `LEVEL_GAIN`, `LEVEL_MPS`, `LEVEL_S` | 0,07 m, 1 1/s, 0,2 m/s, 0,5 s | Yükseklik tutma: payı, düzeltme hızı ve sınırı, süzme |
+| `SLOPE_M`, `SLOPE_SHARE` | 0,3 m, 0,05 | Zemin bundan az değişiyorsa eğimdir, izlenir; birden yükselen eşyadır |
+| `BOLD_MARGIN_M` | 0,03 m | Brave'de `MARGIN_M`'nin yerine |
 
 ## Hata durumları
 
