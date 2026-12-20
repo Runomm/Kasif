@@ -252,12 +252,13 @@ def session(
     folder: Path | None = None,
     fps: int = 10,
     lag_ms: float = 120.0,
+    gps: bool = False,
 ) -> Iterator[Sim]:
     """Başlangıç yerinde (KDA, havada) sanal köprü, istasyon ve bekçi kurulur; kalkıştan sonraki fark taraması
     beklenir. engine None ise ideal algı. folder: günlüklerin klasörü (gerçek değerler, izleme, emniyet)."""
     start = np.asarray(start, np.float64)
     log = None if folder is None else folder / "gercek.jsonl"
-    with SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=log) as bridge:
+    with SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=log, gps=gps) as bridge:
         source, camera, times = _connect(bridge)
         if engine is None:
             engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA)
@@ -289,7 +290,8 @@ def station_session(
     ona gerçek köprüye bağlanır gibi bağlanır. engine None ise ideal algı (testler). Günlükler folder'da; oturum
     kapanınca anahtar karelerin hataları (kareler.csv) yazılır ve sanal köprü kapanır."""
     folder.mkdir(parents=True, exist_ok=True)
-    bridge = SimBridge(site.scene, site.parked(north, east), yaw_deg=yaw_deg, flying=False, log=folder / "gercek.jsonl")
+    place, log = site.parked(north, east), folder / "gercek.jsonl"
+    bridge = SimBridge(site.scene, place, yaw_deg=yaw_deg, flying=False, log=log, gps=site.room.outdoor)
     try:
         source, camera, times = _connect(bridge)
     except Exception:
@@ -339,11 +341,12 @@ def fly(
     timeout_s: float = 900.0,
     turn_dps: float = TURN_DPS,
     visual: bool = False,
+    gps: bool = False,
 ) -> Report:
-    """Otopilotla uçuş (session'ın ayarları): duration_s verilirse keşif (mode: 360 ya da curious), verilmezse
+    """Otopilotla uçuş (session'ın ayarları): duration_s verilirse keşif (mode: 360, curious ya da brave), verilmezse
     başlangıçta bir 360 tarama. Günlüklere otopilotunki ve anahtar karelerin kaydı (kareler.csv) eklenir; dronun
     gerçek yolu 0,5 s'de bir ölçülür. visual: görselleştirmenin kaydı (folder/kayit; kasif.sim.visual)."""
-    with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms) as sim:
+    with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms, gps=gps) as sim:
         began = time.monotonic()
         pilot = Autopilot(
             sim.station,

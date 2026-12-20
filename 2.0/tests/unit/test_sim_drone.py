@@ -97,6 +97,26 @@ def test_gimbal_turns_in_a_second_within_the_bridge_limits() -> None:
     assert d.gimbal_deg == pytest.approx(sim.GIMBAL_MAX_DEG)
 
 
+def test_sinks_by_itself_at_the_edge_of_furniture_like_the_real_one() -> None:
+    """Masanın üstünden zemine geçen gerçek drone 2 s'de 20–30 cm alçaldı, DJI'ın dikey hızı 0 gösterdi."""
+    d = sim.Drone(np.array([0.0, 0.0, -1.4]))
+    fly(d, 1.0, None, below=0.65)
+    assert d.position[2] == pytest.approx(-1.4)
+    fly(d, 5.0, None, below=1.4)
+    assert d.position[2] == pytest.approx(-1.4 + sim.SINK_MPS * sim.SINK_S, abs=0.02)
+    assert d.telemetry(0.0, 1.2)["vel"][2] == 0.0
+
+
+def test_outdoors_the_speed_ruler_is_right() -> None:
+    """GPS varken DJI'ın cetveli doğru (kasif.motion): 0,5 m/s istenince 0,5 gider; telemetri GPS'i söyler."""
+    d = sim.Drone(np.zeros(3), gps=True)
+    d.virtual_stick = True
+    fly(d, 5.0, (0.5, 0.0, 0.0, 0.0))
+    assert d.velocity[0] == pytest.approx(0.5, abs=0.01)
+    assert d.telemetry(0.0, 1.2)["gps"]
+    assert not sim.Drone(np.zeros(3)).telemetry(0.0, 1.2)["gps"]
+
+
 def test_landing_and_takeoff_follow_the_ground_below() -> None:
     d = sim.Drone(np.array([0.0, 0.0, -1.2]))
     d.land()

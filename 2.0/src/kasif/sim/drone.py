@@ -39,6 +39,10 @@ BODY_NORTH_DEG = 78.0  # gövdenin kuzeyi haritanınkinden (gimbalinkinden) bu k
 # gerçek uçuşta 78° (ILETISIM, "İki kuzey"). İkisi aynıyken gövdenin yönüne güvenen otopilot burada kusursuz, gerçekte
 # hedefin yanına uçuyordu
 SENSOR_STEP = 0.1  # DJI yüksekliği ve ToF'u 0,1'lik adımla verir (hızın adımı ve kısalığı: kasif.motion)
+EDGE_M = (
+    0.3  # alttaki yüzey bir adımda bundan çok alçalırsa (eşyanın kenarı) drone kendiliğinden alçalır: gerçek uçuşta
+)
+SINK_MPS, SINK_S = 0.12, 2.0  # ... iki kez 2 s'de 20–30 cm (2026-12-19), DJI'ın dikey hızı 0 gösterdi
 GRAVITY = 9.81
 
 
@@ -61,6 +65,9 @@ class Drone:
     command: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)  # ileri, sağ, yukarı (m/s), dönüş (°/s)
     command_at: float = -math.inf  # komutun geldiği an, s
     climb_to: float | None = None  # kalkış ya da iniş: yerden hedef yükseklik, m
+    gps: bool = False  # açık alanda: GPS var, DJI'ın hız cetveli doğru
+    under: float | None = None  # önceki adımda alttaki yüzeye uzaklık
+    sinking_until: float = -math.inf  # kendiliğinden alçalma bu ana dek sürer, s
     start: Floats = field(default_factory=lambda: np.zeros(3))  # kalkış noktası (yükseklik buna göre)
 
     def __post_init__(self) -> None:
@@ -107,6 +114,12 @@ class Drone:
         self.acceleration = (self.velocity - previous) / dt
         self.yaw_rate += (target[3] - self.yaw_rate) * (1.0 - math.exp(-dt / YAW_RESPONSE_S))
         self.position += self.velocity * dt
+        drop = 0.0 if below is None or self.under is None else below - self.under
+        if drop > EDGE_M and self.climb_to is None:
+            self.sinking_until = now + SINK_S
+        self.under = below
+        if now < self.sinking_until:
+            self.position[2] += SINK_MPS * dt  # velocity'ye girmez: DJI de bunu görmüyor
         self.yaw_deg = _wrap(self.yaw_deg + self.yaw_rate * dt)
         if self.gimbal_target is not None:
             turn = self.gimbal_target - self.gimbal_deg
@@ -116,14 +129,19 @@ class Drone:
             self.flying, self.climb_to = False, None
             self.velocity[:] = 0.0
 
+    @property
+    def gain(self) -> float:
+        """Gerçek hız ÷ DJI'ın hızı (kasif.motion)."""
+        return 1.0 if self.gps else INDOOR
+
     def _target(self, now: float, below: float | None) -> Floats:
         """Hedef hız (KDA) ve dönüş hızı."""
         forward, right, up, turn = self.command
         if not self.virtual_stick or now - self.command_at > STICK_TIMEOUT_S:
             forward = right = up = turn = 0.0
         yaw = math.radians(self.yaw_deg)
-        north = INDOOR * (forward * math.cos(yaw) - right * math.sin(yaw))  # DJI çubuğu kendi kısa cetveliyle izler
-        east = INDOOR * (forward * math.sin(yaw) + right * math.cos(yaw))
+        north = self.gain * (forward * math.cos(yaw) - right * math.sin(yaw))  # DJI çubuğu kendi cetveliyle izler
+        east = self.gain * (forward * math.sin(yaw) + right * math.cos(yaw))
         down = -up
         if self.climb_to is not None and below is not None:  # kalkış ve iniş dikey hızı kendisi seçer
             gap = self.climb_to - below
@@ -165,14 +183,15 @@ class Drone:
             "gimbal": [0.0, round(self.gimbal_deg, 2), round(self.yaw_deg, 2)],
             "gimbal_t": stamp,
             "flying": self.flying,
-            "vel": [*(math.trunc(v / INDOOR / STEP_MPS) * STEP_MPS for v in speed[:2]), _step(speed[2])],
+            "vel": [*(math.trunc(v / self.gain / STEP_MPS) * STEP_MPS for v in speed[:2]), _step(speed[2])],
             "alt": _step(height),
             # ToF algılayıcısı kameranın TOF_OFFSET_M altında (gerçek drone'da ölçüldü; ölçek bunu ekler)
             "tof": None if below is None or below > TOF_MAX_M else _step(below - TOF_OFFSET_M),
             "bat": round(self.battery),
             "rc": [0.0, 0.0, 0.0, 0.0],
             "vs": {"on": self.virtual_stick},
-            "pos_src": "MVO",
+            "gps": [0.0, 0.0, 14.0] if self.gps else None,  # enlem ve boylam uydurma: yalnız "GPS var" demek
+            "pos_src": "GPS" if self.gps else "MVO",
             "vision": True,
         }
 

@@ -58,12 +58,13 @@ class SimBridge(BridgeServer):
         log: Path | None = None,
         offset_ms: float = 0.0,
         flying: bool = True,
+        gps: bool = False,
     ) -> None:
         """scene: çizilen ve ışınla sorgulanan sahne; start: kalkış noktası (KDA, m); fps: video; lag_ms: görüntünün
         telemetriden gecikmesi; log: gerçek değerlerin günlüğü (JSONL); flying: drone havada başlar (koşular) ya da
-        yerde, motorları kapalı (istasyonun sim kipi; kalkış takeoff komutuyla)."""
+        yerde, motorları kapalı (istasyonun sim kipi; kalkış takeoff komutuyla); gps: açık alan."""
         self.scene = scene
-        self.drone = Drone(np.asarray(start, np.float64), yaw_deg=yaw_deg, flying=flying)
+        self.drone = Drone(np.asarray(start, np.float64), yaw_deg=yaw_deg, flying=flying, gps=gps)
         self.collisions = 0  # çarpışma: drone durduruldu
         self.frames = 0  # yollanan kare
         self.truth: dict[int, Floats] = {}  # karenin köprüye varış anı (ms; başlıktaki) → gerçek kamera pozu (KDA)

@@ -27,7 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # kasif paketi kurulu değil; src'den okunur
 from kasif import config, protocol
-from kasif.autopilot import CURIOUS, FULL, HEADINGS, TURN_DPS
+from kasif.autopilot import BRAVE, CURIOUS, FULL, HEADINGS, TURN_DPS
 from kasif.sim import analysis, rooms, run
 from kasif.sim.bridge import SimBridge
 from kasif.sim.scene import MeshScene
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ideal", action="store_true", help="taramada Nested yerine gerçek derinlik ve konum")
     parser.add_argument("--yon", type=int, default=HEADINGS, help="taramadaki yön sayısı")
     parser.add_argument("--kesif", type=float, metavar="DAKİKA", help="aynı süreçte keşif, verilen sürede")
-    parser.add_argument("--kip", choices=(FULL, CURIOUS), default=FULL, help="keşfin kipi")
+    parser.add_argument("--kip", choices=(FULL, CURIOUS, BRAVE), default=FULL, help="keşfin kipi")
     parser.add_argument("--donus", type=float, default=TURN_DPS, help="otopilotun en yüksek dönüş hızı, °/s (≤ 30)")
     parser.add_argument("--analiz", nargs="*", metavar="KOŞU", help="koşuların kayıtlarını incele (verilmezse hepsi)")
     parser.add_argument("--gorsel", action="store_true", help="taramada ya da keşifte görselleştirmeyi kaydet ve çiz")
@@ -132,6 +132,7 @@ def _fly(
             timeout_s=900.0 if duration is None else duration + 600.0,
             turn_dps=args.donus,
             visual=args.gorsel,
+            gps=rooms.find(args.sahne).outdoor,
         )
     finally:
         if engine is not None:

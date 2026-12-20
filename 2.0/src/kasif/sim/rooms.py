@@ -30,7 +30,8 @@ HEADROOM_M = 2.0  # kalkış noktasının üstünde en az bu kadar boşluk (tava
 FLOOR_TOL_M = 0.05  # zeminden bu kadar yüksek yüzey eşya sayılır (şatonun eski taş zemini 4 cm oynuyor)
 CEILING_GAP_M = 0.03  # planın ve denetimin ışınları tavanın bu kadar altından atılır ...
 CUT_M = 2.4  # ... ama yerden bundan yüksekten değil: şato salonunun süslü tavanı planı örtmesin
-PLAN_CELL_M = 0.05  # planın çözünürlüğü
+PLAN_CELL_M = 0.05  # planın çözünürlüğü ...
+PLAN_CELLS = 700  # ... ama kenarı en çok bu kadar hücre: 100 m'lik avluda 14 cm
 EDGE_M = 0.04  # WALL_HEIGHTS'te yüzeye bu kadar yakın plan hücresi duvar (ya da uzun eşyanın kenarı) çizilir
 WALL_HEIGHTS = (1.2, 2.0)  # planda duvarların arandığı yükseklikler (yerden), m
 STEP_M = 0.1  # komşu hücreyle yüksekliği bu kadar farklı hücre eşyanın kenarı çizilir
@@ -54,6 +55,7 @@ class Room:
     make: Callable[[Path], MeshScene]  # veri klasörü (data) → sahne
     missing: Callable[[Path], str | None] = lambda data: None  # sahne kurulamıyorsa nedeni
     yaw_deg: float = 0.0
+    outdoor: bool = False  # tavan yok, GPS var
 
 
 def _icl_model(data: Path) -> Path:
@@ -167,7 +169,7 @@ class Site:
         scene = room.make(data)
         point = np.asarray(room.start, np.float64)
         down, up = scene.cast(np.stack([point, point]), np.array([[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]]))
-        if not (math.isfinite(down) and math.isfinite(up)):
+        if not (math.isfinite(down) and (room.outdoor or math.isfinite(up))):
             raise ValueError(f"{room.name}: önerilen nokta odanın içinde değil")
         return cls(room, scene, float(point[2] + down), float(point[2] - up))
 
@@ -201,7 +203,7 @@ class Site:
             return "Zemin odanınkinden alçak: odanın zeminine tıkla."
         ground = np.array([[north, east, surface - FLOOR_TOL_M]])
         room = float(self.scene.cast(ground, np.array([[0.0, 0.0, -1.0]]))[0])
-        if not (math.isfinite(room) and room >= HEADROOM_M):  # sonsuz: üstü açık
+        if room < HEADROOM_M or not (self.room.outdoor or math.isfinite(room)):  # sonsuz: üstü açık
             return f"Tavan yok ya da alçak: üstünde en az {_m(HEADROOM_M)} m boşluk olmalı."
         gap = self.side_gap(north, east)
         if gap < CLEAR_M:
@@ -220,9 +222,10 @@ class Site:
         """Üstten plan, verilen boya sığacak ölçekte: zemin açık, eşya yüksekliğine göre koyu, duvarların ve eşyaların
         kenarı siyah, odanın dışı koyu gri; 1 m'lik ızgara."""
         low, high = self.scene.bounds
-        rows, columns = (math.ceil((high[k] - low[k]) / PLAN_CELL_M) for k in (0, 1))
-        north = high[0] - (np.arange(rows) + 0.5) * PLAN_CELL_M  # hücrelerin ortası; satır kuzeyden güneye
-        east = low[1] + (np.arange(columns) + 0.5) * PLAN_CELL_M
+        cell = max(PLAN_CELL_M, float((high - low)[:2].max()) / PLAN_CELLS)
+        rows, columns = (math.ceil((high[k] - low[k]) / cell) for k in (0, 1))
+        north = high[0] - (np.arange(rows) + 0.5) * cell  # hücrelerin ortası; satır kuzeyden güneye
+        east = low[1] + (np.arange(columns) + 0.5) * cell
         grid_n, grid_e = np.meshgrid(north, east, indexing="ij")
         flat = np.stack([grid_n.ravel(), grid_e.ravel()], axis=1)
         top = np.column_stack([flat, np.full(len(flat), self.cut_z)])
@@ -237,7 +240,8 @@ class Site:
         colors[~np.isfinite(fall)] = OUTSIDE
         walls = np.zeros(len(flat), bool)
         for h in WALL_HEIGHTS:
-            walls |= self.scene.distance(np.column_stack([flat, np.full(len(flat), self.floor_z - h)])) <= EDGE_M
+            level = np.column_stack([flat, np.full(len(flat), self.floor_z - h)])
+            walls |= self.scene.distance(level) <= max(EDGE_M, 0.6 * cell)
         # kapama: ince bir duvarın (ör. 15 cm'lik bölme) iki yüzü arasındaki hücre de dolu çizilir
         kernel = np.ones((3, 3), np.uint8)
         edges = cv2.morphologyEx(walls.reshape(rows, columns).astype(np.uint8), cv2.MORPH_CLOSE, kernel) > 0
@@ -249,7 +253,7 @@ class Site:
         image = colors.reshape(rows, columns, 3).astype(np.uint8)
         scale = min(size[0] / columns, size[1] / rows)  # piksel / hücre
         shown = cv2.resize(image, (round(columns * scale), round(rows * scale)), interpolation=cv2.INTER_NEAREST)
-        plan = Plan(np.ascontiguousarray(shown), float(high[0]), float(low[1]), scale / PLAN_CELL_M)
+        plan = Plan(np.ascontiguousarray(shown), float(high[0]), float(low[1]), scale / cell)
         _grid(plan, low, high)
         return plan
 

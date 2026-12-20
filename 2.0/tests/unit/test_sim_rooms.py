@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -104,6 +105,25 @@ def test_open_sky_is_not_a_takeoff_point(box_room: rooms.Room) -> None:
     reason = site.check(0.0, 0.0)
     assert reason is not None
     assert reason.startswith("Tavan yok")
+
+
+def test_outdoors_needs_no_ceiling(box_room: rooms.Room) -> None:
+    """Dış mekân sahnesi tavansız kurulur ve üstü açık yer kalkışa uygundur; büyük avlunun planı yine çabuk çizilir."""
+    flat = MeshScene(
+        np.array([[-60.0, 0.0, -60.0], [60.0, 0.0, -60.0], [60.0, 0.0, 60.0], [-60.0, 0.0, 60.0]]),
+        np.array([[0, 1, 2], [0, 2, 3]]),
+        np.zeros((2, 3, 2)),
+        np.zeros(2, np.int64),
+        [None],
+    )
+    yard = dataclasses.replace(box_room, make=lambda data: flat, start=(0.0, 0.0, -1.2), outdoor=True)
+    site = rooms.Site.open(yard, Path("yok"))
+    assert site.floor_z == pytest.approx(0.0, abs=1e-6)
+    assert site.check(10.0, -20.0) is None
+    plan = site.plan((400, 400))
+    assert plan.world(*plan.pixel(30.0, -40.0)) == pytest.approx((30.0, -40.0), abs=0.5)
+    with pytest.raises(ValueError, match="odanın içinde değil"):
+        rooms.Site.open(dataclasses.replace(yard, outdoor=False), Path("yok"))
 
 
 @pytest.mark.parametrize(("key", "told"), [("icl", "ICL-NUIM"), ("sato", "skokloster-castle.glb")])

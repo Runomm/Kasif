@@ -51,6 +51,19 @@ def test_z_up_file_stands_upright(tmp_path: Path) -> None:
     assert MeshScene.load(tmp_path / "kutu.obj", z_up=True, scale=0.5).bounds[0][2] == pytest.approx(-1.5)
 
 
+def test_outdoors_the_ground_goes_on_beyond_the_scan(tmp_path: Path) -> None:
+    """Dış mekân taraması bitince uçurum değil düz zemin sürer; plan (sınırlar) yalnız taranan yeri kapsar."""
+    (tmp_path / "bahce.obj").write_text("v -5 0 -5\nv 5 0 -5\nv 5 0 5\nv -5 1 5\nf 1 2 3\nf 1 3 4\n")
+    scene = MeshScene.load(tmp_path / "bahce.obj", ground=(90, 110, 70), below=0.1)
+    low, high = scene.bounds
+    assert (high - low)[:2] == pytest.approx([10.0, 10.0])
+    far = np.array([500.0, 300.0, -1.2])  # KDA: taramanın çok dışında, 1,2 m yukarıda
+    assert scene.below(far) == pytest.approx(1.1, abs=0.01)
+    image, depth = scene.view(Drone(far).camera(), CAMERA, SIZE)
+    assert depth[-1].min() > 0  # alt satır zemini görüyor
+    assert (image[0] == SKY).all()  # üst satır gök
+
+
 def test_outside_is_sky_above_the_horizon_and_bricks_below() -> None:
     """Pencereden görünen dış (ışın yüzeye çarpmadı): ICL-NUIM'in görüntülerindeki gibi gök ve tuğla duvar."""
     colors = _outside(np.array([[0.0, 1.0, -1.0], [0.3, -0.5, -1.0], [-0.2, -0.1, 1.0]]))  # sahnede y yukarı

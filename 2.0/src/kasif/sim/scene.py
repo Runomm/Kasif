@@ -26,6 +26,7 @@ Ints = npt.NDArray[np.int64]
 TO_NED = np.array([[0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])  # sahne (y yukarı) → KDA
 DOWN = TO_NED.T @ np.array([0.0, 0.0, 1.0])  # KDA'nın aşağısı, sahnede
 GRAY = 128  # dokusu olmayan yüzeyin rengi
+GROUND_M, GROUND_TILE_M = 2000.0, 2.0  # dış mekânda taramanın bittiği yerden ufka süren zemin ve deseninin boyu
 SKY = np.array([205, 228, 248], np.uint8)  # odanın dışı, ufkun üstü: ICL-NUIM'in pencerelerindeki açık mavi gök
 BRICK, MORTAR = np.array([150, 72, 56], np.uint8), np.array([200, 192, 182], np.uint8)  # ufkun altı: tuğla duvar
 BRICK_ROWS, BRICK_COLUMNS = 40.0, 20.0  # radyan başına tuğla sırası (yükseliş) ve tuğla (yön)
@@ -74,9 +75,17 @@ class MeshScene:
         self._camera: tuple[bytes, tuple[int, int], Floats] | None = None  # (kamera, boy, piksellerin ışınları)
 
     @classmethod
-    def load(cls, path: Path, z_up: bool = False, scale: float = 1.0) -> MeshScene:
+    def load(
+        cls,
+        path: Path,
+        z_up: bool = False,
+        scale: float = 1.0,
+        ground: tuple[int, int, int] | None = None,
+        below: float = 0.0,
+    ) -> MeshScene:
         """OBJ (MTL ve PNG dokularıyla) ya da glTF (GLB). z_up: dosyanın yukarısı y değil z (Habitat'ın taramaları).
-        scale: dosyanın biriminden metreye (metre değilse)."""
+        scale: dosyanın biriminden metreye (metre değilse). ground (RGB): dış mekânda, taramanın en alçak yerinin below
+        metre üstünden ufka dek düz zemin: taramanın bittiği yerde uçurum görünmesin."""
         model = o3d.io.read_triangle_model(str(path))
         parts = [(info.mesh, info.material_idx) for info in model.meshes]
         textures = []
@@ -87,7 +96,23 @@ class MeshScene:
         vertices, triangles, uvs, materials = _merge(parts)
         if z_up:
             vertices = vertices[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])  # (x, y, z) → (x, z, −y)
-        return cls(vertices * scale, triangles, uvs, materials, textures)
+        vertices = vertices * scale
+        if ground is None:
+            return cls(vertices, triangles, uvs, materials, textures)
+        middle, first = (vertices.min(axis=0) + vertices.max(axis=0)) / 2.0, len(vertices)
+        corners = np.array([[-1.0, 0.0, -1.0], [-1.0, 0.0, 1.0], [1.0, 0.0, 1.0], [1.0, 0.0, -1.0]]) * GROUND_M
+        faces = np.array([[0, 1, 2], [0, 2, 3]])
+        plane = corners + np.array([middle[0], vertices[:, 1].min() + below, middle[2]])
+        out = cls(
+            np.vstack([vertices, plane]),
+            np.vstack([triangles, faces + first]),
+            np.concatenate([uvs, corners[faces][:, :, [0, 2]] / GROUND_TILE_M]),
+            np.append(materials, [len(textures)] * 2),
+            [*textures, _pattern(np.random.default_rng(0), ground)],
+        )
+        low, high = (edge(vertices @ TO_NED.T, axis=0) for edge in (np.min, np.max))
+        out.bounds = low, high  # plan yalnız taranan yeri çizsin
+        return out
 
     @classmethod
     def box(
