@@ -1545,7 +1545,7 @@ gerçek yüzeye uzaklığı ortanca 33 cm. Uçuş bundan etkilenmedi (yükseklik
 kaba. Olası nedenler: sahnenin dokusu bulanık; düz bakışta Nested uzaklığı %25–35 kısa görüyor. Öneri: açık alanda GPS
 konumunu poz grafiğine çapa yapmak; önce 4 Aralık'ın gerçek dış uçuşunda (D) ölçülür.
 
-**Sınama:** SINAMA_SONUC
+**Sınama:** 845 testin hepsi geçti, üç parça hâlinde: hızlı kapı 822 (biçim ve tip denetimi temiz, kapsam ekran kartı testleri hariç %93), yavaş 19, ekran kartı 4. Hızlı kapıdan sonra dört küçük düzeltme yapıldı (alçalma sonrası kare, yokuşta kalkış, açıklama satırı, belgeler); ilgili testler yinelendi. Kotlin 15/15.
 
 ## Gece çalışması (2026-12-20)
 
