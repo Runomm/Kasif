@@ -1,5 +1,6 @@
 """Telemetri sınırları (kasif.limits): mutlak ve sıçrama sınırları, zaman, tekrarlayan aşmada güvenilmezlik."""
 
+import math
 from typing import Any
 
 import pytest
@@ -13,9 +14,10 @@ def sample(t: float, **fields: Any) -> protocol.Telemetry:
 
 
 def test_values_extracts_the_limited_fields() -> None:
-    got = values(sample(0, vel=[3.0, 4.0, -1.0], alt=-2.0, tof=1.5, bat=80, att=[1, 2, 3], gimbal=[0, -30, 90]))
+    fields = {"alt": -2.0, "tof": 1.5, "bat": 80, "att": [1, 2, 3], "gimbal": [0, -30, 90], "gps": {"lat": 1.0}}
+    got = values(sample(0, vel=[3.0, 4.0, -1.0], **fields))
     assert got == {
-        "speed": 5.0,
+        "speed": pytest.approx(math.hypot(3.05, 4.05)),  # basamağın ortası (kasif.motion)
         "vertical_speed": -1.0,
         "altitude": -2.0,
         "tof": 1.5,

@@ -27,7 +27,7 @@ from collections.abc import Iterator
 from types import TracebackType
 from typing import Any, Protocol
 
-from kasif import protocol
+from kasif import motion, protocol
 from kasif.source import Assembler, Frame
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ CONNECT_TIMEOUT_S = 2.0
 VIDEO_SILENCE_S = 5.0  # bu kadar kare gelmezse video yeniden bağlanır; köprü DJI'ın dinleyicisini o zaman tazeler
 MAX_LINE_BYTES = 1024 * 1024  # bundan uzun satır bozuk sayılır; telemetri satırı ~2 KB
 CLOCK_WINDOW = 20  # saat farkı son 20 örnekten (10 s) bulunur
+SLOW_MS, SLOW_COUNT = 200.0, 3  # penceredeki pinglerin bu kadarı bundan geç dönerse bağlantı zayıf (iyisi ~15 ms)
 REFUSALS = frozenset({"takeoff_fail", "motor_fail"})  # DJI'ın kalkışa ya da motora izin vermediği olaylar (KOPRU.md)
 
 Packet = tuple[int, protocol.VideoHeader, bytes]  # paket numarası, başlık, kare
@@ -78,6 +79,11 @@ class Clock:
         if not self.samples:
             return None
         return min(self.samples, key=lambda sample: sample.rtt_ms).offset_ms
+
+    @property
+    def weak(self) -> bool:
+        """Telefonla bağlantı zayıflıyor mu: ağ kopmadan önce pingler gecikmeye başlar."""
+        return sum(sample.rtt_ms > SLOW_MS for sample in list(self.samples)) >= SLOW_COUNT
 
 
 class LiveSource:
@@ -108,6 +114,7 @@ class LiveSource:
         self.bridge_dropped = 0  # köprünün attığı kare (sıra numarasındaki boşluklar; kuyruğu taşmış)
         self.acks: dict[int, dict[str, Any]] = {}  # komut numarası → köprünün yanıtı (ack)
         self.last_telemetry: protocol.Telemetry | None = None  # en son gelen telemetri (ör. gimbal hedefine vardı mı)
+        self._steering = motion.Steering()  # yollanan çubuklar: DJI'ın kaba hızını inceltir
         self.refusal: tuple[float, str] | None = None  # DJI'ın kalkışa son izin vermeyişi: (geldiği an, ms; nedeni)
         self._events: queue.Queue[protocol.Telemetry | Packet] = queue.Queue()
         self._outgoing: queue.SimpleQueue[bytes] = queue.SimpleQueue()  # yollanacak komutlar
@@ -143,10 +150,13 @@ class LiveSource:
         return number
 
     def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
-        """Sanal çubuk komutu (protocol.stick). Kimliği doğrulanmış bağlantı yoksa yollanmaz (False)."""
+        """Sanal çubuk komutu (protocol.stick): gövde ekseninde gerçek hız, m/s ve °/s; DJI'ın cetveline burada çevrilir
+        (kasif.motion). Kimliği doğrulanmış bağlantı yoksa yollanmaz (False)."""
         if not self._authenticated.is_set():
             return False
-        self._outgoing.put(protocol.stick(next(self._numbers), forward, right, up, yaw_rate))
+        scale = motion.gain(None if self.last_telemetry is None else self.last_telemetry.raw)
+        self._steering.sent(now_ms(), forward / scale, right / scale)
+        self._outgoing.put(protocol.stick(next(self._numbers), forward / scale, right / scale, up, yaw_rate))
         return True
 
     def __enter__(self) -> LiveSource:
@@ -267,7 +277,7 @@ class LiveSource:
                 if self._recorder is not None:  # sözleşmeye uymayan telemetri de yazılır; okuyucu onu atlar
                     self._recorder.message(message, received)
                 if message["type"] == "telem":
-                    self.last_telemetry = protocol.telemetry(message)
+                    self.last_telemetry = protocol.telemetry(message, self._steering.expected(message, received))
                     self._events.put(self.last_telemetry)
                 elif message["type"] == "ack" and isinstance(number := message.get("id"), int):
                     self.acks[number] = message

@@ -50,16 +50,17 @@ flowchart LR
   (2026-12-17; [OLCEK](OLCEK.md)).
 - **Sanal drone** (`kasif.sim.drone.Drone`):
   - Hız komutu gövde ekseninde gelir (ileri, sağ, yukarı, dönüş hızı) ve köprünün sınırlarıyla kırpılır (3 m/s, 2 m/s,
-    60°/s).
+    60°/s). Gerçek drone gibi yatayda 1,15 kat hızlı uyar ([HIZ](HIZ.md); 2026-12-20).
   - Drone komuta birinci dereceden bir gecikmeyle ulaşır (0,35 s): gaz pedalına basınca araba yavaş yavaş hızlanır.
   - Köprünün iki bekçisi aynen var:
     - stick 0,5 s gelmezse drone havada durur;
-    - yer istasyonu 1 s'den uzun yoksa sanal çubuk bırakılır.
+    - yer istasyonu 10 s'den uzun yoksa sanal çubuk bırakılır.
   - Gimbal yeni açıya, gerçek köprüdeki gibi 1 s'de döner (DroneLink.rotateGimbal); −90…+20° arasında kalır.
   - Kalkış yerden 1,2 m'ye çıkar; iniş zemine iner.
   - Telemetri DJI'ınki gibidir:
     - tutum ivmeden gelir (hızlanırken öne eğilir);
-    - hız, yükseklik ve ToF 0,1'lik adımla verilir;
+    - hız, yükseklik ve ToF 0,1'lik adımla verilir; yatay hız ayrıca gerçek drone'daki gibi 1,15 kat kısa ve sıfıra
+      doğru kesik. Önceki kusursuz hızla, uçuşta görülen yalpalama burada hiç çıkmamıştı;
     - gövdenin kuzeyi haritanınkinden 78° ayrı (`BODY_NORTH_DEG`; 2026-12-19): `att` ve `vel` ona göre gelir, gerçek
       drone'daki gibi ([ILETISIM](ILETISIM.md), "İki kuzey"). Önceden ikisi aynıydı; gövdenin yönüne güvenen otopilot
       burada kusursuz, gerçekte hedefin 78° yanına uçuyordu. Eski hata geri konunca keşif testi artık kalıyor (drone

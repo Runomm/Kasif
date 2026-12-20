@@ -174,7 +174,7 @@ seçici, zincir, döngü kapama, alt haritalar, bekçi), sahte motor; canlıda i
 - Otonom uçuşun planlayıcısı yok; bugünkü tek otonom komut gimbal taraması (fark kalibrasyonu). Sanal çubukla gövde
   dönüşü sahibinin onayını bekliyor. Köprünün `stop` komutunun sanal çubukta ne yaptığı uçuşta doğrulanacak.
 - Durma yolunun tepki süresi 1 s; 31 Ekim'in canlı ölçümünde karenin haritaya girdiği andaki yaşı %95'te 2,5 s
-  ([ISTASYON](ISTASYON.md)). DJI hızı 0,1 m/s adımla verir: yavaş uçuşta yol kısa sayılır (ilk gerçek uçuşta ~1,5 kat).
+  ([ISTASYON](ISTASYON.md)). DJI hızı eksik söyler; kurallar düzeltilmişini kullanır ([HIZ](HIZ.md)).
 - DJI'ın refleksleri otonom komutla da çalışıyor mu, uçuşta sınanacak (karar 0011).
 - Engel kuralı haritanın gördüğü kadarını bilir: ince engel (kablo) ve cam görülmeyebilir (PLAN, "İnce engel testi").
 - Eşikler başlangıç değeri; uçuş verisiyle iyileştirilecek.

@@ -15,11 +15,13 @@ import struct
 from dataclasses import dataclass
 from typing import Any, TypeGuard
 
+from kasif import motion
+
 VERSION = 3  # 2: kimlik doğrulama ve video başlığında sıra numarası; 3: her satır ve video karesi imzalı
 CONTROL_PORT = 9000  # satır satır JSON: telemetri, olay, yanıt; PC'den ping ve komut
 VIDEO_PORT = 9001  # her kare: 32 baytlık başlık + ham H.264
 TELEMETRY_PERIOD_MS = 100  # köprü telemetriyi bu aralıkla yollar
-CLIENT_SILENCE_MS = 1500  # köprü bu kadar mesaj almazsa PC'yi kopmuş sayar ve sanal çubuğu bırakır
+CLIENT_SILENCE_MS = 1500  # köprü bu kadar mesaj almazsa PC'yi kopmuş sayar (sanal çubuğu 10 s daha açık tutar)
 PING_PERIOD_MS = 500  # PC'nin seçimi: bekçinin süresinin üçte biri; iki ping kaybolsa da bağlantı düşmez
 KEY_BYTES = 32  # köprüyle ortak gizli anahtar
 NONCE_BYTES = 16  # her bağlantıda yeni, rastgele soru
@@ -253,7 +255,7 @@ class Telemetry:
     attitude_t: float
     gimbal_t: float
     # Faz 2'de eklenen alanlar (telemetri sınırları; SINIRLAR.md). Bilinmiyorsa None.
-    velocity: tuple[float, float, float] | None = None  # m/s, haritanın kuzey-doğu-aşağısı; DJI 0,1 m/s adımla verir
+    velocity: tuple[float, float, float] | None = None  # m/s, haritanın kuzey-doğu-aşağısı, düzeltilmiş (kasif.motion)
     altitude: float | None = None  # m, kalkış noktasına göre (barometrik; eksi olabilir)
     tof: float | None = None  # m, aşağıdaki ilk yüzeye; yalnız DJI ToF'u kullanırken (köprü öbür durumda null yollar)
     battery: float | None = None  # pil, %
@@ -271,8 +273,9 @@ class Telemetry:
         return None if source is None else source[2]
 
 
-def telemetry(message: dict[str, Any]) -> Telemetry:
-    """Bir telem mesajını doğrular ve çevirir. Yalnız type ve t zorunlu; öteki alanlar eski kayıtlarda yok."""
+def telemetry(message: dict[str, Any], steer: motion.Pair | None = None) -> Telemetry:
+    """Bir telem mesajını doğrular ve çevirir. Yalnız type ve t zorunlu; öteki alanlar eski kayıtlarda yok. steer:
+    yollanan sanal çubuğun o anda drone'a yaptırdığı hız (kasif.motion.Steering); kaba hızı inceltir."""
     if message.get("type") != "telem":
         raise ProtocolError(f"telem bekleniyordu, gelen: {message.get('type')!r}")
     flying = message.get("flying")
@@ -288,7 +291,7 @@ def telemetry(message: dict[str, Any]) -> Telemetry:
         message,
         _arrived(message, "att_t", t),
         _arrived(message, "gimbal_t", t),
-        velocity=_on_map(_angles(message, "vel"), attitude, gimbal),
+        velocity=_on_map(_angles(message, "vel"), attitude, gimbal, motion.gain(message), steer),
         altitude=_optional(message, "alt"),
         tof=_optional(message, "tof"),
         battery=_optional(message, "bat"),
@@ -302,12 +305,19 @@ def _on_map(
     velocity: tuple[float, float, float] | None,
     attitude: tuple[float, float, float] | None,
     gimbal: tuple[float, float, float] | None,
+    scale: float,
+    steer: motion.Pair | None,
 ) -> tuple[float, float, float] | None:
-    """DJI'ın hızı (gövdenin kuzeyine göre) haritanın eksenlerinde: gimbal ile gövde arasındaki açı kadar döner."""
-    if velocity is None or attitude is None or gimbal is None:
-        return velocity
+    """DJI'ın hızı (gövdenin kuzeyine göre, basamaklı ve kısa) düzeltilip (kasif.motion) haritanın eksenlerine
+    çevrilir: gimbal ile gövde arasındaki açı kadar döner."""
+    if velocity is None:
+        return None
+    body = 0.0 if attitude is None else attitude[2]
+    north, east = motion.true_speed(velocity[:2], body, scale, None if attitude is None else steer)
+    down = velocity[2]
+    if attitude is None or gimbal is None:
+        return north, east, down
     turn = math.radians(gimbal[2] - attitude[2])
-    north, east, down = velocity
     return north * math.cos(turn) - east * math.sin(turn), north * math.sin(turn) + east * math.cos(turn), down
 
 

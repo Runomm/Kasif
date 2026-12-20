@@ -19,6 +19,7 @@ from kasif import fake_bridge, live, protocol, recording
 from kasif.fake_bridge import FakeBridge
 from kasif.lag import INITIAL_MS
 from kasif.live import MAX_LINE_BYTES, LiveSource
+from kasif.motion import INDOOR
 from kasif.recorder import Recorder
 from kasif.source import Frame
 
@@ -400,6 +401,23 @@ def test_commands_go_only_over_an_authenticated_connection(tmp_path, encode_h264
     assert rows == bridge.commands  # köprünün aldığı komutlar kayıtta, imzasız
     assert "köprü komutu yapmadı: bilinmeyen komut: uc" in caplog.text
     assert source.command("gimbal", {"pitch": 0.0}) is None
+
+
+def test_the_stick_is_sent_in_the_ruler_of_dji(tmp_path, encode_h264, recording_maker, monkeypatch) -> None:
+    """Çubuk gerçek hızı ister; GPS yokken DJI kendi kısa cetveliyle izlediği için bölünerek yollanır (kasif.motion)."""
+    rec, sticks = recording.load(recording_maker(tmp_path, encode_h264(300))), []
+    monkeypatch.setattr(FakeBridge, "_stick", lambda self, message: sticks.append(message))
+    with (
+        FakeBridge(rec) as bridge,
+        LiveSource("127.0.0.1", bridge.control_port, key=bridge.key) as source,
+    ):
+        assert source.wait_connected(5.0)
+        wait_for(lambda: source.last_telemetry is not None)
+        assert source.stick(0.2, -0.1, 0.3, 20.0)
+        wait_for(lambda: sticks)
+    sent = sticks[-1]
+    assert (sent["fwd"], sent["right"]) == pytest.approx((0.2 / INDOOR, -0.1 / INDOOR))
+    assert (sent["up"], sent["yaw_rate"]) == (0.3, 20.0)
 
 
 def test_commands_left_from_an_old_connection_are_dropped() -> None:

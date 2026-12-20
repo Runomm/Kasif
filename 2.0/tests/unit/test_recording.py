@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from kasif import recording
+from kasif.motion import INDOOR
 
 HEADER = "packet,t_bridge,pts,t_pc,keyframe,bytes,width,height\n"
 
@@ -241,3 +242,15 @@ def test_screen_changes_of_a_desk_test(tmp_path: Path) -> None:
     assert len(rec.warnings) == 2
     assert rec.warnings[0].startswith("screen.jsonl:3: ")
     assert rec.warnings[1] == "screen.jsonl:4: bright mantıksal olmalı, atlandı"
+
+
+def test_the_recorded_sticks_refine_the_speed(tmp_path: Path) -> None:
+    """Kayıttaki sanal çubuklar (commands.jsonl) DJI'ın kaba hızını canlıdaki gibi inceltir (kasif.motion)."""
+    make(tmp_path)
+    moving = {"type": "telem", "t": 2000, "t_pc": 2000.0, "att": [0, 0, 0], "gimbal": [0, 0, 0], "vel": [0.1, 0, 0]}
+    write_lines(tmp_path / "telemetry.jsonl", [moving | {"vs": {"on": on}, "t": 2000 + on} for on in (False, True)])
+    sticks = [{"type": "stick", "fwd": 0.19, "right": 0.0, "t_pc": 100.0 * k} for k in range(20)]
+    write_lines(tmp_path / "commands.jsonl", [{"type": "cmd", "name": "gimbal", "t_pc": 0.0}, *sticks])
+    by_hand, flown = (sample.velocity for sample in recording.load(tmp_path).telemetry)
+    assert by_hand == pytest.approx((0.15 * INDOOR, 0.0, 0.0))
+    assert flown == pytest.approx((0.19 * INDOOR, 0.0, 0.0), abs=1e-3)

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from kasif import autopilot, protocol
+from kasif.motion import INDOOR
 
 BRIDGE = Path(__file__).resolve().parents[2] / "android_bridge/app/src"
 PACKAGE = "java/com/droneharitalama/bridge"
@@ -226,7 +227,9 @@ def test_telemetry_fields_for_the_limits() -> None:
     """Faz 2'de okunan alanlar (SINIRLAR.md): hız (kuzey-doğu-aşağı), yükseklik, ToF ve pil."""
     message = {"type": "telem", "t": 5, "vel": [0.1, -0.2, 0.3], "alt": -2.5, "tof": 1.2, "bat": 71}
     telemetry = protocol.telemetry(message)
-    assert telemetry.velocity == (0.1, -0.2, 0.3)
+    assert telemetry.velocity == pytest.approx(
+        (0.15 * INDOOR, -0.25 * INDOOR, 0.3)
+    )  # yatayı düzeltilmiş (kasif.motion)
     assert (telemetry.altitude, telemetry.tof, telemetry.battery) == (-2.5, 1.2, 71.0)
     unknown = protocol.telemetry({"type": "telem", "t": 5, "tof": None, "vel": [0.0, None, 0.0]})
     assert (unknown.velocity, unknown.altitude, unknown.tof, unknown.battery) == (None, None, None, None)
@@ -427,10 +430,10 @@ def test_broken_sticks_or_positioning_are_rejected(field: dict[str, Any], error:
 
 def test_velocity_and_heading_are_on_the_axes_of_the_map() -> None:
     """DJI'ın hızı gövdenin kuzeyine, harita gimbalinkine göre; aradaki açı uçuştan uçuşa rastgele (ilk gerçek uçuşta
-    −78°). Burun yönünde giden drone haritada da burnun (kameranın) baktığı yöne gider; hızın boyu değişmez."""
+    −78°). Burun yönünde giden drone haritada da burnun (kameranın) baktığı yöne gider; yollanan çubuk bilinince DJI'ın
+    sıfıra doğru kestiği okumadan hızın boyu da bulunur."""
     message = {"type": "telem", "t": 1.0, "att": [0.0, 0.0, 70.0], "gimbal": [0.0, -15.0, -8.0]}
-    nose = math.radians(70.0)
-    sample = protocol.telemetry({**message, "vel": [0.3 * math.cos(nose), 0.3 * math.sin(nose), -0.1]})
+    sample = protocol.telemetry({**message, "vel": [0.0, 0.2, -0.1]}, steer=(0.3 / INDOOR, 0.0))
     assert sample.heading == -8.0
     assert sample.velocity is not None
     north, east, down = sample.velocity
@@ -438,5 +441,5 @@ def test_velocity_and_heading_are_on_the_axes_of_the_map() -> None:
     assert math.hypot(north, east) == pytest.approx(0.3)
     assert down == -0.1
     unknown = protocol.telemetry({"type": "telem", "t": 1.0, "vel": [0.3, 0.0, 0.0]})  # açı bilinmiyor
-    assert unknown.velocity == (0.3, 0.0, 0.0)
+    assert unknown.velocity == pytest.approx((0.35 * INDOOR, 0.0, 0.0))
     assert protocol.telemetry({"type": "telem", "t": 1.0, "att": [0.0, 0.0, 70.0]}).heading == 70.0

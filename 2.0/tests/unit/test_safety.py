@@ -21,7 +21,9 @@ T = 100_000.0
 
 def telem(**fields: Any) -> protocol.Telemetry:
     message = {"type": "telem", "t": T - 50.0, "flying": True, "vel": [0.0, 0.0, 0.0], "bat": 80.0, "tof": 1.5}
-    return protocol.telemetry(message | fields)
+    velocity = fields.pop("vel", None)  # gerçek hız: DJI'ın kaba okumasının düzeltilmesi test_motion'da
+    sample = protocol.telemetry(message | fields)
+    return sample if velocity is None else dataclasses.replace(sample, velocity=tuple(velocity))
 
 
 def status(**changes: Any) -> Status:

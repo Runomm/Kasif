@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from kasif import protocol
+from kasif.motion import INDOOR
 from kasif.sim import drone as sim
 
 DT = 1 / 30
@@ -31,15 +32,16 @@ def test_hovers_without_a_command() -> None:
 
 
 def test_forward_command_moves_along_the_heading_with_a_lag() -> None:
-    """1 m/s ileri, 3 s: birinci dereceden gecikme yüzünden yol 3 − 0,35 ≈ 2,65 m. Yön 90° (doğu)."""
+    """1 m/s ileri, 3 s: birinci dereceden gecikme yüzünden yol 3 − 0,35 ≈ 2,65 m (DJI'ın kısa cetveliyle; gerçekte
+    INDOOR katı). Yön 90° (doğu)."""
     north = sim.Drone(np.zeros(3))
     north.virtual_stick = True
     fly(north, 3.0, (1.0, 0.0, 0.0, 0.0))
-    assert north.position[0] == pytest.approx(3.0 - sim.RESPONSE_S, abs=0.03)
+    assert north.position[0] == pytest.approx(INDOOR * (3.0 - sim.RESPONSE_S), abs=0.03)
     east = sim.Drone(np.zeros(3), yaw_deg=90.0)
     east.virtual_stick = True
     fly(east, 3.0, (1.0, 0.0, 0.0, 0.0))
-    assert east.position[1] == pytest.approx(3.0 - sim.RESPONSE_S, abs=0.03)
+    assert east.position[1] == pytest.approx(INDOOR * (3.0 - sim.RESPONSE_S), abs=0.03)
     assert abs(east.position[0]) < 1e-9
 
 
@@ -58,7 +60,7 @@ def test_commands_are_clamped_and_need_the_virtual_stick() -> None:
     fast = sim.Drone(np.zeros(3))
     fast.virtual_stick = True
     fly(fast, 4.0, (9.0, 0.0, 5.0, 0.0))
-    assert fast.velocity[0] == pytest.approx(sim.MAX_HORIZONTAL_MPS, abs=0.01)
+    assert fast.velocity[0] == pytest.approx(INDOOR * sim.MAX_HORIZONTAL_MPS, abs=0.01)
     assert -fast.velocity[2] == pytest.approx(sim.MAX_VERTICAL_MPS, abs=0.01)
     turning = sim.Drone(np.zeros(3))
     turning.virtual_stick = True

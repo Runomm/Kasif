@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from kasif.motion import INDOOR, STEP_MPS
 from kasif.scale import TOF_OFFSET_M
 
 Floats = npt.NDArray[np.float64]
@@ -37,7 +38,7 @@ TOF_MAX_M = 8.0  # ToF'un menzili (bundan uzaksa ölçüm yok)
 BODY_NORTH_DEG = 78.0  # gövdenin kuzeyi haritanınkinden (gimbalinkinden) bu kadar ayrı: gerçekte her uçuşta başka, ilk
 # gerçek uçuşta 78° (ILETISIM, "İki kuzey"). İkisi aynıyken gövdenin yönüne güvenen otopilot burada kusursuz, gerçekte
 # hedefin yanına uçuyordu
-SENSOR_STEP = 0.1  # DJI hızı, yüksekliği ve ToF'u 0,1'lik adımla verir
+SENSOR_STEP = 0.1  # DJI yüksekliği ve ToF'u 0,1'lik adımla verir (hızın adımı ve kısalığı: kasif.motion)
 GRAVITY = 9.81
 
 
@@ -121,8 +122,8 @@ class Drone:
         if not self.virtual_stick or now - self.command_at > STICK_TIMEOUT_S:
             forward = right = up = turn = 0.0
         yaw = math.radians(self.yaw_deg)
-        north = forward * math.cos(yaw) - right * math.sin(yaw)
-        east = forward * math.sin(yaw) + right * math.cos(yaw)
+        north = INDOOR * (forward * math.cos(yaw) - right * math.sin(yaw))  # DJI çubuğu kendi kısa cetveliyle izler
+        east = INDOOR * (forward * math.sin(yaw) + right * math.cos(yaw))
         down = -up
         if self.climb_to is not None and below is not None:  # kalkış ve iniş dikey hızı kendisi seçer
             gap = self.climb_to - below
@@ -164,7 +165,7 @@ class Drone:
             "gimbal": [0.0, round(self.gimbal_deg, 2), round(self.yaw_deg, 2)],
             "gimbal_t": stamp,
             "flying": self.flying,
-            "vel": [_step(v) for v in speed],
+            "vel": [*(math.trunc(v / INDOOR / STEP_MPS) * STEP_MPS for v in speed[:2]), _step(speed[2])],
             "alt": _step(height),
             # ToF algılayıcısı kameranın TOF_OFFSET_M altında (gerçek drone'da ölçüldü; ölçek bunu ekler)
             "tof": None if below is None or below > TOF_MAX_M else _step(below - TOF_OFFSET_M),

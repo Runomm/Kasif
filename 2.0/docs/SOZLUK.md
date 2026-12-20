@@ -125,6 +125,7 @@ Projede geçen terimler, basit anlatımla.
 | Sahte köprü | Bir kaydı telefondaki köprü gibi yayınlayan PC programı. Testlerde drone ve telefonun yerini tutar; bilerek bozulabilir ([SAHTE_KOPRU](bilesenler/SAHTE_KOPRU.md)). |
 | Sahte motor | Nested'in testlerdeki yerine geçen; sanal bir kutu odadan kesin derinlik ve poz üreten program. Cevap bilindiği için motoru kullanan parçalar kesin sınanır. |
 | Sanal çubuk | DJI'ın, kumandanın çubukları yerine programın hız komutu vermesini sağlayan modu (Virtual Stick). |
+| Hız basamağı | DJI hızı 0,1 m/s'lik basamaklarla, sıfıra doğru keserek söyler: 0,19 da 0,10 da "0,1" gelir. Gerçek hız, yollanan çubukla birlikte bulunur (HIZ). |
 | Sanal duvar | İstasyonun haritasındaki engel, drone'un görüntüsüne izdüşürülmüş: haritanın kameradan görünüşü. Görselleştirmede uzaklığa göre renkli noktalar ([GORSEL](bilesenler/GORSEL.md)). |
 | Sanal köprü | Simülasyondaki drone'u telefondaki köprü gibi yayınlayan program: yer istasyonu ona gerçek köprüye bağlanır gibi bağlanır; görüntü bir 3B sahneden çizilir ([SIMULASYON](bilesenler/SIMULASYON.md)). |
 | Sanal ortam | Projenin kendi paket klasörü (`.venv`). Başka projelerin paketleriyle karışmaz. |
@@ -159,7 +160,7 @@ Projede geçen terimler, basit anlatımla.
 | Video–telemetri farkı | Bir karenin, aynı anın telemetrisinden ne kadar geç damgalandığı. Görüntü daha uzun yoldan geldiği için köprü 2.0.0 kayıtlarında 95–190 ms ve seansa göre değişiyordu; köprü 2.0.1 değerlerin geldiği anı yolladığından beri (K1) ~180–188 ms, seanstan bağımsız. Kaynak farkı uçarken, kamera her döndüğünde öğrenir; her kalkışta yeniden, uçarken en geç 60 s'de bir ([FARK](bilesenler/FARK.md)). Karenin yaşı değildir: telemetrinin kendi gecikmesi de eklenmeli ([MASA](bilesenler/MASA.md)). |
 | Vektör çizim | Şekillerin piksel olarak değil, köşe koordinatlarıyla saklanması ("buradan buraya siyah dikdörtgen"). Ekran ya da yazıcı onu kendi çözünürlüğünde çizer; büyütünce bulanıklaşmaz. Karşıtı resim (piksel ızgarası), ölçeklenince yeniden örneklenir. Kalibrasyon tahtası PDF'te vektördür. |
 | Vitrin | İstasyonun her anahtar kareden sonra yayınladığı değişmez harita görünüşü; emniyet, otopilot ve pencere haritayı beklemeden ona bakar ([ISTASYON](bilesenler/ISTASYON.md)). |
-| VO | Görsel odometri: art arda gelen karelerden kameranın ne kadar kaydığını bulmak. 2.0'da hızlı yardımcı olacak, ana konum kaynağı değil. |
+| VO | Görsel odometri: art arda gelen karelerden kameranın ne kadar kaydığını bulmak. 2.0'da kullanılmıyor: iki kez ölçüldü (2026-12-19 ve 20), düzeltilmiş DJI hızı daha iyi çıktı (ISTASYON, HIZ). |
 | VRAM | Ekran kartının belleği (bu bilgisayarda 8 GB). |
 | Voksel | Haritanın küpü; 3B piksel. |
 | Yanlış boş | Gerçekte dolu bir küpün haritada boş görünmesi; drone'u çarptıracak hata (Faz 4b'nin ölçüsü). |

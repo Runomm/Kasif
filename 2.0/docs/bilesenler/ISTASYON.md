@@ -123,11 +123,11 @@ PnP'yle. Anahtar kareden 1,5–3,5 s sonraki yer tahmininin hatası:
 |---|---|---|---|---|
 | İlk gerçek uçuş, çok yavaş (0,1 m/s; 31 ölçüm) | 22 cm | 17 cm | **7 cm** | %26 |
 | EuRoC'un altı uçuşu, hızlı (1.311 ölçüm) | 136 cm | **2 cm** (gerçek hızdan, 0,1 adımla: iyimser) | 14 cm | %71 |
+| 19 Aralık'ın son uçuşu (129 ölçüm, 2026-12-20) | 73 cm | 20 cm | 17 cm | %46 |
 
-Yavaş uçuşta VO açıkça iyi, çünkü DJI 0,1 m/s'nin altındaki hızı 0 gösteriyor: yolun dörtte üçü hiç sayılmıyor. Hızlı
-uçuşta ise kötü: noktalar görüntüden çıkıyor, ölçeği de Nested'inki kadar şaşıyor. Haritayı ve anahtar karelerin yerini iki
-durumda da değiştirmez. Eklenirse yeri belli: yavaşken ve izi sağlamken VO, yoksa DJI. Kazancı ~10 cm'lik tahmin; 31 ölçüm
-karar için az, ikinci uçuşun kaydıyla yeniden ölçülecek.
+**Sonuç: eklenmedi.** İlk uçuşta VO iyi görünüyordu, çünkü DJI hızı eksik söylüyordu. Nedeni bulunup okuma düzeltilince
+([HIZ](HIZ.md)) aynı uçuşta hata 13 cm'ye, otopilot uçururken 5–9 cm'ye indi: VO'dan iyi, izi kaybolmuyor, hesabı yok.
+VO'nun noktaları görüntüden çıkıyor, ölçeği de Nested'inki kadar şaşıyor.
 
 ## Önemli işlevler
 
@@ -232,6 +232,6 @@ Yukarıda, "Nasıl çalışır": motor hatası atlanır; beklenmeyen hata hattı
   grafiğin yalnız etkilenen bölgesini çözmek; 30 dakikalık uçuşa bugünkü hâli yetiyor (sahibine soruldu).
 - Ölçüm kipinde emniyet bekçisi çalışmaz.
 - İlk gerçek uçuş eski kodlaydı ([UCUS_20261218](../raporlar/UCUS_20261218.md)); bu sürüm gerçek drone'la denenmedi.
-- "Yeni harita" eskisini bellekte tutmaz: uçuşta iki harita arasında geri dönülemez. Kayıt sürdüğü için eski harita
-  sonradan kayıttan kurulabilir.
+- "Yeni harita" eskisini bellekte tutmaz: uçuşta iki harita arasında geri dönülemez. Engel küpleri ve yolu kaydın klasörüne
+  yazılır (`Session.renew`: `harita_1.npz`, …); bütünü kayıttan kurulabilir.
 - TensorRT denendi; öneri PyTorch'ta kalmak ([MOTOR](MOTOR.md), "Işın kolu ve TensorRT denemesi").

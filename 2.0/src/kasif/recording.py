@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from kasif import protocol
+from kasif import motion, protocol
 
 FRAMES_COLUMNS = ["packet", "t_bridge", "pts", "t_pc", "keyframe", "bytes", "width", "height", "seq"]
 OLD_FRAMES_COLUMNS = FRAMES_COLUMNS[:-1]  # 1.0 kayıtları: köprünün sıra numarası yok
@@ -97,7 +97,7 @@ def load(path: Path) -> Recording:
     yazılır; biçime uymayan klasör RecordingError verir."""
     warnings: list[str] = []
     meta = _meta(path / "meta.json", warnings)
-    telemetry = _telemetry(path / "telemetry.jsonl", warnings)
+    telemetry = _telemetry(path / "telemetry.jsonl", _steering(path / "commands.jsonl", warnings), warnings)
     events = _events(path / "events.jsonl", warnings)
     clock = _clock(path / "clock.jsonl", warnings)
     video, codec, packets = _video(path, warnings)
@@ -136,11 +136,20 @@ def _meta(path: Path, warnings: list[str]) -> dict[str, Any]:
     return value
 
 
-def _telemetry(path: Path, warnings: list[str]) -> list[protocol.Telemetry]:
+def _steering(path: Path, warnings: list[str]) -> motion.Steering:
+    """Kayıtta yollanmış sanal çubuklar (eski kayıtlarda yok)."""
+    steering = motion.Steering()
+    for _, message in _objects(path, warnings):
+        if message.get("type") == "stick":
+            steering.sent(message["t_pc"], message["fwd"], message["right"])
+    return steering
+
+
+def _telemetry(path: Path, steering: motion.Steering, warnings: list[str]) -> list[protocol.Telemetry]:
     result: list[protocol.Telemetry] = []
     for number, message in _objects(path, warnings):
         try:
-            result.append(protocol.telemetry(message))
+            result.append(protocol.telemetry(message, steering.expected(message, message.get("t_pc", 0.0))))
         except protocol.ProtocolError as error:
             warnings.append(f"{path.name}:{number}: {error}")
     backwards = sum(1 for before, after in itertools.pairwise(result) if after.t < before.t)

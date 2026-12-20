@@ -2,6 +2,7 @@
 30 kare/s, telemetri 10 Hz, her 12 karede bir I-kare (tests/conftest.py)."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -129,7 +130,8 @@ def test_velocity_height_and_tof_are_taken_from_when_the_frame_was_shot(encode_h
 
     def sample(t: float, north: float, altitude: float, tof: float | None) -> protocol.Telemetry:
         message = {"type": "telem", "t": t, "att": [0.0, 0.0, 0.0], "gimbal": [0.0, -30.0, 0.0]}
-        return protocol.telemetry(message | {"vel": [north, 0.0, -0.1], "alt": altitude, "tof": tof})
+        out = protocol.telemetry(message | {"alt": altitude, "tof": tof})
+        return replace(out, velocity=(north, 0.0, -0.1))
 
     assembler = Assembler(LagEstimator(140.0, learn=False))
     for t, north, altitude, tof in ((0.0, 0.0, 1.0, 1.2), (100.0, 0.4, 1.2, 1.4), (200.0, 0.8, 1.4, None)):
