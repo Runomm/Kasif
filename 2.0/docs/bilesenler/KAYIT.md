@@ -26,7 +26,7 @@ Klasörü `paths.recordings` ayarı gösterir ([AYARLAR](AYARLAR.md)).
 | `video.h264` (ya da `.h265`) | Köprünün yolladığı karelerin baytları, art arda |
 | `frames.csv` | Her paket için bir satır: `packet, t_bridge, pts, t_pc, keyframe, bytes, width, height, seq`. `seq` köprünün sıra numarası; 1.0 kayıtlarında bu sütun yok. |
 | `commands.jsonl` | Köprüye giden satırlar (çubuk, komut; imzasız hâli, anahtar yok) + yollandığı an `t_pc` (2026-12-18) |
-| `harita.npz` | Yer istasyonuyla, oturum kapanınca: pilotun gördüğü son harita (`engeller`, `yol`; doğu, kuzey, yukarı, m) |
+| `harita.npz` | Yer istasyonuyla, oturum kapanınca: pilotun gördüğü son harita (`engeller`, `yol`; doğu, kuzey, yukarı, m). "Yeni harita"dan önceki haritalar `harita_1.npz`, `harita_2.npz`… |
 | `screen.jsonl` | Yalnız masa testinde: ekran işaretinin her değişimi, `{"t_pc", "bright"}` ([MASA](MASA.md)) |
 | `izleme.jsonl` | Yalnız yer istasyonuyla (`scripts/istasyon.py --canli <IP> --kaydet`): hattın durumu, 0,5 s'de bir ([ISTASYON](ISTASYON.md)). Konum başlangıca göre metre; koordinat yok. |
 | `emniyet.jsonl` | Yalnız yer istasyonuyla: emniyet bekçisinin kararı, bulgular ve öğütler, her değişimde bir satır ([EMNIYET](EMNIYET.md)) |

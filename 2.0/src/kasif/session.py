@@ -34,7 +34,7 @@ import numpy as np
 import numpy.typing as npt
 
 from kasif import calibration, config, live, protocol, recording
-from kasif.autopilot import FULL, Autopilot
+from kasif.autopilot import FULL, Autopilot, Memory
 from kasif.engine import Engine
 from kasif.manual import Manual
 from kasif.recorder import Recorder
@@ -66,6 +66,7 @@ class Pilot:
     def __init__(self, line: Station, watch: Watch, link: live.LiveSource, journal: Path | None = None) -> None:
         self.station, self.watch, self.link, self.journal = line, watch, link, journal
         self.current: Autopilot | None = None
+        self._memory: tuple[int, Memory] = (0, Memory())  # keşfin hafızası ve hangi haritanın (Status.restarts)
 
     @property
     def flying(self) -> bool:
@@ -86,8 +87,14 @@ class Pilot:
         if self.flying:
             return "Otopilot zaten uçuyor."
         self.station.set_mapping(True)  # otopilot haritalamak için uçar
+        number, (last, memory) = self.station.status().restarts, self._memory
+        if number != last:  # yeni harita: eski hücrelerin ve yerlerin anlamı kalmadı
+            memory = Memory()
+        elif self.current is None or not self.current.cut:  # yalnız bağlantının kestiği keşif eski başlangıcına döner
+            memory.home = None
+        self._memory = (number, memory)
         self.current = Autopilot(
-            self.station, self.watch, self.link, duration_s=duration_s, mode=mode, journal=self.journal
+            self.station, self.watch, self.link, duration_s=duration_s, mode=mode, journal=self.journal, memory=memory
         ).start()
         return None
 
@@ -121,6 +128,13 @@ class Session:
     sim: Sim | None = None  # simde: sahne, sanal köprü, gerçek değerler (kasif.sim.run.Sim)
     card: Callable[[], str] | None = None  # simde karnenin satırı (kasif.sim.run.Scorecard)
     closers: list[Callable[[], None]] = field(default_factory=list)  # kapanışın sonunda, sırayla
+
+    def renew(self) -> None:
+        """Yeni harita (pencerenin düğmesi): eskisi silinmez, günlüklerin klasörüne yazılır (harita_1.npz, …)."""
+        if self.folder is not None:
+            keep_map(self.station, self.folder, f"harita_{self.station.status().restarts + 1}.npz")
+        self.station.renew()
+        self.station.set_mapping(True)
 
     def close(self) -> None:
         if self.manual is not None:
@@ -221,12 +235,12 @@ def connect(
     return session
 
 
-def keep_map(line: Station, folder: Path) -> None:
-    """Uçuşun haritası, pilotun gördüğü son hâliyle (engel küpleri ve yol; doğu, kuzey, yukarı, m): harita.npz.
-    Kayıttan oynatma bunu birebir vermez: canlıda hangi karenin yetiştiği gecikmeye bağlıdır."""
+def keep_map(line: Station, folder: Path, name: str = "harita.npz") -> None:
+    """Uçuşun haritası, pilotun gördüğü son hâliyle (engel küpleri ve yol; doğu, kuzey, yukarı, m). Kayıttan oynatma
+    bunu birebir vermez: canlıda hangi karenin yetiştiği gecikmeye bağlıdır."""
     cubes, path = line.overview()
     if len(path):
-        np.savez_compressed(folder / "harita.npz", engeller=cubes, yol=path)
+        np.savez_compressed(folder / name, engeller=cubes, yol=path)
 
 
 def replay(engine: Engine, folder: Path, speed: float) -> Session:

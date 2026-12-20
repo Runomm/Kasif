@@ -55,9 +55,16 @@ Her hücrede:
 
 **2. Güvenli ve geçilebilir hücre:**
 
-- güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m;
-- geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki boş ve engelden uzak hücreler
-  (`passable`). Neden: kamera yalnız önünü gördüğü için drone'un yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
+- güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m, **altında eşya yok**;
+- altında eşya var (`low`; 2026-12-20): zeminden 0,4 m'den yüksek bir yüzeyin üstü. Drone masanın üstünden geçmez,
+  yanından dolanır. Neden: DJI hızı alttaki yüzeye uzaklıkla ölçeklenir. Masanın kenarında ToF masayı, kamera zemini görünce
+  hız yanlış çıkar: 19 Aralık'ta yedi geçişte drone komuttan ortanca 1,5, en çok 1,9 kat hızlı gitti, 58 cm'ye dek fazla
+  yol aldı; zeminin üstünde oran 1,02. Sahibinin iki devralması da masa üstündeydi. Bedeli: o salonda ulaşılabilen alan 29'dan
+  17 m²'ye iniyor, bakılabilen sınır kümesi azalmıyor. Drone zaten bir eşyanın üstündeyse o eşyanın 1 m yakını serbesttir:
+  inebilsin. Zemin bilinmiyorsa (ToF yok) kural işlemez;
+- geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki, engele o yerden daha yakın olmayan boş
+  hücreler (`passable`). Sınırın içine sürüklenmiş drone böylece çıkabilir; 19 Aralık'ta masanın dibinde kalan drone'un
+  hiçbir yere yolu çıkmamış, keşif 518 s kala bitmişti. Bilinmeyene yakınlık da orada aranmaz. Neden: kamera yalnız önünü gördüğü için drone'un yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
   pencereye bakan yönde); bilinmeyene yakınlık şartı orada aransa drone yerinden çıkamazdı. Drone'un kendi yeri haritada
   da boş sayılır (kör cep, [DOLULUK](DOLULUK.md)); ilk gerçek uçuşta bu yokken ulaşılabilir alan 0 m² çıkmış, Keşif hemen
   bitmişti.
@@ -99,7 +106,9 @@ hedef sınıra bakılır.
 4. **Yerel inceltme** (`_refine`): turun ilk üç kümesinde, her kümenin üç bakışı arasından toplamı en ucuz zincir
    seçilir (katmanlı en kısa yol). FUEL'deki gibi: tur kaba sırayı verir, yakın gelecek inceltilir.
 5. **Koşul:** bakışa gidip bakıp (12 s) başlangıca dönmek süreye 30 s payla sığmalı; turun başı sığmazsa sıradaki
-   denenir; hiçbiri sığmazsa keşif biter.
+   denenir; hiçbiri sığmazsa keşif biter. Başlangıcın hücresine ulaşılamıyorsa dönüş ona en yakın ulaşılabilir hücreye
+   hesaplanır (`_closest`; üç seçicide de): 19 Aralık'ta başlangıç duvara 0,8 m'den yakın kalınca dönüş yolu "yok"
+   sayılmış, keşif 790 s kala bitmişti.
 
 **8. Yüzey turu** (`next_detail`; 2026-12-19). Yukarıdaki iki kip yalnız uçuş yüksekliğindeki kesite bakar: kesitte
 bilinmeyen kalmayınca keşif biterdi. Sahibinin şato denemesinde 15 dakikanın 11'i dururken keşif bitti; salonun bir yanı
@@ -136,6 +145,8 @@ bitirdin, süren kaldı; şimdi eğilip köşelere bakıyorsun.
 - `distances(grid, start, mask)`, `path_to`, `shorten`: en kısa yol ve kısaltılması.
 - `visible(grid, cell)`: hücreden görülecek bilinmeyen hücreler (kafesteki adlarıyla).
 - `gains`, `best_stop` (360 kipi; `visited`: önceki duraklar), `route`.
+- `unseen(state, here, heading, pitch)`: bir bakışın görüş alanında 3 m'ye dek bilinmeyene giren ışınların payı; otopilot
+  bakılmış yere yeniden bakmasın.
 - `frontier_clusters`, `_split`, `_views`, `_tour`, `_refine`, `next_look` (curious kipi; `Look`: nokta, yön,
   süpürme, kazanç, yol).
 - `weak_cells`, `facing`, `next_detail` (yüzey turu): eksik hücreler, bir bakışta görülecek eksikler, sonraki bakış.
@@ -154,6 +165,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `NEAR_M` | 0,5 m | Her yönde en az; emniyetin "yavaşla" eşiği |
 | `SHORE_M` | 0,5 m | Bilinmeyenden en az |
 | `ESCAPE_M` | 0,6 m | Drone'un yerinin çevresinde bilinmeyene yakınlık aranmaz |
+| `RAISED_M`, `LEAVE_M` | 0,4 m, 1 m | Bundan yüksek yüzeyin üstünden geçilmez; üstündeki drone'un inebileceği çevre |
 | `SEE_M`, `RAYS` | 6 m, 90 | Taramanın göreceği en uzak yer (haritanın en uzak derinliği); ışın sayısı |
 | `STRIDE` | 2 | Adaylar 0,4 m arayla |
 | `SPEED_MPS` | 0,2 m/s | Sabit ve yavaş (sahibinin isteği, 2026-12-19; sınırı 0,3): harita yetişir |
@@ -191,7 +203,12 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 - Umutsuz hücreler kazanç getirmez.
 - Yol bölme duvarını geçişten dolanır. Hedef köşede, duvarlara 0,3 m ise yol hedefe en yakın güvenli hücrede biter
   (`test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall`).
-- Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı.
+- Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı. Duvara 0,5 m kalmışsa da çıkar,
+  çıkarken duvara daha çok yaklaşmaz (`test_the_drone_can_leave_a_place_too_close_to_a_wall`).
+- Yol masanın üstünden değil yanından; masanın üstündeki drone inebilir; zemin bilinmiyorsa kural yok
+  (`test_the_path_goes_around_a_table_not_over_it`).
+- Başlangıç duvarın dibindeyse üç seçici de sürer (`test_a_home_too_close_to_a_wall_does_not_end_the_exploration`).
+- Bilinen yere bakışın yeni yer gösterecek payı 0, bilinmeyen odaya bakışınki büyük (`unseen`).
 - Başlangıç kesitin dışındaysa yol kenarda biter; `reach` verilince kesit onu kapsar, yol başlangıca varır
   (`test_the_slice_reaches_a_far_home`; kesit burada 3 m).
 - Aynı yere yeniden durak konmaz.

@@ -142,6 +142,68 @@ def test_the_drone_can_leave_a_pocket_next_to_it() -> None:
     assert np.isinf(stuck[grid.cell_of((-2.0, 0.0))])
 
 
+def test_the_drone_can_leave_a_place_too_close_to_a_wall() -> None:
+    """Sürüklenip duvara 0,5 m kalan drone yerinden çıkar; çıkarken duvara bulunduğu yerden fazla yaklaşmaz. İkinci
+    gerçek uçuşta böyle kalan drone'un hiçbir yere yolu yok sayılmış, keşif 518 s kala bitmişti."""
+    grid = grid_of(World())
+    here = grid.cell_of((-3.5, 0.0))
+    assert grid.walls[here] < planner.CLEARANCE_M
+    mask = planner.passable(grid, here)
+    assert (grid.walls[mask] >= grid.walls[here]).all()
+    dist, _ = planner.distances(grid, here, mask)
+    assert np.isfinite(dist[grid.cell_of((-2.0, -1.0))])
+
+
+class Table(World):
+    """Bilinen iki oda; batıdakinin ortasında zeminden (−1,5 m) 0,75 m yüksek bir masa."""
+
+    top = (-2.6, -1.4, -0.6, 0.6)
+
+    def state(self, points: np.ndarray) -> np.ndarray:
+        out = super().state(points)
+        out[_inside(points[:, 0], points[:, 1], self.top) & (points[:, 2] < -0.75)] = OCCUPIED
+        return out
+
+
+def test_the_path_goes_around_a_table_not_over_it() -> None:
+    """Masanın üstü yol değildir: DJI hızını alttaki yüzeye uzaklıkla ölçekler, masanın kenarında drone komuttan 1,9
+    kata dek hızlı gitti (gerçek uçuş). Zemin bilinmiyorsa (ToF yok) kural yoktur. Üstündeki drone masadan inebilir."""
+    world = Table(known_east=5.0)
+    south, north = (-2.0, -1.6), (-2.0, 1.6)
+
+    def over(floor: float, start: planner.Point) -> tuple[bool, float]:
+        grid = planner.survey(world.state, world.clearance, (*start, 0.0), floor=floor)
+        path = planner.route(grid, start, north)
+        points = np.concatenate([np.linspace(a, b, 20) for a, b in itertools.pairwise(path)])
+        return bool(_inside(points[:, 0], points[:, 1], Table.top).any()), math.dist(path[-1], north)
+
+    assert over(math.inf, south) == (True, pytest.approx(0.0, abs=0.2))
+    assert over(-1.5, south) == (False, pytest.approx(0.0, abs=0.2))
+    assert over(-1.5, (-2.0, 0.0)) == (True, pytest.approx(0.0, abs=0.2))  # masanın üstünden iner
+
+
+def test_a_home_too_close_to_a_wall_does_not_end_the_exploration() -> None:
+    """Başlangıcın hücresine ulaşılamıyorsa dönüş ona en yakın güvenli yere sayılır: üç seçici de sürer (gerçek uçuşta
+    keşif 790 s kala bitmişti)."""
+    world = World()
+    grid, home = grid_of(world), (-3.9, -2.9)  # köşede: iki duvara 0,1 m
+    reach, _ = planner.distances(grid, grid.cell_of(HERE[:2]), planner.passable(grid, grid.cell_of(HERE[:2])))
+    assert np.isinf(reach[grid.cell_of(home)])
+    assert planner.next_look(grid, HERE[:2], home, 0.0, 900.0) is not None
+    assert planner.best_stop(grid, HERE[:2], home, 900.0) is not None
+    queries = (world.state, world.clearance, lambda points: np.full(len(points), 9.0))  # her yüzey uzaktan görülmüş
+    assert planner.next_detail(queries, HERE, home, -1.2, 0.0, 900.0) is not None
+
+
+def test_a_look_at_a_known_place_shows_nothing_new() -> None:
+    """Bakışın yeni yer gösterecek payı: duvara kadar bilinen yönde 0, bilinmeyen odaya bakan yönde büyük."""
+    world = World()
+    here = (-1.0, 1.8, 0.0)  # geçişin önünde
+    assert planner.unseen(world.state, here, 270.0, 0.0) == 0.0  # batı: bilinen oda
+    assert planner.unseen(world.state, here, 90.0, 0.0) > 0.8  # doğu: bilinmeyen oda
+    assert planner.unseen(world.state, here, 180.0, 0.0) < 0.1  # güney: bölmenin berisi
+
+
 def tour_cost(costs: np.ndarray, order: list[int]) -> float:
     return float(sum(costs[a, b] for a, b in itertools.pairwise([0, *order])))
 

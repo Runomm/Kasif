@@ -13,6 +13,7 @@ import threading
 import time
 import tkinter
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -22,6 +23,7 @@ from kasif import config, panel, protocol, recording, replay, session, station
 from kasif.advisor import Advice
 from kasif.evaluation import camera_rotation
 from kasif.fake_engine import FakeEngine
+from kasif.live import Clock
 from kasif.safety import Finding, Verdict, Watch
 from kasif.sim import rooms
 from kasif.source import RecordingSource
@@ -85,7 +87,7 @@ def test_overview_without_position_centers_on_the_path() -> None:
 
 def status(**changes: Any) -> station.Status:
     message = {"type": "telem", "t": 1000.0, "tof": 1.25, "alt": 1.4, "bat": 80.0, "vel": [0.3, 0.4, 0.0]}
-    sample = protocol.telemetry(message)
+    sample = dataclasses.replace(protocol.telemetry(message), velocity=(0.3, 0.4, 0.0))
     base = station.Status(
         t=1100.0,
         frames=300,
@@ -148,9 +150,10 @@ class FakeAutopilot:
     """Otopilotun yerine: başlatılınca bir şey uçurmaz, bırakılınca biter (pencerenin mantığı sınansın)."""
 
     def __init__(
-        self, station: Any, watch: Any, link: Any, *, duration_s: float | None, mode: str, journal: Any
+        self, station: Any, watch: Any, link: Any, *, duration_s: float | None, mode: str, journal: Any, memory: Any
     ) -> None:
-        self.duration_s, self.mode, self.journal = duration_s, mode, journal
+        self.duration_s, self.mode, self.journal, self.memory = duration_s, mode, journal, memory
+        self.cut = False
         self.done = threading.Event()
         self.state = "tarama: bakış 1/25"
         self.result: str | None = None
@@ -267,6 +270,19 @@ def test_dashboard_view_from_a_running_station(running: panel.Dashboard) -> None
     assert len(path) == line.station.status().mapped
     again, _ = line.station.overview()
     assert again is points  # harita değişmedi: aynı vitrin
+
+
+def test_a_weak_link_is_told_before_it_breaks(running: panel.Dashboard) -> None:
+    """Pingler gecikmeye başlayınca (10 s'de üçü 200 ms'den geç) pilot uyarılır. 19 Aralık'ın dört uçuşunda sağlam
+    bağlantıda hiç uyarmadı, zayıf olanda ilk kopmadan 84 s önce uyardı."""
+    line = running.console.session
+    assert line is not None
+    clock = Clock()
+    line.link = SimpleNamespace(clock=clock)  # type: ignore[assignment]
+    clock.samples.extend(protocol.ClockSample(k * 500.0, 0.0, rtt) for k, rtt in enumerate([15.0] * 18 + [900.0] * 2))
+    assert panel.WEAK_LINK not in running.view().notes
+    clock.samples.append(protocol.ClockSample(10_000.0, 0.0, 400.0))
+    assert panel.WEAK_LINK in running.view().notes
 
 
 def test_picture_is_given_once_per_frame(running: panel.Dashboard) -> None:

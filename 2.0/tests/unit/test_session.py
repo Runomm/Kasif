@@ -37,9 +37,10 @@ class FakeAutopilot:
     """Otopilotun yerine: başlatılınca bir şey uçurmaz, bırakılınca biter."""
 
     def __init__(
-        self, station: Any, watch: Any, link: Any, *, duration_s: float | None, mode: str, journal: Any
+        self, station: Any, watch: Any, link: Any, *, duration_s: float | None, mode: str, journal: Any, memory: Any
     ) -> None:
-        self.duration_s, self.mode, self.journal = duration_s, mode, journal
+        self.duration_s, self.mode, self.journal, self.memory = duration_s, mode, journal, memory
+        self.cut = False
         self.done = threading.Event()
         self.state = "tarama: bakış 1/25"
         self.result: str | None = None
@@ -87,9 +88,13 @@ def box(box_room: rooms.Room) -> rooms.Site:
 class FakeStation:
     def __init__(self) -> None:
         self.mapping_on = False
+        self.restarts = 0
 
     def set_mapping(self, on: bool) -> None:
         self.mapping_on = on
+
+    def status(self) -> SimpleNamespace:
+        return SimpleNamespace(restarts=self.restarts)
 
 
 def test_pilot_scans_explores_and_releases(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -113,6 +118,30 @@ def test_pilot_scans_explores_and_releases(monkeypatch: pytest.MonkeyPatch, tmp_
     assert pilot.scan() == "Tarama başladı: bulunduğu yerde 360."
     current = cast(FakeAutopilot, pilot.current)
     assert (current.duration_s, current.mode) == (None, FULL)
+
+
+def test_exploration_remembers_the_map_and_resumes_after_a_lost_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Aynı haritada yeniden başlatılan keşif önceki bakışları hatırlar; eski başlangıcına yalnız bağlantının kestiği
+    keşif döner. Yeni haritada hafıza boştur."""
+    monkeypatch.setattr(session, "Autopilot", FakeAutopilot)
+    station = FakeStation()
+    pilot = session.Pilot(station, None, object())  # type: ignore[arg-type]
+
+    def fly() -> Any:
+        pilot.stop()
+        pilot.explore("curious", 5.0)
+        return cast(FakeAutopilot, pilot.current)
+
+    first = fly()
+    first.memory.home, first.memory.attempts[(1, 2)] = (1.0, 2.0, 0.0), 2
+    first.cut = True
+    second = fly()
+    assert second.memory.home == (1.0, 2.0, 0.0)
+    third = fly()  # pilot bıraktı: yeni başlangıç, aynı harita
+    assert third.memory.home is None
+    assert third.memory.attempts[(1, 2)] == 2
+    station.restarts = 1
+    assert not fly().memory.attempts
 
 
 def test_sim_mode_is_one_way_and_a_room_change_closes_the_old_session(
@@ -346,6 +375,23 @@ def test_the_last_map_is_kept_with_the_recording(tmp_path: Path) -> None:
     with np.load(tmp_path / "harita.npz") as kept:
         assert np.array_equal(kept["engeller"], cubes)
         assert np.array_equal(kept["yol"], path)
+
+
+def test_a_new_map_keeps_the_old_one(tmp_path: Path) -> None:
+    """ "Yeni harita" eskisini silmez: günlüklerin klasörüne sırayla yazılır (ikinci gerçek uçuşun üç haritası
+    silinmişti)."""
+    calls: list[object] = []
+    line = SimpleNamespace(
+        overview=lambda: (np.ones((3, 3)), np.zeros((2, 3))),
+        status=lambda: SimpleNamespace(restarts=len([c for c in calls if c == "yeni"])),
+        renew=lambda: calls.append("yeni"),
+        set_mapping=lambda on: calls.append(on),
+    )
+    flight = session.Session(cast(Any, line), cast(Any, None), cast(Any, None), folder=tmp_path)
+    flight.renew()
+    flight.renew()
+    assert calls == ["yeni", True, "yeni", True]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["harita_1.npz", "harita_2.npz"]
 
 
 def test_connect_failure_leaves_no_empty_recording(tmp_path: Path) -> None:

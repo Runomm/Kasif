@@ -61,7 +61,8 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
     haritalamak istediği yere gidince açar ([ISTASYON](ISTASYON.md)). Yerde basılırsa kalkış bitince başlar.
   - **Yeni harita** (2026-12-18): eskisini bırakıp buradan baştan başlar; istasyonu kapatmak gerekmez. Zincir kopup
     bağlanamayınca ya da yanlış yerde başlanınca işe yarar ("durdur, başlat" zinciri sıfırlamaz). Harita doluysa onay
-    sorar; otopilot uçarken çalışmaz (yolu şimdiki haritaya göre).
+    sorar; otopilot uçarken çalışmaz (yolu şimdiki haritaya göre). Eskisi kaydın klasörüne yazılır (`harita_1.npz`…;
+    2026-12-20).
   - **Tarama:** bulunduğu yerde tek 360; drone yerinden gitmez. **Keşif:** kip (360 ya da curious) ve süre.
     **Bırak:** otopilot bırakır. Otopilot başlarken haritalamayı kendisi açar.
   - **3B harita:** ayrı pencere (`kasif.view3d`): haritanın küpleri, yol, kameranın konisi; simde odanın gerçek modeli
@@ -75,7 +76,8 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
   açık renk (o katmanda çarpılır), değilse koyu gri. Yol camgöbeği; yeniden bakılacak yönler sarı ışınlar; drone yeşil
   üçgen, burnu baktığı yöne. Köşede 1 m'lik ölçek ve kuzey.
 - **Emniyet şeridi:** düzeyin rengi (tamam yeşil, uyarı sarı, yavaşla turuncu, dur kırmızı) ve en ağır gerekçe.
-  Altında öteki gerekçeler (•) ve pilot öğütleri (→).
+  Altında öteki gerekçeler (•) ve pilot öğütleri (→). Telefonla gidiş-dönüş yavaşlarsa (10 s'de üç ping 200 ms'den geç)
+  "Telefonla bağlantı zayıf" yazar; 19 Aralık'ta ilk kopmadan 84 s önce yazardı, sağlam uçuşlarda hiç yazmazdı.
 - **Durum satırları:** bağlantı (telemetrinin ve görüntünün yaşı, batarya), yükseklik (ToF, barometre, hız, bakışın
   dönüş hızı), harita (işlenen/seçilen anahtar kare, sıra, işlenme süresi ve parçaları, bekleyiş), konum (parça, döngü,
   konumun yaşı, ölçek, son hüküm), seçicinin reddettikleri. Sayılar Türkçe ondalıkla.

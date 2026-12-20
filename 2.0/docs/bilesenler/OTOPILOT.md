@@ -90,6 +90,9 @@ Tarama, sıra boşalınca biter.
 
 1. Pilot kumanda çubuklarından birini 0,15'ten çok ittiyse otopilot hemen bırakır. DJI sanal çubuğu kapattıysa da
    (kumandada Duraklat, eve dönüş, düşük pil; telemetride `vs.on`) bırakır: komutlar artık drone'a ulaşmaz (2026-12-18).
+   Telemetri kesildikten sonra gelen ilk örnekte çubuk kapalıysa onu pilot değil köprünün bekçisi kapatmıştır: sonuç
+   "telefonla bağlantı koptu" olur (`CUT`). Kopma 10 s'den kısaysa çubuk açık kalır, uçuş kendiliğinden sürer
+   ([KOPRU](KOPRU.md); 2026-12-20).
 2. Telemetri 1 s'den eskiyse ya da bekçinin kararı yoksa çubuk sıfır.
 3. Bekçi "dur" diyorsa:
    - yalnız zincir koptuysa ("zincir"), geri bakış (zincir ilkesi, sahibinin kararı): drone bilinen bakışlara yarı
@@ -122,7 +125,11 @@ sistemi). Kayma ölçülüp düzeltilmez (aşağıda, "Bilinen sınırlar").
 **Keşif görevi** (`duration_s` verilince; sahibinin kararı: yalnız süre, alan sınırı yok, süre dolunca başlangıca
 dönüş):
 
-1. Bulunduğu yerde 360 tarama (iki kipte de: ilk harita).
+1. Bulunduğu yerde 360 tarama (iki kipte de: ilk harita). Haritada zaten görülmüş yere bakan bakış atlanır
+   (`_known`: görüş alanının %20'sinden azı yeni yer gösterecekse). Neden: 19 Aralık'ta keşif on kez yeniden başlatıldı,
+   her birinde 25 bakış (92 s) baştan yapıldı; son üçünde çevrenin tamamı haritadaydı. "Tarama" düğmesi hiçbir bakışı
+   atlamaz. Aynı haritada yeniden başlatılan keşif önceki bakışları hatırlar (`Memory`); bağlantının kestiği keşif
+   yeniden başlatılınca eski başlangıcına döner.
 2. Haritanın kesiti alınır; drone'un görüş alanında kalıp bilinmeyen kalan hücreler sayılır: iki bakışta bilinmeyen
    kalan umutsuzdur (pencere, cam).
 3. Planlayıcı sonraki hedefi ve yolunu verir. Hedef yoksa 5'e geçilir (yüzey turu, sonra dönüş).
@@ -146,7 +153,10 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
   kare alınır; yine kapalıysa drone hiç gitmez, planlayıcı başka yer seçer (kapanan noktanın 0,5 m yakını sayılmaz);
 - sonra ileri, sabit 0,2 m/s; yaklaşırken hız kalan yolun 0,8 katı;
 - hız bir anda değil 0,2 m/s² ile değişir (`_ease`); emniyetin "dur"unda bir anda kesilir;
-- yöndeki sapma dönüş hızıyla düzeltilir; yol noktasına 0,15 m kala sonrakine geçilir;
+- yöndeki sapma dönüş hızıyla düzeltilir; nişan, yol çizgisinin en az 0,6 m ilerisidir: noktanın dibinde burun sağa
+  sola dönmez;
+- varış noktanın kendisine değil **hizasına** bakar: 0,15 m kalınca ya da geçilince sonraki parçaya geçilir. Önceden
+  noktayı az geçen drone geri dönüyordu; gerçek uçuşta bir noktanın çevresinde 13 s döndü (2026-12-19);
 - harita geride kalırsa yavaşlar, iki kare daha birikirse durur (`_pace`); dönüş de böyle;
 - **yerinden emin değilse gitmez** (2026-12-19): son karenin hükmü "şüpheli" ise ya da zincir koptuysa drone durur ve
   yeniden bakar; üç bakışta düzelmezse o yol bırakılır. Önceden yola devam ediyordu: sahibinin şato denemesinde
@@ -244,7 +254,10 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
 | `DOUBTS` | 3 | Yer şüpheliyken bu kadar yeni bakışta düzelmezse yol bırakılır |
 | `DETAIL_PITCHES`, `DETAIL_LOOKS` | −30° ve 0°, 2 | Yüzey turunda her yöndeki eğimler; bu kadar bakışta yüzeyi çıkmayan yer bırakılır |
-| `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasına varış; yaklaşırken yavaşlama |
+| `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasının hizasına varış; yaklaşırken yavaşlama |
+| `AIM_M` | 0,6 m | Yol çizgisinde nişan alınan en yakın nokta |
+| `AIM_STEP_DEG` | 40° | Gimbal bundan çok dönecekse yarı yolda da bakar: 45°'yi aşan sıçramada zincir kopar |
+| `KNOWN_SHARE` | 0,2 | Bundan az yeni yer gösterecek bakış keşfin ilk taramasında atlanır |
 
 ## Hata durumları
 
@@ -289,6 +302,11 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - sahte drone'un gövdesi haritadan 77° kayık: yol izleme, dönüş ve tarama yine hedefe varır (eski davranış üç testte
     kalır);
   - yol izleme: her yol noktasına önce yerinde döner, sonra sabit 0,2 m/s ile gider; harita geride kalınca yavaşlar, durur;
+  - geçilen yol noktasına dönülmez (`test_go_does_not_turn_back_to_a_waypoint_it_passed`);
+  - kopan bağlantı Duraklat'tan ayrılır, kısa takılmadan sonra uçuş sürer
+    (`test_a_lost_link_is_told_apart_from_the_pause_button`);
+  - yeniden başlatılan keşif yalnız bakılmamış yönlere bakar, tam turda kapanış bakışı kalır
+    (`test_restarted_exploration_looks_only_where_the_map_is_empty`);
   - yer şüpheliyken gidilmez: durup yeniden bakar, düzelince sürer, düzelmezse yolu bırakır
     (`test_go_does_not_fly_on_a_doubtful_place`);
   - rampa; "dur"da hızın bir anda kesilmesi; kapalı yolda hiç gitmeden dönüş (önce bir taze bakış); engelden geri çekilme;
@@ -386,6 +404,7 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   hesaplanıyor; taramada da kullanılabilir.
 - **Süre:** keşifte her bakıştan önce bakılır: kalan süre başlangıca dönüşe (kuş uçuşunun 1,5 katı, 0,2 m/s) ve 30 s
   paya yetmiyorsa tarama kesilir, drone döner (`_overdue`). Dönüş yolu kuş uçuşundan çok uzunsa yine geç kalınabilir.
-- **Bu sürüm gerçek drone'da sınanmadı.** İlk gerçek uçuş (2026-12-18, eski kod): dört tam tarama bitti, pilotun devralması
-  iki kez çalıştı, Keşif ikinci durağa varamadı ([UCUS_20261218](../raporlar/UCUS_20261218.md)).
+- **Bu sürüm gerçek drone'da sınanmadı.** İkinci akşamda (2026-12-19, önceki sürüm) keşif duraktan durağa gitti, yüzey turu
+  çalıştı, pilotun devralması her seferinde tuttu; hızın eksik okunması ve bağlantı bu sürümün nedeni
+  ([UCUS_20261219](../raporlar/UCUS_20261219.md)).
 - İstasyon penceresinden başlatma ve bırakma var ([ARAYUZ](ARAYUZ.md)).

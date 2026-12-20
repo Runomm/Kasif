@@ -408,7 +408,7 @@ def test_after_the_probe_the_ceiling_is_relooked_lower_once(quick: None) -> None
     for sticks in pilot._resume((0.0, -35.0)):
         drone.stick(*sticks)
     pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
-    assert pitches == [autopilot.RELOOK_PITCH, -35.0]
+    assert pitches == [autopilot.RELOOK_PITCH, -12.5, -35.0]  # 45°'lik iniş yarı yolda da bakar
     assert max(drone.yaws) == pytest.approx(90.0, abs=autopilot.HEADING_TOL_DEG + 1.0)
     assert drone.yaws[-1] == pytest.approx(0.0, abs=autopilot.HEADING_TOL_DEG + 1.0)
     drone.commands.clear()
@@ -556,6 +556,27 @@ def test_lets_go_when_dji_closes_the_virtual_stick(quick: None) -> None:
     assert watch.supervisor.mode == MANUAL
 
 
+def test_a_lost_link_is_told_apart_from_the_pause_button(quick: None) -> None:
+    """Telemetri kesilip sanal çubuk kapalı dönerse çubuğu pilot değil köprünün bekçisi kapatmıştır: otopilot bunu
+    söyler ve keşfin sürdürülebileceğini işaretler (cut). Kısa takılmadan sonra çubuk açıksa uçuş sürer."""
+    station, drone, watch = FakeStation(queue=5), FakeDrone(), FakeWatch()
+    pilot = Autopilot(station, watch, drone, period_s=0.005).start()  # type: ignore[arg-type]
+    wait_until(lambda: watch.supervisor.mode == AUTONOMOUS)
+    time.sleep(autopilot.DROP_GRACE_S + 0.1)
+    station.t = 5000.0  # telemetri 5 s'dir gelmiyor
+    time.sleep(0.05)
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, t=5000.0, raw={"vs": {"on": True}})  # kısa takılma
+    time.sleep(0.05)
+    assert not pilot.done.is_set()
+    station.t = 15000.0
+    time.sleep(0.05)
+    drone.last_telemetry = replace(drone.last_telemetry, t=15000.0, raw={"vs": {"on": False}})
+    assert pilot.done.wait(5.0)
+    assert pilot.result == autopilot.CUT
+    assert pilot.cut
+
+
 def test_answers_tell_why_a_command_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Komutun yanıtı: olduysa None, olmadıysa DJI'ın metninden kısa neden; köprü susarsa ya da bağlı değilse o."""
     link = FakeDrone()
@@ -604,6 +625,23 @@ def test_go_faces_each_waypoint_then_flies_to_it() -> None:
     first_move = next(k for k, forward in enumerate(drone.forwards) if forward > 0)
     assert first_move >= 5  # önce yerinde dönüş: doğuya 90°, adımda 8°; yöne 15°'den yakınken ilerlenir
     assert 0.0 in drone.forwards[first_move:]  # ikinci yol noktasında yeniden yerinde dönüş
+
+
+def test_go_does_not_turn_back_to_a_waypoint_it_passed() -> None:
+    """Yer geç düzelir: drone yol noktasını 0,4 m geçip 0,2 m yanına kaymış bulunur. Noktaya dönmeden sonraki parçaya
+    geçer; burnu yol çizgisinden en çok biraz sapar (ikinci gerçek uçuşta bir noktanın çevresinde dönmüştü)."""
+    station = FakeStation()
+    drone = MovingDrone(station)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    jumped = False
+    for sticks in pilot._go([(0.0, 0.0), (0.0, 1.0), (0.0, 3.0)]):
+        drone.stick(*sticks)
+        if not jumped and drone.north > 0.6:
+            drone.north, drone.east, jumped = 1.4, 0.2, True
+    assert jumped
+    assert drone.north == pytest.approx(3.0, abs=autopilot.ARRIVE_M + 0.01)
+    assert abs(drone.east) < 0.1  # çizgiye geri süzüldü
+    assert max(abs(yaw) for yaw in drone.yaws) < 45.0  # hiç geri dönmedi
 
 
 def test_go_slows_down_then_waits_for_the_map() -> None:
@@ -705,6 +743,47 @@ def test_scan_stops_when_it_is_time_to_return(quick: None) -> None:
     assert pilot.views_done == 0
     pilot._deadline = time.monotonic() + 120.0  # 105 s'ye yetiyor
     assert not pilot._overdue()
+
+
+def test_restarted_exploration_looks_only_where_the_map_is_empty(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keşfin ilk taramasında haritada görülmüş yere bakan bakış atlanır; çoğu yapılan turda sondaki, turu kapatan bakış
+    yine yapılır. Pilotun istediği taramada hiçbir bakış atlanmaz."""
+    drone = FakeDrone()
+    station = FakeStation(position=(0.0, 0.0, 0.0), link=drone)
+    looked: set[tuple[float, float]] = set()
+
+    def unseen(state: Any, here: Any, heading: float, pitch: float) -> float:
+        new = heading < 100.0 and (heading, pitch) not in looked
+        looked.add((heading, pitch))
+        return float(new)
+
+    monkeypatch.setattr(planner, "unseen", unseen)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+
+    def scan(skip: bool) -> tuple[bool, int]:
+        go = pilot._scan(views(0.0), skip)
+        while True:
+            try:
+                drone.stick(*next(go))
+            except StopIteration as end:
+                return end.value, pilot.views_done
+
+    assert scan(skip=True) == (True, 10)  # 0°, 45°, 90°: üçer bakış ve turu kapatan; gerisi biliniyor
+    assert scan(skip=True) == (False, 0)  # hepsi biliniyor: hiç bakılmaz, çevreye bakılmış sayılmaz
+    assert scan(skip=False) == (True, 25)
+
+
+def test_a_big_tilt_stops_halfway(quick: None) -> None:
+    """Eğim 45°'den çok değişince zincir kopar: gimbal yarı yolda durur, oradan da kare alınır (şatoda +20° bakıştan
+    doğrudan −35°'ye inen kamera zinciri koparmıştı, 2026-12-20)."""
+    drone = FakeDrone()
+    station = FakeStation(link=drone)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    for pitch in (20.0, -35.0):
+        for sticks in pilot._aim(pitch):
+            drone.stick(*sticks)
+    assert [args["pitch"] for _, args in drone.commands] == [20.0, -7.5, -35.0]
+    assert station.requests == 1
 
 
 def test_go_turns_back_before_a_blocked_road(quick: None) -> None:

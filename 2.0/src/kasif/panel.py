@@ -73,9 +73,10 @@ KEYS_HELP = (
     "Klavye (kumanda Mod 2): ↑/↓ ileri-geri · ←/→ yana · W/S yüksel-alçal · A/D dön · R/F gimbal · T kalkış · "
     "L iniş · U GPS'siz kalkış · Boşluk DUR (otopilot ve klavye bırakır)"
 )
+WEAK_LINK = "→ Telefonla bağlantı zayıf: dizüstünü telefona yaklaştır. Telefonun ağı 5 GHz bandında olsun."
 RENEW_QUESTION = (
-    "Şimdiki harita bırakılıp buradan yeni bir harita başlatılsın mı?\n\nUçuşun kaydı sürer: eski harita sonradan "
-    "kayıttan kurulabilir."
+    "Şimdiki harita bırakılıp buradan yeni bir harita başlatılsın mı?\n\nUçuşun kaydı sürer; eski harita kaydın "
+    "klasöründe kalır (harita_1.npz, harita_2.npz…)."
 )
 UNLOCK_QUESTION = (
     "GPS'siz kalkışa izin verilsin mi?\n\nGPS zayıfken DJI kalkışı kilitler. İzin verirsen drone yerini yalnız aşağı "
@@ -241,7 +242,10 @@ class Dashboard:
             lines.insert(0, session.pilot.summary())
         if session.card is not None:
             lines.insert(0, session.card())  # simde karne
-        return View(banner(verdict), notes(verdict, advice), lines, drawn)
+        text = notes(verdict, advice)
+        if session.link is not None and session.link.clock.weak:
+            text = f"{text}\n{WEAK_LINK}".lstrip()
+        return View(banner(verdict), text, lines, drawn)
 
     def picture(self) -> Image | None:
         """Kameranın yeni karesi (pencerenin boyunda, BGR); son çağrıdan beri yeni kare yoksa None."""
@@ -574,8 +578,7 @@ def _pilot_row(
         elif session.pilot is not None and session.pilot.flying:
             said.config(text="Önce otopilotu bırak: yolu şimdiki haritaya göre.")
         elif not len(session.station.overview()[0]) or confirm(root, "Yeni harita", RENEW_QUESTION):
-            session.station.renew()
-            session.station.set_mapping(True)
+            session.renew()
             said.config(text="Yeni harita buradan başlıyor.")
 
     mapping = _button(root, row, "Haritalamaya başla", toggle, bg=GO_COLOR, fg="white", width=18)
