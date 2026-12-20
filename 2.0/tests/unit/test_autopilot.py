@@ -726,7 +726,7 @@ def test_detail_tour_looks_down_and_ahead_until_nothing_is_missing(
     assert [tried for _, tried, _ in asked] == [set(), set(), set(), {(1, 2)}]
     assert asked[1][2] == ((0.0, 0.0),)  # yolu kapanan nokta
     pitches = [args["pitch"] for name, args in drone.commands if name == "gimbal"]
-    assert [p for p in pitches if p != autopilot.TRAVEL_PITCH] == [*autopilot.DETAIL_PITCHES] * 2
+    assert [p for p in pitches if p != autopilot.TRAVEL_PITCH] == [autopilot.DETAIL_PITCH, 0.0] * 2
     assert pilot.details == 2
 
 
@@ -784,6 +784,20 @@ def test_a_big_tilt_stops_halfway(quick: None) -> None:
             drone.stick(*sticks)
     assert [args["pitch"] for _, args in drone.commands] == [20.0, -7.5, -35.0]
     assert station.requests == 1
+
+
+def test_outdoors_it_does_not_look_at_the_sky(quick: None) -> None:
+    """GPS varsa açık alan: +20°'de yalnız gök var, zincir orada kopuyordu (bahçe, 2026-12-20). Yukarı bakış atlanır,
+    "düz" bakışta ufuk görüntünün üstünde kalır."""
+    drone = FakeDrone()
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, raw={"gps": [0.0, 0.0, 14.0]})
+    pilot = Autopilot(FakeStation(link=drone), FakeWatch(), drone).start()  # type: ignore[arg-type]
+    wait_until(pilot.done.is_set)
+    assert pilot.result == "bitti"
+    assert pilot.views_done == 17  # 8 yön × 2 eğim ve turu kapatan
+    assert {args["pitch"] for name, args in drone.commands if name == "gimbal"} == {-35.0, -10.0}
+    assert pilot._flat == -10.0
 
 
 def held(pilot: Autopilot, station: FakeStation, drone: FakeDrone, mapped: bool, sink: tuple[int, int]) -> list[float]:
@@ -847,13 +861,40 @@ def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(planner, "visible", lambda *args: set())
     monkeypatch.setattr(planner, "unseen", lambda *args: 0.0)
     monkeypatch.setattr(planner, "next_far", lambda *args, **more: looks.pop(0))
-    monkeypatch.setattr(planner, "route", lambda grid, here, goal: [here])
+    monkeypatch.setattr(planner, "route", lambda grid, here, goal, shut: [here])
     pilot = Autopilot(station, FakeWatch(), drone, duration_s=300.0, mode=autopilot.BRAVE)  # type: ignore[arg-type]
     monkeypatch.setattr(pilot, "_detail", lambda *args: pytest.fail("brave'de yüzey turu yok"))
     for sticks in pilot._explore(views(0.0), 300.0):
         drone.stick(*sticks)
     assert set(asked) == {planner.BOLD}
     assert pilot.stops == 2
+    assert pilot._outcome == "bitti: başlangıca dönüldü"
+
+
+def test_the_way_home_is_planned_again_when_it_is_blocked(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dönerken yol kapanınca drone orada bitirmez (köyde başlangıca 10 m kala bitirmişti, 2026-12-20): kapanan yeri
+    atlayan yeni bir yol ister."""
+    station = FakeStation(gap=lambda point: math.hypot(point[0], point[1] - 1.5))  # yolun ortasında direk
+    drone = MovingDrone(station)
+    station.link = drone
+    asked: list[list[planner.Point]] = []
+
+    def route(grid: Any, here: planner.Point, goal: planner.Point, shut: list[planner.Point]) -> list[planner.Point]:
+        asked.append(list(shut))
+        return [here, (1.0, 1.5), goal] if shut else [here, goal]
+
+    monkeypatch.setattr(planner, "survey", lambda *args, **more: SimpleNamespace(cell_of=lambda point: (0, 0)))
+    monkeypatch.setattr(planner, "visible", lambda *args: set())
+    monkeypatch.setattr(planner, "unseen", lambda *args: 0.0)
+    monkeypatch.setattr(planner, "next_far", lambda *args, **more: None)
+    monkeypatch.setattr(planner, "route", route)
+    pilot = Autopilot(station, FakeWatch(), drone, duration_s=300.0, mode=autopilot.BRAVE)  # type: ignore[arg-type]
+    pilot.memory.home = (0.0, 3.0, 0.0)
+    for sticks in pilot._explore(views(0.0), 300.0):
+        drone.stick(*sticks)
+    assert len(asked) == 2
+    assert asked[0] == []
+    assert math.dist(asked[1][0], (0.0, 1.5)) < 0.5  # direğin önü
     assert pilot._outcome == "bitti: başlangıca dönüldü"
 
 

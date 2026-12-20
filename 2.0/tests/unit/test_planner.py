@@ -223,6 +223,24 @@ def test_only_brave_goes_through_a_narrow_passage_and_through_its_middle() -> No
     assert world.clearance(np.column_stack([open_, np.zeros(len(open_))])).min() > 0.6  # açıkta duvara sokulmaz
 
 
+def test_the_way_back_goes_around_a_place_found_shut() -> None:
+    """Dönerken yol bir yerde kapalı bulundu (haritada görünmeyen bir engel): yeni yol oradan geçmez."""
+    world = World(known_east=5.0)
+    here, home = (-3.0, 1.8), (-1.2, -2.0)
+    grid = planner.survey(world.state, world.clearance, (*here, 0.0), margins=planner.BOLD)
+
+    def nearest(path: list[planner.Point], point: planner.Point) -> float:
+        line = np.concatenate([np.linspace(a, b, 60) for a, b in itertools.pairwise(path)])
+        return float(np.hypot(*(line - point).T).min())
+
+    straight = planner.route(grid, here, home)
+    middle = ((here[0] + home[0]) / 2, (here[1] + home[1]) / 2)
+    assert nearest(straight, middle) < 0.3
+    around = planner.route(grid, here, home, shut=[middle])
+    assert math.dist(around[-1], home) < planner.CELL_M
+    assert nearest(around, middle) >= 0.25
+
+
 class Hall(World):
     """Doğu-batı uzanan salon: kuzeyi ve güneyi duvar, doğusu (6 m'den sonra) ve batıdaki küçük cep bilinmiyor."""
 

@@ -61,6 +61,8 @@ from kasif.scale import TOF_RANGE_M
 from kasif.station import DOUBTFUL, Station, Status
 
 PITCHES = (-35.0, 0.0, 20.0)  # aşağı (−30…−45°), düz, yukarı (sahibinin kararı: +20°, pervane görüntüye girmiyor)
+OUTDOOR_PITCHES = (-35.0, -10.0)  # açık alanda (GPS varken): +20° yalnız göğü görüyor, zincir orada kopuyor (bahçe,
+# Nested'le, 2026-12-20); düz bakışın da yarısı gök olmasın diye ufuk üstte kalır
 HEADINGS = 8  # 45°'de bir yön
 TURN_DPS = 20.0  # dönüş hızı; seçici 30°/s'den hızlı dönerken kare almaz
 TURN_LIMIT_DPS = 30.0  # sahibinin sınırı
@@ -85,7 +87,7 @@ BLIND = "kumandanın çubukları görünmüyor, devralma çalışmazdı: bir çu
 CUT = "telefonla bağlantı koptu: drone havada bekliyor; aynı kiple yeniden başlatınca kaldığı yerden sürer"
 RELINK_S = 90.0  # zincir koptuktan sonra yeniden bağlanma için beklenen süre
 STOP_S = 30.0  # emniyetin "dur"u (zincir dışı) bu kadar sürerse otopilot bırakır, pilot devralır
-DETAIL_PITCHES = (-30.0, 0.0)  # yüzey turunda her yönde iki bakış: zemin ve eşyalar, sonra duvar
+DETAIL_PITCH = -30.0  # yüzey turunda her yönde iki bakış: aşağı (zemin ve eşyalar), sonra düz (duvar)
 DETAIL_LOOKS = 2  # bu kadar bakışta da yüzeyi çıkmayan yer (cam, siyah eşya) eksik sayılmaz
 KNOWN_SHARE = 0.2  # görüş alanının bundan azı yeni yer gösterecekse keşfin ilk taramasında o bakış atlanır
 SWEEP_DEG = 20.0  # geri bakışta yön bu kadar sağa ve sola gezdirilir: seçici 15°'de bir kare alır, döngü aranır
@@ -97,6 +99,8 @@ RAMP_DPS2 = 40.0  # dönüş hızı da: TURN_GAIN'in en sert yavaşlaması kadar
 TRAVEL_PITCH = -15.0  # giderken gimbal: önü ve yeri görsün
 FACE_DEG = 15.0  # gidilecek yöne bundan uzaksa önce yerinde dönülür (kamera hep gidilen yere baksın)
 ARRIVE_M = 0.15  # yol noktasının hizasına bu kadar kalınca (ya da geçilince) varılmış sayılır
+RETURN_TRIES = 5  # başlangıca dönerken yol kapanırsa kapanan yer atlanıp bu kadar kez yeniden planlanır
+SHUT_AHEAD_M = 0.4  # yol kapalı bulununca kapanan yer drone'un bu kadar önünde sayılır (denetlenen yolun ucu)
 END_M = 0.5  # yolun sonuna bu kadar kala önü kapanırsa varılmış sayılır: bakılacak yer zaten önünde, bilinmeyen
 AIM_M = 0.6  # yol çizgisinin en az bu kadar ilerisine nişan alınır: noktanın dibinde burun sağa sola dönmez
 SLOW_GAIN = 0.8  # yaklaşırken hız = kalan yol × bu (1/s), en çok CRUISE_MPS
@@ -224,6 +228,7 @@ class Autopilot:
         self._turn_dps = turn_dps
         self.memory = memory or Memory()
         self._headings = headings
+        self._pitches: Sequence[float] = PITCHES  # taramanın eğimleri; açık alanda OUTDOOR_PITCHES (_fly)
         self._duration = duration_s
         self._mode = mode
         self._outcome = "bitti"
@@ -250,6 +255,7 @@ class Autopilot:
         self._base: float | None = None  # tutulan yükseklik, haritada
         self._off = 0.0  # tutulan yüksekliğin ne kadar altında (eksiyse üstünde), süzülmüş, m
         self._sank = False  # SANK_M'den çok ayrıldı (günlük için)
+        self._shut: list[planner.Point] = []  # giderken kapalı bulunan yerler
         self.done = threading.Event()
         self.cut = False  # bağlantı koptuğu için bırakıldı (köprü sanal çubuğu kapattı)
         self._halt = threading.Event()
@@ -292,7 +298,9 @@ class Autopilot:
             return
         enabled = time.monotonic()
         self.watch.supervisor.mode = AUTONOMOUS
-        plan = views(sample.heading, self._headings)
+        if sample.raw.get("gps"):
+            self._pitches = OUTDOOR_PITCHES
+        plan = views(sample.heading, self._headings, self._pitches)
         self._first = plan[0]
         task = self._mission(plan)
         relink: Iterator[Sticks] | None = None
@@ -545,21 +553,23 @@ class Autopilot:
                 refused.append(stop.position[:2])
                 seen = None
                 continue
-            yield from self._scan(views(self._view()[0], self._headings))
+            yield from self._scan(views(self._view()[0], self._headings, self._pitches))
             self.stops += 1
             seen = 0.0, 180.0
         if self._mode != BRAVE:  # brave'in işi taslak: eksikleri curious tamamlar
             yield from self._detail(deadline, home, refused)
         self.state = "başlangıca dönülüyor"
-        here = self._where()
-        if here is None:
-            self._outcome = "bitti: konum bilinmiyor, dönülemedi"
-            return
-        grid = self._survey(here, home)
-        path = planner.route(grid, here[:2], home[:2])
-        gap = math.dist(path[-1], home[:2])  # başlangıca ulaşılamıyorsa yol ona en yakın güvenli yerde biter
-        self._note("dönüş", left=round(deadline - time.monotonic()), path=len(path), gap=round(gap, 2))
-        yield from self._go(path)
+        self._shut.clear()
+        while True:
+            here = self._where()
+            if here is None:
+                self._outcome = "bitti: konum bilinmiyor, dönülemedi"
+                return
+            path = planner.route(self._survey(here, home), here[:2], home[:2], self._shut)
+            gap = math.dist(path[-1], home[:2])  # başlangıca ulaşılamıyorsa yol ona en yakın güvenli yerde biter
+            self._note("dönüş", left=round(deadline - time.monotonic()), path=len(path), gap=round(gap, 2))
+            if (yield from self._go(path)) or len(self._shut) >= RETURN_TRIES:
+                break
         here = self._where() or here
         gap = math.dist(here[:2], home[:2])
         near = gap <= planner.CELL_M + ARRIVE_M
@@ -602,13 +612,19 @@ class Autopilot:
             if not (yield from self._go(look.path)):
                 refused.append(look.position[:2])
                 continue
-            yield from self._gaze(look, DETAIL_PITCHES)
+            yield from self._gaze(look, (DETAIL_PITCH, self._flat))
             self.details += 1
             tried.update(cells)
 
-    def _gaze(self, look: planner.Look, pitches: Sequence[float] = (0.0,)) -> Iterator[Sticks]:
-        """Curious kipi: kümeye bak (gimbal düz; yüzey turunda aşağı ve düz); küme genişse yön kümenin iki ucuna
+    @property
+    def _flat(self) -> float:
+        """Düz bakışın eğimi: odada 0°, açık alanda −10°."""
+        return max(pitch for pitch in self._pitches if pitch <= 0.0)
+
+    def _gaze(self, look: planner.Look, pitches: Sequence[float] | None = None) -> Iterator[Sticks]:
+        """Curious ve brave: kümeye bak (gimbal düz; yüzey turunda aşağı ve düz); küme genişse yön kümenin iki ucuna
         süpürülür. Eğimler yılan düzeninde. Seçici 15°'de bir kare alır; sonunda harita yetişir."""
+        pitches = (self._flat,) if pitches is None else pitches
         if len(pitches) == 1:
             self.state = "kümeye bakılıyor"
         offsets = (0.0, -look.span, look.span, 0.0) if look.span >= SWEEP_DEG / 2 else (0.0,)
@@ -668,6 +684,8 @@ class Autopilot:
                     if left + math.dist(target, path[-1]) <= END_M:
                         return True
                     self._note("yol kapandı", here=_round(here[:2]), target=_round(path[-1]), why=closed)
+                    way = (SHUT_AHEAD_M * east / distance, SHUT_AHEAD_M * north / distance)
+                    self._shut.append((here[0] + way[0], here[1] + way[1]))
                     return False
                 else:
                     yield (min(CRUISE_MPS * self._pace(), SLOW_GAIN * left), 0.0, 0.0, turn)

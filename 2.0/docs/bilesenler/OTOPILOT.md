@@ -257,6 +257,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | Ad | Değer | Neden |
 |---|---|---|
 | `PITCHES` | −35°, 0°, +20° | Aşağı −30…−45°; yukarı +20° (sahibinin kararı: pervane görüntüye girmiyor) |
+| `OUTDOOR_PITCHES` | −35°, −10° | Açık alanda (GPS varken): +20° yalnız göğü görüyor, zincir orada kopuyor. Tarama 25 yerine 17 bakış |
 | `HEADINGS` | 8 | 45°'de bir yön |
 | `TURN_DPS` | 20°/s | Seçici 30°/s'den hızlıda kare almaz; analiz koşuları `turn_dps`'le değiştirir |
 | `TURN_LIMIT_DPS` | 30°/s | Sahibinin sınırı (otonomi planı) |
@@ -282,7 +283,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `TRAVEL_PITCH` | −15° | Giderken gimbal: önü ve yeri görsün |
 | `FACE_DEG` | 15° | Gidilecek yöne bundan uzaksa önce yerinde dönülür |
 | `DOUBTS` | 3 | Yer şüpheliyken bu kadar yeni bakışta düzelmezse yol bırakılır |
-| `DETAIL_PITCHES`, `DETAIL_LOOKS` | −30° ve 0°, 2 | Yüzey turunda her yöndeki eğimler; bu kadar bakışta yüzeyi çıkmayan yer bırakılır |
+| `DETAIL_PITCH`, `DETAIL_LOOKS` | −30° (ve düz), 2 | Yüzey turunda her yöndeki eğimler; bu kadar bakışta yüzeyi çıkmayan yer bırakılır |
 | `ARRIVE_M`, `SLOW_GAIN` | 0,15 m, 0,8 1/s | Yol noktasının hizasına varış; yaklaşırken yavaşlama |
 | `AIM_M` | 0,6 m | Yol çizgisinde nişan alınan en yakın nokta |
 | `AIM_STEP_DEG` | 40° | Gimbal bundan çok dönecekse yarı yolda da bakar: 45°'yi aşan sıçramada zincir kopar |

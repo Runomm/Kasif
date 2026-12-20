@@ -22,12 +22,18 @@ from kasif.sim.scene import View
 
 
 class TruthEngine:
-    """camera: yayın boyundaki (stream) gerçek kamera bilgisi; truth: paket numarası → kameradan dünyaya gerçek poz."""
+    """camera: yayın boyundaki (stream) gerçek kamera bilgisi; truth: paket numarası → kameradan dünyaya gerçek poz;
+    outdoor: yüzey görülmeyen yer göktür, derinliği Nested'deki gibi sonsuz (odada pencerenin dışı: ölçüm yok, 0)."""
 
     def __init__(
-        self, scene: View, truth: Callable[[int], Floats], camera: Floats, stream: tuple[int, int] = (1280, 720)
+        self,
+        scene: View,
+        truth: Callable[[int], Floats],
+        camera: Floats,
+        stream: tuple[int, int] = (1280, 720),
+        outdoor: bool = False,
     ) -> None:
-        self._scene = scene
+        self._scene, self._sky = scene, np.float32(np.inf if outdoor else 0.0)
         self._truth = truth
         self._camera, self._stream = camera, stream
         self.windows = 0
@@ -39,6 +45,7 @@ class TruthEngine:
         intrinsics = scale_intrinsics(self._camera, self._stream, size)
         world = np.stack([self._truth(i) for i in window.ids])
         depth = np.stack([self._scene.view(pose, intrinsics, size)[1] for pose in world])
+        depth[depth == 0.0] = self._sky
         count = len(window.ids)
         self.windows += 1
         return Result(

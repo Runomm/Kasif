@@ -63,6 +63,24 @@ def test_rays_to_far_surfaces_clear_only_the_near_part() -> None:
     assert list(blind.view().state(north(1.0, 3.0))) == [UNKNOWN, UNKNOWN]
 
 
+def test_the_sky_is_open_space_not_a_wall() -> None:
+    """Gökte (sonsuz derinlik) yüzey yok: önü 4 m'ye kadar boş. Bilinmiyor kalınca drone dışarıda hiç kalkamıyordu
+    (bahçe, 2026-12-20). Ölçek grafiği göğü görmez: iki karede gök, yüzeylerin ölçeğini birbirine çekmez."""
+    sky = wall(3.0)
+    sky[: sky.shape[0] // 2] = np.inf
+    space = Occupancy()
+    space.add(0, sky, CAMERA, looking_north())
+    points = np.array([[2.0, 0.0, -0.6], [2.0, 0.0, 0.3], [3.0, 0.0, 0.3]])  # göğe, duvara doğru, duvar
+    assert list(space.view().state(points)) == [FREE, FREE, OCCUPIED]
+    assert space.view().state(np.array([[5.0, 0.0, -1.5]]))[0] == UNKNOWN
+    shut = wall(3.3)
+    shut[: shut.shape[0] // 2] = np.inf
+    space.add(1, shut, CAMERA, looking_north())
+    while space.tidy():
+        pass
+    assert space.factor(0) * 3.0 == pytest.approx(space.factor(1) * 3.3, rel=0.02)
+
+
 def test_the_drone_is_not_locked_in_its_own_blind_spot() -> None:
     """Kamera kendi yerini, hemen üstünü ve altını göremez; drone orada asılı durduğuna göre boştur (kör cep). Oy varsa
     cebin sözü geçmez: kameranın 0,3 m önündeki duvar dolu kalır."""

@@ -34,6 +34,7 @@ PLAN_CELL_M = 0.05  # planın çözünürlüğü ...
 PLAN_CELLS = 700  # ... ama kenarı en çok bu kadar hücre: 100 m'lik avluda 14 cm
 EDGE_M = 0.04  # WALL_HEIGHTS'te yüzeye bu kadar yakın plan hücresi duvar (ya da uzun eşyanın kenarı) çizilir
 WALL_HEIGHTS = (1.2, 2.0)  # planda duvarların arandığı yükseklikler (yerden), m
+AROUND_M, MOUND_M = 1.0, 0.3  # dış mekânda zemin düz değil: nokta bu uzaklıktaki çevresinden bu kadar yüksekse eşyadır
 STEP_M = 0.1  # komşu hücreyle yüksekliği bu kadar farklı hücre eşyanın kenarı çizilir
 SIDE_HEIGHTS = (0.1, 0.3, 0.6, 0.9, 1.2, 1.5)  # çevredeki boşluğun denetlendiği yükseklikler (yerden), m
 SIDE_RAYS = 24  # her yükseklikte yatay ışın
@@ -81,6 +82,11 @@ CASTLE = Path("veri_setleri") / "habitat_test" / "skokloster-castle.glb"  # Habi
 CASTLE_SCALE = 0.63  # dosya metre değil: 14 sandalyenin oturma yeri 0,76, masa 1,26 m çıkıyordu; böyle 0,48 ve 0,79 m
 
 
+OUTDOOR = Path("veri_setleri") / "zenodo_dis"  # gerçek yerlerin fotogrametri taramaları (Zenodo, CC BY 4.0)
+COURT, GARDEN, VILLAGE = (OUTDOOR / name / f"{name}.glb" for name in ("mannheim", "londra", "altburg"))
+COURT_SCALE = 0.0604  # dosya metre değil: avlunun iki genişliği OpenStreetMap'te 97,3 ve 136,1 m (aralarında %1)
+
+
 def _needs(file: Path) -> Callable[[Path], str | None]:
     return lambda data: None if (data / file).exists() else f"Sahne dosyası yok (data/{file.as_posix()})"
 
@@ -124,6 +130,39 @@ ROOMS = (  # yalnız gerçekçi sahneler (sahibinin kararı, 2026-12-18)
         lambda data: MeshScene.load(data / CASTLE, z_up=True, scale=CASTLE_SCALE),
         _needs(CASTLE),
         135.0,
+    ),
+    Room(
+        "avlu",
+        "Mannheim avlusu (dış)",
+        "97 × 105 m, üç yanı saray; GPS var",
+        "Gerçek bir yerin taraması (Mannheim Üniversitesi): açık alanda uzağa gitme.",
+        (-40.0, -30.0, -2.7),
+        lambda data: MeshScene.load(data / COURT, scale=COURT_SCALE, ground=(150, 142, 136), below=3.4),
+        _needs(COURT),
+        90.0,
+        outdoor=True,
+    ),
+    Room(
+        "bahce",
+        "Londra'da duvarlı bahçe (dış)",
+        "21 × 85 m; çimen, Roma suru, ağaçlar, patika; GPS var",
+        "Gerçek bir yerin taraması (Barber Surgeon's Hall bahçesi): eğimli zemin, sur ile çalı arasından geçiş.",
+        (5.0, 15.1, -4.64),  # çimenin ortası: her yönde 3,3 m boş, zemin 8 yönde de ölçülüyor (2026-12-20'de arandı)
+        lambda data: MeshScene.load(data / GARDEN, ground=(74, 92, 48), below=2.4),
+        _needs(GARDEN),
+        90.0,
+        outdoor=True,
+    ),
+    Room(
+        "koy",
+        "Altburg köyü (dış)",
+        "111 × 119 m; 9 ev, çitler, kapılar; GPS var",
+        "Gerçek bir yerin taraması (yeniden kurulmuş Kelt köyü): evlerin arasından ve çitin kapısından geçiş, yokuş.",
+        (7.7, 6.3, -0.39),  # çitin içinde, ateş yerinin yanı: her yönde 3 m boş
+        lambda data: MeshScene.load(data / VILLAGE, ground=(120, 124, 84)),
+        _needs(VILLAGE),
+        200.0,
+        outdoor=True,
     ),
 )
 
@@ -180,8 +219,11 @@ class Site:
 
     def surface_z(self, north: float, east: float) -> float:
         """Noktada yukarıdan görülen ilk yüzey (KDA z'si): zemin ya da eşyanın üstü; odanın dışında sonsuz."""
-        top = np.array([[north, east, self.cut_z]])
-        return self.cut_z + float(self.scene.cast(top, np.array([[0.0, 0.0, 1.0]]))[0])
+        high = self.cut_z
+        if self.room.outdoor:  # yokuşun tepesinin de üstünden
+            high = min(high, float(self.scene.bounds[0][2]) - 1.0)
+        top = np.array([[north, east, high]])
+        return high + float(self.scene.cast(top, np.array([[0.0, 0.0, 1.0]]))[0])
 
     def parked(self, north: float, east: float) -> Floats:
         """Yerde duran drone'un yeri (KDA): altındaki yüzeyin PARKED_M üstü."""
@@ -196,10 +238,11 @@ class Site:
         surface = self.surface_z(north, east)
         if not math.isfinite(surface):
             return "Odanın dışı: odanın içinde bir yere tıkla."
-        height = self.floor_z - surface  # yüzeyin zeminden yüksekliği
-        if height > FLOOR_TOL_M:
+        tolerance = MOUND_M if self.room.outdoor else FLOOR_TOL_M
+        height = self._ground(north, east) - surface  # yüzeyin zeminden yüksekliği
+        if height > tolerance:
             return f"Eşyanın üstü ({_m(height)} m): drone yerden kalkar, zemine tıkla."
-        if height < -FLOOR_TOL_M:
+        if height < -tolerance:
             return "Zemin odanınkinden alçak: odanın zeminine tıkla."
         ground = np.array([[north, east, surface - FLOOR_TOL_M]])
         room = float(self.scene.cast(ground, np.array([[0.0, 0.0, -1.0]]))[0])
@@ -210,12 +253,23 @@ class Site:
             return f"Duvara ya da eşyaya {_m(gap)} m: çevresinde en az {_m(CLEAR_M)} m boşluk olmalı."
         return None
 
+    def _ground(self, north: float, east: float) -> float:
+        """Noktanın çevresindeki zemin (KDA z'si): odada hep aynı; dışarıda AROUND_M uzaktaki yüzeylerin ortancası."""
+        if not self.room.outdoor:
+            return self.floor_z
+        angles = np.arange(SIDE_RAYS) * 2.0 * math.pi / SIDE_RAYS
+        ring = [(north + AROUND_M * math.cos(a), east + AROUND_M * math.sin(a)) for a in angles]
+        return float(np.median([self.surface_z(*point) for point in ring]))
+
     def side_gap(self, north: float, east: float) -> float:
-        """Noktanın çevresindeki en yakın duvar ya da eşya, m: SIDE_HEIGHTS'te yatay ışınlar."""
+        """Noktanın çevresindeki en yakın duvar ya da eşya, m: SIDE_HEIGHTS'te yatay ışınlar (dış mekânda yokuş duvar
+        sayılmasın: yalnız 0,6 m'den yukarısı)."""
+        heights = [h for h in SIDE_HEIGHTS if h >= 0.6 or not self.room.outdoor]
+        ground = self._ground(north, east)
         angles = np.arange(SIDE_RAYS) * 2.0 * math.pi / SIDE_RAYS
         directions = np.stack([np.cos(angles), np.sin(angles), np.zeros(SIDE_RAYS)], axis=1)
-        origins = np.array([[north, east, self.floor_z - h] for h in SIDE_HEIGHTS for _ in angles])
-        hits = self.scene.cast(origins, np.tile(directions, (len(SIDE_HEIGHTS), 1)))
+        origins = np.array([[north, east, ground - h] for h in heights for _ in angles])
+        hits = self.scene.cast(origins, np.tile(directions, (len(heights), 1)))
         return float(hits.min())
 
     def plan(self, size: tuple[int, int]) -> Plan:

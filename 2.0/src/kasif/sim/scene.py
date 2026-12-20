@@ -54,7 +54,13 @@ class MeshScene:
     doku koordinatları; materials: (m,) üçgenin malzemesi; textures: malzemenin dokusu (h, w, 3), yoksa None."""
 
     def __init__(
-        self, vertices: Floats, triangles: Ints, uvs: Floats, materials: Ints, textures: list[Image | None]
+        self,
+        vertices: Floats,
+        triangles: Ints,
+        uvs: Floats,
+        materials: Ints,
+        textures: list[Image | None],
+        outdoor: bool = False,
     ) -> None:
         corners = np.asarray(vertices, np.float64) @ TO_NED.T
         self.bounds = (corners.min(axis=0), corners.max(axis=0))  # sahnenin köşeleri, KDA (görselleştirme)
@@ -72,6 +78,7 @@ class MeshScene:
         self._heights = np.array([p.shape[0] for p in pieces], np.int64)
         self._offsets = np.concatenate([[0], np.cumsum(self._widths * self._heights)[:-1]]).astype(np.int64)
         self._atlas = np.concatenate([p.reshape(-1, 3) for p in pieces])
+        self._outdoor = outdoor  # sahnenin dışı hep gök; doku yumuşak okunur (pikseli 3–10 cm: kareli durmasın)
         self._camera: tuple[bytes, tuple[int, int], Floats] | None = None  # (kamera, boy, piksellerin ışınları)
 
     @classmethod
@@ -84,8 +91,8 @@ class MeshScene:
         below: float = 0.0,
     ) -> MeshScene:
         """OBJ (MTL ve PNG dokularıyla) ya da glTF (GLB). z_up: dosyanın yukarısı y değil z (Habitat'ın taramaları).
-        scale: dosyanın biriminden metreye (metre değilse). ground (RGB): dış mekânda, taramanın en alçak yerinin below
-        metre üstünden ufka dek düz zemin: taramanın bittiği yerde uçurum görünmesin."""
+        scale: dosyanın biriminden metreye (metre değilse). ground (RGB): dış mekân; taramanın en alçak yerinin below
+        metre üstünden ufka dek düz zemin (taramanın bittiği yerde uçurum görünmesin), dokular yumuşak okunur."""
         model = o3d.io.read_triangle_model(str(path))
         parts = [(info.mesh, info.material_idx) for info in model.meshes]
         textures = []
@@ -108,7 +115,8 @@ class MeshScene:
             np.vstack([triangles, faces + first]),
             np.concatenate([uvs, corners[faces][:, :, [0, 2]] / GROUND_TILE_M]),
             np.append(materials, [len(textures)] * 2),
-            [*textures, _pattern(np.random.default_rng(0), ground)],
+            [*textures, (0.7 * np.array(ground) + 0.3 * _pattern(np.random.default_rng(0), ground)).astype(np.uint8)],
+            outdoor=True,
         )
         low, high = (edge(vertices @ TO_NED.T, axis=0) for edge in (np.min, np.max))
         out.bounds = low, high  # plan yalnız taranan yeri çizsin
@@ -155,12 +163,26 @@ class MeshScene:
         uv += weights[:, 1:] * corners[:, 2]
         material = self._materials[primitive]
         w, h = self._widths[material], self._heights[material]
-        x = np.minimum((np.mod(uv[:, 0], 1.0) * w).astype(np.int64), w - 1)
-        y = np.minimum(((1.0 - np.mod(uv[:, 1], 1.0)) * h).astype(np.int64), h - 1)  # OBJ'de doku altta başlar
-        color[seen] = self._atlas[self._offsets[material] + y * w + x]
-        color[~seen] = _outside(directions[~seen])
+        across, down = np.mod(uv[:, 0], 1.0) * w, (1.0 - np.mod(uv[:, 1], 1.0)) * h  # OBJ'de doku altta başlar
+        if self._outdoor:
+            color[seen] = self._blend(across - 0.5, down - 0.5, w, h, self._offsets[material])
+        else:
+            x, y = np.minimum(across.astype(np.int64), w - 1), np.minimum(down.astype(np.int64), h - 1)
+            color[seen] = self._atlas[self._offsets[material] + y * w + x]
+        color[~seen] = SKY if self._outdoor else _outside(directions[~seen])
         depth = np.where(seen, t, 0.0).astype(np.float32)  # ışının kamerada z bileşeni 1: boyu derinliktir
         return color.reshape(size[1], size[0], 3), depth.reshape(size[1], size[0])
+
+    def _blend(self, x: Floats, y: Floats, w: Ints, h: Ints, offset: Ints) -> Floats:
+        """Dokunun (x, y) pikselindeki rengi: dört komşu pikselin uzaklıkla ağırlıklı ortalaması."""
+        left, top = np.floor(x), np.floor(y)
+        share_x, share_y = (x - left)[:, None], (y - top)[:, None]
+        out = np.zeros((len(x), 3))
+        for dx, wx in ((0, 1.0 - share_x), (1, share_x)):
+            for dy, wy in ((0, 1.0 - share_y), (1, share_y)):
+                column, row = (np.clip(a, 0, b - 1).astype(np.int64) for a, b in ((left + dx, w), (top + dy, h)))
+                out += wx * wy * self._atlas[offset + row * w + column]
+        return out
 
     def below(self, position: Floats) -> float | None:
         origin = TO_NED.T @ np.asarray(position, np.float64)

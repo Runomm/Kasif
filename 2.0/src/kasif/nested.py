@@ -27,6 +27,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import math
 import time
 import types
 from collections.abc import Iterator
@@ -47,6 +48,7 @@ MEAN = (0.485, 0.456, 0.406)  # ImageNet; DA3 böyle eğitilmiş
 STD = (0.229, 0.224, 0.225)
 REFERENCE = "saddle_balanced"  # pencerenin dayanak karesini seçme yolu (DA3'ün varsayılanı)
 PRECISIONS = ("bf16", "fp32")
+SKY = 0.3  # metrik kolun "gök" skoru bunu aşan piksel göktür (Nested'in kendi eşiği)
 CLAMP = 0.10  # bilinen kamera verilince Nested'in odağı bilinenin 1/1,1 ile 1,1 katı arasında tutulur (oranda ±%10).
 # Ölçüm (2026-12-05): normal bakışta Nested'in odağı kalibrasyondan en çok %4 sapıyor, yere dik bakışta %42; arada
 # geniş, güvenli bir bant var. Kırpma ölçeği düzeltmez; asıl düzeltme ToF (karar 0011); ToF gelince yeniden bakılır.
@@ -167,7 +169,10 @@ class NestedEngine:
         metric = net.da3_metric(x)
         out = net._apply_metric_scaling(out, metric)
         out = net._apply_depth_alignment(out, metric)
-        return net._handle_sky_regions(out, metric)
+        # Gök yüzey değildir: uzaklığı sonsuz. Nested'in kendisi göğe penceredeki yüzeylerin %99'luğunu yazıyor: yakın
+        # duvarlı bir bahçede gök 4–5 m'de duvar olurdu (açık alanda 29–68 m çıkıyordu; 2026-12-20)
+        out.depth = out.depth.masked_fill(metric.sky >= SKY, math.inf)
+        return out
 
 
 def clamped(own: torch.Tensor, known: torch.Tensor, limit: float = CLAMP) -> torch.Tensor:

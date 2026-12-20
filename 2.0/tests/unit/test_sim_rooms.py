@@ -27,8 +27,10 @@ def two(two_rooms: rooms.Room) -> rooms.Site:
 
 
 def test_catalogue_has_only_realistic_rooms() -> None:
-    """Sahibinin kararı (2026-12-18): kendi kurduğumuz yapay odalar listede yok."""
-    assert [room.key for room in rooms.ROOMS] == ["icl", "replica", "replica_2", "sato"]
+    """Sahibinin kararı (2026-12-18): kendi kurduğumuz yapay odalar listede yok. Üç dış mekân da gerçek yer taraması
+    (sahibinin isteği, 2026-12-20)."""
+    assert [room.key for room in rooms.ROOMS if not room.outdoor] == ["icl", "replica", "replica_2", "sato"]
+    assert [room.key for room in rooms.ROOMS if room.outdoor] == ["avlu", "bahce", "koy"]
     assert rooms.find("sato").name == "Şato salonu"
     with pytest.raises(KeyError):
         rooms.find("kutu")
@@ -120,6 +122,18 @@ def test_outdoors_needs_no_ceiling(box_room: rooms.Room) -> None:
     site = rooms.Site.open(yard, Path("yok"))
     assert site.floor_z == pytest.approx(0.0, abs=1e-6)
     assert site.check(10.0, -20.0) is None
+    slope = MeshScene(
+        np.array(
+            [[-60.0, -6.0, -60.0], [60.0, 6.0, -60.0], [60.0, 6.0, 60.0], [-60.0, -6.0, 60.0]]
+        ),  # doğuya %10 yokuş
+        np.array([[0, 1, 2], [0, 2, 3]]),
+        np.zeros((2, 3, 2)),
+        np.zeros(2, np.int64),
+        [None],
+    )
+    hill = rooms.Site.open(dataclasses.replace(yard, make=lambda data: slope), Path("yok"))
+    assert hill.check(0.0, 40.0) is None  # başlangıçtan 4 m yukarıda ama çevresiyle bir: zemin
+    assert hill.parked(0.0, 40.0)[2] == pytest.approx(-4.0 - PARKED_M, abs=0.01)
     plan = site.plan((400, 400))
     assert plan.world(*plan.pixel(30.0, -40.0)) == pytest.approx((30.0, -40.0), abs=0.5)
     with pytest.raises(ValueError, match="odanın içinde değil"):
@@ -146,7 +160,7 @@ def test_downloaded_rooms_open_at_a_good_takeoff_point(room: rooms.Room) -> None
     assert site.check(north, east) is None
     here = Drone(site.parked(north, east) - np.array([0.0, 0.0, TAKEOFF_M]), yaw_deg=room.yaw_deg)
     rgb, depth = site.scene.view(here.camera(), np.array([[120.0, 0, 80], [0, 120, 45], [0, 0, 1]]), (160, 90))
-    assert (depth > 0).mean() > 0.95
+    assert (depth > 0).mean() > (0.5 if room.outdoor else 0.95)  # dışarıda ufkun üstü gök
     assert rgb.std() > 20.0
 
 

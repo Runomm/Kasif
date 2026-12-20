@@ -45,6 +45,7 @@ CELL_M = 0.08  # kutunun kenarı
 BLOCK = 16  # bloğun bir kenarındaki kutu (1,28 m): yalnız görülen yerde blok açılır
 TRUNCATION_M = TRUNCATION_VOXELS * VOXEL_M  # yüzeyin arkasında "dolu" sayılan pay: yüzey haritasındakiyle aynı
 FRONT_M = 0.08  # ... önünde: bir kutu. 16 cm'ken duvarın önü sahte engeldi (DOLULUK, "Sahte engeli azaltmak")
+SKY_M = 1000.0  # gök (sonsuz derinlik; kasif.nested) bu kadar uzak bir yüzey sayılır: önü OPEN_M'ye kadar boş
 OPEN_M = 4.0  # MAX_DEPTH_M'den uzak yüzeye giden ışın buraya kadar boş oyu verir (sahibinin onayı, 2026-12-14, soru 9)
 STRIDE = 4  # derinliğin her bu kadar pikselinden biri: 6 m'de 6 cm, kutudan sık
 OCCUPIED_SHARE = 0.2  # yüzey oylarının payı bunu geçerse kutu dolu. Gerçek değerli 9 dizide cismi boş sanma %1,9'dan
@@ -172,16 +173,15 @@ class Occupancy:
         # kareler: yeni yerleri ve çarpanları
 
     def add(self, frame: int, depth: Floats32, intrinsics: Floats, pose: Floats) -> None:
-        """Karenin oylarını verir. depth: (h, w), m, optik eksen boyunca; geçersiz yerde 0 ya da nan. intrinsics:
-        derinliğin boyunda. pose: kameradan dünyaya."""
-        small = np.where(np.isfinite(depth), depth, 0.0).astype(np.float32)[
-            STRIDE // 2 :: STRIDE, STRIDE // 2 :: STRIDE
-        ]
+        """Karenin oylarını verir. depth: (h, w), m, optik eksen boyunca; geçersizde 0 ya da nan, gökte sonsuz.
+        intrinsics: derinliğin boyunda. pose: kameradan dünyaya."""
+        thin = np.asarray(depth, np.float32)[STRIDE // 2 :: STRIDE, STRIDE // 2 :: STRIDE]
+        small = np.nan_to_num(thin, nan=0.0, posinf=SKY_M)
         k = np.array(intrinsics, np.float64)
         k[:2, 2] -= STRIDE // 2  # alınan ilk piksel
         k[:2] /= STRIDE
         self._frames[frame] = _Frame(small, k, pose.copy())
-        self._scales.add(frame, small, k, pose.copy())
+        self._scales.add(frame, np.where(small < SKY_M, small, 0.0).astype(np.float32), k, pose.copy())
         self._rescale(fresh=frame)
         self._vote(self._frames[frame], 1)
 

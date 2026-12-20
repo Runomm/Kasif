@@ -47,7 +47,7 @@ Yol (route): güvenli hücrelerde en kısa yol (Dijkstra, 8 komşu), sonra doğr
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -120,7 +120,7 @@ class Grid:
     state: npt.NDArray[np.int8]
     walls: Floats  # yatayda, uçuş bandında dolu olan en yakın hücreye uzaklık, m
     clear: Floats  # her yönde (3B) dolu küpe uzaklık, m; boş olmayan hücrede 0
-    unseen: Floats  # kesitte en yakın bilinmeyen hücreye uzaklık, m
+    unseen: Floats  # kesitte (brave'de uçuş bandında) en yakın bilinmeyen hücreye uzaklık, m
     low: npt.NDArray[np.bool_]  # altında eşya var (drone'un üstünde durduğu eşyanın LEAVE_M yakını sayılmaz)
     margins: Margins = CAREFUL
 
@@ -199,7 +199,8 @@ def survey(
     if free.any():
         centers = np.stack([centers_e[free], centers_n[free], np.full(int(free.sum()), up)], axis=1)
         clear[free] = np.asarray(clearance(centers, shore=False), np.float64)
-    unknown = grid == UNKNOWN
+    # brave bilinmeyenin dibinde uçar: emniyet gibi bandın tamamına bakılır, yoksa planladığı yolu kendisi kapalı bulur
+    unknown = (kinds == UNKNOWN).any(axis=(0, -1)) if margins is BOLD else grid == UNKNOWN
     unseen = ndimage.distance_transform_edt(~unknown) * cell if unknown.any() else np.full((n, n), np.inf)
     low = np.zeros((n, n), bool)
     under = np.arange(floor + RAISED_M, up - BAND_M, DETAIL_STEP_M) if math.isfinite(floor) else np.zeros(0)
@@ -365,13 +366,17 @@ def best_stop(
     return best
 
 
-def route(grid: Grid, here: Point, goal: Point) -> list[Point]:
-    """here'den goal'e geçilebilir hücrelerde kısaltılmış yol. goal'e ulaşılamıyorsa ulaşılabilen hücrelerden goal'e en
+def route(grid: Grid, here: Point, goal: Point, shut: Sequence[Point] = ()) -> list[Point]:
+    """here'den goal'e geçilebilir hücrelerde kısaltılmış yol; shut: giderken kapalı bulunan yerler, SHUT_M yakınından
+    geçilmez. goal'e ulaşılamıyorsa ulaşılabilen hücrelerden goal'e en
     yakınına: başlangıca dönüşte başlangıcın hücresi haritada 0,8 m kuralını tutmayabilir (0,2 m'lik ızgara ve küp payı
     yüzünden gerçekte ~0,9 m'lik açıklık 0,7 görünür; simülasyon, 2026-12-16), drone yine de oraya en yakın güvenli yere
     döner. Hiçbir yere gidilemiyorsa yol yalnız drone'un yeridir."""
     start, target = grid.cell_of(here), grid.cell_of(goal)
     mask = passable(grid, start, target)
+    rows, cols = np.mgrid[0 : mask.shape[0], 0 : mask.shape[1]]
+    for i, j in map(grid.cell_of, shut):
+        mask &= np.hypot(rows - i, cols - j) * grid.cell > SHUT_M
     dist, previous = distances(grid, start, mask)
     return shorten(grid, path_to(grid, previous, _closest(dist, target)), mask)
 
@@ -391,6 +396,7 @@ VIEW_MIN_M, VIEW_MAX_M = 1.0, 3.0  # bakış noktası kümenin ortasına bu aral
 VIEW_STRIDE = 3  # bakış noktası adayları her bu kadar hücreden biri (0,6 m arayla)
 CLUSTER_M = 2.0  # küme bundan geniş yayılıyorsa ikiye bölünür (FUEL: büyük kümeler bölünür)
 MIN_CLUSTER = 3  # bundan az hücreli küme sayılmaz (gürültü)
+SHUT_M = 0.3  # dönüşte kapalı bulunan yerin bu kadar yakınından geçilmez
 REFUSED_M = 0.5  # yolu kapanan bakış noktasının bu kadar yakınına yeniden gidilmez
 VIEWPOINTS = 3  # kümenin en iyi kaç bakış noktası tutulur; yerel inceltme bunlardan seçer
 REFINE = 3  # turun ilk kaç kümesi yerelde inceltilir (FUEL gibi)

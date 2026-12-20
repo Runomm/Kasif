@@ -157,6 +157,9 @@ kaldırıldı.
 | `replica` | Replica dairesi | 7 × 13 m, tavan 3 m; salon, hol, merdiven | Meta ReplicaCAD, CC BY 4.0: gerçek bir dairenin sanatçı eliyle yapılmış kopyası |
 | `replica_2` | Replica dairesi, 2. yerleşim | aynı daire, eşyaları başka yerde | aynı |
 | `sato` | Şato salonu | ~9 × 12 m, tavan 4 m | Habitat'ın test sahnesi, CC BY-NC 4.0: gerçek bir yerin (Skokloster şatosu, kral salonu) taraması, fotoğraf dokulu |
+| `avlu` | **Dış:** Mannheim avlusu | 97 × 105 m, üç yanı saray | Mannheim Üniversitesi'nin avlusunun fotogrametri taraması (fhernand), CC BY 4.0 |
+| `bahce` | **Dış:** Londra'da duvarlı bahçe | 21 × 85 m; çimen, Roma suru, ağaçlar, patika | Barber Surgeon's Hall bahçesi, 2190 fotoğraftan (artfletch), CC BY 4.0 |
+| `koy` | **Dış:** Altburg köyü | 111 × 119 m; 9 ev, çitler, kapılar; %9 yokuş | Yeniden kurulmuş Kelt köyünün drone taraması (Sascha Schmitz, ARGO projesi), CC BY 4.0 |
 
 Dosyalar depo dışında, `data/veri_setleri/` altında; yoksa odanın kartı kapalı görünür. Hepsi kaynağın özetiyle
 doğrulandı (SHA-256'nın başı):
@@ -166,6 +169,9 @@ doğrulandı (SHA-256'nın başı):
 | `replicacad/Baked_sc2_staging_00.glb` | 7,7 MB | `2b758ebca567…` |
 | `replicacad/Baked_sc1_staging_00.glb` | 5,7 MB | `a0c5c894f13a…` |
 | `habitat_test/skokloster-castle.glb` | 38,3 MB | `b14e29e17f5e…` |
+| `zenodo_dis/mannheim/mannheim.glb` (Zenodo 10226914) | 177,1 MB | `27c1d114c6d2…` |
+| `zenodo_dis/londra/londra.glb` (Zenodo 10356784) | 75,2 MB | `ee412dd9df5c…` |
+| `zenodo_dis/altburg/altburg.glb` (Zenodo 10240224) | 37,7 MB | `bf8e8d84dcd7…` |
 
 - ReplicaCAD: `huggingface.co/datasets/ai-habitat/ReplicaCAD_baked_lighting`, `stages_uncompressed/` klasörü (84 yerleşim;
   dördü aynı dairenin farklı düzeni, `sc0…sc3`). Şato: `huggingface.co/datasets/ai-habitat/habitat_test_scenes`.
@@ -174,6 +180,16 @@ doğrulandı (SHA-256'nın başı):
 - **Şatonun dosyası metre değildi; bunu Nested yakaladı.** İlk ölçümde Nested her şeyi gerçeğin 0,58'inde görüyordu, oysa
   dokusu en gerçekçi sahne oydu. Dosyada 14 sandalyenin oturma yeri 0,76, masa 1,26 m çıktı (gerçekte ~0,48 ve ~0,79): dosya
   1,6 kat büyük. `CASTLE_SCALE` (0,63) ile Nested'in oranı 0,92.
+- **Dış mekânlar** (sahibinin isteği, 2026-12-20: "ölçümleri belli olan yüksek kaliteli veriler"; indirme onaylı). Gerçek
+  yerlerin taramaları; odadan farkı (`Room.outdoor`): tavan aranmaz, drone'un GPS'i var (hız cetveli doğru), taramanın
+  dışında ufka dek düz zemin ve gök, kalkış yeri yokuşta da kabul edilir (çevresiyle aynı yükseklikteyse).
+  - Ölçüleri: avlununki metre değildi; OpenStreetMap'teki iki genişlikle (97,3 ve 136,1 m, aralarında %1) `COURT_SCALE`
+    0,0604 bulundu. Köyde kapılar 2,1 m, bahçede iki sur kulesinin arası ~62 m: dosyalar metre.
+  - **Dokuları küçültülmüş** (arşivin kopyası 1024 × 1024): pikseli bahçede ~5, avluda ~3, köyde ~10 cm. Uzaktan gerçek
+    gibi, 2 m'den yakında bulanık; kareli durmasın diye yumuşak okunur. İnce dokuyu gürültüyle tamamlamak denendi:
+    Nested düz bakışta düzeldi (avlu 0,63 → 0,77), aşağı bakışta bozuldu (0,77 → 0,55); eklenmedi.
+  - Seçilmeyen: Korint'teki Peirene çeşmesi (Zenodo 10325487, 81 MB, lidarla ölçülmüş; dosyası duruyor): en güzel dokulu
+    sahne, ama zemini 1 m'lik basamaklı; 1,4 m'de uçan drone'a gidecek yer kalmıyor.
 - Yeni oda eklemek: `ROOMS`'a bir satır. Dosyanın yukarısı z ise `MeshScene.load(..., z_up=True)`, birimi metre değilse
   `scale=...`. Önce `gercekcilik.py` ile Nested'in oranına bak: 0,8'in çok altındaysa ölçek ya da sahne yanlıştır.
 

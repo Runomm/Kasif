@@ -127,6 +127,11 @@ yerine 2,4 s sürdü. Biçim başına bir kez yapılır.
 **Duyarlık:** bf16 zorunlu. fp32'de ağırlık 6,23 GB tutuyor, 8 GB'lık kart taşıyor: 3 karelik pencere 4,6 s.
 Doğrulukta fark yok: aynı 12 pencerede iki duyarlığın hataları gürültü kadar ayrı, bazen biri bazen öbürü iyi.
 
+**Gök** (2026-12-20): Nested göğü ayrıca tanır ama ona penceredeki yüzeylerin en uzağı (%99'luğu) kadar uzaklık yazar.
+Açık alanda zararsız: 4 Aralık'ın gerçek uçuşunda 29–68 m çıkıyor. Yakın duvarlı bir bahçede ise gök 4–5 m'de duvar
+olurdu. Artık gök pikselinin derinliği sonsuz (`SKY` 0,3: Nested'in kendi eşiği): hiçbir modül onu yüzey saymaz,
+doluluk haritası önünü boş işaretler. Yalnız kamera bilgisi verildiğinde (canlı hat hep verir).
+
 ### Süre ve bellek (2026-12-01, RTX 4060 Laptop 8 GB)
 
 Uçuş kareleri, 504 × 280 (kalite testinin temiz ilk çalışması):

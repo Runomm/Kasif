@@ -36,6 +36,8 @@ flowchart LR
    karşılaştırılır. Derinlik önce karenin ölçek çarpanıyla çarpılır ([OLCEK_GRAFIGI](OLCEK_GRAFIGI.md)). Yüzeyin 8 cm
    önünden 16 cm arkasına kadar "yüzey", daha önde "boş" oyu; arkası görülmez, oy yok.
    6 m'den uzak yüzey çizilmez ama ona giden ışın 4 m'ye kadar "boş" oyu verir (sahibinin onayı, 2026-12-14, soru 9).
+   Gök de öyle (2026-12-20): derinliği sonsuz gelir ([MOTOR](MOTOR.md)), önü boş sayılır, yüzey çizilmez. Ölçek grafiğine
+   girmez.
 2. **Karar** (`_kinds`): yüzey oylarının payı %20'yi geçerse dolu; oyu varsa boş; yoksa bilinmiyor. Böylece uzaktan yanlış
    dolu çizilen yer yakından boş görüldükçe silinir (sahibinin kararı, 2026-12-18: kanepenin arkası). Eskiden 10 oydan
    biri "dolu" derse kutu dolu kalıyordu.

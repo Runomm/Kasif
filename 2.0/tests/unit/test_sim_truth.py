@@ -13,6 +13,15 @@ from kasif.sim.scene import MeshScene
 from kasif.sim.truth import TruthEngine
 
 
+@pytest.mark.parametrize(("outdoor", "sky"), [(True, np.inf), (False, 0.0)])
+def test_outdoors_the_sky_is_infinitely_far(outdoor: bool, sky: float) -> None:
+    """Dış mekânda yüzey görülmeyen yer Nested'deki gibi gök (sonsuz); odada pencerenin dışı ölçüm yok (0)."""
+    up = Drone(np.array([0.0, 0.0, -3.0]), gimbal_deg=20.0)  # duvarların (2,6 m) üstünde
+    engine = TruthEngine(MeshScene.box(4.0, 5.0, 2.6), {1: up.camera()}.__getitem__, CAMERA, outdoor=outdoor)
+    depth = engine.run(Window([np.zeros((720, 1280, 3), np.uint8)], [1])).depth[0]
+    assert (depth[0] == sky).all()
+
+
 def test_truth_engine_gives_true_depth_and_relative_poses() -> None:
     room = MeshScene.box(4.0, 5.0, 2.6)
     drone = Drone(np.array([0.0, 0.0, -1.2]))

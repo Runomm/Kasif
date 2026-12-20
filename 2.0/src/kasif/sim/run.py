@@ -261,7 +261,7 @@ def session(
     with SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=log, gps=gps) as bridge:
         source, camera, times = _connect(bridge)
         if engine is None:
-            engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA)
+            engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA, outdoor=gps)
         now = bridge_clock(source)
         line = assemble(
             engine,
@@ -298,7 +298,7 @@ def station_session(
         bridge.close()
         raise
     if engine is None:
-        engine = TruthEngine(site.scene, lambda index: bridge.truth[times[index]], CAMERA)
+        engine = TruthEngine(site.scene, lambda index: bridge.truth[times[index]], CAMERA, outdoor=site.room.outdoor)
     now = bridge_clock(source)
     line = assemble(
         engine, _timed(source, times), now, lambda: source.last_telemetry, camera, link=source, folder=folder

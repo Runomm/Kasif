@@ -112,11 +112,11 @@ def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floa
     yalnız zemin noktalarını seçer); up: dünyada yukarı (birim vektör)."""
     h, w = depth.shape
     v, u = np.mgrid[0:h, 0:w]
-    z = depth.astype(np.float64)
+    z = np.where(np.isfinite(depth), depth, 0.0).astype(np.float64)  # gök sonsuz
     points = np.stack(
         [(u - intrinsics[0, 2]) / intrinsics[0, 0] * z, (v - intrinsics[1, 2]) / intrinsics[1, 1] * z, z], axis=-1
     )
-    valid = np.isfinite(z) & (z > 0)
+    valid = z > 0
     # Yüzeyin yönü komşu noktalardan: sağdaki ve alttaki komşuların farklarının dik vektörü, kameraya doğru çevrilmiş.
     across = points[1:-1, 2:] - points[1:-1, :-2]
     down = points[2:, 1:-1] - points[:-2, 1:-1]
