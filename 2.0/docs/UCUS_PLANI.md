@@ -7,6 +7,23 @@
 > **2026-12-20:** ilk ([UCUS_20261218](raporlar/UCUS_20261218.md)) ve ikinci ([UCUS_20261219](raporlar/UCUS_20261219.md)) akşamın
 > uçuşları yapıldı. Sıradaki, aşağıdaki "Üçüncü uçuş"; basamaklar genel plan olarak duruyor.
 
+> **2026-12-22:** üçüncü uçuş günü yapıldı (2026-12-20, iki kayıt; [UCUS_20261220](raporlar/UCUS_20261220.md)). Sıradaki,
+> aşağıdaki "Dördüncü uçuş": planlayıcı artık masanın üstünden geçiyor, gerçek drone'da ilk kez denenecek.
+
+## Dördüncü uçuş (~10 dk; masanın üstünden geçiş)
+
+Hazırlık üçüncü uçuştaki gibi: telefonun kendi Wi-Fi'ı kapalı, hotspot 5 GHz, dizüstü prizde ve telefona birkaç metre
+yakın (ikinci uçuşta telefon uzaklaşınca bağlantı 3 dakika kesik kesik geldi).
+
+| Adım | Ne yapılır | Beklenen |
+|---|---|---|
+| 1 | Bir masaya 2–3 m uzakta kalk, 1,5 m'de dur | Görüntü akıcı |
+| 2 | "Curious", 3 dk, Başlat. Parmakların çubukta | Masanın üstünden geçebilir. Üstündeyken ToF ~0,75 m; "Zemine 0,7 m" uyarısı çıkabilir. Drone kenarlarda en çok ~20 cm iner, kendisi geri çıkar |
+| 3 | "Brave", 4 dk, Başlat; cam kapıya bakmıyorken | Masaları duvar gibi dolanmaz; durursa pencere "Engel" ya da "Görülmemiş yer" yazar |
+| 4 | İn, istasyonu kapat | Kayıt klasöründe `harita.npz` |
+
+Masanın üstünde drone istemediğin kadar alçalırsa çubuğa dokun ve anı söyle.
+
 ## Üçüncü uçuş (~10 dk; hız ve bağlantı düzeltmeleri gerçek drone'da)
 
 **Uçmadan önce, bir kez (~5 dk):**

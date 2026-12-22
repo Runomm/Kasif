@@ -6,11 +6,14 @@
 
 ## Özet
 
-- **Şu an (2026-12-20 akşam; Claude Opus 5.5):** sahibi yeni kodla **iki gerçek uçuş** yaptı (dalından açılan istasyon,
-  köprü 3.0.3). Kayıtlar tam ve denetlendi; **incelenmedi** (sahibi: "şimdi incelemene gerek yok"). İlk bakış: ilk
-  uçuşta hiç kopma yok, drone kendiliğinden alçalmadı, brave 12 m uzağa gitti. Birleştirme onayı bekleniyor.
-  Ayrıntı "Akşam çalışması (2026-12-20)"de.
-- **Önceki (2026-12-20 akşamüstü):** sahibi uçarken gördüklerini yazdı; yedisi de ele alındı. En
+- **Şu an (2026-12-22 gece; Claude Opus 5.5, sahibi uyurken):** 20 Aralık'ın iki uçuşu incelendi
+  ([UCUS_20261220](raporlar/UCUS_20261220.md)). Sahibinin gördüğü "kırmızı masanın üstünden geçmeye cesaret edemedi"nin
+  nedeni, 20 Aralık gecesi koyduğum "eşyanın üstünden hiç geçilmez" kuralıydı; artık üstü drone'un en az 0,5 m altındaki
+  eşyanın üstünden geçiliyor (brave'in 8,9 m uzakta biten dönüşünü de bu kural kesmişti). Pencere görülmemiş yeri
+  "Engel" diye yazıyordu: düzeldi. **Sabah sahibinin onayına:** bu iki değişiklik, birleştirme. Ayrıntı "Gece çalışması
+  (2026-12-22)"de.
+- **Önceki (2026-12-20 akşam):** sahibi yeni kodla iki gerçek uçuş yaptı (dalından açılan istasyon, köprü 3.0.3).
+- **Daha önce (2026-12-20 akşamüstü):** sahibi uçarken gördüklerini yazdı; yedisi de ele alındı. En
   önemlisi benim yanlış okuduğum: otopilotta drone **kendiliğinden alçalıyordu** (DJI masa kenarında 20–50 cm indiriyor);
   yüksekliği artık otopilot tutuyor. **Brave** kipi yazıldı, pencerenin kipleri sadeleşti, üç gerçek dış mekân sahnesi
   geldi, telefon uygulamasında drone'un pili büyük yazıyla. Hepsi dalda; **gerçek drone'la denenmedi**, köprü 3.0.3
@@ -157,6 +160,7 @@ Adımlar AGENTS.md'de, "Oturumlar ve hesaplar arası geçiş". Her geçiş bu ta
 | 2026-12-20 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `origin/main` = `a8a9ef6`; iki akşamın işi dalda commit'li (son commit: git log) | "Gece çalışması (2026-12-20)"in sabah soruları; köprü 3.0.3; üçüncü uçuş; pazartesi sunumu |
 | 2026-12-20 akşamüstü | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `a8a9ef6`; iki akşamın ve bugünün işi dalda commit'li (son commit: git log) | Birleştirme onayı; köprü 3.0.3'ün kurulumu; üçüncü uçuş (UCUS_PLANI); dışarıda harita kayması; pazartesi sunumu |
 | 2026-12-20 akşam | Aynı oturum (`peaceful-ptolemy-c9a182`) | — | `main` = `origin/main` = `a8a9ef6`; her şey dalda commit'li; köprü 3.0.3 telefonda; iki yeni uçuş kaydı | İki uçuşun incelenmesi ("Akşam çalışması (2026-12-20)"); birleştirme onayı; pazartesi sunumu |
+| 2026-12-22 gece | Aynı oturum (`peaceful-ptolemy-c9a182`; sahibi uyurken) | — | `main` = `origin/main` = `a8a9ef6`; her şey dalda commit'li (son commit: git log) | Sahibinin onayları ("Gece çalışması (2026-12-22)", sabah soruları); masanın üstünden ilk gerçek geçiş |
 
 ### Kullanılmış devir istemi (2026-12-18 akşam; kayıt için)
 
@@ -216,7 +220,9 @@ Her oturum buradan devam eder: biten işin yanına [x] ve tarih, yarım kalanın
    bekleyenler"in ilk maddesi.
 2. [x] **İkinci gerçek uçuş** (sahibi, 2026-12-19 21:31–22:19, dört kayıt): yön, ölçek ve akıcılık düzeltmeleri tuttu
    ([UCUS_20261219](raporlar/UCUS_20261219.md)). Sıradaki: köprü 3.0.3'ün kurulumu ve **üçüncü uçuş** ([UCUS_PLANI](UCUS_PLANI.md)).
-3. [ ] **Pazartesi (2026-12-21) sunumu** ([PROJE.html](sunum/PROJE.html)).
+3. [x] **Pazartesi (2026-12-21) sunumu** ([PROJE.html](sunum/PROJE.html)); geçti.
+3a. [x] **Üçüncü uçuş günü** (sahibi, 2026-12-20, iki kayıt) ve incelemesi (Claude, 2026-12-22;
+   [UCUS_20261220](raporlar/UCUS_20261220.md)). Sıradaki uçuşta: masanın üstünden ilk geçiş (parmaklar çubukta).
 4. [x] **Görsel odometri** (sahibinin sorusu, 2026-12-19; Claude, 2026-12-20): yeni uçuşta yeniden ölçüldü, **eklenmedi**.
    Hata VO 16,5 cm (%46'sında izi kayboluyor), düzeltilmiş DJI hızı 12,6 cm ([ISTASYON](bilesenler/ISTASYON.md), "Görsel odometri").
 5. [x] **Keşfin eve dönüşü** (Claude, 2026-12-20): gerçek uçuşta iki kez görüldü ("bitti" 790 ve 518 s kala). Başlangıca en
@@ -1519,6 +1525,42 @@ Sahibinin sözleri aynen; öğleden sonra ~16:05.
 - **Görsel odometri** (soru): "çıkarmamız ile eklememiz arasında bir fark söz konusu mu?" [ISTASYON](bilesenler/ISTASYON.md).
 - **Gaussian splat** (soru): "ne zaman çalışıyor … sim sonuçlarını görmek istiyorum." [GORSEL](bilesenler/GORSEL.md).
 
+## Gece çalışması (2026-12-22)
+
+Sahibinin isteği (uyurken): "en son kaldığımız yerden devam et, videoyu analiz edecektin … gerekli gördüğün her şeyi
+yap, detayları sabaha tartışırız ve ben de onaylarım ya da onaylamam". Gördüğü sorun: "ne brave ne de curious kırmızı
+masanın üstünden uçmaya cesaret edemedi". Rapor: [UCUS_20261220](raporlar/UCUS_20261220.md).
+
+**Yapılanlar (dalda; sahibinin onayına):**
+1. **Eşyanın üstünden geçiş** (`planner.OVER_M` = 0,5 m): üstü drone'un en az 0,5 m altındaki eşyanın (masa) üstünden
+   geçilir; daha yüksek eşyanın (dolap, raf) yanından dolanılır. Önceki kural (eşyanın üstünden hiç) 20 Aralık gecesi
+   benim kararımdı, sahibine sorulmamıştı. 20 Aralık'ın anlık haritasında masanın yanında: gidilebilen alan brave'de
+   37 → 47, curious'ta 11 → 22 m²; brave'in dönüş yolu yeniden var. Yükseklik tutma masa geçişinde birim testiyle
+   sınandı (kenar 0,3–3 s, DJI öbür kenarda 0,3 m alçaltınca: zeminden 1,24–1,52 m). **Gerçek drone'da denenmedi.**
+2. **Emniyetin iletisi**: en yakın şey dolu küp değilse "Görülmemiş yer 0.22 m'de: dur" (davranış aynı). Üçüncü uçuşta
+   üç "Engel 0.22–0.24 m"nin üçünde de en yakın dolu küp 0,66–0,78 m'deydi.
+3. Uçuşların yeniden işlenmesi: Nested önbelleği `data\araclar\ucus_20261220\pencereler_1.pkl` (1,2 GB) ve
+   `pencereler_2.pkl` (1,0 GB), 25 anlık harita `anlik_1.pkl`, `anlik_2.pkl`; planlayıcı ve emniyet denemeleri ekran
+   kartsız saniyeler sürer (`ucus_20261219\anlik.py`). Pencere videosundan ve kameradan kareler, harita çizimleri yalnız
+   sahibine: `data\analiz\ucus_20261220\`.
+
+**Yapılmayanlar, nedeniyle:**
+- Cam kapı (2. uçuş): önce açıklık gibi çizildiğini sandım, anlık haritalar doğrulamadı (çerçeve dolu, arkası
+  bilinmeyen). Brave arkasına bakmak için yaklaşıyor, iki bakıştan sonra bırakır; değiştirilmedi.
+- "Harita geride" uyarısının eşiği (2,0 s; harita ortanca 2,1–2,3 s geride): uyarı yanıp sönüyor ama hızı etkilemiyor.
+- Görsel odometri: sahibinin sorusu raporda yanıtlandı (17 → 7 cm, DJI hızı düzeltilmeden önceki ölçümdü).
+
+**Simülasyon** (kusursuz algı, 4 dk, `data\araclar\gece_20261222\`): Replica, şato ve ICL'de brave ve curious; 1,2 m ve
+gerçek uçuştaki gibi 1,5 m'den (`sim_yuksek.py`; `OVER_M=10` ortam değişkeni eski kuralı kurar). On koşu, çarpma yok;
+masanın üstünden yalnız ICL'de curious geçti (38 s, zeminden 1,32–1,58 m). Tablo raporda.
+
+**Kapı** (2026-12-22): hızlı 823/823 (kapsam %93,6; ruff, biçim, mypy temiz), yavaş 6/6, ekran kartı 17/17: 846 test.
+Yavaşlardan biri yeni kaydın bilinen tek görüntü boşluğu (590 ms) yüzünden kaldı; kayıtların bilinen boşluk listesine
+eklendi (`test_recordings.py`). Günlükler `data\araclar\gece_20261222\`.
+
+**Sabah sahibine:** (1) eşya kuralının yeni hâli onaylanıyor mu; (2) emniyet iletisi; (3) `main`'e birleştirme ve
+GitHub'a gönderme; (4) ikinci uçuştaki üç devralmanın nedeni.
+
 ## Akşam çalışması (2026-12-20)
 
 Üçüncü gerçek uçuş günü: sahibi birleştirmeden önce dünkü salonda uçmak istedi ("her şeyin kaydını tut"). İstasyon
@@ -2788,3 +2830,4 @@ Sahibinin kararı (2026-12-06): bunlar şimdi değil, altı faz bitince düşün
 | 2026-12-20 gece | Claude (Opus 5.5), aynı oturum | 19 Aralık akşamının dört gerçek uçuşu incelendi ([UCUS_20261219](raporlar/UCUS_20261219.md)): DJI hızının eksik okunması (`kasif.motion`), yol noktasına geri dönme, kopan bağlantı (köprü 3.0.3 derlendi, kurulmadı), baştan tarama, erken biten keşif, masa kenarında hızlanma ve silinen haritalar bulundu ve düzeltildi. Görsel odometri yeni kayıtta ölçüldü, eklenmedi. Sanal drone gerçek DJI'ın hız huylarını aldı. Betikler `data\araclar\ucus_20261219\`. Hepsi dalda; `main`, GitHub ve telefon değişmedi; indirme yok. |
 | 2026-12-20 akşamüstü | Claude (Opus 5.5), aynı oturum | Sahibi uçarken gördüklerini yazdı. Kendiliğinden alçalma bulundu (DJI masa kenarında iniyor; ilk raporda yanlış okunmuştu), yükseklik denetimi yazıldı. Brave kipi, pencerenin sadeleşen kipleri, köprüde pil ekranı, dönüş yolunun yeniden planlanması. Zenodo'dan dört tarama indirildi (371 MB, onaylı), üçü sahne oldu; gök, yukarı bakış ve üst bant tuzakları bulundu ve kapatıldı. Dışarıda gerçek motorla harita kayması açık kaldı. |
 | 2026-12-20 akşam | Claude (Opus 5.5), aynı oturum | Üçüncü gerçek uçuş günü: hazırlık (köprü 3.0.3, 5 GHz hotspot, yan kayıt), iki uçuşun kaydı alınıp denetlendi; inceleme sahibinin isteğiyle sonraya kaldı ("Akşam çalışması (2026-12-20)") |
+| 2026-12-22 gece | Claude (Opus 5.5), aynı oturum | 20 Aralık'ın iki uçuşu incelendi ([UCUS_20261220](raporlar/UCUS_20261220.md)): kırmızı masa ve brave'in kesilen dönüşü eşya kuralından (artık 0,5 m yukarıdan geçilir), emniyetin "Engel" iletisi görülmemiş yer için düzeldi, cam kapı ve devralmalar incelendi. Uçuşlar Nested'le yeniden işlendi (önbellek ve anlık haritalar). Simülasyon: Replica, şato, ICL |

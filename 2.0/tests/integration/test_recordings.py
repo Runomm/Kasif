@@ -66,4 +66,6 @@ def test_every_packet_is_a_whole_frame_and_none_is_lost(recordings: list[recordi
             ("3929 ms boşluk ve ardından I-kare değil", 15),
             ("1400 ms boşluk ve ardından I-kare değil", 25),
         ],
+        # üçüncü uçuş günü: 16 dakikada tek görüntü boşluğu, 8,6. dakika (docs/raporlar/UCUS_20261220.md)
+        "20261220_204657_495": [("590 ms boşluk ve ardından I-kare değil", 21)],
     }
