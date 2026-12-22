@@ -55,13 +55,20 @@ Her hücrede:
 
 **2. Güvenli ve geçilebilir hücre:**
 
-- güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m, **altında eşya yok**;
-- altında eşya var (`low`; 2026-12-20): zeminden 0,4 m'den yüksek bir yüzeyin üstü. Drone masanın üstünden geçmez,
-  yanından dolanır. İki neden: masanın kenarında DJI kendiliğinden 20–50 cm alçalıyor (sahibinin iki devralması bu
-  yüzdendi; [OTOPILOT](OTOPILOT.md), "Yükseklik"); hızı da alttaki yüzeye uzaklıkla ölçeklediği için yedi geçişte komuttan
-  ortanca 1,5 kat hızlı gitti, zeminin üstünde oran 1,02. Bedeli: o salonda ulaşılabilen alan 29'dan
-  17 m²'ye iniyor, bakılabilen sınır kümesi azalmıyor. Drone zaten bir eşyanın üstündeyse o eşyanın 1 m yakını serbesttir:
-  inebilsin. Zemin bilinmiyorsa (ToF yok) kural işlemez;
+- güvenli: boş, yatayda engelden en az 0,8 m, her yönde en az 0,5 m, bilinmeyenden en az 0,5 m, **altında drone'a 0,5
+  m'den yakın eşya yok**;
+- altında yakın eşya var (`low`; 2026-12-22): zeminden 0,4 m'den yüksek bir yüzey (eşya) drone'un 0,5 m'den (`OVER_M`)
+  yakın altında. Masanın üstünden geçilir, dolabın ve rafın yanından dolanılır. 1,5 m'de uçan drone 0,75 m'lik masanın
+  0,75 m üstünden geçer; 0,5 m DJI'ın kendi eşiği (o kadar yakında alçalmayı durdurur). Brave de bu kurala uyar: payı
+  (her yönde 0,35 m) masanın 0,35 m üstüne izin verirdi. Drone zaten bir eşyanın üstündeyse o eşyanın 1 m yakını
+  serbesttir: inebilsin. Zemin bilinmiyorsa (ToF yok) kural işlemez.
+
+  Neden değişti: 2026-12-20'den 22'ye eşyanın üstünden **hiç** geçilmiyordu. Sahibi üçüncü uçuşta gördü: "ne brave ne de
+  curious kırmızı masanın üstünden uçmaya cesaret edemedi". O kuralın iki nedeni vardı. Birincisi, masanın kenarında DJI
+  kendiliğinden 20–50 cm alçalıyordu; bunu artık otopilotun yükseklik tutması karşılıyor ([OTOPILOT](OTOPILOT.md),
+  "Yükseklik"). İkincisi, DJI hızını alttaki yüzeye uzaklıkla ölçeklediği için yedi geçişte komuttan ortanca 1,5 kat
+  hızlı gitti (zeminin üstünde oran 1,02). Bu hâlâ geçerli ama kısa sürüyor: 0,2 m/s'de kenarı geçerken 0,3 m/s. Kuralın
+  bedeli büyüktü: o salonda ulaşılabilen alanı 29'dan 17 m²'ye indiriyordu;
 - geçilebilir: güvenliler ve drone'un yerinin (ve başlangıcın) 0,6 m çevresindeki, engele o yerden daha yakın olmayan boş
   hücreler (`passable`). Sınırın içine sürüklenmiş drone böylece çıkabilir; 19 Aralık'ta masanın dibinde kalan drone'un
   hiçbir yere yolu çıkmamış, keşif 518 s kala bitmişti. Bilinmeyene yakınlık da orada aranmaz. Neden: kamera yalnız önünü gördüğü için drone'un yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
@@ -186,7 +193,7 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `BOLD` | 0,35 m engelden (3B), 0,4 m bilinmeyenden | Brave'in payları; öbür kiplerinki `CAREFUL` |
 | `TOLL` | 3 | Brave: engele yakın hücrenin yolu bu kata dek uzun sayılır |
 | `AWAY_BACK`, `AWAY_GAIN` | 0,8, 0,2 m/m² | Brave: geri uçulacak yolun cezası, geniş açıklığın ödülü |
-| `RAISED_M`, `LEAVE_M` | 0,4 m, 1 m | Bundan yüksek yüzeyin üstünden geçilmez; üstündeki drone'un inebileceği çevre |
+| `RAISED_M`, `OVER_M`, `LEAVE_M` | 0,4 m, 0,5 m, 1 m | Bundan yüksek yüzey eşyadır; eşyanın üstünden en az bu kadar yukarıdan geçilir; üstündeki drone'un inebileceği çevre |
 | `SEE_M`, `RAYS` | 6 m, 90 | Taramanın göreceği en uzak yer (haritanın en uzak derinliği); ışın sayısı |
 | `STRIDE` | 2 | Adaylar 0,4 m arayla |
 | `SPEED_MPS` | 0,2 m/s | Sabit ve yavaş (sahibinin isteği, 2026-12-19; sınırı 0,3): harita yetişir |
@@ -226,8 +233,8 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
   (`test_route_ends_at_the_nearest_safe_place_when_the_goal_is_too_close_to_a_wall`).
 - Drone yanı başındaki görülmemiş cepten çıkabilir; geçilebilirlik olmadan çıkamazdı. Duvara 0,5 m kalmışsa da çıkar,
   çıkarken duvara daha çok yaklaşmaz (`test_the_drone_can_leave_a_place_too_close_to_a_wall`).
-- Yol masanın üstünden değil yanından; masanın üstündeki drone inebilir; zemin bilinmiyorsa kural yok
-  (`test_the_path_goes_around_a_table_not_over_it`).
+- Yol masanın üstünden geçer, dolabın yanından dolanır; dolabın üstündeki drone inebilir; zemin bilinmiyorsa kural yok
+  (`test_the_path_goes_over_a_low_table_and_around_a_high_one`).
 - Başlangıç duvarın dibindeyse üç seçici de sürer (`test_a_home_too_close_to_a_wall_does_not_end_the_exploration`).
 - Bilinen yere bakışın yeni yer gösterecek payı 0, bilinmeyen odaya bakışınki büyük (`unseen`).
 - Başlangıç kesitin dışındaysa yol kenarda biter; `reach` verilince kesit onu kapsar, yol başlangıca varır

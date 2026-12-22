@@ -210,7 +210,9 @@ def test_unseen_space_counts_only_where_the_drone_goes() -> None:
     hovering = status(telemetry=telem(vel=[0.0, 0.0, 0.0]))
     assert codes(Supervisor(AUTONOMOUS).check(hovering, clearance, state)) == {}
     moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
-    assert codes(Supervisor(AUTONOMOUS).check(moving, clearance, state)) == {"engel": "dur"}
+    verdict = Supervisor(AUTONOMOUS).check(moving, clearance, state)
+    assert codes(verdict) == {"engel": "dur"}
+    assert [f.text for f in verdict.findings] == ["Görülmemiş yer 0.03 m'de: dur."]  # pilot 3 cm'de engel sanmasın
 
 
 def test_unseen_space_on_the_way_counts_only_in_the_flight_band() -> None:

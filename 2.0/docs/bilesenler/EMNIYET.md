@@ -65,6 +65,10 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
 - **Bilinmeyen yer engel sayılır** (Faz 4c), ama yalnız gidilen yolda. Haritanın uzaklık sorgusu bilinmeyen ve dolu
   küpe 0 verir; görülen boşluğun kıyısı da engeldir. Bu yüzden "engel" bulgusu yalnız boş noktaların uzaklığına bakar;
   bilinmeyen yere girmek ayrı bir "uyarı"dır (önce oraya bakılmalı).
+- **İleti neyin yakın olduğunu söyler** (2026-12-22): en yakın şey dolu küp değil görülmemiş yerse pencere "Görülmemiş
+  yer 0,22 m'de: dur" yazar, "Engel" demez. Davranış aynıdır (ikisinde de durulur). Üçüncü gerçek uçuşta (2026-12-20)
+  brave üç kez "Engel 0,22–0,24 m" ile durdu; uçuş yeniden kurulunca en yakın dolu küp üçünde de 0,66–0,78 m'deydi
+  (masaların üstü 0,6 m aşağıda), yakın olan görülmemiş yerdi.
 - **Durulan noktada kıyı sayılmaz, yalnız dolu küpler** (2026-12-14): kamera yalnız önünü görür; yerinde dönen drone
   gördüğü bölgenin kıyısında durur, arkası hiç görülmemiştir. Kıyı orada da engel sayılınca simülasyonda otopilot
   üçüncü bakışta "Engel 0,01 m" ile durdu ve ilerleyemedi; en yakın dolu küp 0,8 m'deydi. Bilinmeyen yer ancak oraya

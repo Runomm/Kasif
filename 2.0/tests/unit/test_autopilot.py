@@ -869,6 +869,21 @@ def test_the_height_above_the_ground_is_kept() -> None:
     assert max(abs(z - 1.4) for z in drifted) < 0.15
 
 
+def test_crossing_a_table_keeps_the_height() -> None:
+    """Planlayıcı artık masanın üstünden geçiyor (sahibinin gözlemi, 2026-12-20). ToF'un izi kenarı 2 s'de geçer
+    (yüzey yavaşça yükselir, yokuş gibi), öbür kenarda DJI drone'u kendiliğinden 0,3 m alçaltır: drone yine başladığı
+    yükseklikte kalır, masanın üstünden geçerken aradaki boşluk 0,6 m'den az olmaz."""
+
+    def table(t: float) -> float:  # 3–5 s'de yükselen kenar, 5 s masa, 10–12 s'de inen kenar
+        return 0.75 * min(max(t - 3.0, 0.0), 2.0, max(12.0 - t, 0.0)) / 2.0
+
+    rows = held(table, seconds=25.0, sink=(10.0, 12.0))
+    assert min(rows) > 1.4 - 0.2
+    assert max(rows) < 1.4 + 0.2
+    assert min(z - table(k / 10) for k, z in enumerate(rows) if table(k / 10) > 0.7) > 0.6
+    assert rows[-1] == pytest.approx(1.4, abs=0.11)
+
+
 def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """Brave en uzağa götüren açıklığı seçer (planner.next_far, dar pay); yüzey turu yapmadan başlangıca döner."""
     drone = FakeDrone()

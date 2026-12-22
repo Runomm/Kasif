@@ -158,28 +158,37 @@ class Table(World):
     """Bilinen iki oda; batıdakinin ortasında zeminden (−1,5 m) 0,75 m yüksek bir masa."""
 
     top = (-2.6, -1.4, -0.6, 0.6)
+    height = -0.75  # üstü, uçuş yüksekliğinden (0) bu kadar aşağıda: zemin −1,5'te, masa 0,75 m
 
     def state(self, points: np.ndarray) -> np.ndarray:
         out = super().state(points)
-        out[_inside(points[:, 0], points[:, 1], self.top) & (points[:, 2] < -0.75)] = OCCUPIED
+        out[_inside(points[:, 0], points[:, 1], self.top) & (points[:, 2] < self.height)] = OCCUPIED
         return out
 
 
-def test_the_path_goes_around_a_table_not_over_it() -> None:
-    """Masanın üstü yol değildir: DJI hızını alttaki yüzeye uzaklıkla ölçekler, masanın kenarında drone komuttan 1,9
-    kata dek hızlı gitti (gerçek uçuş). Zemin bilinmiyorsa (ToF yok) kural yoktur. Üstündeki drone masadan inebilir."""
-    world = Table(known_east=5.0)
+class Cabinet(Table):
+    """Aynı yerde 1,1 m'lik dolap: üstü drone'un 0,4 m altında (OVER_M'den yakın, uçuş bandının dışında)."""
+
+    height = -0.4
+
+
+def test_the_path_goes_over_a_low_table_and_around_a_high_one() -> None:
+    """Masanın üstü yoldur (sahibinin gözlemi, 2026-12-20: drone kırmızı masanın üstünden geçmeye "cesaret edemedi").
+    Üstü drone'a OVER_M'den yakın eşyanın yanından dolanılır. Zemin bilinmiyorsa (ToF yok) kural yoktur. Üstündeki drone
+    eşyadan inebilir."""
     south, north = (-2.0, -1.6), (-2.0, 1.6)
 
-    def over(floor: float, start: planner.Point) -> tuple[bool, float]:
+    def over(world: Table, floor: float, start: planner.Point) -> tuple[bool, float]:
         grid = planner.survey(world.state, world.clearance, (*start, 0.0), floor=floor)
         path = planner.route(grid, start, north)
         points = np.concatenate([np.linspace(a, b, 20) for a, b in itertools.pairwise(path)])
         return bool(_inside(points[:, 0], points[:, 1], Table.top).any()), math.dist(path[-1], north)
 
-    assert over(math.inf, south) == (True, pytest.approx(0.0, abs=0.2))
-    assert over(-1.5, south) == (False, pytest.approx(0.0, abs=0.2))
-    assert over(-1.5, (-2.0, 0.0)) == (True, pytest.approx(0.0, abs=0.2))  # masanın üstünden iner
+    table, cabinet = Table(known_east=5.0), Cabinet(known_east=5.0)
+    assert over(table, -1.5, south) == (True, pytest.approx(0.0, abs=0.2))
+    assert over(cabinet, math.inf, south) == (True, pytest.approx(0.0, abs=0.2))
+    assert over(cabinet, -1.5, south) == (False, pytest.approx(0.0, abs=0.2))
+    assert over(cabinet, -1.5, (-2.0, 0.0)) == (True, pytest.approx(0.0, abs=0.2))  # dolabın üstünden iner
 
 
 class Gap(World):

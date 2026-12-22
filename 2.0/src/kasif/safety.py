@@ -259,7 +259,9 @@ class Supervisor:
         yalnız yolun ilerisinde ve uçuş yüksekliğinin ±shore_band_m'sinde engel sayılır (giderken kamera önün üstünü
         görmez; kıyı her yönde sayılınca drone yeni bir bölgeye girerken dur-kalk yapıyordu, simülasyon 2026-12-14);
         durulan yerde yalnız dolu kutular. Kamera yalnız önünü gördüğü için yerinde dönen drone gördüğü bölgenin
-        kıyısında durur (arkası görülmedi); kıyı orada engel sayılsaydı otopilot hiç ilerleyemezdi."""
+        kıyısında durur (arkası görülmedi); kıyı orada engel sayılsaydı otopilot hiç ilerleyemezdi. İleti, en yakın şey
+        dolu kutu değilse "görülmemiş yer" der: üçüncü uçuşta pencere üç kez "Engel 0.22 m" yazdı, en yakın dolu kutu
+        0,66–0,78 m'deydi (2026-12-20)."""
         if status.position is None:
             return []
         lim, velocity = self.limits, _velocity(status)
@@ -273,10 +275,11 @@ class Supervisor:
         free = kinds == FREE
         nearest = float(distance[free].min()) if free.any() else math.inf
         found = []
-        if nearest < lim.obstacle_stop_m:
-            found.append(Finding("dur", "engel", f"Engel {nearest:.2f} m'de: dur."))
-        elif nearest < lim.obstacle_slow_m:
-            found.append(Finding("yavaşla", "engel", f"Engel {nearest:.2f} m'de: yavaşla."))
+        if nearest < lim.obstacle_slow_m:
+            solid = float(np.asarray(clearance(points, shore=False), dtype=np.float64)[free].min())
+            what = "Engel" if solid <= nearest + 0.01 else "Görülmemiş yer"
+            level = "dur" if nearest < lim.obstacle_stop_m else "yavaşla"
+            found.append(Finding(level, "engel", f"{what} {nearest:.2f} m'de: {level}."))
         if np.any(kinds[1:] == UNKNOWN):
             found.append(Finding("uyarı", "bilinmeyen", "Gidilen yer haritada bilinmiyor: önce oraya bak."))
         return found

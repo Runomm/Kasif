@@ -13,10 +13,14 @@ Harita, uçuş yüksekliğinde yatay bir kesitle okunur (survey). Kesit CELL_M'l
 - bilinmeyene uzaklığı: kesitte en yakın bilinmeyen hücreye (2B). Kıyının 3B uzaklığı burada işe yaramaz: drone'un tam
   üstü hiç görülmediği için yerinde duran drone'un bile kıyıya uzaklığı birkaç santimdir.
 Güvenli hücre: boş; yatayda engelden en az CLEARANCE_M, her yönde en az NEAR_M; bilinmeyenden en az SHORE_M; altında
-eşya yok (low). Drone masanın, sandalyenin üstünden geçmez, yanından dolanır: DJI hızını alttaki yüzeye uzaklıkla
-ölçekler; masanın kenarında drone komuttan ortanca 1,5, en çok 1,9 kat hızlı gitti (gerçek uçuş, 2026-12-19). Yol yalnız
-güvenli hücrelerden geçer: drone bilinmeyene girmez, bilinmeyenin kıyısında yavaşlamaz. Tek ayrık: drone'un bulunduğu
-yerin (ve başlangıcın) ESCAPE_M çevresinde bilinmeyene yakınlık aranmaz, engele de o yerden daha yakın olmamak yeter
+OVER_M'den yakın eşya yok (low). Drone masanın üstünden geçer (sahibinin gözlemi, 2026-12-20: "ne brave ne de curious
+kırmızı masanın üstünden uçmaya cesaret edemedi"); üstü drone'a OVER_M'den yakın eşyanın (dolap, raf) yanından dolanır.
+Masanın kenarında iki huy var: DJI yüksekliği alttaki yüzeye bakarak tuttuğu için kendiliğinden alçalabiliyor (otopilot
+yüksekliği altimetre ve ToF'la tutar: kasif.autopilot._climb) ve hızı alttaki yüzeye uzaklıkla ölçeklediği için kısa
+süre komuttan hızlı gidiyor (ortanca 1,5, en çok 1,9 kat; 2026-12-19). Önceden eşyanın üstünden hiç geçilmiyordu; bu
+salonda ulaşılan alanı 29'dan 17 m²'ye indiriyordu. Yol yalnız güvenli hücrelerden geçer: drone bilinmeyene girmez,
+bilinmeyenin kıyısında yavaşlamaz. Tek ayrık: drone'un bulunduğu yerin (ve başlangıcın) ESCAPE_M çevresinde bilinmeyene
+yakınlık aranmaz, engele de o yerden daha yakın olmamak yeter
 (passable). Drone zaten orada; kamera yalnız önünü gördüğü için yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
 pencereye doğru), sınırın içine sürüklenmiş de olabilir (ikinci gerçek uçuşta masanın dibinde kalan drone keşfi 518 s
 kala bırakmıştı): yerinden çıkabilsin.
@@ -66,9 +70,10 @@ SAMPLES = 3  # hücrenin durumu bu kadar × bu kadar noktadan
 RANGE_M = 8.0  # kesit drone'dan her yönde bu kadar uzanır
 CLEARANCE_M = 0.8  # yatayda engelden en az (sahibinin sınırı, 2026-12-13)
 BAND_M = 0.3  # uçuş yüksekliğinin bu kadar altı ve üstündeki engeller yatay uzaklığa girer
-RAISED_M = 0.4  # zeminden bundan yüksek yüzey eşyadır: üstünden geçilmez
+RAISED_M = 0.4  # zeminden bundan yüksek yüzey eşyadır: üstünden ancak OVER_M yukarıdan geçilir
 LEAVE_M = 1.0  # drone eşyanın üstündeyse o eşyanın bu kadar yakını serbest: oradan inebilsin
 NEAR_M = 0.5  # her yönde (3B) engelden en az: emniyetin "yavaşla" eşiği
+OVER_M = 0.5  # eşyanın üstünden en az bu kadar yukarıdan geçilir (DJI 0,5 m'de alçalmayı durdurur; brave'de de)
 SHORE_M = 0.5  # bilinmeyenden en az (emniyetin "yavaşla" eşiği: yol bilinen boşlukta, kıyıdan uzak)
 SEE_M = 6.0  # taramanın göreceği en uzak yer: haritaya giren en uzak derinlik (kasif.mapping.MAX_DEPTH_M)
 RAYS = 90  # kazanç için ışın (4°'de bir)
@@ -121,7 +126,7 @@ class Grid:
     walls: Floats  # yatayda, uçuş bandında dolu olan en yakın hücreye uzaklık, m
     clear: Floats  # her yönde (3B) dolu küpe uzaklık, m; boş olmayan hücrede 0
     unseen: Floats  # kesitte (brave'de uçuş bandında) en yakın bilinmeyen hücreye uzaklık, m
-    low: npt.NDArray[np.bool_]  # altında eşya var (drone'un üstünde durduğu eşyanın LEAVE_M yakını sayılmaz)
+    low: npt.NDArray[np.bool_]  # altında OVER_M'den yakın eşya (üstünde durulan eşyanın LEAVE_M yakını sayılmaz)
     margins: Margins = CAREFUL
 
     @property
@@ -203,7 +208,8 @@ def survey(
     unknown = (kinds == UNKNOWN).any(axis=(0, -1)) if margins is BOLD else grid == UNKNOWN
     unseen = ndimage.distance_transform_edt(~unknown) * cell if unknown.any() else np.full((n, n), np.inf)
     low = np.zeros((n, n), bool)
-    under = np.arange(floor + RAISED_M, up - BAND_M, DETAIL_STEP_M) if math.isfinite(floor) else np.zeros(0)
+    lowest = max(floor + RAISED_M, up - OVER_M)  # bunun altında kalan eşyanın üstünden geçilir
+    under = np.arange(lowest, up - BAND_M, DETAIL_STEP_M) if math.isfinite(floor) else np.zeros(0)
     if len(under):
         column = np.stack(np.broadcast_arrays(sub_e[..., None], sub_n[..., None], under), axis=-1)
         low = (np.asarray(state(column.reshape(-1, 3))) == OCCUPIED).reshape(n, n, -1).any(axis=-1)
