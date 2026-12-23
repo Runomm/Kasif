@@ -185,9 +185,10 @@ sonradan değişmemesi; uzaklığın doğrudan aramayla aynı olması (kıyılı
 ## 25010
 
 - **Performans:** yapay odada 120 kare, 5 durak (`doluluk_hiz.py`): kare işleme 25 ms, emniyetin ilk sorgusu 3 ms (en çok
-  5 ms; önce 785 ms, en çok 2.003 ms), planlayıcının kesiti 87 ms (önce 427 ms; 2026-12-23'ün
-  yükseklik kuralından önce ölçüldü). Döngüden sonra kare başına ~47 ms, boş
-  vakitte; hiçbir adım öteki iş parçacıklarını 30 ms'den uzun dondurmuyor.
+  5 ms; önce 785 ms, en çok 2.003 ms), planlayıcının tek katmanlı kesiti 87 ms (önce 427 ms).
+  2026-12-23'ten beri kesit bütün yükseklikleri soruyor: iki gerçek uçuşun haritasında 0,36 s (en çok 0,5 s;
+  `kesit_sure.py`), drone dururken; o sırada öteki iş parçacıkları en çok 4 ms bekliyor (`kesit_donma.py`). Döngüden
+  sonra kare başına ~47 ms, boş vakitte; hiçbir adım öteki iş parçacıklarını 30 ms'den uzun dondurmuyor.
 - **Güvenlik:** bilinmeyen boş sayılmaz (kör cep dışında); cep gerçek gözlemi ezmez.
 
 ## Bilinen sınırlar
