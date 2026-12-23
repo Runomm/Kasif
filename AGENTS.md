@@ -44,7 +44,8 @@ Kâşif, DJI Mini 3 drone'unun kamerasından derinlik, konum ve harita çıkaran
   anahtarı (`BRIDGE_KEY`), `2.0\kasif.local.toml`'daki `[bridge] key` asla commit'lenmez, yazdırılmaz. DJI Fly
   decompile edilmez.
 - **Uçuş:** uçuş kararı sahibinindir. Ajanlar gerçek uçuşu kendileri başlatmaz; otopilotu (tarama ya da keşif)
-  sahibi başlatır. Yazılımda kip kilidi yoktur; kumandanın çubuğuna dokununca kontrol pilota geçer (sahibinin kararı,
+  sahibi başlatır ("Başlat" 2026-12-23'ten beri yerdeki drone'u kendisi kaldırır: gerçek köprüye bağlıyken ajan
+  basmaz). Yazılımda kip kilidi yoktur; kumandanın çubuğuna dokununca kontrol pilota geçer (sahibinin kararı,
   2026-12-17: "otonom keşfi ben istersem yaparım … drone'a herhangi bir kilit koyma").
 - **Kalite önce:** tarih hedefi kaliteden ödün verdirmez; her zaman tam ve doğru çözüm uygulanır, kısa yola sapılmaz
   (sahibinin sözü, 2026-12-17).

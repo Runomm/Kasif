@@ -7,22 +7,34 @@
 > **2026-12-20:** ilk ([UCUS_20261218](raporlar/UCUS_20261218.md)) ve ikinci ([UCUS_20261219](raporlar/UCUS_20261219.md)) akşamın
 > uçuşları yapıldı. Sıradaki, aşağıdaki "Üçüncü uçuş"; basamaklar genel plan olarak duruyor.
 
-> **2026-12-22:** üçüncü uçuş günü yapıldı (2026-12-20, iki kayıt; [UCUS_20261220](raporlar/UCUS_20261220.md)). Sıradaki,
-> aşağıdaki "Dördüncü uçuş": planlayıcı artık masanın üstünden geçiyor, gerçek drone'da ilk kez denenecek.
+> **2026-12-23:** üçüncü uçuş günü yapıldı (2026-12-20, iki kayıt; [UCUS_20261220](raporlar/UCUS_20261220.md)). Sıradaki,
+> aşağıdaki "Dördüncü uçuş": otomatik kalkış ve iniş, zeminle tavanın ortasında uçuş, masanın üstünden geçiş ve brave'in
+> ikinci geçidi. Dördü de gerçek drone'da ilk kez denenecek; şimdiye dek yalnız testlerde ve simülasyonda uçtu.
 
-## Dördüncü uçuş (~10 dk; masanın üstünden geçiş)
+## Dördüncü uçuş (~12 dk; otomatik kalkış ve iniş, ortadan uçuş, ikinci geçit)
 
 Hazırlık üçüncü uçuştaki gibi: telefonun kendi Wi-Fi'ı kapalı, hotspot 5 GHz, dizüstü prizde ve telefona birkaç metre
-yakın (ikinci uçuşta telefon uzaklaşınca bağlantı 3 dakika kesik kesik geldi).
+yakın (ikinci uçuşta telefon uzaklaşınca bağlantı 3 dakika kesik kesik geldi). Telefona yeni bir şey kurulmaz.
+
+**Drone'u nereye koymalı:** desenli zemine, çevresinde 2 m boşluk, **tam üstünde avize ya da kiriş yok**; bir masaya 2–3 m
+uzakta. Kamera tam üstünü göremediği için kalkarken yukarısı sana emanet.
 
 | Adım | Ne yapılır | Beklenen |
 |---|---|---|
-| 1 | Bir masaya 2–3 m uzakta kalk, 1,5 m'de dur | Görüntü akıcı |
-| 2 | "Curious", 3 dk, Başlat. Parmakların çubukta | Masanın üstünden geçebilir. Üstündeyken ToF ~0,75 m; "Zemine 0,7 m" uyarısı çıkabilir. Drone kenarlarda en çok ~20 cm iner, kendisi geri çıkar |
-| 3 | "Brave", 4 dk, Başlat; cam kapıya bakmıyorken | Masaları duvar gibi dolanmaz; durursa pencere "Engel" ya da "Görülmemiş yer" yazar |
-| 4 | İn, istasyonu kapat | Kayıt klasöründe `harita.npz` |
+| 1 | Drone yerde, motorlar kapalı. Bağlan. Kapalı yerde **U**, onayla | "GPS'siz kalkışa izin verildi". U'suz Başlat'a basarsan kalkmaz, nedenini yazar |
+| 2 | "Curious", 4 dk, **Başlat**, soruya "Evet". Parmakların kumandanın çubuklarında | Drone kendisi kalkar: çoğunlukla ~1,2 m (0,6–1,3 olabilir). ~5 s durur, sonra o yükseklikte dört bir yana bakar (~1,5 dk). 1 m'nin altında kaldıysa taramadan sonra olduğu yerde 1,2 m'ye çıkar, ~1 dk daha bakar |
+| 3 | İzle | İlk 1–2 m'yi aynı yükseklikte gider, durur, **ortaya çıkar** (~1,5 m), sonra sürer. Masadan önce durup ~2 m'ye çıkar, üstünden geçer. Yükseklik yalnız dururken değişir |
+| 4 | Süre dolunca | Kalktığı yere döner, **kendisi iner**. "inişi sen yap (L)" yazarsa L ya da kumandayla indir |
+| 5 | Drone'u iki geçidin de göründüğü yere koy. "Brave", 5 dk, Başlat | Bir geçitten geçer. Önü tıkanırsa ya da orası bitince **öbür geçide de** girer |
+| 6 | İstasyonu kapat | Kayıt klasöründe `harita.npz` |
 
-Masanın üstünde drone istemediğin kadar alçalırsa çubuğa dokun ve anı söyle.
+**Bilmen gerekenler:**
+- **Kalkışta ve inişte fren kumandadadır.** Boşluk (DUR) ve "Bırak" otopilotu durdurur ama başlamış kalkışı ve inişi DJI
+  sürdürür: inişi gazı yukarı iterek kesersin.
+- **Çubuğa dokunursan** otopilot bırakır, drone havada kalır, inişi sen yaparsın.
+- **Önce masa, sonra raf.** 2 m'lik rafın üstünde 1 m boşluk varsa ~2,5 m'den geçmeyi seçebilir. DJI'ın yüksek eşyanın
+  üstünde yüksekliği nasıl tuttuğu bilinmiyor; masada (elle geçişlerde) 0,1 m içinde tutmuştu.
+- Drone beklemediğin kadar alçalır ya da yükselirse çubuğa dokun ve anı söyle.
 
 ## Üçüncü uçuş (~10 dk; hız ve bağlantı düzeltmeleri gerçek drone'da)
 
@@ -50,7 +62,8 @@ güvencesi: önce frene bakılır, sonra yola çıkılır, sonra dar sokağa gir
 
 **Kurallar** (AGENTS):
 - Uçuş kararı sahibinindir; ajanlar uçurmaz. Otopilotu (tarama, curious, brave) pilot başlatır.
-- Pilot kumandayı hiç bırakmaz. Dört fren var: kumandanın çubuğu, kumandada Duraklat, Boşluk (DUR), "Bırak".
+- Pilot kumandayı hiç bırakmaz. Dört fren var: kumandanın çubuğu, kumandada Duraklat, Boşluk (DUR), "Bırak". Otomatik
+  kalkışta ve inişte yalnız kumanda keser.
 - Kayıtlar depo dışında kalır (`2.0\data\kayitlar`); rapora yalnız sayılar ve şematik çizimler girer.
 
 ## Bağlantı: uçarken Wi-Fi, USB değil
@@ -84,7 +97,7 @@ kare/s aktı, iki kez boşluk oldu (29 Ekim'de 7 s, 5 Kasım'da 2,5 s).
 ## 1. basamak: masa (motorlar kapalı, ~10 dk)
 
 Drone yerde, çevresi boş. Pervaneleri sökmek gerekmez, çünkü hiçbir adım motorları çalıştırmaz; yeter ki:
-- klavyede **T, L ve W'ye basma**;
+- klavyede **T, L ve W'ye**, pencerede otopilotun **Başlat** düğmesine basma (yerdeyken drone'u kaldırır; önce sorar);
 - kumandanın **iki çubuğunu birden içe ve aşağı çekme** (motorları bu çalıştırır). M6'da yalnız sağ çubuk ileri itilir.
 
 | Adım | Ne yapılır | Beklenen |
