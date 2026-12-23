@@ -27,8 +27,8 @@ flowchart LR
 
 - **Girdi:** anahtar karenin derinliği (m), kamerası, yeri (kameradan dünyaya, kuzey-doğu-aşağı); döngüden sonra
   karelerin yeni yerleri.
-- **Çıktı (`View`):** `state` (bilinmiyor, boş, dolu), `clearance` (en yakın engele uzaklık, m; 1 m'nin ötesi sonsuz),
-  `obstacles` (dolu kutuların merkezleri).
+- **Çıktı (`View`):** `state` (bilinmiyor, boş, dolu), `lattice` (aynı soru düzenli bir kafes için, toplu ve hızlı),
+  `clearance` (en yakın engele uzaklık, m; 1 m'nin ötesi sonsuz), `obstacles` (dolu kutuların merkezleri).
 
 ## Nasıl çalışır
 
@@ -42,7 +42,8 @@ flowchart LR
    dolu çizilen yer yakından boş görüldükçe silinir (sahibinin kararı, 2026-12-18: kanepenin arkası). Eskiden 10 oydan
    biri "dolu" derse kutu dolu kalıyordu.
 3. **Kör cep** (`_pocket`): kamera kendi bulunduğu yeri göremez. Drone orada asılı durduğuna göre orası boştur: karenin
-   yatayda 0,5 m, dikeyde 0,3 m çevresindeki oysuz kutular boş sayılır. Oy varsa cebin sözü geçmez.
+   yatayda ve dikeyde 0,5 m çevresindeki oysuz kutular boş sayılır. Oy varsa cebin sözü geçmez. Dikey boyu 2026-12-23'te
+   0,3'ten 0,5 m'ye çıktı (aşağıda, "Kör cebin boyu").
    İlk gerçek uçuşta cep "bilinmiyor" kalmıştı: planlayıcı üçüncü Keşif'te drone'un yerinden çıkacak yol bulamadı,
    emniyet de kalkar kalkmaz cebin kıyısını engel saydı. DJI'ın konum tutması drone'u tarama boyunca 40 cm yana, 19 cm
    yukarı aşağı gezdirmişti; simülasyondaki drone kıpırdamadığı için orada görünmüyordu.
@@ -126,10 +127,35 @@ silmek (gerçek cisimleri de siliyor, cismin %15–36'sı boş sanılıyor); oyl
 Kalan %20'nin nedeni ayrıca ölçülmedi. Aday: Nested'in derinliği karenin içinde de bükmesi (kenarı uzak, ortası yakın); kare
 başına tek çarpan onu düzeltemez.
 
+### Kör cebin boyu (2026-12-23)
+
+Yerden kalkan ilk simülasyonda drone tek durakta kaldı: 228 s'si dururken gidecek yer bulamadı. Harita sağlamdı; drone
+yalnız birkaç santim yer değiştirmişti. Emniyet drone'un 0,3 m altına ve üstüne kadar bakar; cep de tam 0,3 m'ydi.
+Karelerini çektiği yükseklikten birkaç santim ayrılan drone'un bandı cebin dışına, "görülmemiş" yere taşıyordu.
+Benzetme: kapının tam boyu kadar açılan bir geçitten, parmak ucuna kalkınca geçememek.
+
+Gerçek uçuş da aynı yerdeydi. Üçüncü uçuş gününün iki haritasında, asıl engeli 0,5 m'den uzakta olan yönlerin kaçını
+emniyet yalnız "görülmemiş yer" yüzünden kapatıyor? (`ucus_20261223\cep.py`; uçuş başına dört an.)
+
+| Drone, karelerin yüksekliğine göre | −20 cm | −10 cm | −5 cm | 0 | +5 cm | +10 cm | +20 cm |
+|---|---|---|---|---|---|---|---|
+| 1. uçuş, cep 0,3 m (eski) | %30 | %29 | %4 | %4 | %9 | %17 | %81 |
+| 1. uçuş, cep 0,4 m | %30 | %5 | %4 | %4 | %3 | %17 | %32 |
+| **1. uçuş, cep 0,5 m** | **%5** | **%5** | **%4** | **%4** | **%3** | **%3** | **%23** |
+| Simülasyon (ICL), cep 0,3 m | %100 | %100 | %25 | %25 | %25 | %100 | %100 |
+| **Simülasyon (ICL), cep 0,5 m** | **%17** | **%25** | **%25** | **%25** | **%25** | **%29** | **%92** |
+
+İkinci uçuşta cebin boyu fark etmedi (hepsinde %28–32). Drone havada asılıyken ±20 cm oynayabiliyor (ilk gerçek uçuşta
+ölçüldü): boy, emniyetin bandı (0,3 m) ile o oynamanın toplamı.
+
+**Varsayım doğru mu?** Cep, görülmemiş yeri boş sayar; yanlışsa drone oraya çarpabilir. İki uçuşun 515 karesinde, cebin
+içinde kalıp başka bir yerden görülmüş kutulara bakıldı (`cep3.py`): eklenen 0,3–0,5 m'lik dilimde en çok %0,3'ü dolu
+çıktı; eski 0–0,3 m'lik dilimde %0,2'ydi. O dilimin üstte (1. uçuş) %6–17'si hiç görülmedi; oradaki varsayım denetlenemiyor.
+
 ## Önemli işlevler
 
 - `Occupancy.add`, `move`, `tidy`, `view`: yalnız harita iş parçacığı çağırır. `factor(kare)`: karenin ölçek çarpanı.
-- `View.state`, `View.clearance`, `View.obstacles`: her iş parçacığından. `View.closest(noktalar)`: yüzey en yakın kaç
+- `View.state`, `View.lattice`, `View.clearance`, `View.obstacles`: her iş parçacığından. `View.closest(noktalar)`: yüzey en yakın kaç
   metreden görüldü (planlayıcının yüzey turu; [PLANLAYICI](PLANLAYICI.md)).
 - `clearance(points, shore, band)`: `shore` bilinen bölgenin kıyısını da engel sayar; `band` kıyıyı yalnız noktanın
   yüksekliğinin ±band'ında arar (emniyetin yol denetimi).
@@ -142,7 +168,7 @@ başına tek çarpan onu düzeltemez.
 | `OCCUPIED_SHARE` | 0,2 | Yukarıdaki tablo (sahibinin onayı, 2026-12-19) |
 | `FRONT_M` | 8 cm | Yüzeyin önündeki "yüzey" payı; 16'dan indi ("Sahte engeli azaltmak") |
 | `OPEN_M` | 4 m | Uzak yüzeye giden ışının boş oyu |
-| `POCKET_M`, `POCKET_UP_M` | 0,5 m, 0,3 m | Kör cep: 0,5 m'ye kadar kameranın ±20,5°'lik dikey görüşü ±19 cm'lik iniş çıkışı kaplamıyor |
+| `POCKET_M`, `POCKET_UP_M` | 0,5 m, 0,5 m | Kör cep. Yatayda: 0,5 m'ye kadar kameranın ±20,5°'lik dikey görüşü ±19 cm'lik iniş çıkışı kaplamıyor. Dikeyde: emniyetin bandı 0,3 m + o oynama 0,2 m |
 | `REACH_M` | 1 m | Uzaklık buraya kadar aranır |
 
 ## Hata durumları
@@ -159,11 +185,13 @@ sonradan değişmemesi; uzaklığın doğrudan aramayla aynı olması (kıyılı
 ## 25010
 
 - **Performans:** yapay odada 120 kare, 5 durak (`doluluk_hiz.py`): kare işleme 25 ms, emniyetin ilk sorgusu 3 ms (en çok
-  5 ms; önce 785 ms, en çok 2.003 ms), planlayıcının kesiti 87 ms (önce 427 ms). Döngüden sonra kare başına ~47 ms, boş
+  5 ms; önce 785 ms, en çok 2.003 ms), planlayıcının kesiti 87 ms (önce 427 ms; 2026-12-23'ün
+  yükseklik kuralından önce ölçüldü). Döngüden sonra kare başına ~47 ms, boş
   vakitte; hiçbir adım öteki iş parçacıklarını 30 ms'den uzun dondurmuyor.
 - **Güvenlik:** bilinmeyen boş sayılmaz (kör cep dışında); cep gerçek gözlemi ezmez.
 
 ## Bilinen sınırlar
 
-- Kör cepteki bir cisim hiç görülmediyse (25 bakışın hiçbirinde) boş sanılır; cep bu yüzden küçük.
+- Kör cepteki bir cisim hiç görülmediyse (25 bakışın hiçbirinde) boş sanılır; cep bu yüzden küçük. Örnek: kalkarken
+  drone'un 0,3–0,5 m üstünde kalan ince bir avize. Kalkış yerinin üstü açık olmalı.
 - Oylar eşit: yakından bir bakış, uzaktan birçok bakışı tek başına silemez; boş oyların payı gerekir.

@@ -134,11 +134,14 @@ def test_exploration_remembers_the_map_and_resumes_after_a_lost_link(monkeypatch
 
     first = fly()
     first.memory.home, first.memory.attempts[(1, 2)] = (1.0, 2.0, 0.0), 2
+    first.memory.launched = True  # kendisi kalkmıştı
     first.cut = True
     second = fly()
     assert second.memory.home == (1.0, 2.0, 0.0)
+    assert second.memory.launched  # kaldığı yerden sürer, bitince yine kendisi iner
     third = fly()  # pilot bıraktı: yeni başlangıç, aynı harita
     assert third.memory.home is None
+    assert not third.memory.launched  # havada başladı: inişi pilot yapar
     assert third.memory.attempts[(1, 2)] == 2
     station.restarts = 1
     assert not fly().memory.attempts

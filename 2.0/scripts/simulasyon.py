@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--yon", type=int, default=HEADINGS, help="taramadaki yön sayısı")
     parser.add_argument("--kesif", type=float, metavar="DAKİKA", help="aynı süreçte keşif, verilen sürede")
     parser.add_argument("--kip", choices=(FULL, CURIOUS, BRAVE), default=FULL, help="keşfin kipi")
+    parser.add_argument("--yerden", action="store_true", help="drone yerde başlar: otopilot kalkar, bitince iner")
     parser.add_argument("--donus", type=float, default=TURN_DPS, help="otopilotun en yüksek dönüş hızı, °/s (≤ 30)")
     parser.add_argument("--analiz", nargs="*", metavar="KOŞU", help="koşuların kayıtlarını incele (verilmezse hepsi)")
     parser.add_argument("--gorsel", action="store_true", help="taramada ya da keşifte görselleştirmeyi kaydet ve çiz")
@@ -63,11 +64,13 @@ def main(argv: list[str] | None = None) -> int:
         return _draw(data / "simulasyon" / "kosular" / args.ciz)
     room = rooms.find(args.sahne)
     try:
-        scene = rooms.Site.open(room, data).scene
+        site = rooms.Site.open(room, data)
     except ValueError as error:
         print(f"sahne kurulamadı: {error}")
         return 1
-    start = room.start  # havada, odanın önerilen noktasında
+    scene, start = site.scene, room.start  # havada, odanın önerilen noktasında
+    if args.yerden:
+        start = tuple(site.parked(*room.start[:2]).tolist())
     if args.ciz3b is not None:
         return _draw3d(data / "simulasyon" / "kosular" / args.ciz3b, scene)
     folder = data / "simulasyon" / "kosular" / datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -133,6 +136,7 @@ def _fly(
             turn_dps=args.donus,
             visual=args.gorsel,
             gps=rooms.find(args.sahne).outdoor,
+            grounded=args.yerden,
         )
     finally:
         if engine is not None:

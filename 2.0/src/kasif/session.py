@@ -52,6 +52,7 @@ Floats = npt.NDArray[np.float64]
 CONNECT_S = 120.0  # gerçek köprünün bağlanması için beklenen süre: kamera bilgisi hello'dan gelir
 ADB_S = 10.0  # adb forward'ın süresi
 WAIT_STEP_S = 0.5  # bağlanmayı beklerken pencerenin kapanıp kapanmadığına bu aralıkla bakılır
+TAKEOFF_TEXT = "Drone yerdeyse kendisi kalkar, bitince iner; havadayken başlattıysan inişi sen yaparsın."
 PILOT_MINUTES = 5.0  # pencerede keşfin varsayılan süresi
 PILOT_RANGE = (0.5, 30.0)  # keşfin süresi bu aralıkta, dakika (30 dk'lık uçuş bile uç bir senaryo: sahibinin sözü)
 # Pencerede seçilen kipler ve her birinin ne yaptığı (sahibinin isteği, 2026-12-20: "mod seçimlerimizi daha net ve
@@ -60,13 +61,13 @@ MODES = {
     FULL: ("Yerinde tarama", "Bir yere gitmez: olduğu yerde dört bir yana bakar (~1,5 dk). Süre kullanılmaz."),
     CURIOUS: (
         "Curious (ayrıntılı)",
-        "Önce çevresine bakar, sonra haritada eksik kalan her yeri tamamlar. Engele 0,8 m'den fazla yaklaşmaz; süre "
-        "dolarken başladığı yere döner.",
+        "Önce çevresine bakar, sonra haritada eksik kalan her yeri tamamlar. Zeminle tavanın ortasında uçar, yandan "
+        "engele 0,8 m'den fazla yaklaşmaz. Süre dolarken başladığı yere döner.",
     ),
     BRAVE: (
         "Brave (uzağa)",
-        "Önce çevresine bakar, sonra hep en uzağa götüren açıklığa gider; eksikleri tamamlamaz. 1 m'lik geçitten geçer "
-        "(engele 0,35 m'ye dek): kumanda elinde olsun. Süre dolarken başladığı yere döner.",
+        "Önce çevresine bakar, sonra en uzağa götüren açıklığa ya da hiç girmediği yere gider; eksikleri tamamlamaz. "
+        "1 m'lik geçitten geçer (engele 0,35 m'ye dek): kumanda elinde olsun. Süre dolarken başladığı yere döner.",
     ),
 }
 
@@ -75,8 +76,9 @@ log = logging.getLogger(__name__)
 
 class Pilot:
     """Pencereden otopilot (yalnız canlıda ve simde; [OTOPILOT](docs/bilesenler/OTOPILOT.md)): seçilen kiple (MODES)
-    başlar, bırakır, durumunu söyler. Uçuş kararı pilotundur (AGENTS, "Uçuş"): düğmeye o
-    basar; kumandanın çubuğuna ya da klavyenin bir uçuş tuşuna dokununca ya da "Bırak"a basınca otopilot bırakır."""
+    başlar, bırakır, durumunu söyler; drone yerdeyse otopilot kendisi kalkar. Uçuş kararı pilotundur (AGENTS, "Uçuş"):
+    düğmeye o basar; kumandanın çubuğuna ya da klavyenin bir uçuş tuşuna dokununca ya da "Bırak"a basınca otopilot
+    bırakır."""
 
     def __init__(self, line: Station, watch: Watch, link: live.LiveSource, journal: Path | None = None) -> None:
         self.station, self.watch, self.link, self.journal = line, watch, link, journal
@@ -104,7 +106,7 @@ class Pilot:
         if number != last:  # yeni harita: eski hücrelerin ve yerlerin anlamı kalmadı; yeni kip: yeniden baksın
             memory = Memory()
         elif self.current is None or not self.current.cut:  # yalnız bağlantının kestiği keşif eski başlangıcına döner
-            memory.home = None
+            memory.home, memory.launched = None, False
         self._memory = (number, memory)
         self.current = Autopilot(
             self.station, self.watch, self.link, duration_s=duration_s, mode=mode, journal=self.journal, memory=memory

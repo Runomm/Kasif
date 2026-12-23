@@ -229,8 +229,32 @@ def test_unseen_space_on_the_way_counts_only_in_the_flight_band() -> None:
 
     moving = status(telemetry=telem(vel=[0.5, 0.0, 0.0]))
     Supervisor(AUTONOMOUS).check(moving, clearance, state)
-    assert asked == [(True, Thresholds().shore_band_m), (False, None)]
+    assert set(asked) == {(True, Thresholds().shore_band_m), (False, None)}
     assert Thresholds().shore_band_m == 0.3
+
+
+def test_climbing_does_not_stop_for_the_unseen_above() -> None:
+    """Kamera tam üstünü görmez: yükselirken üstteki görülmemiş yer durdurmaz, tavan ve avize (dolu küp) durdurur. Aynı
+    anda yatay da gidiyorsa görülmemiş yere drone'un şimdiki yüksekliğinde bakılır."""
+    heights: list[float] = []
+
+    def clearance(points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
+        if shore:
+            heights.extend(points[:, 2].tolist())
+        ceiling = 2.4 - points[:, 2]
+        return np.minimum(ceiling, 0.03) if shore else ceiling
+
+    def state(points: np.ndarray) -> np.ndarray:
+        return np.full(len(points), FREE, np.int8)
+
+    def check(up: float, velocity: list[float]) -> dict[str, str]:
+        moment = status(position=(0.0, 0.0, up), telemetry=telem(vel=velocity))
+        return codes(Supervisor(AUTONOMOUS).check(moment, clearance, state))
+
+    assert check(1.5, [0.0, 0.0, -0.2]) == {}
+    assert check(1.9, [0.0, 0.0, -0.2]) == {"engel": "dur"}
+    assert check(1.5, [0.2, 0.0, -0.2]) == {"engel": "dur"}
+    assert set(heights) == {1.5, 1.9}
 
 
 def test_doubtful_last_view_and_ordering() -> None:

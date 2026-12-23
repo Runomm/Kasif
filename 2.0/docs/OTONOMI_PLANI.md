@@ -12,6 +12,9 @@
   aşağı (−30…−45°), düz (0°), yukarı (+20°; sahibinin kararı: pervane görüntüye girmiyor); her bakışta tara ve
   haritala.
 - **Sonraki durak:** oluşan haritayla en verimli tarama yeri seçilir, oraya gidilir ve yeniden taranır.
+- **Kalkış, yükseklik, iniş** (sahibinin isteği, 2026-12-23): yerdeyken başlatılan drone kendisi kalkar, kalktığı
+  yükseklikten tarar, sonra hep zeminle tavanın (altındaki eşyayla üstündeki avizenin) ortasında uçar, bitince kendisi
+  iner. Eşyanın üstünden ancak üstünde en az 1 m boşluk varsa geçer.
 - **Önce simülasyon.** Simülasyonun hata oranları yalnız fikir verir; sahibi aksini söylemedikçe kararlarda dikkate
   alınmaz. Ama her koşunun kaydı tutulur ve analiz edilir: hata neye göre artıyor, neye göre azalıyor (AGENTS,
   "Simülasyon").

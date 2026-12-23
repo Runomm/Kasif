@@ -69,6 +69,8 @@ değişimi de arka plandadır: pencere donmaz, ne beklendiğini yazar.
     **Başlat**. Kipler [OTOPILOT](OTOPILOT.md)'ta. Önceden iki düğme (Tarama, Keşif) ve iki seçenek (360, curious)
     vardı; seçenek Tarama'yı etkilemiyordu, bu hiçbir yerde yazmıyordu. **Bırak:** otopilot bırakır. Otopilot başlarken
     haritalamayı kendisi açar.
+    Drone yerdeyse **Başlat** önce sorar ("Üstü ve çevresi açık mı, kumanda elinde mi?"), evet denince drone kendisi
+    kalkar; bitince kalktığı yere iner (2026-12-23). Havadayken sormaz. Kipin açıklamasının sonunda bu da yazar.
   - **3B harita:** ayrı pencere (`kasif.view3d`): haritanın küpleri, yol, kameranın konisi; simde odanın gerçek modeli
     de. Sol tuşla sürükleyince döner (aşağı çekince üstten görünür), sağ tuşla kayar, tekerlekle yakınlaşır, çift tıkla
     başa döner. Kapalıyken hiç çizilmez. Çizim ayrı bir süreçte (2026-12-19): istasyonu ve uçuşu bekletemez. Ölçüm
@@ -125,14 +127,15 @@ görmek istedi (2026-12-17), ayrı ve isteğe bağlı bir pencere oldu.
 
 ## Testler
 
-`tests/unit/test_panel.py` (16 test):
+`tests/unit/test_panel.py` (23 test):
 - üstten harita: katmandaki engel açık, katmanın altındaki koyu; yeniden bakılacak yön sarı; drone'un burnu baktığı
   yönde; konum yoksa yolun sonuna ortalanır;
 - durum satırları Türkçe ondalıkla, bilinmeyen değer çizgiyle;
 - emniyet şeridi ve notlar;
 - çalışan bir hattan görünüm (görüntü, harita, satırlar; üstten görünüşün önbelleği);
 - bağlı değilken ne yapılacağı; simde mor etiket;
-- gizli Tk penceresi kurulur ve yenilenir; haritalama ve otopilot düğmeleri, tuşlar (tekrarlar, onaylar, yazı alanı,
+- gizli Tk penceresi kurulur ve yenilenir; haritalama ve otopilot düğmeleri (yerdeyken "Başlat" onay sorar), tuşlar
+  (tekrarlar, onaylar, yazı alanı,
   DUR; sahte otopilot ve sahte klavyeyle; modülde tek Tk: kapatılıp yeniden açılan Tk bu bilgisayarda Tcl'yi
   bulamıyor);
 - bağlantı satırı: adres ağın kapısını izler, elle yazılana dokunulmaz, "Vazgeç";

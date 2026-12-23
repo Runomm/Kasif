@@ -316,6 +316,8 @@ sonra. Benzetme: maç kaydı; oyun sırasında kamera kaydeder, yorum sonra çiz
   127.0.0.1` ile bağlanır. Köprü anahtarı `kasif.local.toml`'dan okunur.
 - `scripts/simulasyon.py --tarama [--ideal] [--yon N] [--donus °/s]` ya da `--kesif DAKİKA [--sahne replica]`: aynı
   süreçte koşu; anahtar gerekmez (köprü kendi anahtarını üretir). Başlangıç yeri odanın tanımında (`rooms.ROOMS`).
+  `--yerden` (2026-12-23): drone yerde başlar, otopilot kaldırır, bitince indirir (`run.fly(..., grounded=True)`);
+  haritalama canlıdaki gibi drone havada durunca başlar.
 - `scripts/simulasyon.py --analiz [KOŞU ...]`: koşuların kayıtlarının incelemesi; koşu verilmezse kaydı olan hepsi.
 - `LiveSource.stick` (canlı kaynak; [ILETISIM](ILETISIM.md)): yer istasyonunun sanal çubuk komutu; otopilot kullanır.
 
@@ -378,7 +380,8 @@ Eşikler başlangıç değeridir; gerçek uçuş verisiyle iyileştirilir.
   - yer istasyonu gidince sanal çubuk bırakılır;
   - duvara giden drone çarpmadan durdurulur.
 - `tests/integration/test_sim_scan.py`: uçtan uca koşu, ideal algıyla: kutu odada tek yönde üç bakış (anahtar
-  karelerin kaydı da: yer hatası < 5 cm, derinlik hatası < %5); yavaş testlerde tam tarama ve iki odada kısa keşif.
+  karelerin kaydı da: yer hatası < 5 cm, derinlik hatası < %5); yerden kalkış, tarama ve iniş; yavaş testlerde tam
+  tarama ve iki odada kısa keşif.
   Sonuçlar [OTOPILOT](OTOPILOT.md)'da.
 - Uçtan uca deneme (2026-12-14; `data/araclar/simulasyon/uctan_uca.py`):
   - Sanal ICL odasında gerçek istasyon, Nested ekran kartında. Drone yerinde üç gimbal açısında (−30°, 0°, +20°)

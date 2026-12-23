@@ -22,8 +22,8 @@ Kurallar ve eşikler (başlangıç değerleri; veriyle iyileştirilir; Threshold
   yüzey varsa (durma yolu ve kareden beri alınan yol düşülür) aynı eşikler. Yer yanlış sanılırsa harita duvarı başka
   yerde gösterir; refleks drone'un gördüğüne bakar (şato, 2026-12-19: yer 2,9 m yanlıştı, drone duvarın dibine gitti);
 - engel: durma yolunda (gecikme + fren) engel 0,5 m'den yakınsa yavaşla, 0,25 m'den yakınsa dur; yol bilinmeyen yere
-  giriyorsa uyarı (bilinmeyen yer, yolun ilerisinde ve uçuş yüksekliğinin ±0,3 m'sinde engel sayılır; durulan yerde
-  yalnız dolu küpler);
+  giriyorsa uyarı (bilinmeyen yer, yatay yolun ilerisinde ve uçuş yüksekliğinin ±0,3 m'sinde engel sayılır; durulan
+  yerde ve yükselirken yalnız dolu küpler);
 - alttaki boşluk: ToF 0,7 m'den alçaksa uyarı (DJI'ın refleks eşiği 0,5 m'ye 0,2 m pay); otonomda alçalma yasak;
 - IMU: son üç anahtar karenin ikisinde yön denetimi tutmadıysa uyarı; otonomda dur;
 - batarya: %20'de uyarı, %10'da dur;
@@ -261,26 +261,31 @@ class Supervisor:
         durulan yerde yalnız dolu kutular. Kamera yalnız önünü gördüğü için yerinde dönen drone gördüğü bölgenin
         kıyısında durur (arkası görülmedi); kıyı orada engel sayılsaydı otopilot hiç ilerleyemezdi. İleti, en yakın şey
         dolu kutu değilse "görülmemiş yer" der: üçüncü uçuşta pencere üç kez "Engel 0.22 m" yazdı, en yakın dolu kutu
-        0,66–0,78 m'deydi (2026-12-20)."""
+        0,66–0,78 m'deydi (2026-12-20). Görülmemiş yere yalnız yatay gidişte, drone'un şimdiki yüksekliğinde bakılır:
+        kamera tam üstünü görmez, yükselen drone'un üstü hep görülmemiştir. Çıkacağı yüksekliğin görülmüş olmasını
+        planlayıcı sağlar (planner.survey). Dikey hız da yola katılınca, kendiliğinden alçalıp eski yerine çıkan drone
+        bile duruyordu (simülasyon, 2026-12-23: bir keşifte 9 kez)."""
         if status.position is None:
             return []
-        lim, velocity = self.limits, _velocity(status)
+        lim, velocity, here = self.limits, _velocity(status), np.array(status.position)
         if velocity is not None and status.telemetry is not None and status.telemetry.tof is not None:
             velocity[2] = max(velocity[2], 0.0)  # alçalırken altı ToF izler (_below); kamera tam altını hiç görmez
-        points = braking(np.array(status.position), velocity, lim)
-        kinds = np.asarray(state(points))
-        distance = room(points, clearance, lim)
-        if np.any(kinds == OCCUPIED):
+        points = braking(here, velocity, lim)
+        flat = braking(here, None if velocity is None else velocity * np.array([1.0, 1.0, 0.0]), lim)
+        road, ahead = np.concatenate([points, flat]), slice(1, len(points))
+        kinds = np.asarray(state(road))
+        if np.any(kinds[: len(points)] == OCCUPIED):
             return [Finding("dur", "engel", "Yolda engel var.")]
         free = kinds == FREE
+        solid = np.asarray(clearance(road, shore=False), dtype=np.float64)
+        distance = np.concatenate([solid[: len(points)], room(flat, clearance, lim)])
         nearest = float(distance[free].min()) if free.any() else math.inf
         found = []
         if nearest < lim.obstacle_slow_m:
-            solid = float(np.asarray(clearance(points, shore=False), dtype=np.float64)[free].min())
-            what = "Engel" if solid <= nearest + 0.01 else "Görülmemiş yer"
+            what = "Engel" if float(solid[free].min()) <= nearest + 0.01 else "Görülmemiş yer"
             level = "dur" if nearest < lim.obstacle_stop_m else "yavaşla"
             found.append(Finding(level, "engel", f"{what} {nearest:.2f} m'de: {level}."))
-        if np.any(kinds[1:] == UNKNOWN):
+        if np.any(kinds[ahead] == UNKNOWN):
             found.append(Finding("uyarı", "bilinmeyen", "Gidilen yer haritada bilinmiyor: önce oraya bak."))
         return found
 

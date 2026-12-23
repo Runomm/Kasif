@@ -21,7 +21,7 @@ Projede geçen terimler, basit anlatımla.
 | Birini çıkar | Bir denetim tutmayınca suçlu kareyi bulmak: kareler sırayla dışarıda bırakılıp pencere yeniden ölçülür. Hangisi çıkınca her şey tutuyorsa suçlu odur (karar 0011; [ZINCIR](bilesenler/ZINCIR.md)). |
 | ChArUco | Satranç tahtası ile ArUco işaretlerinin birleşimi: beyaz karelerde numaralı işaretler var. Satranç köşeleri kesin bulunur, işaretler her köşenin hangisi olduğunu söyler; tahtanın bir kısmı görünse de yeter. Kalibrasyonda ve kalkış tahtasında kullanılır. |
 | CUDA | NVIDIA ekran kartında hesap yapmayı sağlayan yazılım katmanı. |
-| Brave kipi | Otopilotun "uzağa" kipi (sahibinin isteği, 2026-12-20): önce çevresine bakar, sonra hep başlangıçtan en uzağa götüren açıklığa gider; eksikleri tamamlamaz, ~1 m'lik geçitten geçer ([OTOPILOT](bilesenler/OTOPILOT.md), [PLANLAYICI](bilesenler/PLANLAYICI.md)). |
+| Brave kipi | Otopilotun "uzağa" kipi (sahibinin isteği, 2026-12-20): önce çevresine bakar, sonra hep başlangıçtan en uzağa götüren açıklığa ya da hiç girmediği yere gider; eksikleri tamamlamaz, ~1 m'lik geçitten geçer ([OTOPILOT](bilesenler/OTOPILOT.md), [PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Curious kipi | Otopilotun FUEL'in katmanlarıyla keşif kipi: durakta tam tarama yerine yalnız hedef sınır kümesine bakılır; sıra bütün kümeleri dolaşan global turdan, ilk birkaç bakış yerel inceltmeden ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Çapa (kare) | Canlı katmanın penceresinde yeni karenin yanına konan, yeri haritada zaten bilinen önceki anahtar kareler. Yeni kare onlara göre yerleşir; çapalar birbirini tutmazsa pencere şüphelidir ([KALITE_TESTI](bilesenler/KALITE_TESTI.md), "Canlı katman düzeni"). |
 | Çekim penceresi | PC'de, köprüye bağlı küçük bir pencere: gimbal düğmeleri, kaydı başlat ve bitir, canlı önizleme ve tahta denetimi (`scripts\cekim.py`, [CEKIM](bilesenler/CEKIM.md)). Drone elde ya da masadayken yapılan çekimler için: kalibrasyon, kalkış tahtası denemeleri. |
@@ -57,6 +57,7 @@ Projede geçen terimler, basit anlatımla.
 | Güvenlik sorgusu | "Bu nokta boş ve en yakın engel en az r uzakta mı?" sorusu (`Map.safe`, Faz 4c). r drone'un merkezinden ölçülür: drone'un kendi yarıçapı (Mini 3'te pervaneleriyle ~20 cm) artı en az 30 cm pay (ölçüme göre), yani ~50 cm. |
 | Hız denetimi | Zincirin denetimi (karar 0011, Faz 6): DJI'ın konum kaynağı güvenilirken Nested'in iki kare arasında bulduğu yatay yol, DJI'ın hızının tümlevinin 1,5 katı + 0,3 m'yi aşamaz; aşarsa sıçramadır ([ZINCIR](bilesenler/ZINCIR.md)). |
 | Hotspot | Telefonun kendi Wi-Fi ağını yayması. Uçarken dizüstü bu ağa bağlanır; istasyon telefonun adresini ağın kapısından bulur ([KOPRU](bilesenler/KOPRU.md), "Bağlantı yolları"). |
+| Hiç girilmemiş yer | Drone'un ulaşabildiği ama yalnız dışarıdan gördüğü yer (dar bir geçidin ardı). Brave kipi orayı da hedef sayar: uzaktan görmek, içine girmek değildir ([PLANLAYICI](bilesenler/PLANLAYICI.md), 9). |
 | Huber | Gürbüz hata işlevi: küçük hata karesiyle, büyük hata doğrusal sayılır. Tek bir aykırı ölçüm (eşyanın üstüne düşen ToF) çözümü çekemez. |
 | H.264, kodek | H.264 bir video sıkıştırma yöntemi; kodek, videoyu sıkıştıran ya da açan yazılım. Drone'un canlı görüntüsü H.264. |
 | Hata enjeksiyonu | Sisteme bilerek arıza vermek (kare kaybı, bağlantı kopması) ve davranışını denemek. |
@@ -153,6 +154,7 @@ Projede geçen terimler, basit anlatımla.
 | ToF'la ölçek | Nested'in zeminden bulduğu kamera yüksekliğinin ToF'un ölçtüğüne oranı. Son güvenilir oranların ortancası zincirin ölçeğini düzeltir; altta eşya varken ölçüm alınmaz ([OLCEK](bilesenler/OLCEK.md)). |
 | TSDF | Her küpün "en yakın yüzeye ne kadar uzağım, önünde miyim arkasında mı" bilgisini tuttuğu harita. Birçok bakışın ortalaması gürültüyü süzer. |
 | TUM RGB-D | Münih Teknik Üniversitesi'nin veri seti: elde tutulan bir Kinect'in görüntüsü, derinliği ve hareket yakalama sistemiyle ölçülmüş gerçek konumu. Kalite testinde iki dizisi kullanıldı. |
+| Uçuş yüzeyi ("çarşaf") | Planlayıcının her yer için seçtiği uçuş yüksekliği: alttaki yüzeyle (zemin, masa) üstteki (tavan, avize) arasında en az 1 m boşluk varsa onun ortası, yoksa orası kapalı. Odanın üstüne serilmiş bir çarşaf gibi: masada kabarır, avizede sarkar ([PLANLAYICI](bilesenler/PLANLAYICI.md), 2). |
 | Umutsuz hücre | İki ayrı bakışta görüş alanında kaldığı hâlde bilinmeyen kalan hücre (pencereden dışarısı, cam): planlayıcı onu kazanca saymaz ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Uzaktan görülmüş yüzey | Haritada çizilmiş ama hep 3 m'den uzaktan görülmüş yüzey; kaba ve tırtıklıdır. Yüzey turu ona yakından bakar ([PLANLAYICI](bilesenler/PLANLAYICI.md)). |
 | Uzun oynatma | Bir kaydı tek istasyon oturumunda art arda oynatmak (`--olc --tekrar N`): saatlerce süren bir oturumda çökme ve bellek büyümesi aranır (KALITE, Güvenilirlik). |

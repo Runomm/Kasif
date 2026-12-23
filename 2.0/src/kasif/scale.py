@@ -136,7 +136,8 @@ def floor_height(depth: Floats32, intrinsics: Floats, attitude: Floats, up: Floa
     if heights.size < need:
         return None
     edges = np.arange(heights.min(), -MIN_BELOW_M + 2 * BIN_M, BIN_M)
-    counts = np.convolve(np.histogram(heights, edges)[0], np.ones(3), "same")  # üç dilimlik kayan toplam
+    counts = np.convolve(np.histogram(heights, edges)[0], np.ones(3))[1:-1]  # üç dilimlik kayan toplam; "same" iki
+    # dilimlik dağılımı üçe uzatır
     above = np.flatnonzero(counts >= need)
     if above.size == 0:
         return None

@@ -86,7 +86,7 @@ def test_the_drone_is_not_locked_in_its_own_blind_spot() -> None:
     cebin sözü geçmez: kameranın 0,3 m önündeki duvar dolu kalır."""
     space = Occupancy()
     space.add(0, wall(3.0), CAMERA, looking_north())
-    around = np.array([[0.0, 0.0, 0.0], [-0.4, 0.0, 0.0], [0.0, 0.4, 0.2], [-0.7, 0.0, 0.0], [0.0, 0.0, 0.5]])
+    around = np.array([[0.0, 0.0, 0.0], [-0.4, 0.0, 0.0], [0.0, 0.4, 0.4], [-0.7, 0.0, 0.0], [0.0, 0.0, 0.7]])
     assert list(space.view().state(around)) == [FREE, FREE, FREE, UNKNOWN, UNKNOWN]
     close = Occupancy()
     close.add(0, wall(0.3), CAMERA, looking_north())
@@ -179,6 +179,20 @@ def test_clearance_matches_a_direct_search() -> None:
             expected[k] = direct(np.vstack([solid, level]) if shore else solid, points[k])
         assert view.clearance(points, shore=shore, band=band) == pytest.approx(expected, abs=1e-9)
     assert math.isinf(view.clearance(north(1.0), shore=False)[0])
+
+
+def test_the_lattice_query_matches_the_point_query() -> None:
+    """Planlayıcının toplu sorgusu, eksenlerin her birleşiminde nokta sorgusuyla aynı cevabı verir (eksi yerler, blok
+    sınırları ve hiç görülmemiş yer dahil)."""
+    space = Occupancy()
+    space.add(0, wall(3.0), CAMERA, looking_north())
+    view = space.view()
+    x, y, z = np.arange(-1.3, 4.7, 0.11), np.arange(-2.4, 2.4, 0.13), np.arange(-1.5, 1.5, 0.08)
+    points = np.stack(np.meshgrid(x, y, z, indexing="ij"), axis=-1)
+    found = view.lattice(x, y, z)
+    assert found.shape == points.shape[:3]
+    assert {FREE, OCCUPIED, UNKNOWN} == set(np.unique(found).tolist())
+    assert np.array_equal(found.reshape(-1), view.state(points.reshape(-1, 3)))
 
 
 def test_closest_look_at_a_surface() -> None:

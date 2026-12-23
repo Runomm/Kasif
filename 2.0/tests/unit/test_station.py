@@ -19,6 +19,7 @@ from kasif.engine import Result, Window
 from kasif.engine_process import EngineError
 from kasif.evaluation import camera_rotation
 from kasif.fake_engine import FakeEngine
+from kasif.mapping import FREE, UNKNOWN
 from kasif.selector import Keyframe
 from kasif.source import Frame, RecordingSource
 
@@ -145,6 +146,13 @@ def test_position_heading_and_clearance_are_in_east_north_up(flight: recording.R
     assert 0.0 < inside < 1.0
     assert unseen == 0.0
     assert float(line.clearance(np.zeros(3))[0]) > 0.0  # kameranın kendi yeri: görülmedi ama drone orada, boş
+    east, north, up = np.array([-0.4, 0.433, 0.9]), np.array([0.2, 0.75]), np.array([-1.4, -0.5, 0.5, 1.0])
+    slab = line.lattice(east, north, up)  # (yukarı, kuzey, doğu)
+    points = [[e, n, u] for u in up for n in north for e in east]
+    assert slab.shape == (4, 2, 3)
+    assert slab.reshape(-1).tolist() == line.state(np.array(points)).tolist()
+    assert slab[1, 1, 1] == FREE  # önde
+    assert slab[3, 1, 1] == UNKNOWN  # görülmemiş yukarı
 
 
 def test_position_follows_the_velocity_between_keyframes(flight: recording.Recording) -> None:
@@ -255,6 +263,7 @@ def test_unexpected_error_stops_the_map_and_is_reported(flight: recording.Record
     status = line.status()
     assert status.error is not None
     assert "beklenmedik hata" in status.error
+    assert "test_station.py:" in status.error  # günlükten nerede olduğu da bulunur
     assert not status.finished
 
 

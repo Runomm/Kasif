@@ -81,6 +81,12 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   yönde. Bant dronun boyunu ve DJI'ın konum tutmasının (OPTI) kendiliğinden inip çıkmasını kapsar: sahibinin
   uyarısı, "düz gidiyoruz" sanırken drone yükselip alçalabilir. OPTI ölçülünce ayarlanır; sınır değerleriyle
   simülasyonda sınanır.
+- **Görülmemiş yer yalnız yatay gidişte durdurur** (2026-12-23): kamera drone'un tam üstünü göremez, yükselen drone'un
+  üstü hep görülmemiştir. Dikey hız da yola katılınca drone, kendiliğinden alçalıp eski yüksekliğine dönerken bile
+  duruyordu (simülasyonda bir keşifte 9 kez). Artık yükselirken yalnız dolu küpler, yani gerçekten görülmüş tavan ve
+  avize durdurur; aynı anda yatay da gidiyorsa görülmemiş yere drone'un şimdiki yüksekliğinde bakılır. Çıkılacak
+  yüksekliğin görülmüş olmasını planlayıcı sağlar: sütununu görmediği yerde yükseklik değiştirmez
+  ([PLANLAYICI](PLANLAYICI.md), 2). Emniyet zayıflamadı, soru doğru yere taşındı.
 - **Refleks** (2026-12-19; `Station.ahead`, `Supervisor._reflex`): engel kuralının haritasız hâli. Son karenin kendi
   derinliğinde, gidilen yönde drone'un geçeceği koridorda (0,7 m geniş, 0,5 m yüksek) ilk yüzeye bakılır; kareden beri
   alınan yol ve durma yolu düşülür; aynı eşikler. Benzetme: haritaya bakarak yürürken başını kaldırıp önüne de bakmak.
@@ -97,8 +103,8 @@ Her kural bir soru sorar; cevabı bir bulgudur. Kural ağırlığı dört basama
   susar.
 - **Elle uçuşta komut yok:** pilot karar verir; DJI'ın kendi korumaları da sürer. Düzey yalnız gösterilir.
 
-Seçilmeyen: hız sınırını engel uzaklığına göre sürekli ayarlamak (ör. uzaklık × katsayı). Otonom uçuşun planlayıcısı
-henüz yok; bugün iki basamak (yavaşla, dur) yetiyor ve sınanabiliyor.
+Seçilmeyen: hız sınırını engel uzaklığına göre sürekli ayarlamak (ör. uzaklık × katsayı). İki basamak (yavaşla, dur)
+yetiyor ve sınanabiliyor.
 
 ## Önemli işlevler
 
@@ -141,7 +147,7 @@ yoldaki kıyı bandı `shore_band_m` = 0,3 m onun inip çıkmasına göre), fren
 
 ## Testler
 
-`tests/unit/test_safety.py` (20 test), sahte harita sorgularıyla (kuzeyde 1 m'de duvar):
+`tests/unit/test_safety.py` (27 test), sahte harita sorgularıyla (kuzeyde 1 m'de duvar):
 - sakin uçuşta bulgu yok; bağlantı kaybı önce uyarı sonra dur; komut yalnız otonomda;
 - görüntü boşluğu ve haritanın geride kalması (otonomda hız sınırı 0,3 m/s);
 - konumun yaşı yol olarak: hızla çarpılır, havada dururken bulgu yok, hız bilinmezse süreyle;
@@ -153,6 +159,7 @@ yoldaki kıyı bandı `shore_band_m` = 0,3 m onun inip çıkmasına göre), fren
 - durma yolunda engel: 1 m/s'de duvara gider (dur), 0,3 m/s'de bulgu yok, duvara yakın havada (yavaşla, dur);
 - gecikme telafisi: 0,4 s önceki yer duvardan 0,6 m uzak, ama kuzeye 1 m/s: şimdi 0,2 m (dur);
 - refleks: harita boş dese de son karenin gördüğü yüzey durdurur; duran drone'da ve uzak yüzeyde bulgu yok;
+- yükselirken üstteki görülmemiş yer durdurmaz, tavan durdurur (`test_climbing_does_not_stop_for_the_unseen_above`);
 - bilinmeyen yere gidiş uyarısı; durulan yerde kıyı engel sayılmaz, gidilen yolda sayılır (yalnız uçuş bandında;
   kıyının bandın 0,29 m'si sayılır, 0,31 m'si sayılmaz: `test_submaps`); bulguların sıralanması;
 - bekçi: otonomda tehlike başına bir dur komutu, elle uçuşta komut yok, bakamayan bekçi "dur" der, kendi iş
@@ -178,8 +185,10 @@ seçici, zincir, döngü kapama, alt haritalar, bekçi), sahte motor; canlıda i
 
 ## Bilinen sınırlar
 
-- Otonom uçuşun planlayıcısı yok; bugünkü tek otonom komut gimbal taraması (fark kalibrasyonu). Sanal çubukla gövde
-  dönüşü sahibinin onayını bekliyor. Köprünün `stop` komutunun sanal çubukta ne yaptığı uçuşta doğrulanacak.
+- **DJI'ın kalkışını ve inişini kesemez:** köprünün `stop`'u yalnız sanal çubuğu sıfırlar. Kalkışta ve inişte kesen,
+  kumandada gazdır ([OTOPILOT](OTOPILOT.md), "Kalkış ve iniş").
+- **1,0–1,1 m'lik boşluklarda** drone ortaya çıkarken üstündeki yüzeye 0,25 m'den az kalan durma yolu bir kez "dur"
+  dedirtebilir; o zaman çıktığı kadarıyla kalır.
 - Durma yolunun tepki süresi 1 s; 31 Ekim'in canlı ölçümünde karenin haritaya girdiği andaki yaşı %95'te 2,5 s
   ([ISTASYON](ISTASYON.md)). DJI hızı eksik söyler; kurallar düzeltilmişini kullanır ([HIZ](HIZ.md)).
 - DJI'ın refleksleri otonom komutla da çalışıyor mu, uçuşta sınanacak (karar 0011).

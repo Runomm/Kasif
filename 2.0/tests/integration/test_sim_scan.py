@@ -13,6 +13,7 @@ from kasif.sim import analysis, rooms, run
 from kasif.sim.scene import MeshScene
 
 START = np.array([0.0, 0.0, -1.2])  # KDA: kutu odanın ortası, yerden 1,2 m
+PARKED = np.array([0.0, 0.0, -rooms.PARKED_M])  # ... ve yerde
 
 
 def test_one_heading_scan_maps_the_room(tmp_path: Path) -> None:
@@ -35,6 +36,21 @@ def test_one_heading_scan_maps_the_room(tmp_path: Path) -> None:
     assert report.coverage  # kapsama eğrisi: otopilotun başında ilk ölçüm
     assert report.area_m2 is not None
     assert report.area_m2 >= report.coverage[0][1]
+
+
+def test_from_the_ground_and_back(tmp_path: Path) -> None:
+    """Drone yerde: otopilot kaldırır, tarar, indirir (sahibinin isteği, 2026-12-23). Harita inerken de çalışır: yere
+    ~24 cm kala zemin bulucusu çöküyor, harita duruyordu."""
+    report = run.scan(MeshScene.box(4.0, 5.0, 2.6), PARKED, headings=1, folder=tmp_path, timeout_s=90.0, grounded=True)
+    assert report.result == "bitti, indi"
+    assert report.segments == 1
+    assert (report.collisions, report.stops, report.engine_errors) == (0, 0, 0)
+    assert report.error_cm is not None
+    assert report.error_cm[0] < 5.0  # DJI'ın 0,1 m adımlı ToF'u kalkışta ölçeği birkaç cm kaydırabiliyor
+    journal = (tmp_path / "otopilot.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [json.loads(line)["event"] for line in journal]
+    assert events[:2] == ["kalkış", "havada"]
+    assert events[-2:] == ["iniş", "son"]
 
 
 @pytest.mark.slow

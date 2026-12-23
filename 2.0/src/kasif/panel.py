@@ -47,7 +47,7 @@ from kasif.autopilot import FULL
 from kasif.engine import Engine
 from kasif.manual import GIMBAL_STEP_DEG, MOVES, Manual, key_name
 from kasif.safety import Verdict
-from kasif.session import MODES, PILOT_MINUTES, PILOT_RANGE, Console, Pilot, Session, gateway
+from kasif.session import MODES, PILOT_MINUTES, PILOT_RANGE, TAKEOFF_TEXT, Console, Pilot, Session, gateway
 from kasif.source import Frame
 
 Image = npt.NDArray[np.uint8]
@@ -79,6 +79,10 @@ LEFT_MS = 1500.0  # telemetri bu kadar gelmiyorsa dizüstünün ağına bakılı
 RENEW_QUESTION = (
     "Şimdiki harita bırakılıp buradan yeni bir harita başlatılsın mı?\n\nUçuşun kaydı sürer; eski harita kaydın "
     "klasöründe kalır (harita_1.npz, harita_2.npz…)."
+)
+LAUNCH_QUESTION = (
+    "Drone yerde: otopilot önce kalkacak (DJI yaklaşık 1 m'ye çıkarır), sonra çevresini tarayacak.\n\nÜstü ve çevresi "
+    "açık mı, kumanda elinde mi?"
 )
 UNLOCK_QUESTION = (
     "GPS'siz kalkışa izin verilsin mi?\n\nGPS zayıfken DJI kalkışı kilitler. İzin verirsen drone yerini yalnız aşağı "
@@ -544,7 +548,8 @@ def _pilot_rows(
 ) -> tuple[tk.Button, tk.Button, tk.Button, tk.Button, tk.Label]:
     """Uçuşun satırları. Harita: "Haritalamaya başla / durdur" (sahibinin isteği, 2026-12-18: haritalamak istediği yere
     gidince başlatır, istediğinde durdurur), "Yeni harita" (eskisini bırakıp buradan baştan), "3B harita", ileti.
-    Otopilot: kip (kasif.session.MODES), süre, "Başlat", "Bırak" ve altında seçili kipin ne yapacağı. keys: klavyenin
+    Otopilot: kip (kasif.session.MODES), süre, "Başlat" (drone yerdeyse kalkacağını söyleyip onay sorar), "Bırak" ve
+    altında seçili kipin ne yapacağı. keys: klavyenin
     işleyicileri (3B harita penceresine de bağlanır; satırdan sonra kurulur)."""
     row, flight = tk.Frame(root), tk.Frame(root)
     row.pack(fill="x", padx=10, pady=(0, 4))
@@ -565,10 +570,12 @@ def _pilot_rows(
         except ValueError:
             said.config(text="Süreyi sayı olarak yaz.")
             return
-        tell(lambda pilot: pilot.launch(mode.get(), amount))
+        sample = None if console.session is None else console.session.station.status().telemetry
+        if sample is None or sample.flying is not False or confirm(root, "Otopilot", LAUNCH_QUESTION):
+            tell(lambda pilot: pilot.launch(mode.get(), amount))
 
     def describe() -> None:
-        does.config(text=f"{MODES[mode.get()][0]}: {MODES[mode.get()][1]}")
+        does.config(text=f"{MODES[mode.get()][0]}: {MODES[mode.get()][1]} {TAKEOFF_TEXT}")
 
     def toggle() -> None:
         session = console.session

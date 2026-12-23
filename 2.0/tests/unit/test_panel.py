@@ -341,6 +341,38 @@ def test_picture_really_reaches_the_screen(tk_root: Any) -> None:
     assert colors == [(200, 30, 10), (10, 40, 220), (0, 0, 0)]
 
 
+def test_asks_before_the_autopilot_takes_off(
+    running: panel.Dashboard, tk_root: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drone yerdeyken "Başlat" kalkış demektir: pencere bunu söyleyip onay ister (havadayken sormaz: önceki test)."""
+    monkeypatch.setattr(session, "Autopilot", FakeAutopilot)
+    line = running.console.session
+    assert line is not None
+    line.pilot = session.Pilot(line.station, line.watch, object())  # type: ignore[arg-type]
+    status = line.station.status()
+    assert status.telemetry is not None
+    parked = dataclasses.replace(status, telemetry=dataclasses.replace(status.telemetry, flying=False))
+    monkeypatch.setattr(line.station, "status", lambda: parked)
+    asked: list[str] = []
+    answers = [False, True]
+    top = tkinter.Toplevel(tk_root)
+    top.withdraw()
+
+    def confirm(root: Any, title: str, question: str) -> bool:
+        asked.append(question)
+        return answers.pop(0)
+
+    try:
+        controls = panel.build(top, running, confirm=confirm)
+        controls.start.invoke()  # onay: hayır
+        assert line.pilot.current is None
+        controls.start.invoke()  # onay: evet
+        assert line.pilot.flying
+        assert asked == [panel.LAUNCH_QUESTION] * 2
+    finally:
+        top.destroy()
+
+
 def test_idle_view_tells_what_to_do(tmp_path: Path) -> None:
     console = session.Console(ReadyEngine(pose), config.Paths(models=tmp_path, recordings=tmp_path / "kayitlar"))
     view = panel.Dashboard(console).view()

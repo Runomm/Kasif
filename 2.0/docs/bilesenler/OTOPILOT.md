@@ -12,7 +12,10 @@ Pencerede üç kip var (sahibinin isteği, 2026-12-20: "mod seçimlerimizi daha 
 |---|---|---|---|
 | **Yerinde tarama** | Hiçbir yere: 25 bakışla dört bir yanına bakar | Bakışlar bitince (~1,5 dk) | — |
 | **Curious** (ayrıntılı) | Önce tarar, sonra haritada eksik kalan **her** yere; en son yüzeylerin deliklerine | Eksik kalmayınca ya da süre dolarken başlangıca döner | 0,8 m |
-| **Brave** (uzağa) | Önce tarar, sonra hep **başlangıçtan en uzağa** götüren açıklığa; eksikleri tamamlamaz | Açıklık kalmayınca ya da süre dolarken başlangıca döner | 0,35 m: ~1 m'lik geçitten geçer |
+| **Brave** (uzağa) | Önce tarar, sonra hep **başlangıçtan en uzağa** götüren açıklığa ya da **hiç girmediği** yere; eksikleri tamamlamaz | Gidilecek yer kalmayınca ya da süre dolarken başlangıca döner | 0,35 m: ~1 m'lik geçitten geçer |
+
+Üç kip de iki yerden başlar (sahibinin isteği, 2026-12-23): **yerdeyken** başlatılırsa drone kendisi kalkar, bitince
+kalktığı yere iner; **havadayken** başlatılırsa olduğu yerden başlar, inişi pilot yapar (aşağıda, "Kalkış ve iniş").
 
 Benzetme: curious evi süpüren biri, hiçbir köşeyi atlamaz; brave önce evin planını çıkaran biri, kapı gördükçe ilerler,
 köşelere sonra bakar. Keşfin eski "360" kipi (her durakta tam tarama) pencereden kalktı: curious aynı işi daha kısa sürede
@@ -41,11 +44,50 @@ flowchart LR
 - **Çıktı:**
   - sanal çubuk (`LiveSource.stick`), saniyede 10 kez:
     - taramada yalnız dönüş hızı (°/s); giderken ileri hız (m/s);
-    - dikey hız yalnız yüksekliği tutmak için (aşağıda, "Yükseklik").
-  - komutlar: `vs_enable` (başta), `gimbal` (eğim değişince), `vs_disable` (bırakırken);
+    - dikey hız yüksekliği tutmak ve yolun her parçasında ortaya gelmek için (aşağıda, "Yükseklik").
+  - komutlar: `takeoff` (yerdeyse), `vs_enable` (başta), `gimbal` (eğim değişince), `vs_disable` (bırakırken), `land`
+    (kendisi kalktıysa);
   - sonuç (`result`): "bitti" ya da bırakma nedeni; tamamlanan bakış sayısı; olay günlüğü (JSON satırları).
 
 ## Nasıl çalışır
+
+**Kalkış ve iniş** (`_takeoff`, `_land`; 2026-12-23). Sahibinin isteği: "drone yerdeyken kip seçip başla dediğimde önce
+kendisi otomatik kalkış yapıp, başladığı yükseklikten tarama yapmaya başlayacak". Kalkışı da inişi de DJI yapar; otopilot
+komutu verir, olana dek izler. Benzetme: asansörün düğmesine basıp kapının açılmasını beklemek.
+
+```mermaid
+flowchart TD
+    basla["Başlat"] --> yerde{"Drone yerde mi?"}
+    yerde -- "hayır" --> gorev["Görev: tarama, curious ya da brave"]
+    yerde -- "evet" --> bak{"Bağlantı, pil, görüntü, harita, çubuk iyi mi?"}
+    bak -- "hayır" --> kalkmaz["Kalkmaz, nedenini yazar"]
+    bak -- "evet" --> kalk["DJI'ın kalkışı: çoğunlukla 1,1–1,3 m"]
+    kalk --> bekle["Havada durulana ve gimbal taraması bitene dek bekler (5 s)"]
+    bekle --> gorev
+    gorev --> bitti{"Kendisi mi kalktı, başlangıca döndü mü, altında zemin mi var?"}
+    bitti -- "evet" --> in["DJI'ın inişi"]
+    bitti -- "hayır" --> havada["Havada bekler, pilot indirir"]
+```
+
+- **Kalkıştan önce** (`_unready`): emniyetin yerde baktığı "dur" nedenleri (bağlantı, pil), son 3 s'de görüntü, durmamış
+  harita, bırakılmış çubuklar. Biri eksikse kalkmaz. Pencere de yerdeyken "Başlat"a basınca sorar ([ARAYUZ](ARAYUZ.md)).
+- **GPS'siz kalkışa izin istemez.** Kapalı yerde DJI kalkışı reddeder; izin (U) pilotun kararıdır. Otopilot reddi pilotun
+  dilinde yazar: "GPS zayıf. İç mekânda U ile GPS'siz kalkışa izin ver."
+- **Yükseklik DJI'ındır:** üç uçuş gününün kalkışları çoğunlukla 1,1–1,3 m'de, bazen 0,6–0,9 m'de bitti. Tarama o
+  yükseklikte yapılır; ortaya, tavanı gördüğü ilk yerde çıkar.
+- **Alçakta kalan kalkışı tamamlar:** DJI 1 m'nin altında bıraktıysa (`LOW_M`) drone sandalyelerin ve masaların
+  arasındadır. ICL'in salonunda 0,6 m'den taradı, gidecek yer bulamayıp hemen indi. Şimdi keşifte ilk taramadan sonra
+  olduğu yerde 1,2 m'ye çıkar (`LAUNCH_M`; DJI'ın olağan kalkışı) ve çevresine o yükseklikten bir kez daha, düz ve yukarı
+  bakar (~1 dakika). Tek turluk bakış denendi, yetmedi: 0,5–0,8 m ötede görülmemiş bir halka kalıyor, drone yine
+  sıkışıyor. Tam üstünü göremediği hâlde çıktığı tek yer burasıdır: pilot kalkıştan önce "üstü açık" demişti. Drone'u
+  pilot kaldırdıysa soru sorulmadığı için çıkmaz.
+- **İniş için üç koşul:** kendisi kalkmış olmalı, haritaya göre kalktığı yerin 35 cm yakınına dönmüş olmalı, altındaki
+  yüzey zemin olmalı (altimetre − ToF, izlenen zeminden 0,3 m'den az ayrılıyorsa). Biri tutmazsa havada bekler. Pilot
+  devraldıysa, emniyet durdurduysa ya da bağlantı koptuysa kendiliğinden inmez. Bağlantının kestiği görev aynı kiple
+  sürdürülünce kalkışı kendisinin yaptığını hatırlar, bitince yine iner.
+- **İnerken** sanal çubuk önce kapanır: sürekli giden sıfır çubuk inişi durdurabilir. DJI zemini inişe uygun bulmayıp onay
+  isterse otopilot onaylamaz, pilota bırakır (L).
+- **DUR düğmesi başlamış kalkışı ve inişi kesemez:** köprünün dur komutu yalnız çubuğu sıfırlar. Kesen, kumandada gazdır.
 
 **Bakışlar** (`views`): ilk yön, drone'un o anki yönüdür. Saat yönünde 45°'de bir sekiz yön, her yönde üç bakış: aşağı
 (−35°), düz (0°), yukarı (+20°; sahibinin kararı). Sıra yılan düzenindedir:
@@ -157,7 +199,9 @@ tutmuyorsa oraya en yakın güvenli yere; PLANLAYICI) ya da "bitti: konum bilinm
 
 **Yol izleme** (`_go`): gimbal −15°'ye iner (önü ve yeri görsün). Her yol noktası için:
 
-- önce yerinde dönülür: kamera hep gidilen yere bakar; yöne 15°'den uzakken ilerlenmez;
+- önce o parçanın yüksekliğine çıkılır ya da inilir (`_shift`): her parça tek yükseklikte uçulur, yükseklik yalnız drone
+  dururken değişir. Fark planın anına göredir: harita dikeyde kaysa da drone kaymaz;
+- sonra yerinde dönülür: kamera hep gidilen yere bakar; yöne 15°'den uzakken ilerlenmez;
 - yola çıkmadan bakılır (`_blocked`): bu hızla gidilirse emniyet "dur" der miydi? Kapalıysa önce durup o yöne taze bir
   kare alınır; yine kapalıysa drone hiç gitmez, planlayıcı başka yer seçer (kapanan noktanın 0,5 m yakını sayılmaz);
 - sonra ileri, sabit 0,2 m/s; yaklaşırken hız kalan yolun 0,8 katı;
@@ -211,7 +255,13 @@ Seçilmeyen yol: durakta sürekli dönmek (ör. 20°/s'de üç tam tur, her turd
 değişmediği için ardışık kareler daha uzak düşüyordu: 7a'daki denemede zincir bir kez koptu. Yılan düzeninde kopmadı
 (aşağıda, "Testler").
 
-**Yükseklik** (`_climb`, `_level`; 2026-12-20): otopilot başladığı yüksekliği kendisi tutar. Önceden dikey çubuk hep
+**Ortadan uçuş** (`_shift`; sahibinin kuralı, 2026-12-23: "tavanla zeminin her zaman tam ortasında durmaya çalışacak …
+avize vb engellere göre de konum almalı"): hangi yükseklikte uçulacağını planlayıcı seçer, altındaki yüzeyle (zemin ya da
+eşya) üstündekinin (tavan ya da avize) ortasını ([PLANLAYICI](PLANLAYICI.md), 2). Otopilot yol parçasının başında durur, en
+çok 0,2 m/s'le o yüksekliğe gelir, sonra gider. Süresinde varamazsa ya da altimetre yoksa yol bırakılır, bulunduğu
+yükseklik tutulur. Zeminin yüksekliğini de otopilot verir (`_floor`: altimetre − ToF; ToF yoksa yükseklik hiç değişmez).
+
+**Yüksekliği tutmak** (`_climb`, `_level`; 2026-12-20): otopilot seçilen yüksekliği kendisi tutar. Önceden dikey çubuk hep
 sıfırdı, yükseklik DJI'a bırakılıyordu. İkinci akşam sahibi iki kez devraldı, çünkü drone **kendiliğinden alçalıyordu**:
 
 | Devralma | Altimetre | Haritadan | Ne oldu |
@@ -265,12 +315,14 @@ Artık kapanan yerin 0,3 m yakınını atlayan yeni bir yol ister, en çok 5 kez
 - `_explore`, `_gaze`, `_detail`, `_go`, `_where`, `_remember`: keşif görevi, kümeye bakış, yüzey turu, yol izleme, şimdiki
   yer, geçilen yol (ve zeminin yüksekliği).
 - `_blocked`, `_pace`, `_ease`, `_retreat`, `_think`: yol açık mı, haritaya göre hız, rampa, geri çekilme, planlama.
+- `_takeoff`, `_unready`, `_land`: kalkış, kalkışa engel var mı, iniş.
+- `_shift`, `_climb`, `_level`, `_floor`: yüksekliği değiştirmek, tutmak; planın sorulduğu yükseklik; zemin.
 - `Autopilot._fly`: denetim döngüsü; emniyet, pilot, telemetri.
 - `_scan`, `_turn`, `_aim`, `_look`, `_relink`: taramanın adımları (üreteç).
 - `_slow`: "yavaşla"da dönüş yarı hızda, yatay hız bekçinin sınırında.
 - `Link`: köprüye giden yolun arayüzü (`kasif.live.LiveSource` uyar).
 - Simülasyonda uçtan uca: `kasif.sim.run.fly` (`scan` tek tarama), `python scripts/simulasyon.py --tarama [--ideal]`,
-  `--kesif DAKİKA [--sahne replica] [--kip 360|curious]`
+  `--kesif DAKİKA [--sahne replica] [--kip 360|curious|brave] [--yerden]`
   ([SIMULASYON](SIMULASYON.md)).
 
 ## Ayarlar
@@ -318,10 +370,18 @@ Kodda sabit; hepsi başlangıç değeri, veriyle iyileşir.
 | `LID_SHARE` | 0,3 | Üstteki bandın bu kadarı görülmediyse açık alanda alçalınır |
 | `END_M` | 0,5 m | Yolun sonuna bu kadar kala önü kapanırsa varılmış sayılır |
 | `RETURN_TRIES`, `SHUT_AHEAD_M` | 5, 0,4 m | Dönüş yolu kapanınca yeniden planlama |
+| `TAKEOFF_S`, `LAND_S` | 30 s, 40 s | Kalkış ve iniş bu sürede bitmezse otopilot bırakır (gerçekte 3,5 s ve 1,3 m'den 8 s) |
+| `LOW_M`, `LAUNCH_M` | 1,0 m, 1,2 m | Kendi kalkışı ilkinin altında bittiyse ilk taramadan sonra ikincisine çıkar |
+| `SWEEP_S` | 5 s | Kalkıştan sonra gimbal taramasının bitmesi ([FARK](FARK.md), "Faz 6") |
+| `LET_GO_S`, `REFUSAL_S` | 1 s, 1 s | Sanal çubuğun kapanması; DJI'ın ret nedeninin gelmesi (ayrı bir olayda gelir) |
 
 ## Hata durumları
 
-- Drone uçmuyorsa ya da telemetri yoksa başlamaz: "drone uçmuyor ya da telemetri yok".
+- Telemetri yoksa başlamaz: "drone uçmuyor ya da telemetri yok".
+- Kalkamazsa nedenini yazar, drone yerde kalır: "kalkmadı: …" (pil az, görüntü gelmiyor, harita durdu, kumandanın çubuğu
+  itili ya da DJI'ın reddi). Kalkış 30 s'de bitmezse: "kalkış bitmedi".
+- İniş yarım kalırsa drone havadadır, inişi pilot yapar: "…; altında zemin görünmüyor, inişi sen yap (L)" ya da
+  "…; iniş bitmedi: …" (DJI onay istiyor, pilot dokundu, 40 s'de inmedi, DUR'a basıldı).
 - Köprü sanal çubuğu 3 s içinde açmazsa: "sanal çubuk açılamadı".
 - Pilot çubuklara dokunursa: "pilot çubuklara dokundu".
 - Zincir 90 s'de bağlanmazsa: "zincir bağlanamadı".
@@ -333,6 +393,16 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
 ## Testler
 
 - `tests/unit/test_autopilot.py` (sahte köprü, istasyon ve bekçiyle):
+  - kalkış ve iniş: yerden başlayan görev kalkar, haritalama başlayınca tarar, iner; komutların sırası
+    (`test_takes_off_scans_and_lands_where_it_started`); bir şey eksikse kalkmaz, "takeoff" hiç gitmez
+    (`test_stays_on_the_ground_when_something_is_wrong`); DJI'ın reddi pilotun diliyle
+    (`test_names_why_dji_refused_the_takeoff`); alçakta kalan kalkış ilk taramadan sonra tamamlanır
+    (`test_a_low_takeoff_is_finished_after_the_first_scan`); pilot kalkışta dokunursa bırakır; yalnız kendi kalktıysa, başlangıçtaysa ve
+    altında zemin varsa iner (`test_lands_only_where_it_took_off_and_over_the_floor`); yarım kalan iniş pilota bırakılır,
+    onay hiç yollanmaz (`test_leaves_an_unfinished_landing_to_the_pilot`);
+  - yükseklik: her parçanın yüksekliğine parçadan önce gelinir (`test_go_takes_the_height_of_each_leg_before_flying_it`);
+    varılamayan yükseklik yolu bırakır (`test_a_height_it_cannot_reach_ends_the_leg`); çıkarken "dur" gelirse olduğu
+    yerde durur (`test_danger_stops_a_climb_where_it_is`);
   - bakışların sırası: 25 bakış, yılan düzeni, ardışık bakışta yalnız yön ya da yalnız eğim değişir, son bakış ilkinin
     tekrarı;
   - dönüş kısa yoldan ve sınırın içinde (170°'den −170°'ye saat yönünde);
@@ -374,6 +444,7 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   - süre: başlangıç 10 m uzakta ve kalan süre dönüşe yetmiyorsa tarama ilk bakıştan önce kesilir.
 - `tests/integration/test_sim_scan.py`: sanal köprü, istasyon (ideal algı), bekçi ve otopilot birlikte, kutu odada:
   - tek yönde üç bakış: zincir tek parça, emniyet olayı yok, harita gerçek yüzeyde, günlükler yazılır;
+  - yerden: kalkar, tarar, iner; harita inerken de çalışır, çarpışma yok (`test_from_the_ground_and_back`);
   - tam tarama (yavaş test, ~1 dk): 25 bakış, zincir tek parça, döngü kapanır;
   - keşif, iki odalı sahnede, 150 s (yavaş test): ilk taramadan sonra hiçbir durağa süre yetmez, drone başlangıçta
     kalır, "başlangıca dönüldü";
@@ -464,7 +535,11 @@ bekçisi drone'u durdurur ([KOPRU](KOPRU.md)).
   hesaplanıyor; taramada da kullanılabilir.
 - **Süre:** keşifte her bakıştan önce bakılır: kalan süre başlangıca dönüşe (kuş uçuşunun 1,5 katı, 0,2 m/s) ve 30 s
   paya yetmiyorsa tarama kesilir, drone döner (`_overdue`). Dönüş yolu kuş uçuşundan çok uzunsa yine geç kalınabilir.
-- **Bu sürüm gerçek drone'da sınanmadı.** İkinci akşamda (2026-12-19, önceki sürüm) keşif duraktan durağa gitti, yüzey turu
-  çalıştı, pilotun devralması her seferinde tuttu; hızın eksik okunması ve bağlantı bu sürümün nedeni
-  ([UCUS_20261219](../raporlar/UCUS_20261219.md)).
+- **Kalkış, iniş, ortadan uçuş ve brave'in "hiç girilmemiş yer" kuralı gerçek drone'da sınanmadı** (2026-12-23; yalnız
+  testlerde ve simülasyonda). Üçüncü uçuş gününde önceki sürüm aynı 107 cm'lik geçitten iki uçuşta da kendisi geçti
+  ([UCUS_20261220](../raporlar/UCUS_20261220.md)).
+- **DJI alttaki eşyaya kendisi de tepki verebilir.** Sahibi masaların üstünden elle geçerken, gaza dokunmadığı anlarda
+  yükseklik 0,1 m içinde kaldı (eşya 0,5–1,3 m altındayken). Yüksek dolapların üstünde sınanmadı.
+- **Tam üstü görülmez.** Drone ilk taramadan sonra kalkış yüksekliğinde gider, tavanı gördüğü ilk yerde (~1–2 m ileride)
+  ortaya çıkar. Kendi yerinde yalnız kör cebin payı kadar (~0,2 m) oynar ([DOLULUK](DOLULUK.md)).
 - İstasyon penceresinden başlatma ve bırakma var ([ARAYUZ](ARAYUZ.md)).

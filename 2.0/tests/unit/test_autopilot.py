@@ -1,5 +1,5 @@
 """Otopilot, 360 kipi (kasif.autopilot): bakışların sırası, dönüş, gimbal, haritayı bekleme, emniyetle birlikte uçuş,
-pilotun devralması, zincir koptuğunda geri bakış."""
+pilotun devralması, zincir koptuğunda geri bakış, yerden kalkış ve başladığı yere iniş."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ STEP_S = 0.4  # sahte drone'da bir çubuk komutunun süresi
 OFFSET_DEG = 77.0  # gövdenin yönü gimbalinkinden (haritanın eksenlerinden) bu kadar sapmış: ilk gerçek uçuştaki gibi
 
 
-def telem(yaw: float = 0.0, pitch: float = 0.0, flying: bool = True, t: float = 0.0) -> Telemetry:
+def telem(yaw: float = 0.0, pitch: float = 0.0, flying: bool | None = True, t: float = 0.0) -> Telemetry:
     return Telemetry(
         t=t,
         attitude=(0.0, 0.0, yaw + OFFSET_DEG),
@@ -39,12 +39,13 @@ def telem(yaw: float = 0.0, pitch: float = 0.0, flying: bool = True, t: float = 
 class FakeDrone:
     """Köprü ve drone: her çubuk komutu STEP_S'lik dönüş uygular (test kısa sürsün); gimbal açıya hemen varır."""
 
-    def __init__(self, yaw: float = 0.0, flying: bool = True, refuse: bool = False, gimbal: bool = True) -> None:
+    def __init__(self, yaw: float = 0.0, flying: bool | None = True, refuse: bool = False, gimbal: bool = True) -> None:
         self.last_telemetry: Telemetry | None = telem(yaw, flying=flying)
         self.acks: dict[int, dict[str, Any]] = {}
         self.sticks: list[tuple[float, float, float, float]] = []
         self.yaws: list[float] = []  # her çubuk komutundan sonra gövdenin yönü
         self.commands: list[tuple[str, dict[str, Any]]] = []
+        self.refusal: tuple[float, str] | None = None
         self._refuse, self._gimbal = refuse, gimbal
 
     def stick(self, forward: float, right: float, up: float, yaw_rate: float) -> bool:
@@ -89,12 +90,19 @@ class FakeStation:
     ready_at: int = 0  # ölçek bu kadar anahtar karede doğrulanır (ilk bayrak; kasif.scale)
     gap: Any = None  # nokta (doğu, kuzey, yukarı) → en yakın engel, m; yoksa engel yok
     verdict: str = "güvenilir"  # son bakışın hükmü
+    mapping: str = "açık"
+    error: str | None = None
+    frame_age_ms: float = 0.0
     doubts: int = 0  # bu kadar istenen kareden sonra hüküm düzelir
     state: Any = None  # haritanın sorguları: yalnız planlayıcı çağırır
+    lattice: Any = None
     closest: Any = None
 
     def clearance(self, points: np.ndarray, shore: bool = True, band: float | None = None) -> np.ndarray:
         return np.array([math.inf if self.gap is None else self.gap(point) for point in points])
+
+    def overview(self) -> tuple[np.ndarray, np.ndarray]:
+        return np.zeros((0, 3)), np.array([self.position])
 
     def request_keyframe(self) -> None:
         self.requests += 1
@@ -118,6 +126,9 @@ class FakeStation:
             lost_ms=self.lost_ms,
             scale_ready=self.keyframes >= self.ready_at,
             verdict=self.verdict,
+            mapping=self.mapping,
+            error=self.error,
+            frame_age_ms=self.frame_age_ms,
         )
 
 
@@ -130,13 +141,15 @@ class Stubborn(FakeDrone):
 
 
 class MovingDrone(FakeDrone):
-    """Yer de değiştiren sahte drone: gövde ekseninde ileri ve sağ hız, STEP_S'lik adımlarla; istasyon yerini anında
-    bilir (station.position)."""
+    """Yer de değiştiren sahte drone: gövde ekseninde ileri, sağ ve yukarı hız, STEP_S'lik adımlarla; istasyon yerini
+    anında bilir (station.position)."""
 
     def __init__(self, station: FakeStation) -> None:
         super().__init__()
+        assert self.last_telemetry is not None
+        self.last_telemetry = replace(self.last_telemetry, altitude=0.0)
         self.station = station
-        self.east = self.north = 0.0
+        self.east = self.north = self.up = 0.0
         self.forwards: list[float] = []
         station.position = (0.0, 0.0, 0.0)
 
@@ -146,7 +159,9 @@ class MovingDrone(FakeDrone):
         yaw = math.radians(self.last_telemetry.heading)
         self.east += (forward * math.sin(yaw) + right * math.cos(yaw)) * STEP_S
         self.north += (forward * math.cos(yaw) - right * math.sin(yaw)) * STEP_S
-        self.station.position = (self.east, self.north, 0.0)
+        self.up += up * STEP_S
+        self.last_telemetry = replace(self.last_telemetry, altitude=self.up)
+        self.station.position = (self.east, self.north, self.up)
         self.forwards.append(forward)
         return super().stick(forward, right, up, yaw_rate)
 
@@ -522,17 +537,159 @@ def test_slow_halves_the_turn_and_caps_the_speed() -> None:
 @pytest.mark.parametrize(
     ("drone", "result"),
     [
-        (FakeDrone(flying=False), "drone uçmuyor ya da telemetri yok"),
+        (FakeDrone(flying=None), "drone uçmuyor ya da telemetri yok"),
         (FakeDrone(refuse=True), "sanal çubuk açılamadı: köprü reddetti"),
     ],
 )
-def test_does_not_fly_grounded_or_without_the_virtual_stick(drone: FakeDrone, result: str) -> None:
+def test_does_not_fly_without_telemetry_or_the_virtual_stick(drone: FakeDrone, result: str) -> None:
     watch = FakeWatch()
     pilot = Autopilot(FakeStation(), watch, drone).start()  # type: ignore[arg-type]
     assert pilot.done.wait(5.0)
     assert pilot.result == result
     assert pilot.views_done == 0
     assert watch.supervisor.mode == MANUAL
+
+
+class Parked(FakeDrone):
+    """Yerde duran sahte drone: "takeoff" komutuyla 1,2 m'ye çıkar, "land" ile iner. refusal: DJI kalkışa bu nedenle
+    izin vermez; lands: iniş komutundan sonra telemetrinin değişen alanları."""
+
+    def __init__(self, refusal: str | None = None, **lands: Any) -> None:
+        super().__init__(flying=False)
+        self._why, self._lands = refusal, lands or {"flying": False}
+        self._set(altitude=0.0, tof=None)
+
+    def _set(self, **fields: Any) -> None:
+        assert self.last_telemetry is not None
+        self.last_telemetry = replace(self.last_telemetry, **fields)
+
+    def command(self, name: str, args: dict[str, Any]) -> int:
+        number = super().command(name, args)
+        if name == "takeoff" and self._why is None:
+            self._set(flying=True, altitude=1.2, tof=1.2)
+        elif name == "takeoff":
+            self.acks[number] = {"ok": False, "err": "REQUEST_HANDLER_NOT_FOUND"}
+            self.refusal = (0.0, self._why)
+        elif name == "land":
+            self._set(**self._lands)
+        return number
+
+
+@pytest.fixture
+def lift(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testte kalkıştan sonraki bekleme kısa."""
+    monkeypatch.setattr(autopilot, "SWEEP_S", 0.05)
+
+
+def test_takes_off_scans_and_lands_where_it_started(lift: None) -> None:
+    """Drone yerdeyken başlatılan otopilot kalkar, haritalama başlayınca taramaya geçer, bitince iner: iniş komutundan
+    önce sanal çubuk kapanır (sürekli giden sıfır çubuk inişi durdurabilir)."""
+    drone, watch = Parked(), FakeWatch()
+    station = FakeStation(link=drone, mapping="bekliyor")
+    pilot = Autopilot(station, watch, drone, headings=2, period_s=0.005).start()  # type: ignore[arg-type]
+    wait_until(lambda: "takeoff" in drone.names())
+    time.sleep(0.2)
+    assert "vs_enable" not in drone.names()  # drone havada ama daha durulmadı: haritalama başlamadı
+    assert watch.supervisor.mode == MANUAL
+    station.mapping = "açık"
+    assert pilot.done.wait(10.0)
+    assert pilot.result == "bitti, indi"
+    assert pilot.views_done == 7
+    names = [name for name in drone.names() if name != "gimbal"]
+    assert names == ["takeoff", "vs_enable", "vs_disable", "land", "vs_disable"]
+    assert watch.supervisor.mode == MANUAL
+
+
+BATTERY = Finding("dur", "batarya", "Batarya çok az.")
+
+
+@pytest.mark.parametrize(
+    ("station", "findings", "stick", "result"),
+    [
+        (FakeStation(), (BATTERY,), 0.0, "kalkmadı: Batarya çok az."),
+        (FakeStation(frame_age_ms=4000.0), (), 0.0, "kalkmadı: görüntü gelmiyor"),
+        (FakeStation(error="motor çöktü"), (), 0.0, "kalkmadı: harita durdu (motor çöktü)"),
+        (FakeStation(), (), 0.5, "kalkmadı: kumandanın çubuğu itili"),
+    ],
+)
+def test_stays_on_the_ground_when_something_is_wrong(
+    station: FakeStation, findings: tuple[Finding, ...], stick: float, result: str
+) -> None:
+    drone, watch = Parked(), FakeWatch()
+    drone._set(sticks=(0.0, stick, 0.0, 0.0))
+    watch.say("dur" if findings else "tamam", *findings)
+    pilot = Autopilot(station, watch, drone).start()  # type: ignore[arg-type]
+    assert pilot.done.wait(5.0)
+    assert pilot.result == result
+    assert "takeoff" not in drone.names()
+
+
+def test_names_why_dji_refused_the_takeoff(lift: None) -> None:
+    """DJI'ın reddi pilotun anlayacağı sözle; GPS'siz kalkışa izin (U) pilotun kararı, otopilot istemez."""
+    drone = Parked(refusal="BACKUP_COMMUNICATE_FAIL")
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone, period_s=0.005).start()  # type: ignore[arg-type]
+    assert pilot.done.wait(5.0)
+    assert pilot.result == "kalkmadı: GPS zayıf. İç mekânda U ile GPS'siz kalkışa izin ver."
+    assert drone.names() == ["takeoff", "vs_disable"]
+
+
+def test_lets_go_when_the_pilot_touches_the_sticks_during_takeoff(lift: None) -> None:
+    drone = Parked()
+    station = FakeStation(mapping="bekliyor")
+    pilot = Autopilot(station, FakeWatch(), drone, period_s=0.005).start()  # type: ignore[arg-type]
+    wait_until(lambda: "takeoff" in drone.names())
+    drone._set(sticks=(0.0, 0.5, 0.0, 0.0))
+    assert pilot.done.wait(5.0)
+    assert pilot.result == "pilot çubuklara dokundu"
+    assert "vs_enable" not in drone.names()
+    assert not pilot.memory.launched  # pilot sürdürüyor: sonraki görev kendiliğinden inmez
+
+
+@pytest.mark.parametrize(
+    ("launched", "at_start", "tof", "result"),
+    [
+        (False, True, 1.5, "bitti"),  # havada başlatıldı: inişi pilot yapar
+        (True, False, 1.5, "bitti"),  # başlangıca dönemedi
+        (True, True, 0.8, "bitti; altında zemin görünmüyor, inişi sen yap (L)"),  # altında eşya var
+        (True, True, None, "bitti; altında zemin görünmüyor, inişi sen yap (L)"),
+        (True, True, 1.5, "bitti, indi"),
+    ],
+)
+def test_lands_only_where_it_took_off_and_over_the_floor(
+    quick: None, launched: bool, at_start: bool, tof: float | None, result: str
+) -> None:
+    drone = Parked()
+    drone._set(flying=True, altitude=1.5, tof=tof)
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone, period_s=0.005)  # type: ignore[arg-type]
+    pilot.memory.launched, pilot._at_start, pilot._ground = launched, at_start, 0.0
+    pilot._land()
+    assert pilot.result == result
+    assert ("land" in drone.names()) == (result == "bitti, indi")
+
+
+@pytest.mark.parametrize(
+    ("lands", "halt", "result"),
+    [
+        ({"raw": {"land_confirm": True}}, False, "DJI onay istiyor, altı uygunsa L'ye bas"),
+        ({"sticks": (0.0, 0.5, 0.0, 0.0)}, False, "pilot çubuklara dokundu"),
+        ({"altitude": 0.9}, True, "DJI sürdürüyor, kesmek için kumandada gazı yukarı it"),
+        ({"altitude": 0.9}, False, "0 s'de inmedi"),
+    ],
+)
+def test_leaves_an_unfinished_landing_to_the_pilot(
+    quick: None, monkeypatch: pytest.MonkeyPatch, lands: dict[str, Any], halt: bool, result: str
+) -> None:
+    """DJI zemini inişe uygun bulmazsa otopilot onaylamaz; pilot dokunursa, DUR'a basarsa ya da süre dolarsa bırakır."""
+    monkeypatch.setattr(autopilot, "LAND_S", 0.1)
+    drone = Parked(**lands)
+    drone._set(flying=True, altitude=1.5, tof=1.5)
+    pilot = Autopilot(FakeStation(), FakeWatch(), drone, period_s=0.005)  # type: ignore[arg-type]
+    pilot.memory.launched, pilot._ground = True, 0.0
+    if halt:
+        pilot._halt.set()
+    pilot._land()
+    assert pilot.result == f"bitti; iniş bitmedi: {result}"
+    assert "land_confirm" not in drone.names()
 
 
 def test_lets_go_when_dji_closes_the_virtual_stick(quick: None) -> None:
@@ -617,7 +774,7 @@ def test_go_faces_each_waypoint_then_flies_to_it() -> None:
     station = FakeStation()
     drone = MovingDrone(station)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
-    for sticks in pilot._go([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]):
+    for sticks in pilot._go([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0)]):
         drone.stick(*sticks)
     assert math.dist((drone.east, drone.north), (1.0, 1.0)) <= autopilot.ARRIVE_M
     assert max(drone.forwards) == autopilot.CRUISE_MPS  # sabit seyir hızı
@@ -634,7 +791,7 @@ def test_go_does_not_turn_back_to_a_waypoint_it_passed() -> None:
     drone = MovingDrone(station)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
     jumped = False
-    for sticks in pilot._go([(0.0, 0.0), (0.0, 1.0), (0.0, 3.0)]):
+    for sticks in pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 3.0, 0.0)]):
         drone.stick(*sticks)
         if not jumped and drone.north > 0.6:
             drone.north, drone.east, jumped = 1.4, 0.2, True
@@ -644,6 +801,74 @@ def test_go_does_not_turn_back_to_a_waypoint_it_passed() -> None:
     assert max(abs(yaw) for yaw in drone.yaws) < 45.0  # hiç geri dönmedi
 
 
+def outcome(steps: Iterator[tuple[float, float, float, float]], drone: FakeDrone) -> Any:
+    """Üretecin çubuklarını drone'a yollar, sonucunu döndürür."""
+    while True:
+        try:
+            drone.stick(*next(steps))
+        except StopIteration as end:
+            return end.value
+
+
+def test_go_takes_the_height_of_each_leg_before_flying_it() -> None:
+    """Planlayıcı her yol parçasının yüksekliğini de söyler: drone durduğu yerde çıkar ya da iner, sonra gider. Fark,
+    planın anındaki yüksekliğe (ilk nokta) göredir: haritanın dikey kayması drone'u kaydırmaz."""
+    station = FakeStation()
+    drone = MovingDrone(station)
+    pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._base, line = 0.0, []
+    for sticks in pilot._go([(0.0, 0.0, 0.3), (0.0, 1.0, 0.9), (0.0, 2.0, 0.9), (0.0, 2.0, 0.5)]):
+        drone.stick(*sticks)
+        line.append((drone.north, drone.up))
+        assert sticks[0] == 0.0 or sticks[2] == 0.0
+        assert abs(sticks[2]) <= autopilot.LEVEL_MPS
+    assert all(up == pytest.approx(0.6, abs=autopilot.LEVEL_TOL_M) for north, up in line if 0.0 < north < 1.8)
+    assert line[-1] == pytest.approx((2.0, 0.2), abs=autopilot.ARRIVE_M)
+    assert pilot._base == pytest.approx(0.2)
+
+
+def test_a_height_it_cannot_reach_ends_the_leg(quick: None) -> None:
+    """Drone istenen yüksekliğe çıkamıyorsa yol bırakılır, bulunduğu yükseklik tutulur. Altimetre yoksa yükseklik
+    ölçülemez, hiç değiştirilmez."""
+    drone = FakeDrone()  # dikey çubuğa uymuyor
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, altitude=0.0)
+    pilot = Autopilot(FakeStation(position=(0.0, 0.0, 0.0)), FakeWatch(), drone)  # type: ignore[arg-type]
+    pilot._base = 0.0
+    assert outcome(pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.1)]), drone) is False
+    assert max(up for _, _, up, _ in drone.sticks) > 0.0
+    assert pilot._base == 0.0
+    drone.last_telemetry, sent = replace(drone.last_telemetry, altitude=None), len(drone.sticks)
+    assert outcome(pilot._shift(0.5), drone) is False
+    assert len(drone.sticks) == sent
+
+
+def test_danger_stops_a_climb_where_it_is(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Yükselirken "dur" gelirse (üstte avize) drone istenen yüksekliğe değil, bulunduğu yüksekliğe tutunur; tehlike
+    kalkınca sürer. Emniyet alçalmaya izin vermiyorsa inmez."""
+    station = FakeStation()
+    drone, watch = MovingDrone(station), FakeWatch()
+    pilot = Autopilot(station, watch, drone, period_s=0.01)  # type: ignore[arg-type]
+    monkeypatch.setattr(pilot, "_mission", lambda plan: itertools.chain([HOLD], pilot._shift(2.0)))
+    pilot.start()
+    wait_until(lambda: drone.up > 0.5)
+    watch.say("dur", Finding("dur", "engel", ""))
+    time.sleep(0.1)
+    height = drone.up
+    time.sleep(0.2)
+    assert height < 1.5
+    assert drone.up == pytest.approx(height, abs=0.1)
+    watch.say("tamam")
+    wait_until(pilot.done.is_set)
+    assert drone.up == pytest.approx(2.0, abs=0.1)
+    down = Autopilot(station, watch, drone, period_s=0.01)  # type: ignore[arg-type]
+    monkeypatch.setattr(down, "_mission", lambda plan: itertools.chain([HOLD], down._shift(-0.1)))
+    watch.latest = (None, replace(watch.latest[1], descend=False), [])
+    down.start()
+    wait_until(down.done.is_set)
+    assert drone.up == pytest.approx(2.0, abs=0.1)
+
+
 def test_go_slows_down_then_waits_for_the_map() -> None:
     """Harita geride kaldıkça yavaşlar; iki kare daha birikince durur, yetişince sürer."""
     station = FakeStation(queue=autopilot.QUEUE_MAX + 1)
@@ -651,7 +876,7 @@ def test_go_slows_down_then_waits_for_the_map() -> None:
     station.queue = autopilot.QUEUE_MAX + 2
     drone = MovingDrone(station)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
-    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])  # kuzeye: zaten o yöne bakıyor
+    go = pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)])  # kuzeye: zaten o yöne bakıyor
     for _ in range(5):
         drone.stick(*next(go))
     assert (drone.east, drone.north) == (0.0, 0.0)
@@ -667,7 +892,7 @@ def test_go_does_not_fly_on_a_doubtful_place(quick: None) -> None:
     station = FakeStation(verdict="şüpheli", doubts=2)
     drone = MovingDrone(station)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
-    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])
+    go = pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
     for sticks in go:
         if station.verdict == "şüpheli":
             assert sticks == HOLD
@@ -676,7 +901,7 @@ def test_go_does_not_fly_on_a_doubtful_place(quick: None) -> None:
     assert math.dist((drone.east, drone.north), (0.0, 1.0)) <= autopilot.ARRIVE_M
     lost = FakeStation(verdict="şüpheli", doubts=99)
     pilot = Autopilot(lost, FakeWatch(), MovingDrone(lost))  # type: ignore[arg-type]
-    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])
+    go = pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
     arrived = None
     while arrived is None:
         try:
@@ -694,7 +919,7 @@ def test_detail_tour_looks_down_and_ahead_until_nothing_is_missing(
     diye gider; yolu kapalı bakış noktası bir daha istenmez; eksik kalmayınca tur biter. Zemin bilinmiyorsa tur yok."""
     station = FakeStation(position=(0.0, 0.0, 0.0))
     station.link = drone = MovingDrone(station)
-    look = planner.Look((0.0, 0.0, 0.0), 90.0, 0.0, 1.0, 0.0, [(0.0, 0.0)], 1)
+    look = planner.Look((0.0, 0.0, 0.0), 90.0, 0.0, 1.0, 0.0, [(0.0, 0.0, 0.0)], 1)
     asked: list[tuple[float, set[planner.Cell], tuple[planner.Point, ...]]] = []
 
     def next_detail(queries, here, home, floor, heading, remaining, tried, refused):
@@ -811,6 +1036,8 @@ def test_outdoors_it_goes_down_to_the_height_it_has_seen(quick: None, seen: bool
     station = FakeStation(position=(0.0, 0.0, 0.0), state=lambda points: np.full(len(points), kind), link=drone)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
     pilot._base, height = 0.0, 0.0
+    assert drone.last_telemetry is not None
+    drone.last_telemetry = replace(drone.last_telemetry, altitude=height)
     if outdoors:
         pilot._pitches = autopilot.OUTDOOR_PITCHES
     for _ in pilot._lower():
@@ -889,14 +1116,14 @@ def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch)
     drone = FakeDrone()
     station = FakeStation(position=(0.0, 0.0, 0.0), link=drone)
     asked: list[planner.Margins] = []
-    look = planner.Look((0.0, 0.0, 0.0), 0.0, 0.0, 5.0, 1.0, [(0.0, 0.0)], 1)
+    look = planner.Look((0.0, 0.0, 0.0), 0.0, 0.0, 5.0, 1.0, [(0.0, 0.0, 0.0)], 1)
     looks = [look, None]
     grid = SimpleNamespace(cell_of=lambda point: (0, 0))
     monkeypatch.setattr(planner, "survey", lambda *args, margins, **more: asked.append(margins) or grid)
     monkeypatch.setattr(planner, "visible", lambda *args: set())
     monkeypatch.setattr(planner, "unseen", lambda *args: 0.0)
     monkeypatch.setattr(planner, "next_far", lambda *args, **more: looks.pop(0))
-    monkeypatch.setattr(planner, "route", lambda grid, here, goal, shut: [here])
+    monkeypatch.setattr(planner, "route", lambda grid, here, goal, shut: [(*here, 0.0)])
     pilot = Autopilot(station, FakeWatch(), drone, duration_s=300.0, mode=autopilot.BRAVE)  # type: ignore[arg-type]
     monkeypatch.setattr(pilot, "_detail", lambda *args: pytest.fail("brave'de yüzey turu yok"))
     for sticks in pilot._explore(views(0.0), 300.0):
@@ -904,6 +1131,38 @@ def test_brave_only_drafts_the_map(quick: None, monkeypatch: pytest.MonkeyPatch)
     assert set(asked) == {planner.BOLD}
     assert pilot.stops == 2
     assert pilot._outcome == "bitti: başlangıca dönüldü"
+
+
+@pytest.mark.parametrize(
+    ("launched", "height", "steps"),
+    [(True, 0.6, ["tarama", 0.6, "tarama"]), (True, 1.1, ["tarama"]), (False, 0.6, ["tarama"])],
+)
+def test_a_low_takeoff_is_finished_after_the_first_scan(
+    quick: None, monkeypatch: pytest.MonkeyPatch, launched: bool, height: float, steps: list[Any]
+) -> None:
+    """DJI drone'u 0,6 m'de bırakırsa eşyaların arasında kalır, keşif ilk taramadan sonra yer bulamayıp bitiyordu (ICL,
+    2026-12-23). Tarama yine kalktığı yükseklikten; sonra 1,2 m'ye çıkıp bir kez daha bakar. Pilot kaldırdıysa
+    çıkmaz: üstünün açık olduğu ona sorulmadı."""
+    drone, watch = FakeDrone(), FakeWatch()
+    station = FakeStation(position=(0.0, 0.0, 0.0), link=drone)
+    pilot = Autopilot(station, watch, drone, duration_s=300.0, mode=autopilot.CURIOUS)  # type: ignore[arg-type]
+    done: list[Any] = []
+
+    def step(name: Any) -> Iterator[tuple[float, float, float, float]]:
+        done.append(name)
+        return iter(())
+
+    grid = SimpleNamespace(cell_of=lambda point: (0, 0))
+    monkeypatch.setattr(planner, "survey", lambda *args, **more: grid)
+    monkeypatch.setattr(planner, "next_look", lambda *args, **more: None)
+    monkeypatch.setattr(planner, "route", lambda grid, here, goal, shut: [(*here, 0.0)])
+    monkeypatch.setattr(pilot, "_scan", lambda plan, skip: step("tarama"))
+    monkeypatch.setattr(pilot, "_shift", lambda change: step(round(change, 2)))
+    monkeypatch.setattr(pilot, "_detail", lambda *args: iter(()))
+    pilot.memory.launched, pilot._base, pilot._ground = launched, 3.0 + height, 3.0
+    for sticks in pilot._explore(views(0.0), 300.0):
+        drone.stick(*sticks)
+    assert done == steps
 
 
 def test_the_way_home_is_planned_again_when_it_is_blocked(quick: None, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -914,9 +1173,10 @@ def test_the_way_home_is_planned_again_when_it_is_blocked(quick: None, monkeypat
     station.link = drone
     asked: list[list[planner.Point]] = []
 
-    def route(grid: Any, here: planner.Point, goal: planner.Point, shut: list[planner.Point]) -> list[planner.Point]:
+    def route(grid: Any, here: planner.Point, goal: planner.Point, shut: list[planner.Point]) -> list[planner.Place]:
         asked.append(list(shut))
-        return [here, (1.0, 1.5), goal] if shut else [here, goal]
+        points = [here, (1.0, 1.5), goal] if shut else [here, goal]
+        return [(*point, 0.0) for point in points]
 
     monkeypatch.setattr(planner, "survey", lambda *args, **more: SimpleNamespace(cell_of=lambda point: (0, 0)))
     monkeypatch.setattr(planner, "visible", lambda *args: set())
@@ -940,7 +1200,7 @@ def test_go_turns_back_before_a_blocked_road(quick: None) -> None:
     drone = MovingDrone(station)
     pilot = Autopilot(station, FakeWatch(), drone)  # type: ignore[arg-type]
     station.link = drone  # taze bakışın karesi hemen alınır
-    go = pilot._go([(0.0, 0.0), (0.0, 1.0)])
+    go = pilot._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
     arrived = None
     while arrived is None:
         try:
@@ -961,7 +1221,7 @@ def test_almost_there_counts_as_arrived_when_the_rest_is_blocked(quick: None) ->
     station = FakeStation(gap=lambda point: abs(1.3 - point[1]))  # yol 1 m, duvar 1,3 m kuzeyde
     drone = MovingDrone(station)
     station.link = drone
-    go = Autopilot(station, FakeWatch(), drone)._go([(0.0, 0.0), (0.0, 1.0)])  # type: ignore[arg-type]
+    go = Autopilot(station, FakeWatch(), drone)._go([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)])  # type: ignore[arg-type]
     arrived = None
     while arrived is None:
         try:

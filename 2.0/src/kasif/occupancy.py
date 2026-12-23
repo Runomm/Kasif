@@ -51,9 +51,11 @@ STRIDE = 4  # derinliğin her bu kadar pikselinden biri: 6 m'de 6 cm, kutudan s�
 OCCUPIED_SHARE = 0.2  # yüzey oylarının payı bunu geçerse kutu dolu. Gerçek değerli 9 dizide cismi boş sanma %1,9'dan
 # %2,7'ye çıkarken uzak sahte engel %15,8'den %9,9'a iner; 0,3'te %3,5 ve %7,7 (DOLULUK, "Pay")
 REACH_M = 1.0  # engel bu kadar uzağa kadar aranır; ötesi sonsuz
-POCKET_M, POCKET_UP_M = 0.5, 0.3  # kör cep. Yatayda: kameranın dikey görüşü (±20,5°) bu uzaklığa kadar, konum tutarken
+POCKET_M, POCKET_UP_M = 0.5, 0.5  # kör cep. Yatayda: kameranın dikey görüşü (±20,5°) bu uzaklığa kadar, konum tutarken
 # ölçülen ±19 cm'lik iniş çıkışı kaplamıyor (ilk gerçek uçuş). Cepsiz, drone'un durduğu yerlerin %43'ünde her yön kapalı
-# sayılıyordu; 0,35 m'de %0. Dikeyde: emniyetin baktığı bant (safety.Thresholds.shore_band_m)
+# sayılıyordu; 0,35 m'de %0. Dikeyde: emniyetin baktığı bant (safety.Thresholds.shore_band_m, 0,3 m) ve o oynama
+# (0,2 m). 0,3 m'yken, karelerin çekildiği yüksekliğin 10 cm altında kalan drone'a gerçek uçuşta yönlerin %29'u
+# kapanıyordu (DOLULUK, "Kör cebin boyu")
 MOVED_M, MOVED_DEG = 0.02, 0.5  # karenin yeri bundan çok düzelince oyları yeniden verilir
 EMPTY: Votes = np.zeros((BLOCK, BLOCK, BLOCK, 3), np.int32)
 _LOCAL = np.stack(np.meshgrid(*[np.arange(BLOCK)] * 3, indexing="ij"), axis=-1).reshape(-1, 3)  # bloktaki kutular
@@ -88,6 +90,13 @@ class View:
         stack = np.stack([self.blocks.get((i, j, k), EMPTY) for i, j, k in keys])
         local = cells % BLOCK
         return _kinds(stack[which, local[:, 0], local[:, 1], local[:, 2]], self.share)
+
+    def lattice(self, x: Floats, y: Floats, z: Floats) -> npt.NDArray[np.int8]:
+        """Üç eksenin çarpımındaki noktaların durumu, (x, y, z) dizisi. Planlayıcı zeminden tavana milyonlarca nokta
+        sorar: state ile 1–2 s, böyle 0,1 s."""
+        cells = [np.round(np.asarray(axis, np.float64) / CELL_M).astype(np.int64) for axis in (x, y, z)]
+        low, high = (np.array([end(axis) for axis in cells]) for end in (np.min, np.max))
+        return self._box(low, high)[np.ix_(*(axis - first for axis, first in zip(cells, low, strict=True)))]
 
     def clearance(self, points: Floats, shore: bool = True, band: float | None = None) -> Floats:
         """Noktaların en yakın engele uzaklığı, m; REACH_M içinde engel yoksa sonsuz, boş olmayan noktada 0. Engel: dolu

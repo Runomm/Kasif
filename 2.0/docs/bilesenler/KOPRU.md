@@ -19,8 +19,9 @@ flowchart LR
 - **Kaynak:** `2.0/android_bridge`. 2026-11-25'te 1.0'dan birebir kopyalandı: git'in izlediği 20 dosya. Derleme
   çıktıları ve DJI anahtarı kopyalanmadı. 2026-11-26'da sözleşme sürüm 2'ye geçti (aşağıda, "Düzeltmeler"); aynı gün
   derlendi ve birim testleri geçti.
-- **Telefondaki uygulama:** köprü 3.0.2 (sözleşme sürüm 3), 2026-12-19'dan beri POCO X3 Pro'da (sahibinin onayıyla
-  kuruldu; USB'den el sıkışma ve telemetri geçti, DJI kaydı başarılı). Depodaki kodla aynı.
+- **Telefondaki uygulama:** köprü 3.0.3 (sözleşme sürüm 3), 2026-12-20'den beri POCO X3 Pro'da (sahibinin onayıyla
+  kuruldu; aynı akşam iki gerçek uçuş onunla yapıldı). Depodaki kodla aynı. Otomatik kalkış ve iniş (2026-12-23) onun
+  `takeoff` ve `land` komutlarını kullanır: yeni kurulum gerekmez.
   2.0'ın PC tarafı daha eski sürümlerle konuşmaz.
 - **Kural:** köprüde yapılan her değişiklik derlenip telefona kurulur. Depodaki kod ile telefondaki uygulama hep aynı
   kalır.

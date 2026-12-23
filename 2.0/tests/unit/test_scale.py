@@ -43,6 +43,14 @@ def test_floor_height_from_depth() -> None:
     assert floor_of(down) == pytest.approx(1.1, abs=0.01)
 
 
+def test_floor_right_below_the_camera() -> None:
+    """İnerken kamera zemine 20 cm kala dağılımda bir iki dilim kalır; ölçüm yine çalışır. 2026-12-23'te simülasyondaki
+    ilk otomatik iniş haritayı burada durdurdu (IndexError)."""
+    for height in np.arange(0.18, 0.3, 0.005):
+        found = floor_of(look_at(np.array([0.5, 0.2, height]), np.array([0.5, 0.2, 0.0])))
+        assert found is None or found == pytest.approx(height, abs=0.01)
+
+
 def test_floor_is_the_lowest_crowded_level_not_a_table() -> None:
     """Masanın üstü de yatay; zemin en alçak kalabalık düzeydir."""
     pose = look_at(np.array([-1.2, 0.0, 1.6]), np.array([0.3, 0.0, 0.0]))

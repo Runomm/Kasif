@@ -35,7 +35,8 @@ flowchart LR
    açı yapanlar yatay yüzeydir (zemin, masanın üstü). Yalnız ufkun en az 20° altında görülen noktalar sayılır: yatık
    görülen zemini Nested kısa buluyor (D uçuşu, aşağıda). Yatay noktaların yükseklik dağılımında en alçak kalabalık
    düzey (noktaların en az %5'i, 6 cm'lik dilimde) zemindir. Masa da yataydır ama zeminden yüksektir; en alçağı seçmek
-   onu ayırır.
+   onu ayırır. Zemin kameraya 24 cm'den yakınken hesap çöküyor, harita duruyordu; yerden kalkıp inen ilk simülasyonda
+   bulundu, düzeltildi (2026-12-23). Gerçek drone da inerken bu yüksekliklerden geçer.
    - **Masa zemin sanılmaz** (2026-12-19): bulunan düzlemin 15 cm'den aşağısında, ufkun 20° altında, noktaların %1'inden
      çoğu görünüyorsa o düzlem eşyadır, ölçüm alınmaz. İlk gerçek uçuşta salonun masaları iki ayrı yanlış yaptı:
      - Durağa giderken kamera masayı zemin sandı, ToF zemini ölçüyordu: "zemin" ToF'un yarısı çıktı (0,51). Barometre
@@ -226,6 +227,7 @@ Birim (`tests/unit/test_scale.py`; derinlik sahte motorun kutu odasından, kusur
   yok; hiç görünmüyorsa masa düzlemi döner (bilinen sınır).
 - `test_floor_height_from_depth`: 20° aşağı bakan kamerada yükseklik 1,5 m (±1 cm); derinlik 1,2 katına çıkınca 1,8 m;
   dümdüz aşağı bakışta da doğru.
+- `test_floor_right_below_the_camera`: zemine 21–30 cm kala da hesap sürer.
 - `test_floor_is_the_lowest_crowded_level_not_a_table`: odanın ortasında 0,7 m'lik masa varken zemin seçilir.
 - `test_no_floor_when_looking_up`: yukarı bakışta None.
 - `test_floor_ignores_a_wrong_attitude` (0°, 1°, 3°): eğim kayıkken de zemin 1,2 m (±2 mm); eski izdüşüm 1,177,

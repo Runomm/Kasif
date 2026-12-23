@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import IO, Any, Protocol
 
 from kasif import autopilot, protocol
-from kasif.autopilot import HOLD, PERIOD_S, TELEMETRY_STALE_MS, TURN_DPS, Sticks
+from kasif.autopilot import HOLD, LET_GO_S, PERIOD_S, REFUSALS, TELEMETRY_STALE_MS, TURN_DPS, Link, Sticks
 from kasif.sweep import HIGHEST_DEG, LOWEST_DEG
 
 SPEED_MPS = 0.3  # ok tuşlarının yatay hızı (sahibinin sınırı)
@@ -44,7 +44,6 @@ GIMBAL_GAP_S = 1.0  # gimbal komutları arası en az bu kadar; basışlar sıray
 # art arda basışlar tek komutta birikirse gimbal 30°/s'yi aşar, seçici kare almaz, zincir kopabilir (2026-12-18, sim)
 GIMBAL_FRESH_S = 2.0  # art arda basışlar son hedefe eklenir; bundan sonra gimbalin gerçek açısına (arada kumandanın
 # tekerleği, otopilot ya da kalkış taraması çevirmiş olabilir: eski hedefe sıçramasın)
-LET_GO_S = 1.0  # kalkış ve inişten önce sanal çubuğun kapanması en çok bu kadar beklenir
 BEAT_S = 0.3  # pencere bundan uzun yanıt vermezse tuşlar bırakılmış sayılır
 MOVES: dict[str, tuple[int, float]] = {  # tuş → (çubuğun sırası: ileri, sağ, yukarı, dönüş; yön)
     "Up": (0, 1.0),
@@ -64,21 +63,8 @@ TITLES = {  # komutun pilota görünen adı
     "land_confirm": "İniş onayı",
     "nogps_lock": "GPS'siz kalkış izni",
 }
-REFUSALS = {  # DJI kalkışa neden izin vermiyor: bilinen nedenler (ötekiler DJI'ın adıyla yazılır)
-    "BACKUP_COMMUNICATE_FAIL": "GPS zayıf. İç mekânda U ile GPS'siz kalkışa izin ver.",
-    "SIMULATOR_MODE": "DJI'ın simülatörü açık kalmış. Drone'u kapatıp aç.",
-    "SIMULATOR_STARTED": "DJI'ın simülatörü açık kalmış. Drone'u kapatıp aç.",
-    "ATTITUDE_ABNORMAL": "drone eğik duruyor. Düz bir yere koy.",
-    "MISSING_PROPELLER": "pervane takılı değil.",
-}
 
 log = logging.getLogger(__name__)
-
-
-class Link(autopilot.Link, Protocol):
-    """Köprüye giden yol (kasif.live.LiveSource); DJI'ın kalkışa son izin vermeyişiyle."""
-
-    refusal: tuple[float, str] | None
 
 
 class Pilot(Protocol):

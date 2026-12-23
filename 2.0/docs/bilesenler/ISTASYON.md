@@ -85,7 +85,8 @@ flowchart LR
 - **Son bakış** (`ahead`): son karenin gördüğü yüzeyler, haritadan bağımsız; emniyetin refleksi bunu sorar
   ([EMNIYET](EMNIYET.md)).
 - **Motor hatası** (`EngineError`; süreç kendini yeniden başlatır): kare atlanır, sayılır, yönü yeniden bakılacaklara
-  girer. Beklenmeyen bir hata harita iş parçacığını durdurur; `Status.error` emniyete görünür ("dur").
+  girer. Beklenmeyen bir hata harita iş parçacığını durdurur; `Status.error` emniyete görünür ("dur"). Metninde hatanın
+  çıktığı dosya ve satır da yazar (2026-12-23): uçuş günlüğünden yeri bulunabilsin.
 
 ### Haritanın gecikmesi nereden geliyor?
 

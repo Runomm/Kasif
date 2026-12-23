@@ -89,7 +89,8 @@ yerini yalnız aşağı bakan kamerasıyla tutar: ışık ve desenli bir zemin g
 - `Manual.stop`: DUR; çağıranın iş parçacığında, beklemeden. Bir sayaç (epoch) yarıda kalan işi iptal eder.
 - `sticks(tuşlar)`: basılı tuşlardan sanal çubuk.
 - `kasif.autopilot`: otopilotla ortak parçalar: `touched` (kumanda itildi mi), `dropped` (DJI kapattı mı), `answer`
-  (yanıtı bekle), `reason` (DJI'ın hata metninden kısa neden).
+  (yanıtı bekle), `reason` (DJI'ın hata metninden kısa neden), `REFUSALS` (kalkış reddinin bilinen nedenleri: otopilot da
+  kalktığı için ikisi aynı cümleyi söyler; 2026-12-23).
 
 ## Ayarlar
 

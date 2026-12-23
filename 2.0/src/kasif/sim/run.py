@@ -32,7 +32,7 @@ from kasif.safety import Watch
 from kasif.session import Session, assemble, bridge_clock
 from kasif.sim import analysis
 from kasif.sim.bridge import CAMERA, SimBridge
-from kasif.sim.drone import Floats
+from kasif.sim.drone import TAKEOFF_M, Floats
 from kasif.sim.rooms import Site
 from kasif.sim.scene import MeshScene
 from kasif.sim.truth import TruthEngine
@@ -103,6 +103,7 @@ class Sim:
     watch: Watch
     folder: Path | None
     times: dict[int, int]  # paket numarası → köprü zamanı (ms)
+    known: float | None = None  # son ölçülen alan (area)
 
     def journal(self, name: str) -> Path | None:
         return None if self.folder is None else self.folder / name
@@ -119,12 +120,13 @@ class Sim:
         return None
 
     def area(self) -> float | None:
-        """Uçuş yüksekliğinde bilinen alan (planlayıcının kesitinde boş ya da dolu hücreler), m²."""
-        status = self.station.status()
-        if status.position is None:
-            return None
-        grid = planner.survey(self.station.state, self.station.clearance, status.position)
-        return float((grid.state != UNKNOWN).sum()) * grid.cell**2
+        """Uçuş yüksekliğinde bilinen alan (planlayıcının kesitinde boş ya da dolu hücreler), m². Kalkarken, inerken ve
+        yerdeyken son ölçüm."""
+        status, drone = self.station.status(), self.bridge.drone
+        if status.position is not None and drone.flying and drone.climb_to is None:
+            grid = planner.survey(self.station.lattice, self.station.clearance, status.position)
+            self.known = float((grid.state != UNKNOWN).sum()) * grid.cell**2
+        return self.known
 
     def samples(self) -> list[analysis.Sample]:
         """Her anahtar karenin koşulları ve hataları (kasif.sim.analysis); hat durduktan sonra (runner.stop)."""
@@ -139,7 +141,6 @@ class Sim:
         """Koşunun özeti; haritanın her yüzey noktasının sahnenin gerçek yüzeyine uzaklığıyla ve uçuş yüksekliğinde
         bilinen alanla."""
         status = self.station.status()
-        area = self.area()
         points = self.station.atlas.points()
         offset = self.offset()
         error = None
@@ -164,7 +165,7 @@ class Sim:
             points=len(points),
             places=pilot.stops,
             path_m=path_m,
-            area_m2=area,
+            area_m2=self.area(),
             coverage=coverage,
         )
 
@@ -253,12 +254,14 @@ def session(
     fps: int = 10,
     lag_ms: float = 120.0,
     gps: bool = False,
+    grounded: bool = False,
 ) -> Iterator[Sim]:
     """Başlangıç yerinde (KDA, havada) sanal köprü, istasyon ve bekçi kurulur; kalkıştan sonraki fark taraması
-    beklenir. engine None ise ideal algı. folder: günlüklerin klasörü (gerçek değerler, izleme, emniyet)."""
+    beklenir. grounded: drone yerde durur, otopilot kendisi kalkar; haritalama canlıdaki gibi kalkış bitince başlar.
+    engine None ise ideal algı. folder: günlüklerin klasörü (gerçek değerler, izleme, emniyet)."""
     start = np.asarray(start, np.float64)
     log = None if folder is None else folder / "gercek.jsonl"
-    with SimBridge(scene, start, fps=fps, lag_ms=lag_ms, log=log, gps=gps) as bridge:
+    with SimBridge(scene, start, flying=not grounded, fps=fps, lag_ms=lag_ms, log=log, gps=gps) as bridge:
         source, camera, times = _connect(bridge)
         if engine is None:
             engine = TruthEngine(scene, lambda index: bridge.truth[times[index]], CAMERA, outdoor=gps)
@@ -271,11 +274,15 @@ def session(
             camera,
             link=source,
             folder=folder,
-            controls=False,
+            controls=grounded,
         )
         try:
             sweep = line.sweep
-            _wait(lambda: sweep is not None and sweep.state == DONE, SWEEP_S)
+            if grounded:
+                line.station.set_mapping(True)
+                _wait(lambda: line.station.status().frames > 0, SWEEP_S)
+            else:
+                _wait(lambda: sweep is not None and sweep.state == DONE, SWEEP_S)
             _wait(lambda: line.station.status().queue == 0, 60.0)
             yield Sim(scene, bridge, source, line.station, line.runner, line.watch, folder, times)
         finally:
@@ -342,11 +349,12 @@ def fly(
     turn_dps: float = TURN_DPS,
     visual: bool = False,
     gps: bool = False,
+    grounded: bool = False,
 ) -> Report:
     """Otopilotla uçuş (session'ın ayarları): duration_s verilirse keşif (mode: 360, curious ya da brave), verilmezse
     başlangıçta bir 360 tarama. Günlüklere otopilotunki ve anahtar karelerin kaydı (kareler.csv) eklenir; dronun
     gerçek yolu 0,5 s'de bir ölçülür. visual: görselleştirmenin kaydı (folder/kayit; kasif.sim.visual)."""
-    with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms, gps=gps) as sim:
+    with session(scene, start, engine, folder=folder, fps=fps, lag_ms=lag_ms, gps=gps, grounded=grounded) as sim:
         began = time.monotonic()
         pilot = Autopilot(
             sim.station,
@@ -382,7 +390,7 @@ def fly(
         seconds = time.monotonic() - began
         report = sim.report(pilot, seconds, path_m, tuple(coverage))
         if recorder is not None:
-            recorder.finish(sim.offset(), float(start[2]))
+            recorder.finish(sim.offset(), float(start[2]) - (TAKEOFF_M if grounded else 0.0))
         if folder is not None:
             sim.runner.stop()  # harita durur; kareler yarışsız okunur
             analysis.write(sim.samples(), folder / "kareler.csv")

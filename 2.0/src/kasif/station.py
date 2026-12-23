@@ -28,6 +28,7 @@ import json
 import math
 import threading
 import time
+import traceback
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field, replace
@@ -473,9 +474,11 @@ class Station:
             self._finished = True
 
     def fail(self, error: BaseException) -> None:
-        """Harita iş parçacığı beklenmedik bir hatayla durdu: emniyet denetçisi bunu görür (konum ve harita yok)."""
+        """Harita iş parçacığı beklenmedik bir hatayla durdu: emniyet denetçisi bunu görür (konum ve harita yok).
+        Hatanın satırı da yazılır: uçuştan sonra elde yalnız izleme günlüğü var."""
+        where = traceback.extract_tb(error.__traceback__)[-1]
         with self._lock:
-            self._error = f"{type(error).__name__}: {error}"
+            self._error = f"{type(error).__name__}: {error} ({Path(where.filename).name}:{where.lineno})"
 
     # --- her iş parçacığından ---
 
@@ -581,6 +584,10 @@ class Station:
     def state(self, points: Floats) -> npt.NDArray[np.int8]:
         """Noktaların (doğu, kuzey, yukarı; m) haritadaki durumu: kasif.mapping.UNKNOWN, FREE ya da OCCUPIED."""
         return self._shown.view.state(np.asarray(points, dtype=np.float64).reshape(-1, 3) @ NED_TO_UP)
+
+    def lattice(self, east: Floats, north: Floats, up: Floats) -> npt.NDArray[np.int8]:
+        """Üç eksenin çarpımındaki noktaların durumu, (yukarı, kuzey, doğu) dizisi: planlayıcının kesiti."""
+        return self._shown.view.lattice(north, east, -np.asarray(up)).transpose(2, 0, 1)
 
     def _where(self) -> tuple[tuple[float, float, float] | None, float | None, float | None, float | None]:
         """Şimdiki yer (son bilinen yer + o andan beri alınan yol), kameranın son bilinen yönü ve eğimi, alınan yolun

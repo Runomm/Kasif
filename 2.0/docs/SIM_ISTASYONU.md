@@ -115,13 +115,15 @@ uçuşta elde tutulan kumandayla aynı olsun.
   1.0'da açılır listede bırakılan S tuşu basılı kalmış, sanal drone duvara uçmuştu (2026-11-02).
 - **Donan pencere drone'u sürmesin:** çubuğu pencereden ayrı bir iş parçacığı yollar. Pencere 0,3 s'den uzun yanıt
   vermezse tuşlar bırakılmış sayılır. Çubuk hiç gelmezse köprünün bekçisi 0,5 s'de drone'u durdurur.
-- **Kalkış ve iniş gerçek uçuşta da klavyeden** (1.0'daki gibi, onayla). Uçuş kararı pilotundur; ajanlar bu tuşlara
-  basmaz (AGENTS, "Uçuş").
+- **Kalkış ve iniş gerçek uçuşta da klavyeden** (1.0'daki gibi, onayla) ya da otopilottan (aşağıda). Uçuş kararı
+  pilotundur; ajanlar bu tuşlara ve düğmelere basmaz (AGENTS, "Uçuş").
 
 ## Otopilot düğmeleri
 
 - **Otopilot** (2026-12-20'den beri): kip seçilir (yerinde tarama, curious, brave), altında ne yapacağı yazar, Başlat'a
   basılır; süre 0,5–30 dakika. Önceki iki düğme (Tarama, Keşif) ve 360 seçeneği kalktı ([ARAYUZ](bilesenler/ARAYUZ.md)).
+  Drone yerdeyken Başlat önce sorar, sonra drone'u kendisi kaldırır; bitince kalktığı yere indirir (2026-12-23;
+  [OTOPILOT](bilesenler/OTOPILOT.md), "Kalkış ve iniş").
 - **Bırak** (kırmızı) ya da Boşluk: otopilot bırakır, kumanda yönetir. Bir hareket tuşu ya da kumandanın çubuğu da
   bırakır.
 - Durum satırının başında otopilotun durumu; günlüğü oturumun klasöründe.

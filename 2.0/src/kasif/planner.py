@@ -3,27 +3,36 @@
 Benzetme: karanlık bir evi el feneriyle keşfetmek. Her odada durup feneri dört bir yana çeviriyorsun; sonra en çok yeni
 yer göreceğin ama en az yürüyeceğin kapıya gidiyorsun; saat daralınca eve dönüş yoluna uzak kapıları seçmiyorsun.
 
-Harita, uçuş yüksekliğinde yatay bir kesitle okunur (survey). Kesit CELL_M'lik hücrelerdir; her hücrenin:
-- durumu: içinden SAMPLES × SAMPLES noktayla sorulur; biri doluysa dolu, değilse biri bilinmiyorsa bilinmiyor, yoksa boş
-  (temkinli: ince bir duvar hücrenin arasından kaçmasın);
-- yatayda engele uzaklığı: uçuş yüksekliğinin ±BAND_M bandında dolu olan hücrelere (2B). Sahibinin 0,8 m sınırı
-  yatayda uygulanır: 3B uzaklıkla, 1,2 m'de uçan drone için 0,75 m'lik bir masa bile engel olur (ICL odasında 1,33
-  m'deki boş hücrelerin yalnız %17'si her yönde 0,8 m'den uzak);
-- her yönde engele uzaklığı (3B; yalnız dolu küpler, kasif.mapping): en az NEAR_M (emniyetin "yavaşla" eşiği);
-- bilinmeyene uzaklığı: kesitte en yakın bilinmeyen hücreye (2B). Kıyının 3B uzaklığı burada işe yaramaz: drone'un tam
-  üstü hiç görülmediği için yerinde duran drone'un bile kıyıya uzaklığı birkaç santimdir.
-Güvenli hücre: boş; yatayda engelden en az CLEARANCE_M, her yönde en az NEAR_M; bilinmeyenden en az SHORE_M; altında
-OVER_M'den yakın eşya yok (low). Drone masanın üstünden geçer (sahibinin gözlemi, 2026-12-20: "ne brave ne de curious
-kırmızı masanın üstünden uçmaya cesaret edemedi"); üstü drone'a OVER_M'den yakın eşyanın (dolap, raf) yanından dolanır.
-Masanın kenarında iki huy var: DJI yüksekliği alttaki yüzeye bakarak tuttuğu için kendiliğinden alçalabiliyor (otopilot
-yüksekliği altimetre ve ToF'la tutar: kasif.autopilot._climb) ve hızı alttaki yüzeye uzaklıkla ölçeklediği için kısa
-süre komuttan hızlı gidiyor (ortanca 1,5, en çok 1,9 kat; 2026-12-19). Önceden eşyanın üstünden hiç geçilmiyordu; bu
-salonda ulaşılan alanı 29'dan 17 m²'ye indiriyordu. Yol yalnız güvenli hücrelerden geçer: drone bilinmeyene girmez,
-bilinmeyenin kıyısında yavaşlamaz. Tek ayrık: drone'un bulunduğu yerin (ve başlangıcın) ESCAPE_M çevresinde bilinmeyene
-yakınlık aranmaz, engele de o yerden daha yakın olmamak yeter
-(passable). Drone zaten orada; kamera yalnız önünü gördüğü için yanı başında görülmemiş küçük cepler kalabiliyor (ICL'de
-pencereye doğru), sınırın içine sürüklenmiş de olabilir (ikinci gerçek uçuşta masanın dibinde kalan drone keşfi 518 s
-kala bırakmıştı): yerinden çıkabilsin.
+Harita uçuş yüzeyinde okunur (survey). Uçuş yüzeyi odaya gerilmiş bir çarşaf gibidir: açık yerde zeminle tavanın,
+masanın üstünde masayla tavanın, avizenin altında zeminle avizenin ortasından geçer (sahibinin kuralı, 2026-12-23:
+"tavanla zeminin her zaman tam ortasında durmaya çalışacak … avize, vb engellere göre de konum almalı"). Harita
+CELL_M'lik hücrelere bölünür; her hücrenin sütunu zeminden tavana sorulur, drone'a en yakın, en az GAP_M'lik boş aralık
+seçilir. Eşyanın kaç metre olduğu değil, üstünde ne kadar yer kaldığı önemlidir ("en az 1m boşluk olmalı"): drone
+dolabın üstünden de geçer, gerekiyorsa yükselerek; üstüyle avizenin arası dar olan masanın yanından dolanır. Hücrenin:
+- durumu: çarşafın oradaki yüksekliğinde SAMPLES × SAMPLES noktayla sorulur; biri doluysa dolu, değilse biri
+  bilinmiyorsa bilinmiyor, yoksa boş (temkinli: ince bir duvar hücrenin arasından kaçmasın);
+- yatayda engele uzaklığı: o yüksekliğin ±BAND_M bandında dolu olan hücrelere (2B). Sahibinin 0,8 m sınırı yatayda
+  uygulanır: 3B uzaklıkla, 1,2 m'de uçan drone için 0,75 m'lik bir masa bile engel olur (ICL odasında 1,33 m'deki boş
+  hücrelerin yalnız %17'si her yönde 0,8 m'den uzak);
+- her yönde engele uzaklığı (3B; yalnız dolu küpler, kasif.mapping): en az NEAR_M;
+- bilinmeyene uzaklığı: aynı bantta bilinmeyeni olan en yakın hücreye (2B; emniyet de öyle bakar). Kıyının 3B
+  uzaklığı burada işe yaramaz: drone'un tam üstü hiç görülmediği için yerinde duran drone'un bile kıyıya uzaklığı
+  birkaç santimdir;
+- izinli yükseklikleri (low–high): bu koşulların tuttuğu kesintisiz aralık. Hücreden hücreye ancak ortak bir yükseklikte
+  geçilir. Yolun her doğru parçası tek yükseklikte uçulur; yükseklik iki parçanın arasında, dururken değişir (shorten).
+Üstü görülmemiş sütuna en yakın tavan yazılır (CEILING_NEAR_M): drone'un tam üstü kördür. Yakında tavan yoksa (açık
+alan, çok yüksek salon) orta da yoktur: drone yüksekliğini korur. Zemin bilinmiyorsa (ToF yok) harita yalnız drone'un
+yüksekliğinde okunur.
+Önceden harita tek yükseklikte okunuyordu ve eşyanın üstünden hiç geçilmiyordu: üçüncü uçuşun salonunda ulaşılan alanı
+29'dan 17 m²'ye indiriyordu (sahibinin gözlemi, 2026-12-20: "ne brave ne de curious kırmızı masanın üstünden uçmaya
+cesaret edemedi"). DJI masanın kenarında kendiliğinden alçalabiliyor (yüksekliği alttaki yüzeye bakarak tutuyor) ve kısa
+süre komuttan hızlı gidiyor (ortanca 1,5, en çok 1,9 kat; 2026-12-19): yüksekliği otopilot tutar (_climb).
+
+Yol yalnız güvenli hücrelerden geçer: drone bilinmeyene girmez, bilinmeyenin kıyısında yavaşlamaz. Tek ayrık: drone'un
+bulunduğu yerin (ve başlangıcın) ESCAPE_M çevresinde bilinmeyene yakınlık aranmaz, engele de o yerden daha yakın olmamak
+yeter (passable). Drone zaten orada; kamera yalnız önünü gördüğü için yanı başında görülmemiş küçük cepler kalabiliyor
+(ICL'de pencereye doğru), sınırın içine sürüklenmiş de olabilir (ikinci gerçek uçuşta masanın dibinde kalan drone keşfi
+518 s kala bırakmıştı): yerinden çıkabilsin.
 
 Umutsuz hücreler (hopeless): HOPELESS_LOOKS ayrı bakışta görüş alanında kalıp yine bilinmeyen kalan hücreler: pencereden
 dışarısı, cam. Kazanca sayılmaz; yoksa planlayıcı aynı pencereye bakmak için durak seçip durur. Tek bakış yetmez: harita
@@ -53,6 +62,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -63,22 +73,34 @@ from kasif.mapping import FREE, OCCUPIED, UNKNOWN
 
 Floats = npt.NDArray[np.float64]
 Cell = tuple[int, int]  # (satır: kuzey, sütun: doğu)
+Cells = tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]  # hücrelerin satırları ve sütunları
 Point = tuple[float, float]  # (doğu, kuzey), m
+Place = tuple[float, float, float]  # (doğu, kuzey, yukarı), m
 
 CELL_M = 0.2  # kesitin hücresi
 SAMPLES = 3  # hücrenin durumu bu kadar × bu kadar noktadan
 RANGE_M = 8.0  # kesit drone'dan her yönde bu kadar uzanır
 CLEARANCE_M = 0.8  # yatayda engelden en az (sahibinin sınırı, 2026-12-13)
 BAND_M = 0.3  # uçuş yüksekliğinin bu kadar altı ve üstündeki engeller yatay uzaklığa girer
-RAISED_M = 0.4  # zeminden bundan yüksek yüzey eşyadır: üstünden ancak OVER_M yukarıdan geçilir
-LEAVE_M = 1.0  # drone eşyanın üstündeyse o eşyanın bu kadar yakını serbest: oradan inebilsin
-NEAR_M = 0.5  # her yönde (3B) engelden en az: emniyetin "yavaşla" eşiği
-OVER_M = 0.5  # eşyanın üstünden en az bu kadar yukarıdan geçilir (DJI 0,5 m'de alçalmayı durdurur; brave'de de)
+LAYER_M = 0.08  # sütunda sorulan katmanların arası (haritanın kutusu)
+GAP_M = 1.0  # altındaki yüzeyle üstündeki arasında en az bu kadar boşluk (sahibinin kuralı, 2026-12-23). Harita kutusu
+# 8 cm olduğu için sınır keskin değil: 0,92 m'den hiç, 1,08 m'den hep geçiyor (ölçüldü, 2026-12-23)
+# her yönde (3B) engelden en az. GAP_M'nin ortasında 0,5 kalır; aradaki pay, komşu yerlerin ortak yüksekliği için
+NEAR_M = 0.38
+LOWEST_M = 0.8  # zeminden en az (emniyet 0,7 m'nin altına indirmez); drone daha alçaktaysa kendi yüksekliği
+CEILING_M = 3.5  # tavan drone'un en çok bu kadar üstünde aranır (kamera 6 m'den ve 40° yukarıyı görüyor: ~3,9 m)
+CEILING_NEAR_M = 4.0  # üstü görülmemiş sütuna bu kadar yakındaki tavan yazılır (3 m'lik odada kör yarıçap 2,2 m)
+AROUND = 21  # ... daha doğrusu bu kadar hücrelik (4,2 m) çevrenin ortancası
+CENTER_M = 0.15  # ortaya bu kadar yakınken yükseklik değiştirilmez
+NOWHERE = 1 << 20  # sütunun o yönünde yüzey yok (katman numarası)
 SHORE_M = 0.5  # bilinmeyenden en az (emniyetin "yavaşla" eşiği: yol bilinen boşlukta, kıyıdan uzak)
 SEE_M = 6.0  # taramanın göreceği en uzak yer: haritaya giren en uzak derinlik (kasif.mapping.MAX_DEPTH_M)
 RAYS = 90  # kazanç için ışın (4°'de bir)
 STRIDE = 2  # adaylar her bu kadar hücreden biri (0,4 m arayla)
 ESCAPE_M = 0.6  # drone'un yerinin ve başlangıcın bu kadar çevresinde bilinmeyene yakınlık aranmaz
+SLIP_DOWN, SLIP_UP = 2, 1  # ... güvenli bölgenin yüksekliğine girmek için orada bu kadar kat inilir, çıkılır: tam üstü
+# görülmediği için çıkış, havada asılıyken olan oynama kadar; altını ToF izler. Bunsuz curious gerçek uçuşların
+# haritalarında 25 anın 3'ünde yerinde sıkışıyordu (2026-12-23)
 SPEED_MPS = 0.2  # yatay hız: sabit ve yavaş (sahibinin isteği, 2026-12-19; sınırı 0,3): harita yetişir, dur-kalk olmaz
 SCAN_S = 70.0  # bir 360 tarama (simülasyonda 63–69 s)
 RESERVE_S = 30.0  # başlangıca dönüşte pay
@@ -89,13 +111,13 @@ REACH_MARGIN_M = 1.0  # kesit başlangıcı (reach) çevresindeki bu payla kapsa
 
 DETAIL_M = 3.0  # yüzey bundan yakından görülmediyse eksik: derinliğin hatası uzaklıkla büyür
 DETAIL_UP_M = 0.7  # eksikler zeminden, uçuş yüksekliğinin bu kadar üstüne dek aranır (kamera düz bakarken gördüğü)
-DETAIL_STEP_M = 0.08  # sütunda sorulan noktaların arası (haritanın kutusu)
 DETAIL_GAIN_M2 = 0.4  # bundan az eksik gösterecek bakışa gidilmez (duvarda 2 m, zeminde 0,4 m²'lik delik)
 DETAIL_S = 30.0  # bir eksiğe bakmanın süresi (iki eğim, geniş kümede üç yön)
 
 LOOK_NEAR_M, LOOK_FAR_M = 0.6, 3.0  # bir bakışın göstereceği yer: kameradan bu aralıkta (unseen)
 
 StateQuery = Callable[[Floats], npt.NDArray[np.int8]]
+Lattice = Callable[[Floats, Floats, Floats], npt.NDArray[np.int8]]  # doğu, kuzey, yukarı eksenleri (Station.lattice)
 
 
 @dataclass(frozen=True)
@@ -111,13 +133,14 @@ CAREFUL = Margins(CLEARANCE_M, NEAR_M, SHORE_M)  # 360 ve curious
 # Brave: ~1 m'lik geçitten geçer (salondaki 1,07 m'lik geçit haritada 0,42 çıkıyor). Drone'un yarı genişliği 0,18 m.
 # Yatay uzaklık ayrıca aranmaz: hücreden hücreye ölçülür, 0,1 m eksik çıkar; 3B uzaklık onu da kapsar
 BOLD = Margins(0.0, 0.35, 0.4)
+SLACK_M = 0.04  # brave: yol kısaltılırken bu kadar daralabilir (yarım harita kutusu), yoksa geçitte her hücrede dururdu
 TOLL = 3.0  # brave: engele yakın hücrenin yolu bu kata dek uzun sayılır; yol geçidin ortasından, açıkta uzaktan gider
 
 
 @dataclass(frozen=True)
 class Grid:
-    """Haritanın uçuş yüksekliğindeki kesiti. Hücre (i, j)'nin merkezi: doğu = corner[0] + j·cell, kuzey = corner[1] +
-    i·cell; yükseklik up."""
+    """Haritanın uçuş yüzeyi. Hücre (i, j)'nin merkezi: doğu = corner[0] + j·cell, kuzey = corner[1] + i·cell. up:
+    drone'un yüksekliği. Diziler hücrenin kendi yüksekliğinde: güvenliyse izinli aralığın ortaya en yakın yeri."""
 
     corner: Point
     cell: float
@@ -125,20 +148,35 @@ class Grid:
     state: npt.NDArray[np.int8]
     walls: Floats  # yatayda, uçuş bandında dolu olan en yakın hücreye uzaklık, m
     clear: Floats  # her yönde (3B) dolu küpe uzaklık, m; boş olmayan hücrede 0
-    unseen: Floats  # kesitte (brave'de uçuş bandında) en yakın bilinmeyen hücreye uzaklık, m
-    low: npt.NDArray[np.bool_]  # altında OVER_M'den yakın eşya (üstünde durulan eşyanın LEAVE_M yakını sayılmaz)
+    unseen: Floats  # yatayda, uçuş bandında bilinmeyeni olan en yakın hücreye uzaklık, m
+    safe: npt.NDArray[np.bool_]  # izinli yüksekliği olan hücre
+    low: Floats  # izinli yükseklikler, m (yukarı); güvenli olmayanda ikisi de hücrenin kendi yüksekliği
+    high: Floats
+    below: Floats  # hücrenin altındaki ve üstündeki yüzey, m (yukarı); bilinmiyorsa eksi ve artı sonsuz
+    above: Floats
     margins: Margins = CAREFUL
-
-    @property
-    def safe(self) -> npt.NDArray[np.bool_]:
-        free, m = (self.state == FREE) & ~self.low, self.margins
-        safe: npt.NDArray[np.bool_] = free & (self.walls >= m.walls) & (self.clear >= m.near) & (self.unseen >= m.shore)
-        return safe
 
     @property
     def room(self) -> Floats | None:
         """Brave'in yolu bunu büyük tutmaya çalışır: engele uzaklık (CLEARANCE_M'den genişi eşit). Öbür kipte None."""
         return None if self.margins is CAREFUL else np.minimum(self.clear, CLEARANCE_M)
+
+    def level(self, cells: Cells, now: float) -> float | None:
+        """Hücrelerin hepsinde uçulabilecek yükseklik: altlarındaki en yüksek yüzeyle üstlerindeki en alçak yüzeyin
+        ortası, izinli aralığa kırpılmış. now (drone'un yüksekliği) ortaya CENTER_M'den yakınsa ya da orta bilinmiyorsa
+        değişmez. Ortak yükseklik yoksa None."""
+        low, high = float(self.low[cells].max()), float(self.high[cells].min())
+        if low > high:
+            return None
+        middle = (float(self.below[cells].max()) + float(self.above[cells].min())) / 2.0
+        if not math.isfinite(middle) or abs(now - middle) <= CENTER_M:
+            middle = now
+        return min(max(middle, low), high)
+
+    def centered(self, cell: Cell) -> bool:
+        """Hücrede ortaya çıkılabiliyor mu (tam üstü görülmemiş yerde çıkılamaz)?"""
+        middle = (float(self.below[cell]) + float(self.above[cell])) / 2.0
+        return not math.isfinite(middle) or self.low[cell] - CENTER_M <= middle <= self.high[cell] + CENTER_M
 
     def cell_of(self, point: Point) -> Cell:
         rows, cols = self.state.shape
@@ -158,79 +196,170 @@ class Grid:
 class Stop:
     """Seçilen durak."""
 
-    position: tuple[float, float, float]  # (doğu, kuzey, yukarı)
+    position: Place
     gain_m2: float  # taramanın göstereceği bilinmeyen alan
     travel_s: float  # oraya gitme süresi
-    path: list[Point]  # şimdiki yerden durağa yol (kısaltılmış)
+    path: list[Place]  # şimdiki yerden durağa yol (kısaltılmış)
     score: float  # kazanç ÷ (gitme + tarama), m²/s
 
 
 def survey(
-    state: StateQuery,
+    lattice: Lattice,
     clearance: Callable[..., Floats],
-    here: tuple[float, float, float],
+    here: Place,
     radius: float = RANGE_M,
     cell: float = CELL_M,
     reach: Point | None = None,
     floor: float = math.inf,
     margins: Margins = CAREFUL,
 ) -> Grid:
-    """here'in (doğu, kuzey, yukarı) çevresinde, onun yüksekliğinde haritanın kesiti. reach (doğu, kuzey; keşifte
-    başlangıç) verilirse kesit onu da REACH_MARGIN_M payla kapsar: kesitin dışındaki nokta cell_of'ta kenara kırpılır,
-    dönüşün süresi kenardan ölçülür ve dönüş yolu kenarda biterdi. floor: zeminin yüksekliği (yukarı); bilinmiyorsa
-    (sonsuz) eşyanın üstü sorulmaz."""
+    """here'in çevresinde haritanın uçuş yüzeyi. reach (doğu, kuzey; keşifte başlangıç) verilirse kesit onu da
+    REACH_MARGIN_M payla kapsar: kesitin dışındaki nokta cell_of'ta kenara kırpılır, dönüşün süresi kenardan ölçülür ve
+    dönüş yolu kenarda biterdi. floor: zeminin yüksekliği (yukarı); bilinmiyorsa (sonsuz) harita yalnız here'in
+    yüksekliğinde okunur."""
     east, north, up = here
+    ends = np.array([[east - radius, north - radius], [east + radius, north + radius]])
     if reach is not None:
-        radius = max(radius, math.dist((east, north), reach) + REACH_MARGIN_M)
-    n = round(2 * radius / cell) + 1
-    corner = (round((east - radius) / cell) * cell, round((north - radius) / cell) * cell)  # kafese oturur
-    rows, cols = np.mgrid[0:n, 0:n]
-    centers_e, centers_n = corner[0] + cols * cell, corner[1] + rows * cell
+        ends[0] = np.minimum(ends[0], np.array(reach) - REACH_MARGIN_M)
+        ends[1] = np.maximum(ends[1], np.array(reach) + REACH_MARGIN_M)
+    (left, near), (right, far) = np.rint(ends / cell).astype(int).tolist()  # kafese oturur
+    corner, shape = (left * cell, near * cell), (far - near + 1, right - left + 1)
+    rows, cols = np.mgrid[0 : shape[0], 0 : shape[1]]
+    band = math.ceil(BAND_M / LAYER_M)
+    tall = math.isfinite(floor)
+    now = max(band, round((up - floor) / LAYER_M)) if tall else band  # drone'un katmanı
+    rising = round(CEILING_M / LAYER_M) if tall else band
+    heights: Floats = np.asarray(up + LAYER_M * np.arange(-now, rising + 1), np.float64)
     offsets = ((np.arange(SAMPLES) + 0.5) / SAMPLES - 0.5) * cell
-    sub_e = centers_e[:, :, None, None] + offsets[None, None, :, None]
-    sub_n = centers_n[:, :, None, None] + offsets[None, None, None, :]
-    sub_e, sub_n = np.broadcast_arrays(sub_e, sub_n)
-    heights = (up, up - BAND_M, up + BAND_M)  # ilki uçuş yüksekliği
-    layers = [np.stack([sub_e, sub_n, np.full(sub_e.shape, h)], axis=-1).reshape(-1, 3) for h in heights]
-    points = np.concatenate(layers)
-    kinds = np.asarray(state(points)).reshape(len(heights), n, n, SAMPLES * SAMPLES)
-    grid = np.full((n, n), FREE, np.int8)
-    grid[(kinds[0] == UNKNOWN).any(axis=-1)] = UNKNOWN
-    grid[(kinds[0] == OCCUPIED).any(axis=-1)] = OCCUPIED
-    band = (kinds == OCCUPIED).any(axis=(0, -1))
-    walls = ndimage.distance_transform_edt(~band) * cell - cell / 2 if band.any() else np.full((n, n), np.inf)
-    clear = np.zeros((n, n))
-    free = grid == FREE
-    if free.any():
-        centers = np.stack([centers_e[free], centers_n[free], np.full(int(free.sum()), up)], axis=1)
-        clear[free] = np.asarray(clearance(centers, shore=False), np.float64)
-    # brave bilinmeyenin dibinde uçar: emniyet gibi bandın tamamına bakılır, yoksa planladığı yolu kendisi kapalı bulur
-    unknown = (kinds == UNKNOWN).any(axis=(0, -1)) if margins is BOLD else grid == UNKNOWN
-    unseen = ndimage.distance_transform_edt(~unknown) * cell if unknown.any() else np.full((n, n), np.inf)
-    low = np.zeros((n, n), bool)
-    lowest = max(floor + RAISED_M, up - OVER_M)  # bunun altında kalan eşyanın üstünden geçilir
-    under = np.arange(lowest, up - BAND_M, DETAIL_STEP_M) if math.isfinite(floor) else np.zeros(0)
-    if len(under):
-        column = np.stack(np.broadcast_arrays(sub_e[..., None], sub_n[..., None], under), axis=-1)
-        low = (np.asarray(state(column.reshape(-1, 3))) == OCCUPIED).reshape(n, n, -1).any(axis=-1)
-    far = np.asarray(walls, np.float64), clear, np.asarray(unseen, np.float64)
-    out = Grid(corner, cell, up, grid, *far, low, margins)
-    labels, _ = ndimage.label(low, structure=np.ones((3, 3), bool))
-    i, j = out.cell_of((east, north))
-    if labels[i, j]:
-        low[(labels == labels[i, j]) & (np.hypot(rows - i, cols - j) * cell <= LEAVE_M)] = False
-    return out
+
+    def axis(start: float, count: int) -> Floats:
+        return np.asarray((start + np.arange(count)[:, None] * cell + offsets).reshape(-1), np.float64)
+
+    kinds = lattice(axis(corner[0], shape[1]), axis(corner[1], shape[0]), heights)
+    kinds = kinds.reshape(len(heights), shape[0], SAMPLES, shape[1], SAMPLES)
+    solid = (kinds == OCCUPIED).any(axis=(2, 4))
+    solid[0] |= tall  # zemin, görülmediği yerde de orada sayılır
+    unknown = (kinds == UNKNOWN).any(axis=(2, 4)) & ~solid
+    free = ~solid & ~unknown
+
+    # her sütunda drone'a en yakın, uçulabilecek kadar geniş boş aralık: altındaki ve üstündeki yüzeyin katmanı
+    layers = np.arange(len(heights))[:, None, None]
+    (below, above), (seen_low, seen_high) = _ends(solid), _ends(~free)
+    gap, over = math.ceil(GAP_M / LAYER_M), round(NEAR_M / LAYER_M)
+    # boşluğun tamamı görülmüş olmalı: çok yatık bakılan masanın üstü haritada "dolu" değil "görülmemiş" kalabiliyor
+    fits = free & (seen_high - seen_low >= gap) & (layers - below >= over) & (above - layers >= over)
+    fits &= layers >= min(now, round(LOWEST_M / LAYER_M))
+    nearest = np.where(fits, np.abs(layers - now), NOWHERE).argmin(axis=0)
+    bottom, top, found = _pick(below, nearest), _pick(above, nearest), fits.any(axis=0)
+    top = np.where(found & (top == NOWHERE), _guess(top, found & (top < NOWHERE), CEILING_NEAR_M / cell, NOWHERE), top)
+    roofed = found & (top < NOWHERE) & (bottom > -NOWHERE)
+    middle = np.where(roofed, (bottom + top) / 2, now)
+    middle = np.where(found, middle, _guess(middle, found, math.inf, now))
+
+    # izinli katmanlar; tavan yoksa yalnız drone'un yüksekliği
+    thick, dim = (ndimage.maximum_filter1d(kind, 2 * band + 1, axis=0, mode="nearest") for kind in (solid, unknown))
+    walls = _away(thick, cell) - cell / 2
+    unseen = _away(dim, cell)  # emniyet gibi bandın tamamına bakılır, yoksa planladığı yolu kendisi kapalı bulur
+    ok = fits & (below == bottom) & (top - layers >= over) & (top - bottom >= gap)
+    ok &= (layers == now) | (roofed & ~dim)
+    ok &= (walls >= margins.walls) & (unseen >= margins.shore)
+
+    def spot(layer: npt.NDArray[np.int64], i: npt.NDArray[np.int64], j: npt.NDArray[np.int64]) -> Floats:
+        points = np.stack([corner[0] + j * cell, corner[1] + i * cell, heights[layer]], axis=1)
+        return np.asarray(clearance(points, shore=False), np.float64)
+
+    asked = np.nonzero(ok)
+    ok[asked] = spot(*asked) >= margins.near
+    safe = ok.any(axis=0)
+    first = np.maximum.accumulate(np.where(ok, 0, layers + 1), axis=0)  # kesintisiz izinli aralığın uçları
+    last = np.minimum.accumulate(np.where(ok, len(heights) - 1, layers - 1)[::-1], axis=0)[::-1]
+
+    # her hücrenin yüksekliği: izinli aralıkta ortaya en yakın yer; izin yoksa orta, drone'un dibinde drone'unki
+    sheet = np.where(ok, np.abs(layers - middle), np.inf).argmin(axis=0)
+    rest = np.clip(np.rint(middle), 0, len(heights) - 1).astype(np.int64)
+    if reach is not None:
+        i, j = round((reach[1] - corner[1]) / cell), round((reach[0] - corner[0]) / cell)
+        rest[np.hypot(rows - i, cols - j) * cell <= ESCAPE_M] = sheet[i, j] if safe[i, j] else rest[i, j]
+    i, j = round((north - corner[1]) / cell), round((east - corner[0]) / cell)
+    beside = np.hypot(rows - i, cols - j) * cell <= ESCAPE_M
+    rest[beside] = now
+    sheet = np.where(safe, sheet, rest)
+    low, high = np.where(safe, _pick(first, sheet), sheet), np.where(safe, _pick(last, sheet), sheet)
+    # drone'un kendi sütunu: bulunduğu yükseklikten izinli aralığa, arası görülmüşse çıkar ya da iner
+    span = min(now, int(low[i, j])), max(now, int(high[i, j]))
+    low[i, j], high[i, j] = span if free[span[0] : span[1] + 1, i, j].all() else (now, now)
+    sheet[i, j] = now
+    # güvenli olmayan bir yerde duran drone, çevresindeki izinli yüksekliğe girmek için yerinde biraz kayabilir
+    loose = beside & ~safe
+    loose[i, j] = True
+    for way, most in ((-1, SLIP_DOWN), (1, SLIP_UP)):
+        seen = loose.copy()
+        for k in range(1, most + 1):
+            seen &= free[now + way * k]
+            low[seen], high[seen] = np.minimum(low[seen], now + way * k), np.maximum(high[seen], now + way * k)
+
+    state = np.full(shape, FREE, np.int8)
+    state[_pick(unknown, sheet)] = UNKNOWN
+    state[_pick(solid, sheet)] = OCCUPIED
+    clear = np.zeros(shape)
+    clear[state == FREE] = spot(sheet[state == FREE], rows[state == FREE], cols[state == FREE])
+    return Grid(
+        corner,
+        cell,
+        up,
+        state,
+        walls=_pick(walls, sheet),
+        clear=clear,
+        unseen=_pick(unseen, sheet),
+        safe=safe,
+        low=heights[low],
+        high=heights[high],
+        below=np.where(roofed, heights[0] + LAYER_M * bottom, -np.inf),
+        above=np.where(roofed, heights[0] + LAYER_M * top, np.inf),
+        margins=margins,
+    )
+
+
+def _ends(marked: npt.NDArray[np.bool_]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
+    """Her katmanın altındaki ve üstündeki ilk işaretli katman (yoksa ∓NOWHERE)."""
+    layers = np.arange(len(marked))[:, None, None]
+    below = np.maximum.accumulate(np.where(marked, layers, -NOWHERE), axis=0)
+    return below, np.minimum.accumulate(np.where(marked, layers, NOWHERE)[::-1], axis=0)[::-1]
+
+
+def _pick(volume: npt.NDArray[Any], layer: npt.NDArray[np.int64]) -> npt.NDArray[Any]:
+    """Her sütunda seçilen katmandaki değer."""
+    picked: npt.NDArray[Any] = np.take_along_axis(volume, layer[None], axis=0)[0]
+    return picked
+
+
+def _guess(values: npt.NDArray[Any], known: npt.NDArray[np.bool_], reach: float, other: float) -> npt.NDArray[Any]:
+    """Görülmemiş sütunlara çevredeki bilinenlerin (known) ortancası: tek bir yanlış sütun çevresine yayılmasın. En
+    yakın bilinene reach hücreden uzaksa other."""
+    if not known.any():
+        return np.full(values.shape, other)
+    away, (i, j) = ndimage.distance_transform_edt(~known, return_indices=True)
+    usual = ndimage.median_filter(values[i, j], size=AROUND, mode="nearest")
+    return np.where(away <= reach, usual, other)
+
+
+def _away(marked: npt.NDArray[np.bool_], cell: float) -> Floats:
+    """Her katmanda en yakın işaretli hücreye yatay uzaklık, m. Katmanda yoksa çok büyük (katmanların arası 1000 km
+    sayılır: tek çağrı, her katman kendi içinde)."""
+    if not marked.any():
+        return np.full(marked.shape, np.inf)
+    return np.asarray(ndimage.distance_transform_edt(~marked, sampling=(1e6, cell, cell)), np.float64)
 
 
 def passable(grid: Grid, *anchors: Cell) -> npt.NDArray[np.bool_]:
     """Geçilebilir hücreler: güvenliler ve anchors'ın (drone'un yeri, başlangıç) ESCAPE_M çevresindeki boş hücrelerden
     bilinmeyene yakın olanlarla engele anchor'ın kendisinden yakın olmayanlar."""
     rows, cols = np.mgrid[0 : grid.state.shape[0], 0 : grid.state.shape[1]]
-    out, m = grid.safe, grid.margins
+    out, m = grid.safe.copy(), grid.margins
     for i, j in anchors:
         near = np.hypot(rows - i, cols - j) * grid.cell <= ESCAPE_M
         roomy = (grid.walls >= min(m.walls, grid.walls[i, j])) & (grid.clear >= min(m.near, grid.clear[i, j]))
-        out |= near & roomy & (grid.state == FREE) & ~grid.low
+        out |= near & roomy & (grid.state == FREE)
     return out
 
 
@@ -247,7 +376,7 @@ def distances(grid: Grid, start: Cell, mask: npt.NDArray[np.bool_]) -> tuple[Flo
     for di, dj in ((di, dj) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj):
         a = slice(max(0, -di), rows - max(0, di)), slice(max(0, -dj), cols - max(0, dj))  # çıkılan hücreler
         b = slice(max(0, di), rows - max(0, -di)), slice(max(0, dj), cols - max(0, -dj))  # komşuları
-        open_ = leave[a] & mask[b]
+        open_ = leave[a] & mask[b] & (grid.low[a] <= grid.high[b]) & (grid.low[b] <= grid.high[a])  # ortak yükseklik
         if di and dj:  # köşeden kesme: iki yanı da güvenli olmalı
             open_ &= mask[a[0], b[1]] & mask[b[0], a[1]]
         here.append(index[a][open_])
@@ -281,25 +410,37 @@ def path_to(grid: Grid, previous: npt.NDArray[np.int64], goal: Cell) -> list[Cel
     return [(int(i), int(j)) for i, j in reversed(cells)]
 
 
-def shorten(grid: Grid, cells: list[Cell], mask: npt.NDArray[np.bool_]) -> list[Point]:
-    """Hücre yolunu doğru parçalara indirir: bir noktadan görülebilen en uzak hücreye (aradaki çizgi geçilebilir
-    kaldıkça) doğrudan gidilir. Sonuç: noktalar (doğu, kuzey), ilki başlangıç."""
+def shorten(grid: Grid, cells: list[Cell], mask: npt.NDArray[np.bool_]) -> list[Place]:
+    """Hücre yolunu doğru parçalara indirir: bir noktadan görülebilen en uzak hücreye (aradaki çizgi ortak bir
+    yükseklikte geçilebilir kaldıkça) doğrudan gidilir. Sonuç: noktalar; ilki başlangıç, öbürlerinin yüksekliği oraya
+    giden parçanın yüksekliği. Drone noktada durup yüksekliğini değiştirir, sonra gider. Son hücrenin ortası
+    parçanınkinden farklıysa yol orada bir yükseklik değişimiyle biter. Tam üstü görülmediği için yerinde ortaya
+    çıkamayan drone, yolun çıkabildiği ilk hücresinde durur ve ortaya çıkar (ilk taramadan sonra böyle olur)."""
     if not cells:
         return []
-    room = grid.room
-    out, at = [grid.center(cells[0])], 0
+    room, up = grid.room, grid.up
+    out, at = [(*grid.center(cells[0]), up)], 0
     while at < len(cells) - 1:
+        end = len(cells) - 1
+        if not grid.centered(cells[at]):
+            end = next((k for k in range(at + 1, end) if grid.centered(cells[k])), end)
         reach = at + 1
-        for k in range(len(cells) - 1, at + 1, -1):
+        for k in range(end, at + 1, -1):
             line = _line(cells[at], cells[k])
-            if not mask[line].all():
+            ahead = line[0][1:], line[1][1:]  # ilk hücre sorulmaz: drone oradadır, güvenli olmayabilir
+            if not mask[ahead].all() or grid.level(line, up) is None:
                 continue
             # brave: kısa yol, kısalttığından daha dar bir yerden geçmesin
-            if room is None or room[line].min() >= min(room[cell] for cell in cells[at + 1 : k + 1]):
+            if room is None or room[ahead].min() >= min(room[cell] for cell in cells[at + 1 : k + 1]) - SLACK_M:
                 reach = k
                 break
-        out.append(grid.center(cells[reach]))
+        level = grid.level(_line(cells[at], cells[reach]), up)
+        up = up if level is None else level
+        out.append((*grid.center(cells[reach]), up))
         at = reach
+    level = grid.level(_line(cells[-1], cells[-1]), up)
+    if level is not None and abs(level - up) > LAYER_M:
+        out.append((*grid.center(cells[-1]), level))
     return out
 
 
@@ -366,13 +507,12 @@ def best_stop(
             continue
         score = gain / (travel + scan_s)
         if best is None or score > best.score:
-            east, north = grid.center((i, j))
             path = shorten(grid, path_to(grid, previous, (i, j)), mask)
-            best = Stop((east, north, grid.up), float(gain), travel, path, score)
+            best = Stop(path[-1], float(gain), travel, path, score)
     return best
 
 
-def route(grid: Grid, here: Point, goal: Point, shut: Sequence[Point] = ()) -> list[Point]:
+def route(grid: Grid, here: Point, goal: Point, shut: Sequence[Point] = ()) -> list[Place]:
     """here'den goal'e geçilebilir hücrelerde kısaltılmış yol; shut: giderken kapalı bulunan yerler, SHUT_M yakınından
     geçilmez. goal'e ulaşılamıyorsa ulaşılabilen hücrelerden goal'e en
     yakınına: başlangıca dönüşte başlangıcın hücresi haritada 0,8 m kuralını tutmayabilir (0,2 m'lik ızgara ve küp payı
@@ -387,12 +527,12 @@ def route(grid: Grid, here: Point, goal: Point, shut: Sequence[Point] = ()) -> l
     return shorten(grid, path_to(grid, previous, _closest(dist, target)), mask)
 
 
-def _line(a: Cell, b: Cell) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-    """a'dan b'ye doğru çizginin hücreleri (yarım hücre arayla). a yok: drone oradadır, güvenli olmayabilir."""
+def _line(a: Cell, b: Cell) -> Cells:
+    """a'dan b'ye doğru çizginin hücreleri (yarım hücre arayla), uçlar dahil."""
     count = max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2 + 1
     rows = np.rint(np.linspace(a[0], b[0], count)).astype(np.int64)
     cols = np.rint(np.linspace(a[1], b[1], count)).astype(np.int64)
-    return rows[1:], cols[1:]
+    return rows, cols
 
 
 # --- Curious kipi: FUEL'in katmanları (sınır kümeleri, bakış noktaları, global tur, yerel inceltme) ---
@@ -426,12 +566,12 @@ class View:
 class Look:
     """Curious kipinde sonraki bakış."""
 
-    position: tuple[float, float, float]
+    position: Place
     heading: float
     span: float
     gain_m2: float
     travel_s: float
-    path: list[Point]
+    path: list[Place]
     clusters: int  # haritadaki sınır kümesi (bilgi için)
 
 
@@ -625,6 +765,29 @@ def _bearing(a: Cell, b: Floats) -> float:
 AWAY_BACK = 0.8  # uzaklıktan, oraya gitmek için uçulacak yolun bu kadarı düşülür: önünde açıklık dururken geri dönmez.
 # 0,5'te gerçek uçuşun haritasında önündeki 15 m²'lik alanı bırakıp 12 m gerideki 1 m²'lik cebe dönüyordu
 AWAY_GAIN = 0.2  # açıklığın göstereceği her m², bu kadar metre uzaklığa denk: geniş açıklık dar cepten iyidir
+ENTER_M = 3.0  # hiç girilmemiş yer, başlangıçtan bu kadar daha uzağa götüren açıklığa denk
+ROOMY_M = 0.75  # engele bundan uzak hücreler açık yerdir: bir ucuna giren drone her yerine girmiş sayılır
+INSIDE_M = 1.0  # açık yerden ve drone'un geçtiği yerden bu kadar içerisi ayrı bir yerdir
+MIN_PLACE_M2 = 1.5  # bundan küçük girilmemiş yer için yol değiştirilmez
+
+
+def unentered(grid: Grid, ok: npt.NDArray[np.bool_], been: Floats) -> list[npt.NDArray[np.bool_]]:
+    """Ulaşılabilen (ok) ama drone'un hiç girmediği yerler, her biri hücre maskesi. been: drone'un bulunduğu noktalar
+    (N × 2 ya da N × 3; doğu, kuzey). Dışarıdan görülmüş olması yetmez: dar geçidin ardında ne olduğu oraya girmeden
+    bilinmez (sahibinin gözlemi, 2026-12-20: brave benzer genişlikteki ikinci geçide hiç girmedi, çünkü ardını ilk
+    taramada uzaktan görmüştü)."""
+    around = np.ones((3, 3), bool)
+    trail = np.zeros(ok.shape, bool)
+    trail[tuple(np.array([grid.cell_of((float(p[0]), float(p[1]))) for p in been]).reshape(-1, 2).T)] = True
+    trail = ndimage.binary_dilation(trail & ok, around, iterations=2, mask=ok)  # yer birkaç dm kayabilir
+    roomy = ok & (grid.clear >= ROOMY_M)
+    labels, _ = ndimage.label(roomy, around)
+    known = trail | (roomy & np.isin(labels, labels[trail & roomy]))
+    labels, count = ndimage.label(
+        ok & ~ndimage.binary_dilation(known, around, iterations=round(INSIDE_M / grid.cell), mask=ok), around
+    )
+    places = [labels == k for k in range(1, count + 1)]
+    return [place for place in places if place.sum() * grid.cell**2 >= MIN_PLACE_M2]
 
 
 def next_far(
@@ -635,22 +798,34 @@ def next_far(
     hopeless: set[Cell] | frozenset[Cell] = frozenset(),
     speed: float = SPEED_MPS,
     refused: tuple[Point, ...] = (),
+    been: Floats | tuple[Point, ...] = (),
 ) -> Look | None:
-    """Brave kipinde sonraki bakış: her sınır kümesine (açıklığa) ulaşılabilen en yakın hücre; aralarından başlangıca en
-    uzak olan. Puan, m: başlangıçtan oraya yol − AWAY_BACK · şimdiki yerden yol − hücreden açıklığa kalan (çok kaldıysa
-    oradan geçilemiyor, yalnız bakılır) + AWAY_GAIN · görülecek alan. Süre koşulu curious'taki gibi."""
+    """Brave kipinde sonraki bakış: her sınır kümesine (açıklığa) ulaşılabilen en yakın hücre ve hiç girilmemiş her
+    yerin (unentered) en açık hücresi; aralarından başlangıca en uzak olan. Puan, m: başlangıçtan oraya yol −
+    AWAY_BACK · şimdiki yerden yol + AWAY_GAIN · alan; açıklıkta − hücreden açıklığa kalan (çok kaldıysa oradan
+    geçilemiyor, yalnız bakılır), girilmemiş yerde + ENTER_M. Yolu kapanan (refused) girilmemiş yer bir daha
+    denenmez. Süre koşulu curious'taki gibi."""
     start, back_to = grid.cell_of(here), grid.cell_of(home)
     mask = passable(grid, start, back_to)
     reach, previous = distances(grid, start, mask)
     to_home, _ = distances(grid, _closest(reach, back_to), mask)
     rows, cols = np.mgrid[0 : grid.state.shape[0], 0 : grid.state.shape[1]]
     ok = mask & np.isfinite(reach)
-    for point in refused:
-        i, j = grid.cell_of(point)
-        ok &= np.hypot(rows - i, cols - j) * grid.cell > REFUSED_M
     tight = CLEARANCE_M - np.minimum(grid.clear, CLEARANCE_M)  # duvar dibinde değil, az geride ama açıkta durup baksın
-    clusters, best, travel = frontier_clusters(grid, hopeless), None, 0.0
-    top = -math.inf
+    options: list[tuple[float, View]] = []
+    shut = [grid.cell_of(point) for point in refused]
+    for place in unentered(grid, ok, np.array([here, *(p[:2] for p in been)])):
+        if any(place[cell] for cell in shut):
+            continue
+        spot = np.where(place, tight + 0.01 * np.where(ok, reach, 0.0), np.inf)  # eşitse yakını
+        i, j = (int(k) for k in np.unravel_index(int(np.argmin(spot)), spot.shape))
+        inward = path_to(grid, previous, (i, j))[-3:]  # içeri girerken baktığı yöne bakar
+        area = float(place.sum()) * grid.cell**2
+        score = float(to_home[i, j] - AWAY_BACK * reach[i, j]) + AWAY_GAIN * area + ENTER_M
+        options.append((score, View((i, j), _bearing(inward[0], np.array([i, j], np.float64)), 0.0, area)))
+    for i, j in shut:
+        ok &= np.hypot(rows - i, cols - j) * grid.cell > REFUSED_M
+    clusters = frontier_clusters(grid, hopeless)
     for cluster in clusters:
         center = np.mean(np.array(cluster, np.float64), axis=0)
         gap = np.where(ok, np.hypot(rows - center[0], cols - center[1]) * grid.cell + tight, np.inf)
@@ -662,13 +837,14 @@ def next_far(
             continue
         heading = _bearing(grid.key((i, j)), np.mean(np.array(sorted(beyond), np.float64), axis=0))  # ardına bak
         gain = len(visible(grid, (i, j), heading, FOV_DEG / 2) - hopeless) * grid.cell**2
-        seconds = float(reach[i, j]) / speed
-        if gain < MIN_GAIN_M2 or seconds + LOOK_S + float(to_home[i, j]) / speed + RESERVE_S > remaining_s:
-            continue
-        score = float(to_home[i, j] - AWAY_BACK * reach[i, j] - gap[i, j]) + AWAY_GAIN * gain
-        if score > top:
-            top, best, travel = score, View((i, j), heading, 0.0, gain), seconds
-    return None if best is None else _look(grid, previous, mask, best, travel, len(clusters))
+        if gain >= MIN_GAIN_M2:
+            score = float(to_home[i, j] - AWAY_BACK * reach[i, j] - gap[i, j]) + AWAY_GAIN * gain
+            options.append((score, View((i, j), heading, 0.0, gain)))
+    for _, view in sorted(options, key=lambda option: -option[0]):
+        travel = float(reach[view.cell]) / speed
+        if travel + LOOK_S + float(to_home[view.cell]) / speed + RESERVE_S <= remaining_s:
+            return _look(grid, previous, mask, view, travel, len(clusters))
+    return None
 
 
 def _look(
@@ -681,8 +857,7 @@ def _look(
 ) -> Look:
     """Seçilen bakış, yoluyla."""
     path = shorten(grid, path_to(grid, previous, view.cell), mask)
-    position = (*grid.center(view.cell), grid.up)
-    return Look(position, view.heading, view.span, view.gain_m2, travel, path, clusters)
+    return Look(path[-1], view.heading, view.span, view.gain_m2, travel, path, clusters)
 
 
 def unseen(state: StateQuery, here: tuple[float, float, float], heading: float, pitch: float) -> float:
@@ -695,7 +870,7 @@ def unseen(state: StateQuery, here: tuple[float, float, float], heading: float, 
     aside, above = (np.tan(np.radians(np.linspace(-0.4, 0.4, 9) * fov)) for fov in (FOV_DEG, FOV_UP_DEG))
     rays = (ahead + aside[:, None, None] * right + above[None, :, None] * up).reshape(-1, 3)
     rays /= np.linalg.norm(rays, axis=1, keepdims=True)
-    reach = np.arange(LOOK_NEAR_M, LOOK_FAR_M, DETAIL_STEP_M)
+    reach = np.arange(LOOK_NEAR_M, LOOK_FAR_M, LAYER_M)
     points = np.asarray(here) + rays[:, None, :] * reach[:, None]
     kinds = np.asarray(state(points.reshape(-1, 3))).reshape(len(rays), len(reach))
     unknown, solid = kinds == UNKNOWN, kinds == OCCUPIED
@@ -711,7 +886,7 @@ def weak_cells(
     görülmemiş delik) ya da yüzeyinin yarısı bile DETAIL_M'den yakından görülmemiş hücre. floor: zeminin yüksekliği
     (yukarı)."""
     rows, cols = np.nonzero(grid.state != UNKNOWN)
-    heights = np.arange(floor - 2 * DETAIL_STEP_M, grid.up + DETAIL_UP_M, DETAIL_STEP_M)
+    heights = np.arange(floor - 2 * LAYER_M, grid.up + DETAIL_UP_M, LAYER_M)
     east, north = grid.corner[0] + cols * grid.cell, grid.corner[1] + rows * grid.cell
     quarter = grid.cell / 4
     points = np.stack(
@@ -736,8 +911,8 @@ def weak_cells(
 
 
 def next_detail(
-    queries: tuple[StateQuery, Callable[..., Floats], Callable[[Floats], Floats]],
-    here: tuple[float, float, float],
+    queries: tuple[Lattice, StateQuery, Callable[..., Floats], Callable[[Floats], Floats]],
+    here: Place,
     home: Point,
     floor: float,
     heading: float,
@@ -746,10 +921,10 @@ def next_detail(
     refused: tuple[Point, ...] = (),
 ) -> tuple[Look, set[Cell]] | None:
     """Yüzey turunda sonraki bakış ve orada görülecek eksik hücreler; eksik kalmadıysa ya da süre yetmiyorsa None.
-    queries: haritanın sorguları (state, clearance, closest; kasif.station). tried: yeterince bakılmış hücreler
+    queries: haritanın sorguları (lattice, state, clearance, closest; kasif.station). tried: yeterince bakılmış hücreler
     (yakından bakılınca da yüzey vermeyen yer: cam, siyah eşya)."""
-    state, clearance, closest = queries
-    grid = survey(state, clearance, here, reach=home, floor=floor)
+    lattice, state, clearance, closest = queries
+    grid = survey(lattice, clearance, here, reach=home, floor=floor)
     weak = weak_cells(grid, state, closest, floor)
     for i, j in np.argwhere(weak).tolist():
         if grid.key((i, j)) in tried:
